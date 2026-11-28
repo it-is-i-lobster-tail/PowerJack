@@ -87,7 +87,7 @@ extension ChartQuery {
 enum ChartSearch {
     /// Every chart with its saved controls, for an empty search. A chart the lifter never set up
     /// opens on a lift or muscle that has data.
-    static func gallery(history: StudyHistory, saved: SavedStudyViews, interest: ChartInterest = .saved(),
+    static func gallery(history: StudyHistory, saved: SavedStudyViews, interest: ChartInterest = ChartInterest(),
                         cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
         ChartSearchResults(cards: TrainingStudy.allCases.map { study in
             let options = saved.has(study) ? saved[study]
@@ -98,9 +98,9 @@ enum ChartSearch {
     }
 
     static func results(for query: ChartQuery, plan: ChartSearchPlan? = nil, history: StudyHistory,
-                        saved: SavedStudyViews, index: ChartIndex = .shared,
+                        saved: SavedStudyViews, interest: ChartInterest = ChartInterest(), index: ChartIndex = .shared,
                         cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
-        guard !query.isEmpty else { return gallery(history: history, saved: saved, cache: cache) }
+        guard !query.isEmpty else { return gallery(history: history, saved: saved, interest: interest, cache: cache) }
         let answer = answer(for: query, plan: plan, history: history)
         let note = note(for: query, history: history)
         // "Did I sleep enough?" has no chart. "Did sleep help my bench?" still shows the bench's charts.
@@ -183,13 +183,18 @@ final class ChartResultCache {
     private var revision: Int?
     private var entries: [TrainingStudy: [(options: StudyOptions, result: StudyResult)]] = [:]
     private var count = 0
-    /// Each chart's automatic choices, worked out once per history.
+    /// Each chart's automatic choices, worked out once per history and kept while the lifter's
+    /// interest ranks the same lifts and muscles first.
     private var defaults: [TrainingStudy: StudyOptions] = [:]
+    private var picker: ChartDefaults?
+    private var interest: ChartInterest?
 
     func result(for study: TrainingStudy, options: StudyOptions, in history: StudyHistory) -> StudyResult {
         // New sets, a new day or another unit change every chart. A long session of searches starts over too.
         if revision != history.revision {
             defaults = [:]
+            picker = nil
+            interest = nil
             entries = [:]
             count = 0
             revision = history.revision
@@ -206,10 +211,17 @@ final class ChartResultCache {
 
     /// The options a chart opens with when the lifter saved none: its own, or a lift or muscle that has data.
     func defaultOptions(for study: TrainingStudy, in history: StudyHistory,
-                        interest: @autoclosure () -> ChartInterest) -> StudyOptions {
+                        interest: ChartInterest) -> StudyOptions {
         let plain = result(for: study, options: StudyOptions(), in: history)
+        if picker == nil || interest != self.interest {
+            let updated = ChartDefaults(history: history, interest: interest)
+            if updated.leaders != picker?.leaders { defaults = [:] }
+            picker = updated
+            self.interest = interest
+        }
         if let known = defaults[study] { return known }
-        let options = ChartDefaults.options(for: study, history: history, interest: interest(), plain: plain)
+        guard let picker else { return StudyOptions() }
+        let options = picker.options(for: study, plain: plain)
         defaults[study] = options
         return options
     }

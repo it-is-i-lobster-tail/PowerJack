@@ -57,19 +57,8 @@ struct ChartInterest: Codable, Equatable {
 }
 
 extension ChartInterest {
-    /// Adds a look at the lifts and muscles a chart shows. The gallery reads it when it next rebuilds,
-    /// so noting never redraws the screen.
-    static func note(_ options: StudyOptions, in defaults: UserDefaults = .standard) {
-        note(lifts: options.exerciseKeys + [options.secondExercise].compactMap { $0 }, muscles: options.muscles,
-             in: defaults)
-    }
-
-    static func note(lifts: [String], muscles: [Muscle], in defaults: UserDefaults = .standard) {
-        guard !lifts.isEmpty || !muscles.isEmpty else { return }
-        defaults.set(saved(in: defaults).noting(lifts: lifts, muscles: muscles).encoded, forKey: storageKey)
-    }
-
-    static func saved(in defaults: UserDefaults = .standard) -> ChartInterest {
-        ChartInterest(data: defaults.data(forKey: storageKey) ?? Data())
+    /// One look at the lifts and muscles a chart shows.
+    func noting(_ options: StudyOptions, now: Date = .now) -> Self {
+        noting(lifts: options.exerciseKeys + [options.secondExercise].compactMap { $0 }, muscles: options.muscles, now: now)
     }
 }

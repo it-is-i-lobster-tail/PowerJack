@@ -119,7 +119,7 @@ struct StudyRecentRangeTests {
             #expect(weekly.xRange == chosen)
             #expect(weekly.timeline?.unit == .weekOfYear)
             #expect(weekly.timeline?.buckets.first?.interval.start == chosen.start)
-            #expect(weekly.displayTitle.hasSuffix(span.label))
+            #expect(weekly.displayTitle.hasSuffix(span.label.chartTitleCased))
             let goal = history.result(for: .pushups, options: options)
             if case .traces(let series, true) = goal.figure {
                 #expect(goal.dateDomain(for: series) == chosen)

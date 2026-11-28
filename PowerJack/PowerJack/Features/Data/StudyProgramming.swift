@@ -263,6 +263,7 @@ extension TrainingStudy {
         case .blocks: "Fills in after training a lift across program blocks."
         case .duration: "Fills in after timed PowerJack workouts."
         case .exerciseOrder: "Fills in after PowerJack workouts with the lift at different points in the session."
+        case .skipped, .repeatBench, .squatSuccess: "Fills in after PowerJack workouts with planned sets."
         default: nil
         }
     }

@@ -96,16 +96,16 @@ struct ChartSearchTests {
     func localAnswerFirst() throws {
         let plan = ChartSearchPlan(charts: [], total: .totalReps)
         let answer = try #require(search("How many bench sets did I do in October?", plan: plan).answer)
-        #expect(answer.result.displayTitle.hasPrefix("Working sets"))
+        #expect(answer.result.displayTitle.hasPrefix("Working Sets"))
     }
 
     @Test("Something the log doesn't record has no charts, unless the question names a lift")
     func unrecorded() throws {
         let sleep = search("How did I sleep this week?")
-        #expect(sleep.answer?.result.galleryCaption == "Not enough data")
+        #expect(sleep.answer?.result.galleryCaption == "Not Enough Data")
         #expect(sleep.cards.isEmpty)
         let bench = search("Did sleep help my bench?")
-        #expect(bench.answer?.result.galleryCaption == "Not enough data")
+        #expect(bench.answer?.result.galleryCaption == "Not Enough Data")
         #expect(!bench.cards.isEmpty)
         #expect(bench.cards.allSatisfy { $0.options.exerciseKeys == [F.bench.key] })
     }

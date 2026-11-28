@@ -20,6 +20,7 @@ private struct StudyGallery: View {
     let history: StudyHistory
     @AppStorage(SavedStudyViews.storageKey) private var storedOptions = Data()
     @AppStorage(FavoriteCharts.storageKey) private var storedFavorites = Data()
+    @AppStorage(ChartInterest.storageKey) private var storedInterest = Data()
 
     private let journal = GallerySearchJournal.shared
     private let model = ChartSearchModel.shared
@@ -42,7 +43,14 @@ private struct StudyGallery: View {
         if let data = try? SavedStudyViews(data: storedOptions).saving(options, for: id) {
             storedOptions = data
         }
-        ChartInterest.note(options)
+        noteInterest(options)
+    }
+
+    /// Remembers what the lifter looks at, so charts they never set up open on it.
+    private func noteInterest(_ options: StudyOptions) {
+        let interest = ChartInterest(data: storedInterest)
+        let updated = interest.noting(options)
+        if updated != interest { storedInterest = updated.encoded }
     }
     @Namespace private var zoom
     private let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .top), count: 2)
@@ -52,11 +60,13 @@ private struct StudyGallery: View {
         let text: String
         let plan: ChartSearchPlan?
         let saved: Data
+        let interest: Data
         let revision: Int
     }
 
     private var searchInput: SearchInput {
-        SearchInput(text: appliedQuery, plan: plan, saved: storedOptions, revision: history.revision)
+        SearchInput(text: appliedQuery, plan: plan, saved: storedOptions, interest: storedInterest,
+                    revision: history.revision)
     }
 
     /// A search shows its best charts first. The rest wait behind a row.
@@ -161,7 +171,8 @@ private struct StudyGallery: View {
                     isEmpty: { $0.isEmpty && $0.suggestion == nil }
                 ) { text in
                     ChartSearch.results(for: ChartQuery(text, history: history), plan: plan,
-                                        history: history, saved: saved, cache: cache)
+                                        history: history, saved: saved,
+                                        interest: ChartInterest(data: storedInterest), cache: cache)
                 }
             }
             .task {
@@ -190,7 +201,7 @@ private struct StudyGallery: View {
                         if keepsEdits { searchEdits[id] = updated } else { save(updated, for: id.study) }
                     }
                     .navigationTransition(.zoom(sourceID: id, in: zoom))
-                    .onAppear { ChartInterest.note(options) }
+                    .onAppear { noteInterest(options) }
                 }
             }
         }
@@ -220,14 +231,14 @@ private struct StudyGallery: View {
         journal.record(text)
         lastRecorded = text
         let read = ChartQuery(text, history: history)
-        ChartInterest.note(lifts: read.exerciseKeys, muscles: read.muscles)
+        noteInterest(StudyOptions(muscles: read.muscles, exerciseKeys: read.exerciseKeys))
     }
 
     private func toggleFavorite(_ study: TrainingStudy, options: StudyOptions, name: String) {
         if let data = try? FavoriteCharts(data: storedFavorites).toggling(study, options: options, name: name) {
             storedFavorites = data
         }
-        ChartInterest.note(options)
+        noteInterest(options)
     }
 
     /// Local results are already on screen. A question can add the model's chart picks a moment later.
