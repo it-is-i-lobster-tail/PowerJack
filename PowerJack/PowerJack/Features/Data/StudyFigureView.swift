@@ -535,7 +535,7 @@ struct StudyCategoryPlot: View {
 
     @ViewBuilder private var horizontalPlot: some View {
         let values = valueAxis
-        let row = Self.rowHeight(labels: categories)
+        let row = rowHeight(labels: categories)
         let nameHeight = row - Self.barBand
         let plot = Chart(Array(bars.enumerated()), id: \.offset) { _, bar in
             mark(x: .value(study.xLabel, bar.value), y: .value(study.yLabel, bar.label), group: bar.group)
@@ -723,8 +723,15 @@ struct StudyMatrix: View {
     let values: [[Double?]]
     let compact: Bool
 
-    private static let rowHeight: CGFloat = 44
-    private static let labelWidth: CGFloat = 116
+    /// Room for two lines of about 20 characters each, so names up to ~30 characters wrap
+    /// instead of truncating. Both grow with Dynamic Type.
+    @ScaledMetric(relativeTo: .caption) private var labelWidth: CGFloat = StudyMatrix.labelWidth
+    @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = 44
+    static let labelWidth: CGFloat = 128
+    /// At the largest text sizes names truncate sooner so a few cells still fit beside them.
+    private static let maxLabelWidth: CGFloat = 200
+    /// The small gap between the names and the first column of cells.
+    private static let labelGap: CGFloat = 8
 
     var body: some View {
         if compact {
@@ -740,14 +747,17 @@ struct StudyMatrix: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 300, alignment: .leading)
                 // Row names stay put while the cells scroll, and the grid opens on the first column with data.
-                HStack(alignment: .top, spacing: 3) {
+                HStack(alignment: .top, spacing: Self.labelGap) {
+                    let nameWidth = min(labelWidth, Self.maxLabelWidth)
                     VStack(alignment: .leading, spacing: 4) {
                         Color.clear.frame(height: headerHeight)
                         ForEach(rows.indices, id: \.self) { r in
                             Text(rows[r]).font(.caption.weight(.medium)).lineLimit(2)
-                                .frame(width: Self.labelWidth, height: Self.rowHeight, alignment: .leading)
+                                .frame(height: rowHeight, alignment: .leading)
                         }
                     }
+                    // A fixed width keeps the names from sharing the spare room with the cells.
+                    .frame(width: nameWidth, alignment: .leading)
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal) { grid }
                             .scrollIndicators(.hidden)
@@ -782,7 +792,7 @@ struct StudyMatrix: View {
                         Button {
                             selection = label
                         } label: {
-                            cell(r, c).frame(width: Self.width(for: columns[c]), height: Self.rowHeight)
+                            cell(r, c).frame(width: Self.width(for: columns[c]), height: rowHeight)
                                 .overlay {
                                     if selection == label {
                                         RoundedRectangle(cornerRadius: 4).strokeBorder(.primary, lineWidth: 2)
