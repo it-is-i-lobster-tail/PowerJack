@@ -80,7 +80,7 @@ struct CardioPlanForm: View {
             case .workout:
                 Section {
                     if workouts.isEmpty {
-                        Text("Your Wind Run workouts show here once Wind Run has opened.")
+                        Text("Workouts you build in Wind Run show here.")
                             .foregroundStyle(.secondary)
                     }
                     ForEach(workouts) { workout in
