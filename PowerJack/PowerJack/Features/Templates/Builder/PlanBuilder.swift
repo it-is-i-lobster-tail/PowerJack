@@ -29,10 +29,16 @@ struct PlanBuilder: Sendable {
     let pinned: [Int: TemplatePlan.Day]
     /// How the pinned days are built. Nil without them.
     let style: BuilderStyle?
+    /// Each day's muscles in order, as the model planned the week. Nil for the standard split.
+    let split: [[Muscle]]?
 
-    /// - Parameter pinned: Days to keep as they are, by index. Their exercises come from `exercises`.
-    init(request: TemplateRequest, exercises: [BuilderExercise], pinned: [Int: TemplatePlan.Day] = [:]) {
+    /// - Parameters:
+    ///   - pinned: Days to keep as they are, by index. Their exercises come from `exercises`.
+    ///   - split: Each day's muscles in order, in place of the standard split for the day count.
+    init(request: TemplateRequest, exercises: [BuilderExercise], pinned: [Int: TemplatePlan.Day] = [:],
+         split: [[Muscle]]? = nil) {
         self.request = request
+        self.split = split.flatMap { $0.count == request.workoutsPerWeek && $0.allSatisfy { !$0.isEmpty } ? $0 : nil }
         let pinned = pinned.filter { $0.key >= 0 && $0.key < request.workoutsPerWeek }
         self.pinned = pinned
         let pinnedIDs = Set(pinned.values.flatMap(\.exerciseIDs))
@@ -208,7 +214,7 @@ struct PlanBuilder: Sendable {
     /// while the session has time, and up to the pinned days' length when there are some. Then makes
     /// sure it has the 3 exercises G4 asks for.
     private func fill(_ plan: inout TemplatePlan, day index: Int) {
-        let base = TemplateSplit.days(for: request.workoutsPerWeek)[index].slots + leftOut(byDay: index, in: plan)
+        let base = splitSlots(forDay: index) + leftOut(byDay: index, in: plan)
         let all = base + request.focus.compactMap { muscle in base.first { $0.muscle == muscle } }
         let covered = coveredByPinnedDays
         // Each big muscle's first slot, then focus muscles, then the rest, so focus work never crowds
@@ -244,6 +250,11 @@ struct PlanBuilder: Sendable {
         }
     }
 
+    /// The day's slots: the planned muscles one slot each, or the standard split's.
+    private func splitSlots(forDay index: Int) -> [TemplateSplit.Slot] {
+        split.map { $0[index].map { TemplateSplit.Slot(muscle: $0) } } ?? TemplateSplit.days(for: request.workoutsPerWeek)[index].slots
+    }
+
     /// Muscles the pinned days alone train more often than G5 asks for big ones.
     private var coveredByPinnedDays: Set<Muscle> {
         let exercises = pinned.values.flatMap { rules.resolve($0) }
@@ -256,7 +267,7 @@ struct PlanBuilder: Sendable {
     /// gave them. None without pinned days.
     private func leftOut(byDay index: Int, in plan: TemplatePlan) -> [TemplateSplit.Slot] {
         guard !pinned.isEmpty else { return [] }
-        let split = TemplateSplit.days(for: request.workoutsPerWeek)[index].slots.map(\.muscle)
+        let split = splitSlots(forDay: index).map(\.muscle)
         let week = rules.resolve(plan)
         let short = TemplateRules.majorMuscles.filter { rules.exposure(of: $0, in: week) < rules.weeklyExposureNeeded }
         return (short + request.focus).filter { !split.contains($0) }.uniqued().map { TemplateSplit.Slot(muscle: $0) }
