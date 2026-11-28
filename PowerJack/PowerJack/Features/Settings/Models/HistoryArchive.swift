@@ -159,14 +159,15 @@ enum HistoryArchive {
             $0.programIDValue == id && $0.weekValue == weekNumber && $0.dayValue == day
                 && $0.exerciseNumberValue == exerciseNumber && $0.setNumberValue == setNumber
         })
+        let band = workoutSet.band?.name ?? ""
         for record in try context.fetch(descriptor) where record.setTypeValue == setType {
-            record.correct(reps: workoutSet.reps, weightTenthsPounds: workoutSet.weightTenthsPounds)
+            record.correct(reps: workoutSet.reps, weightTenthsPounds: workoutSet.weightTenthsPounds, band: band)
         }
         let slots = FetchDescriptor<HistoryExercise>(predicate: #Predicate {
             $0.programIDValue == id && $0.weekValue == weekNumber && $0.dayValue == day && $0.exerciseNumberValue == exerciseNumber
         })
         for slot in try context.fetch(slots) {
-            slot.correct(setNumber: setNumber, setType: setType, reps: workoutSet.reps, weightTenthsPounds: workoutSet.weightTenthsPounds)
+            slot.correct(setNumber: setNumber, setType: setType, reps: workoutSet.reps, weightTenthsPounds: workoutSet.weightTenthsPounds, band: band)
         }
     }
 

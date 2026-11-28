@@ -164,6 +164,8 @@ extension TrainingStudy {
         case .sessionLedger:
             ["What exactly did I do in my workout?", "workout log details", "show the sets from a workout",
              "workout history", "what did I do in my last workout", "my last workout"]
+        case .bands:
+            ["Am I moving up bands?", "resistance band progress", "which band did I use", "band exercise progress"]
         }
     }
 }

@@ -18,7 +18,7 @@ struct EquipmentList: View {
     private var custom: [CustomEquipment] {
         allCustom.filter { item in
             item.name != excluding
-                && !ExerciseCatalog.equipmentOptions.contains(.init(base: item.base, name: item.name))
+                && !ExerciseCatalog.equipmentOptions.contains(.init(base: item.kind, name: item.name))
         }
     }
 
@@ -44,7 +44,7 @@ struct EquipmentList: View {
         .sheet(isPresented: $creating, onDismiss: {
             if let created {
                 self.created = nil
-                select(created.base, name: created.name)
+                select(created.kind, name: created.name)
             }
         }) {
             NewEquipmentView { created = $0 }
@@ -55,7 +55,7 @@ struct EquipmentList: View {
     @ViewBuilder
     private func customRow(_ item: CustomEquipment) -> some View {
         if onSelect != nil {
-            Button(item.name) { select(item.base, name: item.name) }
+            Button(item.name) { select(item.kind, name: item.name) }
         } else {
             NavigationLink(item.name) { EquipmentDetail(custom: item) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -70,7 +70,7 @@ struct EquipmentList: View {
     private func builtInRow(_ option: ExerciseCatalog.EquipmentOption) -> some View {
         if onSelect != nil {
             Button(option.displayName) { select(option.base, name: option.name) }
-        } else if option.base.hasLoadStep {
+        } else if option.base.hasLoadStep || option.base == .bands {
             NavigationLink(option.displayName) { EquipmentDetail(base: option.base, name: option.name) }
         } else {
             // Bodyweight types have nothing to set.
@@ -129,6 +129,7 @@ private struct NewEquipmentView: View {
                     Button("Save") {
                         let item = CustomEquipment(name: trimmed, base: base)
                         do {
+                            if base == .bands { BandList.seedIfNeeded(trimmed, in: context, oncePerDevice: nil) }
                             try context.insertAndSave(item)
                             saved(item)
                             dismiss()
