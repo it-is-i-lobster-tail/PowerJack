@@ -60,17 +60,20 @@ enum HistoryArchive {
         try save(program, as: .deleted, in: context)
     }
 
-    /// Saves every ended program that isn't saved yet, then saves the store. After an update
-    /// this keeps all the history from before the long view existed.
-    static func saveEndedPrograms(in context: ModelContext) throws {
+    /// Saves every ended program that isn't saved yet, up to `limit` of them, then saves the store.
+    /// After an update this keeps all the history from before the long view existed.
+    /// - Returns: How many were saved. Fewer than `limit` means none are left.
+    @discardableResult
+    static func saveEndedPrograms(in context: ModelContext, limit: Int = .max) throws -> Int {
         let ended = try context.fetch(FetchDescriptor<Program>()).filter { program in
             !program.isFromSnapshot && [.complete, .stopped, .skipped].contains(program.status)
         }
-        var added = false
-        for program in ended {
-            added = try save(program, in: context) || added
+        var saved = 0
+        for program in ended where saved < limit {
+            if try save(program, in: context) { saved += 1 }
         }
-        if added { try context.save() }
+        if saved > 0 { try context.save() }
+        return saved
     }
 
     /// The saved rows, one batch per program, in program order. Two iPhones can each save the
@@ -178,21 +181,17 @@ enum HistoryArchive {
         lean.exercises.forEach(context.insert)
     }
 
-    /// Writes the lean rows of every `HistoryRecord` batch that has none yet, then saves. A batch whose
-    /// lean rows wouldn't read back exactly the same is left on its old rows, which reads still use.
-    /// - Returns: How many batches were written.
+    /// Writes the lean rows of every `HistoryRecord` batch that has none yet, up to `limit` batches, then
+    /// saves. A batch whose lean rows wouldn't read back exactly the same is left on its old rows, which
+    /// reads still use.
+    /// - Returns: How many batches were written. Fewer than `limit` means none are left.
     @discardableResult
-    static func backfillLeanHistory(in context: ModelContext) throws -> Int {
+    static func backfillLeanHistory(in context: ModelContext, limit: Int = .max) throws -> Int {
+        // Batches with lean rows, then also those tried here, so one that doesn't fit isn't tried again.
         var done = Set(try context.fetch(FetchDescriptor<HistoryProgram>()).compactMap(\.batchID))
-        // Only the rows of batches without lean rows: usually none, so nothing is loaded.
-        let doneIDs: [UUID?] = done.map { $0 }
-        var batchIDs = FetchDescriptor<HistoryRecord>(predicate: #Predicate {
-            $0.batchIDValue != nil && !doneIDs.contains($0.batchIDValue)
-        })
-        batchIDs.propertiesToFetch = [\.batchIDValue]
-        let missing = Set(try context.fetch(batchIDs).compactMap(\.batchID))
         var written = 0
-        for batchID in missing {
+        while written < limit, let batchID = try batchWithoutLeanRows(excluding: done, in: context) {
+            done.insert(batchID)
             let id: UUID? = batchID
             let records = try context.fetch(FetchDescriptor<HistoryRecord>(
                 predicate: #Predicate { $0.batchIDValue == id }, sortBy: [SortDescriptor(\.orderValue)]
@@ -212,7 +211,6 @@ enum HistoryArchive {
             }
             context.insert(lean.program)
             lean.exercises.forEach(context.insert)
-            done.insert(batchID)
             written += 1
         }
         if written > 0 {
@@ -220,6 +218,17 @@ enum HistoryArchive {
             Logger.persistence.info("Wrote the lean history of \(written) saved programs")
         }
         return written
+    }
+
+    /// One `HistoryRecord` batch not in `done`, found without loading the others' rows: usually there's none.
+    private static func batchWithoutLeanRows(excluding done: Set<UUID>, in context: ModelContext) throws -> UUID? {
+        let doneIDs: [UUID?] = done.map { $0 }
+        var descriptor = FetchDescriptor<HistoryRecord>(predicate: #Predicate {
+            $0.batchIDValue != nil && !doneIDs.contains($0.batchIDValue)
+        })
+        descriptor.propertiesToFetch = [\.batchIDValue]
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first?.batchID
     }
 
     /// Whether either shape holds rows for the program.

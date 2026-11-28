@@ -46,6 +46,56 @@ struct LeanHistoryTests {
         #expect(sorted(try HistoryArchive.records(in: context)) == legacy)
     }
 
+    @Test("A capped backfill catches up over a few runs and reads the same")
+    func cappedBackfill() throws {
+        try seedYear()
+        let (legacy, _) = try bothPaths()
+        try deleteLean()
+        let batches = Set(try context.fetch(FetchDescriptor<HistoryRecord>()).compactMap(\.batchID)).count
+        #expect(batches > 2)
+
+        var written: [Int] = []
+        repeat {
+            written.append(try HistoryArchive.backfillLeanHistory(in: context, limit: 2))
+        } while written.last == 2
+
+        #expect(written.reduce(0, +) == batches)
+        #expect(written.count == batches / 2 + 1)
+        #expect(try bothPaths().lean == legacy)
+    }
+
+    @Test("Capped saves of ended programs catch up over a few runs")
+    func cappedSaveEndedPrograms() throws {
+        try seedYear()
+        let ended = try context.fetchCount(FetchDescriptor<HistoryProgram>())
+        #expect(ended > 1)
+        try deleteLean()
+        try context.delete(model: HistoryRecord.self)
+        try context.save()
+
+        var saved: [Int] = []
+        repeat {
+            saved.append(try HistoryArchive.saveEndedPrograms(in: context, limit: 1))
+        } while saved.last == 1
+
+        #expect(saved == Array(repeating: 1, count: ended) + [0])
+        #expect(try context.fetchCount(FetchDescriptor<HistoryProgram>()) == ended)
+    }
+
+    @Test("Launch housekeeping runs once a container is on screen, once per container")
+    func catchUpOncePerContainer() async throws {
+        try seedYear()
+        try deleteLean()
+
+        await store.catchUpAfterLaunch()
+        let batches = try context.fetchCount(FetchDescriptor<HistoryProgram>())
+        #expect(batches > 0)
+
+        try deleteLean()
+        await store.catchUpAfterLaunch()
+        #expect(try context.fetchCount(FetchDescriptor<HistoryProgram>()) == 0)
+    }
+
     @Test("Deleting a saved program marks both shapes deleted, and they still read the same")
     func deletedProgram() throws {
         try seedYear()
