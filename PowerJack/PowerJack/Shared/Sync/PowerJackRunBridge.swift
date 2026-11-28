@@ -39,12 +39,20 @@ enum PowerJackRunBridge {
         let rows = cardioRows(in: context)
         let byRunID = Dictionary(rows.compactMap { row in row.cardioRunIDValue.map { ($0, row) } }, uniquingKeysWith: { first, _ in first })
         var entries = Dictionary(store.entries().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Only the real store can say a step is gone. A store kept in memory, such as the empty one opened when
+        // the real one can't be, has none of them.
+        let knowsEveryStep = !context.container.configurations.contains(where: \.isStoredInMemoryOnly)
 
         for entry in entries.values {
             guard let row = byRunID[entry.id] else {
-                // Its step is gone, such as taken out of the day.
-                store.remove(entry.id)
-                entries[entry.id] = nil
+                // Its step is gone, such as taken out of the day: a waiting run leaves Wind Run.
+                guard knowsEveryStep else { continue }
+                if entry.isWaiting {
+                    store.save(entry.skipped(at: now))
+                } else {
+                    store.remove(entry.id)
+                    entries[entry.id] = nil
+                }
                 continue
             }
             let workoutIsOn = row.workoutValue?.status == .active

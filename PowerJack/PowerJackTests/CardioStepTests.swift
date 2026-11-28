@@ -205,6 +205,15 @@ struct CardioStepTests {
         #expect(store.entries().contains { $0.meters == 5_000 && $0.title == "5 km run" })
     }
 
+    @Test func aStoreInMemoryNeverDropsAnotherStoresRuns() throws {
+        // The App Group is shared, so a run whose step isn't in this store may belong to the real one.
+        let entry = PowerJackRun(title: "Run", minutes: 20, createdAt: day)
+        store.save(entry)
+        PowerJackRunBridge.sync(in: context, store: store, now: day)
+        PowerJackRunBridge.sync(in: context, store: store, now: day)
+        #expect(store.entries() == [entry])
+    }
+
     @Test func noAppGroupMeansNothingHappens() throws {
         _ = try start(try makeProgram())
         #expect(PowerJackRunBridge.sync(in: context, store: nil) == false)
