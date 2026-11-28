@@ -106,14 +106,6 @@ extension WorkoutExercise {
         return (seconds, cardioDistanceMetersValue ?? 0)
     }
 
-    /// Marks the step done with the run Wind Run saved. Only an open step takes a result: the first one wins.
-    func completeCardio(seconds: Int, meters: Double) {
-        guard isCardio, status == .active, !locked else { return }
-        cardioSecondsValue = max(0, seconds)
-        cardioDistanceMetersValue = max(0, meters)
-        complete()
-        TraceLog.record(.workout, "Cardio done: \(seconds) s")
-    }
 }
 
 extension Workout {
