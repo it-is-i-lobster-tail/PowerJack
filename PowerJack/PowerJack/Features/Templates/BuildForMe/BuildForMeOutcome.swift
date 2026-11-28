@@ -16,19 +16,20 @@ enum BuildForMeOutcome: Equatable {
     /// Most named items a message suggests turning on.
     private static let suggestions = 3
 
-    init(_ choices: BuildForMeChoices, exercises: [BuilderExercise]) {
-        if case .plan(let plan) = PlanBuilder(request: choices.request, exercises: exercises).build() {
+    /// - Parameter pinned: The lifter's own days, by index, for Fill the Rest.
+    init(_ choices: BuildForMeChoices, exercises: [BuilderExercise], pinned: [Int: TemplatePlan.Day] = [:]) {
+        if case .plan(let plan) = PlanBuilder(request: choices.request, exercises: exercises, pinned: pinned).build() {
             self = .plan(plan)
         } else {
-            self = .notEnoughEquipment(Self.message(for: choices, exercises: exercises))
+            self = .notEnoughEquipment(Self.message(for: choices, exercises: exercises, pinned: pinned))
         }
     }
 
     /// "Not enough equipment to fill 3 exercises a day. Turn on Dumbbell or Bench."
-    static func message(for choices: BuildForMeChoices, exercises: [BuilderExercise]) -> String {
+    static func message(for choices: BuildForMeChoices, exercises: [BuilderExercise], pinned: [Int: TemplatePlan.Day] = [:]) -> String {
         var asHypertrophy = choices
         asHypertrophy.type = .hypertrophy
-        let lacksMainLift = choices.type != .hypertrophy && builds(asHypertrophy, exercises)
+        let lacksMainLift = choices.type != .hypertrophy && builds(asHypertrophy, exercises, pinned)
         let reason = lacksMainLift
             ? "\(choices.type.name) days open with a loaded multi-joint lift, and this equipment has none."
             : "Not enough equipment to fill \(TemplateRules.minimumExercises) exercises a day."
@@ -36,14 +37,14 @@ enum BuildForMeOutcome: Equatable {
         let fixes = offItems(in: choices.equipment).filter { item in
             var trial = choices
             item.turnOn(&trial.equipment)
-            return builds(trial, exercises)
+            return builds(trial, exercises, pinned)
         }
         guard !fixes.isEmpty else { return "\(reason) Turn on more equipment." }
         return "\(reason) Turn on \(fixes.prefix(suggestions).map(\.name).formatted(.list(type: .or)))."
     }
 
-    private static func builds(_ choices: BuildForMeChoices, _ exercises: [BuilderExercise]) -> Bool {
-        PlanBuilder(request: choices.request, exercises: exercises).build() != .notEnoughEquipment
+    private static func builds(_ choices: BuildForMeChoices, _ exercises: [BuilderExercise], _ pinned: [Int: TemplatePlan.Day]) -> Bool {
+        PlanBuilder(request: choices.request, exercises: exercises, pinned: pinned).build() != .notEnoughEquipment
     }
 
     /// Everything turned off, in the order the form shows it.
