@@ -259,7 +259,7 @@ struct SameNameExerciseTests {
         try context.save()
 
         // The training history's own lift, as if the lifter had named it like a built-in.
-        let mine = try #require(try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.userCreatedValue })).first)
+        let mine = try #require(try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.userCreatedValue })).first { !$0.usesBands })
         mine.exerciseName = "Lateral Lunge"
         mine.assignSyncID()
         let oldKey = try #require(mine.syncKey)
@@ -299,7 +299,8 @@ struct SameNameExerciseTests {
         try ExerciseCatalog.seed(in: context)
 
         #expect(try catalog("lateral-lunge", in: context).count == 1)
-        #expect(try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.userCreatedValue })).isEmpty)
+        // The sample history's band exercise is the only own lift left.
+        #expect(try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.userCreatedValue })).map(\.exerciseName) == ["Band Pull-Apart"])
         #expect(try context.fetch(FetchDescriptor<WorkoutExercise>()).allSatisfy { $0.exercise != nil })
         #expect(imported.exerciseKey == newKey && imported.exerciseName == "Lateral Lunge")
         let saved = try HistoryArchive.records(in: context)

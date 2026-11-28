@@ -36,6 +36,9 @@ final class WorkoutSet {
     var syncIDValue: UUID?
     // True when the watch made this row from the iPhone's snapshot.
     var fromSnapshotValue: Bool = false
+    // The band a set of a band exercise used, and the band planned for it (see `Band`). Band sets log no weight.
+    private var bandIDValue: UUID? = nil
+    private var bandPlannedIDValue: UUID? = nil
 
     init(
         order: Int,
@@ -107,6 +110,23 @@ extension WorkoutSet {
             }
         }
     }
+    // Band
+    var bandID: UUID? {
+        get { bandIDValue }
+        set {
+            guard status == .active else { return }
+            bandIDValue = newValue
+        }
+    }
+    var bandPlannedID: UUID? {
+        get { bandPlannedIDValue }
+        set {
+            guard status == .planned else { return }
+            bandPlannedIDValue = newValue
+        }
+    }
+    /// The band this set shows: the one entered, else the planned one.
+    var upcomingBandID: UUID? { bandIDValue ?? bandPlannedIDValue }
     // Status
     var status: Status { statusValue }
     // Locked
@@ -135,6 +155,14 @@ extension WorkoutSet {
     /// `reps` when a set can hold it, otherwise nil.
     private static func validReps(_ reps: Int?) -> Int? {
         reps.flatMap { isValidReps($0) ? $0 : nil }
+    }
+
+    /// Whether any set logged or planned `band`. Such a band can be hidden but never deleted.
+    static func anyUses(_ band: Band, in context: ModelContext) -> Bool {
+        guard let id = band.storedID else { return false }
+        var descriptor = FetchDescriptor<WorkoutSet>(predicate: #Predicate { $0.bandIDValue == id || $0.bandPlannedIDValue == id })
+        descriptor.fetchLimit = 1
+        return ((try? context.fetchCount(descriptor)) ?? 1) > 0
     }
 
     /// When the lifter logged their first set in any program, or nil before they've logged one.
@@ -230,6 +258,10 @@ extension WorkoutSet {
         else {
             Logger.workoutSet.warning("Cannot complete a locked or skipped WorkoutSet")
             return
+        }
+        // A band set done without picking a band was done on the planned one.
+        if bandIDValue == nil, workoutExerciseValue?.shownExercise?.usesBands == true {
+            bandIDValue = bandPlannedIDValue
         }
         statusValue = Status.complete
         completedAtValue = date
@@ -366,6 +398,15 @@ extension WorkoutSet {
         return true
     }
 
+    /// Fixes the band this set logged.
+    /// - Returns: Whether the band changed.
+    @discardableResult
+    func correctBand(_ bandID: UUID) -> Bool {
+        guard canCorrect, bandID != bandIDValue else { return false }
+        bandIDValue = bandID
+        return true
+    }
+
     /// Fixes the weight this set logged. Weights a set can't hold are refused.
     /// - Returns: Whether the weight changed.
     @discardableResult
@@ -396,7 +437,7 @@ extension WorkoutSet {
     /// What this set holds when it's logged.
     var log: SetLog? {
         guard status == .complete, let completedAtValue else { return nil }
-        return SetLog(weightTenthsPounds: weightTenthsPoundsValue, reps: repsValue, completedAt: completedAtValue)
+        return SetLog(weightTenthsPounds: weightTenthsPoundsValue, reps: repsValue, completedAt: completedAtValue, bandID: bandIDValue)
     }
 
     var syncState: SetState? {
@@ -410,6 +451,8 @@ extension WorkoutSet {
             weightTenthsPounds: weightTenthsPoundsValue,
             weightTenthsPoundsPlanned: weightTenthsPoundsPlannedValue,
             originalWeightTenthsPoundsPlanned: originalPlannedWeightTenthsPoundsValue,
+            bandID: bandIDValue,
+            bandPlannedID: bandPlannedIDValue,
             status: statusValue,
             locked: lockedValue,
             completedAt: completedAtValue,
@@ -434,6 +477,8 @@ extension WorkoutSet {
         weightTenthsPoundsValue = state.weightTenthsPounds
         weightTenthsPoundsPlannedValue = state.weightTenthsPoundsPlanned
         originalPlannedWeightTenthsPoundsValue = state.originalWeightTenthsPoundsPlanned
+        bandIDValue = state.bandID
+        bandPlannedIDValue = state.bandPlannedID
         statusValue = state.status
         lockedValue = state.locked
         completedAtValue = state.completedAt
@@ -456,6 +501,8 @@ extension WorkoutSet {
         weightTenthsPoundsValue = other.weightTenthsPoundsValue
         weightTenthsPoundsPlannedValue = other.weightTenthsPoundsPlannedValue
         originalPlannedWeightTenthsPoundsValue = other.originalPlannedWeightTenthsPoundsValue
+        bandIDValue = other.bandIDValue
+        bandPlannedIDValue = other.bandPlannedIDValue
         statusValue = other.statusValue
         lockedValue = other.lockedValue
         completedAtValue = other.completedAtValue
@@ -479,6 +526,8 @@ extension WorkoutSet {
         guard status == .complete else { return }
         repsValue = log.reps
         weightTenthsPoundsValue = log.weightTenthsPounds
+        // Logs from versions before bands carry none, so they leave the band as it is.
+        if let band = log.bandID { bandIDValue = band }
         completedAtValue = date
     }
 

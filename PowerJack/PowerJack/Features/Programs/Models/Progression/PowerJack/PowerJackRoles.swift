@@ -28,6 +28,8 @@ struct PowerJackExercise: Equatable {
     /// Weighted pull-ups and dips: loads are added to the body, starting from 0.
     var addsToBodyweight: Bool = false
     var assisted: Bool = false
+    /// Bands: plans move up a band like a weight, but there's no real load to estimate a max from.
+    var usesBands: Bool = false
     var isBarbell: Bool = false
     var fatigue: FatigueLevel
     var primary: Muscle
@@ -35,7 +37,7 @@ struct PowerJackExercise: Equatable {
 
     var isMainLiftEligible: Bool {
         // Percentages of a loadable bodyweight lift's added weight mean little without the lifter's bodyweight.
-        multiJoint && (pattern?.canBeMainLift ?? false) && !repsOnly && !addsToBodyweight && !assisted
+        multiJoint && (pattern?.canBeMainLift ?? false) && !repsOnly && !addsToBodyweight && !assisted && !usesBands
     }
 }
 

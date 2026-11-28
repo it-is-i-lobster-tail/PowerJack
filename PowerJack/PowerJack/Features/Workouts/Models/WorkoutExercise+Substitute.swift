@@ -77,8 +77,14 @@ extension WorkoutSet {
     // What progression reads. A substitute's loads aren't comparable to the planned exercise's, so its sets
     // read as the planned exercise done to plan: its planned weight and planned reps. Skipped sets stay skipped.
     var progressionReps: Int? { isSubstituted ? repsPlanned ?? reps : reps }
-    var progressionWeightTenthsPounds: Int? { isSubstituted ? originalPlannedWeightTenthsPounds : weightTenthsPounds }
-    var progressionPlannedWeightTenthsPounds: Int? {
-        isSubstituted ? originalPlannedWeightTenthsPounds : weightTenthsPlannedPounds
+    // Band sets read their band as a rung (see `BandList.rung`), so plans move a band up like a weight.
+    var progressionWeightTenthsPounds: Int? {
+        if isSubstituted { return originalPlannedWeightTenthsPounds }
+        return isBandSet ? bandRung(bandID) : weightTenthsPounds
     }
+    var progressionPlannedWeightTenthsPounds: Int? {
+        if isSubstituted { return originalPlannedWeightTenthsPounds }
+        return isBandSet ? bandRung(bandPlannedID) : weightTenthsPlannedPounds
+    }
+    private var isBandSet: Bool { workoutExerciseValue?.exercise?.usesBands == true }
 }

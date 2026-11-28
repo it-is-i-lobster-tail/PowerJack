@@ -184,7 +184,8 @@ final class PowerJackStore {
         do {
             let mergedExercises = try ExerciseCatalog.removeDuplicates(in: context)
             let mergedTemplates = try TemplateCatalog.removeDuplicates(in: context)
-            guard mergedExercises || mergedTemplates else { return }
+            BandList.removeDuplicates(in: context)
+            guard mergedExercises || mergedTemplates || context.hasChanges else { return }
             try context.save()
             Logger.sync.info("Merged duplicate catalog rows after an iCloud import")
         } catch {
@@ -238,6 +239,8 @@ final class PowerJackStore {
     private static func openContainer(inMemory: Bool, syncsWithICloud: Bool) throws -> ModelContainer {
         let container = try PowerJackSchema.makeModelContainer(inMemory: inMemory, syncsWithICloud: syncsWithICloud)
         seedCatalogs(in: container.mainContext)
+        BandList.seed(in: container.mainContext, oncePerDevice: inMemory ? nil : .standard)
+        try? container.mainContext.save()
         if !inMemory { fillOwnExerciseMovements(in: container.mainContext) }
         saveEndedPrograms(in: container.mainContext)
         pruneOldReceipts(in: container.mainContext)

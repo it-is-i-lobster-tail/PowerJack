@@ -23,6 +23,8 @@ enum HistoryExport {
             "Effort", "Pain", "Top Set RIR", "RIR Target", "Progression",
             "Set Type", "Set #", "Set Status", "Target Reps", "Reps",
             "Target Weight (\(unit.symbol))", "Weight (\(unit.symbol))", "Set Started", "Set Logged", "Set Seconds",
+            // Added last, so a spreadsheet built on the earlier columns keeps working.
+            "Target Band", "Band",
         ]
     }
 
@@ -105,7 +107,9 @@ enum HistoryExport {
                             weightTenthsPounds: workoutSet.weightTenthsPounds,
                             setStarted: workoutSet.startedAt,
                             setLogged: workoutSet.completedAt,
-                            setSeconds: workoutSet.duration.map { Int($0.rounded()) }
+                            setSeconds: workoutSet.duration.map { Int($0.rounded()) },
+                            targetBand: workoutSet.plannedBand?.name ?? "",
+                            band: workoutSet.band?.name ?? ""
                         ))
                     }
                 }
@@ -152,6 +156,8 @@ enum HistoryExport {
             date(row.setStarted),
             date(row.setLogged),
             row.setSeconds.map(String.init) ?? "",
+            row.targetBand,
+            row.band,
         ])
     }
 
