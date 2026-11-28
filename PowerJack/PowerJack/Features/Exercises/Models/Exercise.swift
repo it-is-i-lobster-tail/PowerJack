@@ -22,8 +22,9 @@ final class Exercise {
 
     var catalogID: String? = nil
     var exerciseName: String = ""
-    // Read and written through `equipment`. Never holds `.loadableBodyweight`, which versions before it
-    // can't read: those exercises store `.bodyweight` with `addsToBodyweightValue`, so older ones see bodyweight.
+    // Read and written through `equipment`. Never holds `.loadableBodyweight` or `.bands`, which versions before
+    // them can't read: those exercises store `.bodyweight` with `addsToBodyweightValue` or `usesBandsValue`,
+    // so older ones see bodyweight.
     private var exerciseEquipment: Equipment = Equipment.barbell
     var primaryMuscleFocus: Muscle = Muscle.chest
     var secondaryMusclesValue: [Muscle] = []
@@ -55,6 +56,8 @@ final class Exercise {
     var fromSnapshotValue: Bool = false
     // True for `.loadableBodyweight`. See `exerciseEquipment`.
     private var addsToBodyweightValue: Bool = false
+    // True for `.bands`. See `exerciseEquipment`.
+    private var usesBandsValue: Bool = false
     // When the lifter archived their own exercise: search and pickers hide it, its history stays.
     // Nil for every row saved before this field existed, so old stores load as not archived.
     var archivedAtValue: Date? = nil
@@ -78,8 +81,9 @@ final class Exercise {
         fatigueLevel: FatigueLevel = Exercise.defaultFatigueLevel
     ) {
         self.exerciseName = exerciseName
-        self.exerciseEquipment = exerciseEquipment == .loadableBodyweight ? .bodyweight : exerciseEquipment
+        self.exerciseEquipment = exerciseEquipment.stored
         self.addsToBodyweightValue = exerciseEquipment == .loadableBodyweight
+        self.usesBandsValue = exerciseEquipment == .bands
         self.primaryMuscleFocus = primaryMuscleFocus
         self.secondaryMusclesValue = secondaryMuscles
         self.userCreatedValue = userCreated
@@ -96,10 +100,14 @@ final class Exercise {
 //
 extension Exercise {
     var equipment: Equipment {
-        get { exerciseEquipment == .bodyweight && addsToBodyweightValue ? .loadableBodyweight : exerciseEquipment }
+        get {
+            guard exerciseEquipment == .bodyweight else { return exerciseEquipment }
+            return addsToBodyweightValue ? .loadableBodyweight : usesBandsValue ? .bands : .bodyweight
+        }
         set {
-            exerciseEquipment = newValue == .loadableBodyweight ? .bodyweight : newValue
+            exerciseEquipment = newValue.stored
             addsToBodyweightValue = newValue == .loadableBodyweight
+            usesBandsValue = newValue == .bands
         }
     }
     var secondaryMuscles: [Muscle] {
@@ -121,8 +129,12 @@ extension Exercise {
         set { maxRepsValue = newValue }
     }
     var repRange: ClosedRange<Int> { minReps...max(minReps, maxReps) }
-    // Reps-only exercises never progress by load.
-    var repsOnly: Bool { equipment == .bodyweight }
+    // Reps-only exercises log no weight. Band exercises log a band instead, which progresses like a load.
+    var repsOnly: Bool { equipment == .bodyweight || equipment == .bands }
+    // Resistance bands: each set logs a band from the equipment's band list.
+    var usesBands: Bool { equipment == .bands }
+    /// The band list this exercise's sets pick from: the lifter's own band equipment, or the built-in one.
+    var bandCategory: String { usesBands ? (customEquipmentName ?? "") : "" }
     // Weighted pull-ups and dips: the weight is what's added to the body, and 0 is bodyweight alone.
     var addsToBodyweight: Bool { equipment == .loadableBodyweight }
     // Fatigue level
@@ -162,6 +174,7 @@ extension Exercise {
             equipment: exerciseEquipment,
             customEquipmentName: customEquipmentName,
             addsToBodyweight: addsToBodyweightValue ? true : nil,
+            usesBands: usesBandsValue ? true : nil,
             primaryMuscle: primaryMuscleFocus,
             secondaryMuscles: secondaryMusclesValue,
             userCreated: userCreatedValue,
@@ -187,8 +200,9 @@ extension Exercise {
         syncIDValue = state.syncID
         exerciseName = state.name
         customEquipmentName = state.customEquipmentName
-        exerciseEquipment = state.equipment == .loadableBodyweight ? .bodyweight : state.equipment
+        exerciseEquipment = state.equipment.stored
         addsToBodyweightValue = state.addsToBodyweight == true || state.equipment == .loadableBodyweight
+        usesBandsValue = state.usesBands == true || state.equipment == .bands
         primaryMuscleFocus = state.primaryMuscle
         secondaryMusclesValue = state.secondaryMuscles
         userCreatedValue = state.userCreated

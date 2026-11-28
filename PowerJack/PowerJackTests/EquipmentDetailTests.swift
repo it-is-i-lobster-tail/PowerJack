@@ -122,7 +122,7 @@ struct EquipmentDetailTests {
         #expect(setCount > 0)
         #expect(try equipment.exercises(in: context).count == 2)
 
-        try equipment.delete(movingExercisesTo: other.base, named: other.name, in: context)
+        try equipment.delete(movingExercisesTo: other.kind, named: other.name, in: context)
 
         #expect(try context.fetch(FetchDescriptor<CustomEquipment>()).map(\.name) == ["Dip Belt"])
         for exercise in [curl, skull] {
@@ -151,7 +151,7 @@ struct EquipmentDetailTests {
     }
 
     private func ownExercise(_ name: String, on equipment: CustomEquipment) -> Exercise {
-        let exercise = Exercise(exerciseName: name, exerciseEquipment: equipment.base, primaryMuscleFocus: .biceps, userCreated: true)
+        let exercise = Exercise(exerciseName: name, exerciseEquipment: equipment.kind, primaryMuscleFocus: .biceps, userCreated: true)
         exercise.customEquipmentName = equipment.name
         return exercise
     }

@@ -55,7 +55,7 @@ struct FitNotesImportTests {
         let equipment = CustomEquipment(name: "Cambered Bar", base: .barbell)
         try context.insertAndSave(equipment)
         var draft = ExerciseDraft(name: "Good Morning")
-        draft.equipment = equipment.base
+        draft.equipment = equipment.kind
         draft.customEquipmentName = equipment.name
         draft.primaryMuscle = .back
         let exercise = try #require(draft.makeExercise())

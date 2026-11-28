@@ -124,6 +124,8 @@ extension TrainingStudy {
             "Multiply each working set’s external load by its reps, then add the sets. Compare total reps and load to understand the change between sessions."
         case .sessionLedger:
             "This is the first matching logged workout. A dash can mean the set was absent, incomplete, skipped, or missing its rep count."
+        case .bands:
+            "Each dot is a logged working set on its band. Bands are listed from your lightest at the bottom to your heaviest at the top, in the order set in My Gym."
         }
     }
 
@@ -289,6 +291,11 @@ extension TrainingStudy {
                 "What did you log, set by set, in this workout?",
                 "Pick the exercise and set number you want to repeat, then look up the weight and reps you used."
             )
+        case .bands:
+            (
+                "Are you moving up to heavier bands?",
+                "When your sets sit on one band for weeks, aim for the top of your rep range, then try the next band."
+            )
         }
     }
 }
@@ -362,6 +369,9 @@ extension StudyResult {
                 "\($0.series): \(measurement($0.value, axis: xLabel))"
             }
             return "For \(lift), \(values.formatted(.list(type: .and)))."
+        case .bandSets(let chart):
+            guard let last = chart.points.last, let band = chart.bands.first(where: { $0.rank == last.rank }) else { return nil }
+            return "On \(last.date.formatted(date: .abbreviated, time: .omitted)), a set used \(band.name)."
         case .attempts(let counts):
             guard let count = counts.max(by: { $0.attempts < $1.attempts }), count.attempts > 0 else { return nil }
             let rate = 100 * Double(count.made) / Double(count.attempts)

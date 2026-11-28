@@ -19,6 +19,7 @@ enum PowerJackSchema {
         ExerciseFeedback.self,
         Exercise.self,
         CustomEquipment.self,
+        Band.self,
         Joint.self,
         JointMovement.self,
         ExerciseJointAction.self,

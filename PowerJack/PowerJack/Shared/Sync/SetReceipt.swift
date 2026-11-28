@@ -27,6 +27,8 @@ final class SetReceipt {
     private var repsValue: Int?
     private var completedAtValue: Date = Date.distantPast
     private var deviceValue: String = ""
+    // The band of a band exercise's set. Nil on every other set and on receipts saved before bands.
+    private var bandIDValue: UUID? = nil
 
     init(for workoutSet: WorkoutSet, device: String) {
         let workoutExercise = workoutSet.workoutExerciseValue
@@ -37,6 +39,7 @@ final class SetReceipt {
         self.repsValue = workoutSet.reps
         self.completedAtValue = workoutSet.completedAt ?? .now
         self.deviceValue = device
+        self.bandIDValue = workoutSet.bandID
     }
 }
 
@@ -46,7 +49,7 @@ extension SetReceipt {
     var exercise: String { exerciseValue }
     var device: String { deviceValue }
     var log: SetLog {
-        SetLog(weightTenthsPounds: weightTenthsPoundsValue, reps: repsValue, completedAt: completedAtValue)
+        SetLog(weightTenthsPounds: weightTenthsPoundsValue, reps: repsValue, completedAt: completedAtValue, bandID: bandIDValue)
     }
 
     /// Receipts for sets logged at or after `date`.

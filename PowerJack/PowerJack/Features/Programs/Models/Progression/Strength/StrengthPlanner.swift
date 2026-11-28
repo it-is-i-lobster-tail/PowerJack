@@ -357,7 +357,7 @@ enum StrengthPlanner: WeekPlanner {
             role: slot.role,
             zone: slot.zone,
             curve: StrengthLifts.curve(for: exercise),
-            grid: LoadGrid(equipment: exercise.equipment),
+            grid: LoadGrid(exercise: exercise),
             needsSpotter: StrengthLifts.needsSpotter(exercise),
             repRange: exercise.repRange,
             history: history,

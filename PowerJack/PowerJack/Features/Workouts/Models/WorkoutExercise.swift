@@ -375,6 +375,11 @@ extension WorkoutExercise {
         // A set added to a substitute reads as one more of the planned exercise's sets.
         if substituteValue != nil {
             newSet.keepOriginalPlannedWeight(lastSet?.originalPlannedWeightTenthsPounds)
+            newSet.keepOriginalPlannedBand(lastSet?.originalPlannedBandID)
+        }
+        // A new band set starts on the band of the set before it, as a new set starts on its weight.
+        if shownExercise?.usesBands == true {
+            newSet.bandPlannedID = lastSet?.upcomingBandID
         }
         // Sets of an upcoming workout stay planned until the workout starts. Started once it's in the
         // exercise, so a loadable bodyweight set starts at bodyweight.
@@ -396,7 +401,8 @@ extension WorkoutExercise {
         warmupRestoreCountValue = nil
         return addSet(type: .warmup)
     }
-    /// Adds a set that stays planned until the workout starts. Used for generated weeks.
+    /// Adds a set that stays planned until the workout starts. Used for generated weeks. A band exercise's
+    /// planned weight is a band rung, which becomes the planned band.
     @discardableResult
     func addPlannedSet(
         type: SetType = .working,
@@ -410,12 +416,14 @@ extension WorkoutExercise {
             Logger.workoutExercise.warning("Unable to add planned WorkoutSet. Max sets exceeded or WorkoutExercise already started.")
             return nil
         }
+        let load = plannedLoad(plannedWeightTenthsPounds)
         let newSet = WorkoutSet(
             order: nextSetOrder,
             setType: type,
             plannedReps: plannedReps,
-            plannedWeightTenthsPounds: plannedWeightTenthsPounds
+            plannedWeightTenthsPounds: load.weightTenthsPounds
         )
+        newSet.bandPlannedID = load.bandID
         append(newSet)
         return newSet
     }
