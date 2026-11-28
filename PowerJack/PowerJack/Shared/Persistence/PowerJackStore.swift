@@ -25,6 +25,11 @@ final class PowerJackStore {
     let allowsExternalSync: Bool
     private let inMemory: Bool
     @ObservationIgnored private var scheduledTidyUp: Task<Void, Never>?
+    /// The container `catchUpAfterLaunch()` last ran on, so it runs once per container.
+    @ObservationIgnored private weak var caughtUpContainer: ModelContainer?
+    /// At most this many programs, and this many history batches, are saved per launch, so a big store
+    /// catches up over a few launches. Each one takes a tenth of a second or so.
+    static let catchUpLimit = 25
     /// What the scheduled tidy-up follows, for the trace.
     @ObservationIgnored private var tidyUpTriggers: Set<String> = []
     /// At most one tidy-up pass this often, however many changes iCloud or the watch bring.
@@ -192,13 +197,49 @@ final class PowerJackStore {
         }
     }
 
+    /// Housekeeping that can wait until the first screen is up: it used to run while the store opened,
+    /// before the first frame, and takes seconds on a big store. The root view starts it once the screens
+    /// appear, and again after an iCloud Backup switch opens a new container.
+    func catchUpAfterLaunch() async {
+        guard caughtUpContainer !== container, !isReplacingContainer else { return }
+        let container = container
+        caughtUpContainer = container
+        let context = container.mainContext
+
+        guard await inTurns("Save an ended program", on: container, { Self.saveEndedPrograms(in: context) }),
+              await isStillCurrent(container) else { return }
+        Self.timed("Prune old receipts") { Self.pruneOldReceipts(in: context) }
+        guard await inTurns("Backfill a lean history batch", on: container, { Self.backfillLeanHistory(in: context) }),
+              !inMemory, await isStillCurrent(container) else { return }
+        Self.timed("Schema mark") { DeviceSchemaMark.updateAtLaunch(in: context) }
+    }
+
+    /// Runs `step`, which saves one program or batch, up to `catchUpLimit` times or until nothing is left,
+    /// giving the screens a turn before each. False when the store was switched and the rest should wait.
+    private func inTurns(_ name: StaticString, on container: ModelContainer, _ step: () -> Int) async -> Bool {
+        for _ in 0..<Self.catchUpLimit {
+            guard await isStillCurrent(container) else { return false }
+            if Self.timed(name, step) == 0 { break }
+        }
+        return true
+    }
+
+    /// Pauses for a moment, so the screens can draw and take touches, then checks the store is still `container`.
+    /// A switch of stores stops the catch-up: the new store catches up once it opens.
+    private func isStillCurrent(_ container: ModelContainer) async -> Bool {
+        try? await Task.sleep(for: .milliseconds(1))
+        return container === self.container && !isReplacingContainer
+    }
+
     /// Fills the long history with any program that ended before it existed, or while this
     /// iPhone wasn't the one running it. A failure never stops the app opening: the export tries again.
-    private static func saveEndedPrograms(in context: ModelContext) {
+    /// - Returns: How many were saved: one, or none when none are left or it failed.
+    private static func saveEndedPrograms(in context: ModelContext) -> Int {
         do {
-            try HistoryArchive.saveEndedPrograms(in: context)
+            return try HistoryArchive.saveEndedPrograms(in: context, limit: 1)
         } catch {
             Logger.persistence.error("Could not save ended programs' history: \(error.localizedDescription)")
+            return 0
         }
     }
 
@@ -216,13 +257,15 @@ final class PowerJackStore {
 
     /// Gives history saved before the lean shape its lean rows. Only the iPhone writes history.
     /// A failure never stops the app opening: reads fall back to the old rows, and the next launch tries again.
-    private static func backfillLeanHistory(in context: ModelContext) {
-        guard SyncDevice.current == SyncDevice.iPhone else { return }
+    /// - Returns: How many batches were written: one, or none when none are left or it failed.
+    private static func backfillLeanHistory(in context: ModelContext) -> Int {
+        guard SyncDevice.current == SyncDevice.iPhone else { return 0 }
         do {
-            try HistoryArchive.backfillLeanHistory(in: context)
+            return try HistoryArchive.backfillLeanHistory(in: context, limit: 1)
         } catch {
             context.rollback()
             Logger.persistence.error("Could not write the lean history: \(error.localizedDescription)")
+            return 0
         }
     }
 
@@ -236,14 +279,28 @@ final class PowerJackStore {
     }
 
     private static func openContainer(inMemory: Bool, syncsWithICloud: Bool) throws -> ModelContainer {
-        let container = try PowerJackSchema.makeModelContainer(inMemory: inMemory, syncsWithICloud: syncsWithICloud)
-        seedCatalogs(in: container.mainContext)
-        if !inMemory { fillOwnExerciseMovements(in: container.mainContext) }
-        saveEndedPrograms(in: container.mainContext)
-        pruneOldReceipts(in: container.mainContext)
-        backfillLeanHistory(in: container.mainContext)
-        if !inMemory { DeviceSchemaMark.updateAtLaunch(in: container.mainContext) }
+        let container = try timed("Open store") {
+            try PowerJackSchema.makeModelContainer(inMemory: inMemory, syncsWithICloud: syncsWithICloud)
+        }
+        let context = container.mainContext
+        timed("Seed catalogs") { seedCatalogs(in: context) }
+        if !inMemory { timed("Fill own exercise movements") { fillOwnExerciseMovements(in: context) } }
+        // The rest waits for the first screen: see `catchUpAfterLaunch()`.
         return container
+    }
+
+    private static let signposter = OSSignposter(logger: .persistence)
+
+    /// Times one step of opening the store or catching up, as an interval in Instruments and a line in the log.
+    private static func timed<Result>(_ name: StaticString, _ step: () throws -> Result) rethrows -> Result {
+        let interval = signposter.beginInterval(name)
+        let start = ContinuousClock.now
+        defer {
+            signposter.endInterval(name, interval)
+            let milliseconds = (ContinuousClock.now - start) / .milliseconds(1)
+            Logger.persistence.info("\(String(describing: name), privacy: .public) took \(milliseconds, format: .fixed(precision: 1)) ms")
+        }
+        return try step()
     }
 
     /// A seed that fails is undone and tried again next launch, so it never keeps the app from opening.
