@@ -535,7 +535,7 @@ struct StudyCategoryPlot: View {
 
     @ViewBuilder private var horizontalPlot: some View {
         let values = valueAxis
-        let row = rowHeight(labels: categories)
+        let row = Self.rowHeight(labels: categories)
         let nameHeight = row - Self.barBand
         let plot = Chart(Array(bars.enumerated()), id: \.offset) { _, bar in
             mark(x: .value(study.xLabel, bar.value), y: .value(study.yLabel, bar.label), group: bar.group)
