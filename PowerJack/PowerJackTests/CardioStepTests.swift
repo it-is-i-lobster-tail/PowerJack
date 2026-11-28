@@ -210,6 +210,15 @@ struct CardioStepTests {
         #expect(PowerJackRunBridge.sync(in: context, store: nil) == false)
     }
 
+    // MARK: The store
+
+    @Test func theStoreStaysOutOfTheSharedAppGroup() {
+        // Both apps share an App Group; a store there would be opened by the other app too.
+        let url = PowerJackSchema.configuration().url
+        #expect(!url.path.contains("/AppGroup/"))
+        #expect(url.lastPathComponent == "default.store")
+    }
+
     // MARK: The texts
 
     @Test func theStepReadsAsARun() throws {
