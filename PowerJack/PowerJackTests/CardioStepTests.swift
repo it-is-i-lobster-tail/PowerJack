@@ -164,13 +164,16 @@ struct CardioStepTests {
         PowerJackRunBridge.sync(in: context, store: store, now: day)
         #expect(store.entries().first?.status == .skipped)
 
-        // A run Wind Run saves later doesn't undo the skip: the first to finish wins.
+        // A run that finished after the skip doesn't undo it: the first to finish wins.
         let skipped = try #require(store.entries().first)
-        store.save(PowerJackRun.merged(skipped, skipped).finished(seconds: 600, meters: 1_000, at: day))
+        store.save(skipped.withResult(seconds: 600, meters: 1_000, at: day.addingTimeInterval(60)))
         #expect(store.entries().first?.status == .skipped)
         PowerJackRunBridge.sync(in: context, store: store, now: day)
         #expect(step.status == .skipped)
         #expect(step.cardioResult == nil)
+        // The skip is kept a week for a run that finished first, then goes.
+        #expect(store.entries().count == 1)
+        PowerJackRunBridge.sync(in: context, store: store, now: day.addingTimeInterval(8 * 24 * 60 * 60))
         #expect(store.entries().isEmpty)
     }
 
@@ -183,8 +186,99 @@ struct CardioStepTests {
         program.finishWorkout(workout)
         PowerJackRunBridge.sync(in: context, store: store, now: day)
         #expect(store.entries().first?.status == .skipped)
-        PowerJackRunBridge.sync(in: context, store: store, now: day)
+        PowerJackRunBridge.sync(in: context, store: store, now: day.addingTimeInterval(8 * 24 * 60 * 60))
         #expect(store.entries().isEmpty)
+    }
+
+    // MARK: Late results and other devices
+
+    @Test func aRunSavedBeforeTheWorkoutWasFinishedStillCounts() throws {
+        // Watch run saved at 10:00 with the iPhone away; the workout finished at 10:30 without it; the run's result
+        // reaches the iPhone after.
+        let program = try makeProgram()
+        let workout = try start(program)
+        PowerJackRunBridge.sync(in: context, store: store, now: day)
+        let step = workout.workoutExercises[1]
+        logLifts(workout)
+        workout.skipRemainingSets()
+        let next = try #require(program.finishWorkout(workout))
+        try context.save()
+        let finishedAt = day.addingTimeInterval(30 * 60)
+        PowerJackRunBridge.sync(in: context, store: store, now: finishedAt)
+        #expect(step.status == .skipped)
+        let skipped = try #require(store.entries().first)
+        #expect(skipped.status == .skipped)
+
+        let logs = try context.fetchCount(FetchDescriptor<WorkoutLog>())
+        let planned = next.liftExercises.map { $0.workoutSets.map(\.weightTenthsPlannedPounds) }
+        store.save(skipped.withResult(seconds: 1_351, meters: 4_020, at: day))
+        #expect(store.entries().first?.status == .done)
+        #expect(PowerJackRunBridge.sync(in: context, store: store, now: finishedAt.addingTimeInterval(60)))
+
+        // Logged into the finished workout, and nothing else moves.
+        #expect(step.status == .complete)
+        #expect(step.cardioResult?.seconds == 1_351)
+        #expect(step.cardioResult?.meters == 4_020)
+        #expect(step.workingSetsDoneText.hasPrefix("22:31"))
+        #expect(workout.status == .complete)
+        #expect(try context.fetchCount(FetchDescriptor<WorkoutLog>()) == logs)
+        #expect(next.liftExercises.map { $0.workoutSets.map(\.weightTenthsPlannedPounds) } == planned)
+        #expect(store.entries().isEmpty)
+    }
+
+    @Test func aStepSkippedBeforeTheRunFinishedStaysSkipped() throws {
+        let program = try makeProgram()
+        let workout = try start(program)
+        PowerJackRunBridge.sync(in: context, store: store, now: day)
+        let step = workout.workoutExercises[1]
+        step.skipRemainingSets()
+        PowerJackRunBridge.sync(in: context, store: store, now: day.addingTimeInterval(5 * 60))
+        let skipped = try #require(store.entries().first)
+        store.save(skipped.withResult(seconds: 600, meters: 2_000, at: day.addingTimeInterval(20 * 60)))
+        PowerJackRunBridge.sync(in: context, store: store, now: day.addingTimeInterval(25 * 60))
+        #expect(step.status == .skipped)
+        #expect(step.cardioResult == nil)
+    }
+
+    @Test func anotherDeviceWritesTheSameRunForTheStep() throws {
+        let program = try makeProgram()
+        let workout = try start(program)
+        PowerJackRunBridge.sync(in: context, store: store, now: day)
+        let id = try #require(workout.workoutExercises[1].cardioRunIDValue)
+
+        // Another iPhone: the same synced step, an App Group without the run.
+        let otherDevice = PowerJackRunStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent("CardioStepTests-other-\(UUID().uuidString)"))
+        #expect(PowerJackRunBridge.sync(in: context, store: otherDevice, unit: .kilograms, now: day) == false)
+        #expect(workout.workoutExercises[1].cardioRunIDValue == id)
+        #expect(otherDevice.entries().map(\.id) == [id])
+        #expect(otherDevice.entries().first?.isWaiting == true)
+        #expect(otherDevice.entries().first?.minutes == 20)
+    }
+
+    @Test func aRestoredStepGetsANewRun() throws {
+        let program = try makeProgram()
+        let workout = try start(program)
+        PowerJackRunBridge.sync(in: context, store: store, now: day)
+        let step = workout.workoutExercises[1]
+        let first = try #require(step.cardioRunIDValue)
+        step.skipRemainingSets()
+        PowerJackRunBridge.sync(in: context, store: store, now: day)
+        step.restoreSkipped()
+        #expect(step.status == .active)
+        #expect(PowerJackRunBridge.sync(in: context, store: store, now: day))
+        let second = try #require(step.cardioRunIDValue)
+        #expect(second != first)
+        #expect(store.entry(second)?.isWaiting == true)
+        #expect(store.entry(first)?.status == .skipped)
+    }
+
+    @Test func aStepTakenOutInEditDaysLeavesWindRun() throws {
+        let program = try makeProgram()
+        let workout = try start(program)
+        PowerJackRunBridge.sync(in: context, store: store, now: day)
+        let id = try #require(workout.workoutExercises[1].cardioRunIDValue)
+        PowerJackRunBridge.stepsRemoved([id], store: store, now: day)
+        #expect(store.entry(id)?.status == .skipped)
     }
 
     @Test func aCardioStepAddedMidWorkoutIsHandedOverThen() throws {
@@ -205,8 +299,8 @@ struct CardioStepTests {
         #expect(store.entries().contains { $0.meters == 5_000 && $0.title == "5 km run" })
     }
 
-    @Test func aStoreInMemoryNeverDropsAnotherStoresRuns() throws {
-        // The App Group is shared, so a run whose step isn't in this store may belong to the real one.
+    @Test func aRunWhoseStepIsntHereIsLeftAlone() throws {
+        // Its step may not have synced to this device yet, or the run may belong to another store.
         let entry = PowerJackRun(title: "Run", minutes: 20, createdAt: day)
         store.save(entry)
         PowerJackRunBridge.sync(in: context, store: store, now: day)
@@ -250,6 +344,19 @@ struct PowerJackRunEntryTests {
         #expect(try JSONDecoder().decode(PowerJackRun.self, from: try JSONEncoder().encode(entry)) == entry)
         let json = #"{"id":"\#(UUID().uuidString)","title":"Run","createdAt":0,"updatedAt":0,"status":"later","version":9,"extra":1}"#
         #expect(try JSONDecoder().decode(PowerJackRun.self, from: Data(json.utf8)).status == .skipped)
+    }
+
+    @Test func aResultMergesWithWhateverTheEntrySays() {
+        let waiting = PowerJackRun(title: "Run", createdAt: day)
+        let skippedLater = waiting.skipped(at: day.addingTimeInterval(30))
+        let savedFirst = skippedLater.withResult(seconds: 60, meters: 200, at: day.addingTimeInterval(10))
+        #expect(savedFirst.status == .done)
+        #expect(PowerJackRun.merged(skippedLater, savedFirst) == savedFirst)
+        let savedLater = skippedLater.withResult(seconds: 60, meters: 200, at: day.addingTimeInterval(40))
+        #expect(PowerJackRun.merged(skippedLater, savedLater) == skippedLater)
+        #expect(!skippedLater.isPastKeeping(now: day.addingTimeInterval(6 * 24 * 60 * 60)))
+        #expect(skippedLater.isPastKeeping(now: day.addingTimeInterval(8 * 24 * 60 * 60)))
+        #expect(!waiting.isPastKeeping(now: day.addingTimeInterval(8 * 24 * 60 * 60)))
     }
 
     @Test func theFirstResultWins() {

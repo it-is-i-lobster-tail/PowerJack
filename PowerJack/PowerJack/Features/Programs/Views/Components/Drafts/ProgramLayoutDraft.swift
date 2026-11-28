@@ -90,7 +90,11 @@ struct ProgramLayoutDraft {
                 continue
             }
             let before = Self.layout(of: workout)
+            let runsBefore = workout.workoutExercises.compactMap(\.cardioRunIDValue)
             let applied = workout.applyLayout(drafts.map { (sources[$0.id], $0.exercise, $0.supersetID) })
+            // A cardio step taken out leaves Wind Run.
+            let runsAfter = Set(applied.compactMap(\.cardioRunIDValue))
+            PowerJackRunBridge.stepsRemoved(runsBefore.filter { !runsAfter.contains($0) })
             Self.applyCardio(from: drafts, to: applied)
             if !Self.same(before, Self.layout(of: workout)) {
                 TraceLog.record(.workout, "Edit Days: day \(index + 1) changes now: \(workout.traceLayout)")
