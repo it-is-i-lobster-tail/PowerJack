@@ -62,7 +62,7 @@ enum EquipmentItem: Hashable {
     case piece(String)
 
     /// The built-in kinds, in the form's order. Loadable bodyweight comes with bodyweight.
-    static let kinds: [Equipment] = [.barbell, .dumbbell, .cable, .machine, .legPress, .kettlebell, .bodyweight]
+    static let kinds: [Equipment] = [.barbell, .dumbbell, .cable, .machine, .legPress, .kettlebell, .bodyweight, .bands]
 
     var name: String {
         switch self {
