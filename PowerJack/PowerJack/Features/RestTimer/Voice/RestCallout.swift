@@ -30,9 +30,13 @@ nonisolated struct RestPhrase: Hashable {
 
     static let superset = RestPhrase(text: "Start superset.", clips: ["start-superset"])
 
-    /// e.g. "Start set. 225 pounds, 10 reps." The weight is left out when it hasn't changed.
-    static func set(weightTenthsPounds: Int?, reps: Int?, unit: WeightUnit) -> RestPhrase {
+    /// e.g. "Start set. 225 pounds, 10 reps." or "Start set. Red band, 12 reps." The weight or band is left out
+    /// when it hasn't changed. Band names have no recording, so a phrase with one is spoken by the system voice.
+    static func set(weightTenthsPounds: Int?, reps: Int?, unit: WeightUnit, band: String? = nil) -> RestPhrase {
         var load: [(text: String, clip: String)] = []
+        if let band {
+            load.append(("\(band) band", "band-\(band)"))
+        }
         if let weightTenthsPounds {
             let number = spokenNumber(tenthsPounds: weightTenthsPounds, unit: unit)
             let name = switch unit {
@@ -79,9 +83,11 @@ extension Workout {
             .last { $0.status == .complete && $0.weightTenthsPounds != nil }?
             .weightTenthsPounds
         let newWeight = rest.weightTenthsPounds.flatMap { $0 == lastWeight || $0 == 0 ? nil : $0 }
+        let lastBand = current.workoutExercise.workoutSets.last { $0.status == .complete && $0.bandID != nil }?.upcomingBand?.name
+        let newBand = rest.bandName.flatMap { $0 == lastBand ? nil : $0 }
         return RestCallout(
             endsAt: rest.endsAt,
-            phrase: .set(weightTenthsPounds: newWeight, reps: rest.reps, unit: WeightUnit.current)
+            phrase: .set(weightTenthsPounds: newWeight, reps: rest.reps, unit: WeightUnit.current, band: newBand)
         )
     }
 }
