@@ -31,22 +31,25 @@ final class PhoneSync {
         WorkoutMirroring.shared.start()
         DeviceLink.shared.start()
         Task { [weak self] in
-            for await _ in NotificationCenter.default.notifications(named: ModelContext.didSave) {
-                self?.scheduleSend()
+            for await notification in NotificationCenter.default.notifications(named: ModelContext.didSave) {
+                // Only saves of the training data, not of other stores such as the gallery search journal.
+                // Read from the notification, never its context: its container may be gone by now.
+                guard let self, HistoryChanges.counts(HistoryChanges.changed(in: notification)) else { continue }
+                scheduleSend()
             }
         }
         scheduleSend()
     }
 
-    /// Nil while iCloud Backup switches stores, when no model may be read.
+    /// Nil while iCloud Backup switches stores, when no model may be read, or while the store won't open.
     private var context: ModelContext? {
         guard let store, !store.isReplacingContainer else { return nil }
-        return store.container.mainContext
+        return store.container?.mainContext
     }
 
     private func receive(changes data: Data) -> Data? {
         guard let context else {
-            TraceLog.record(.watch, "Dropped the watch's changes while iCloud Backup switches stores")
+            TraceLog.record(.watch, "Dropped the watch's changes while the store is switching or not open")
             return nil
         }
         do {
