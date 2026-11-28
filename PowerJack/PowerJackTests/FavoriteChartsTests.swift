@@ -103,13 +103,13 @@ struct FavoriteChartsTests {
         #expect(saved.charts.first?.options.period == .all)
     }
 
-    @Test("Search ideas come from the lifter's own log, and each one finds charts")
+    @Test("Search ideas and chips come from the lifter's own log, and each one finds charts")
     func searchIdeas() {
         let history = ChartSearchSampleHistoryTests.history
         let ideas = SearchIdeas.make(from: history)
         #expect(ideas.count == 5)
-        #expect(ideas.first == "Barbell Back Squat progress" || ideas.first == "Barbell Bench Press progress", "\(ideas)")
-        for idea in ideas {
+        #expect(ideas.first?.text == "Barbell Back Squat progress" || ideas.first?.text == "Barbell Bench Press progress", "\(ideas)")
+        for idea in (ideas + SearchIdeas.chips(from: history)).map(\.text) {
             let results = ChartSearch.results(for: ChartQuery(idea, history: history), history: history,
                                               saved: SavedStudyViews(data: Data()))
             #expect(results.cards.contains { $0.result.figure != nil }, "\(idea)")
