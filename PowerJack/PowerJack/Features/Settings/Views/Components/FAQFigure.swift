@@ -204,7 +204,7 @@ private struct HypertrophyChart: View {
             FlowOutcome(tone: .stepUp, when: "Yes", title: "Add a set", detail: "At the same weight, 3 reps lower, on top of the step below. Up to 25 sets a week for each muscle.")
             FlowArrow(label: "Either way")
             FlowQuestion(title: "Ready for more weight?", detail: "Any set near the top of the range, or every set past its middle. From 200 lb, every set past its middle.")
-            FlowOutcome(tone: .stepUp, when: "Yes", title: "Add weight", detail: "5 lb more, same reps.")
+            FlowOutcome(tone: .stepUp, when: "Yes", title: "Add weight", detail: "The next weight you can load, at least 5 lb more. Same reps, or fewer after a big jump.")
             FlowOutcome(tone: .stepUp, when: "Not yet", title: "Add a rep", detail: "One more on every set, never past the top of the range. From 200 lb, one more on the set with the fewest reps.")
             FlowOutcome(tone: .stepUp, when: "Bodyweight", title: "Add reps", detail: "Half the reps you had left, saved up until they make a whole rep.", isLast: true)
         }
