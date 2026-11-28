@@ -7,12 +7,12 @@ import Testing
 
 @MainActor
 struct TrainingStudyTests {
-    @Test("All 32 charts have short unique captions and respect missing data")
+    @Test("All 33 charts have short unique captions and respect missing data")
     func emptyGallery() {
         let history = StudyHistory(programs: [], archive: [], logs: [], unit: .pounds)
         let studies = TrainingStudy.allCases
-        #expect(studies.count == 32)
-        #expect(Set(studies.map(\.caption)).count == 32)
+        #expect(studies.count == 33)
+        #expect(Set(studies.map(\.caption)).count == 33)
         for study in studies {
             #expect((3...6).contains(study.caption.split(separator: " ").count))
             #expect(history.result(for: study).figure == nil)
@@ -20,7 +20,7 @@ struct TrainingStudyTests {
     }
 
     #if DEBUG && targetEnvironment(simulator)
-        @Test("The sample history supplies all 32 charts through real model rows")
+        @Test("The sample history supplies all 33 charts through real model rows")
         func populatedGallery() throws {
             let store = PowerJackStore(inMemory: true)
             let context = store.container!.mainContext

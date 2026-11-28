@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import SwiftData
 
 /// The smallest load change per equipment type for Strengthen, set apart in each unit (rule 1.5).
 enum StrengthLoadSteps {
@@ -25,7 +26,7 @@ enum StrengthLoadSteps {
         case (.kettlebell, .pounds): [5, 10, 15, 20]
         case (.loadableBodyweight, .kilograms): [1, 1.25, 2.5, 5]
         case (.loadableBodyweight, .pounds): [2.5, 5, 10]
-        case (.bodyweight, _): []
+        case (.bodyweight, _), (.bands, _): []
         }
     }
 
@@ -41,7 +42,7 @@ enum StrengthLoadSteps {
         case (.kettlebell, .pounds): 10
         case (.loadableBodyweight, .kilograms): 2.5
         case (.loadableBodyweight, .pounds): 5
-        case (.bodyweight, _): nil
+        case (.bodyweight, _), (.bands, _): nil
         }
     }
 
@@ -147,6 +148,8 @@ struct LoadGrid: Equatable {
     let startsAtZero: Bool
     /// Only these loads, in kilograms, lightest first, when the lifter listed the weights they own.
     let owned: [Double]?
+    /// The loads are a band exercise's bands, one rung each (see `BandList.rung`).
+    private(set) var isBands = false
 
     init(unit: WeightUnit, step: Double, isBarbell: Bool, startsAtZero: Bool = false) {
         self.unit = unit
@@ -175,6 +178,19 @@ struct LoadGrid: Equatable {
         }
         guard let step = StrengthLoadSteps.step(for: equipment, in: unit) else { return nil }
         self.init(unit: unit, step: step, isBarbell: equipment == .barbell, startsAtZero: equipment == .loadableBodyweight)
+    }
+
+    /// The grid for `exercise`: one rung per visible band for a band exercise, else its equipment's grid.
+    init?(exercise: Exercise, unit: WeightUnit = .current) {
+        guard exercise.usesBands else {
+            self.init(equipment: exercise.equipment, unit: unit)
+            return
+        }
+        guard let context = exercise.modelContext else { return nil }
+        let rungs = BandList.rungPounds(in: exercise.bandCategory, context: context)
+        guard !rungs.isEmpty else { return nil }
+        self.init(unit: .pounds, owned: rungs)
+        isBands = true
     }
 
     var stepKilograms: Double { step * unit.kilograms }

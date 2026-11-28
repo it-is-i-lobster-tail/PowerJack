@@ -9,10 +9,10 @@ struct StudyTitleTests {
         StudyHistory(programs: [], archive: [], logs: [], unit: unit)
     }
 
-    @Test("The gallery has 32 unique generic names of three to six words")
+    @Test("The gallery has 33 unique generic names of three to six words")
     func genericNames() {
         let names = TrainingStudy.allCases.map(\.genericName)
-        #expect(names.count == 32 && Set(names).count == names.count)
+        #expect(names.count == 33 && Set(names).count == names.count)
         #expect(TrainingStudy.armReps.genericName == "Rep Totals Over Time")
         for id in TrainingStudy.allCases {
             #expect((3...6).contains(id.genericName.split(whereSeparator: \.isWhitespace).count))
