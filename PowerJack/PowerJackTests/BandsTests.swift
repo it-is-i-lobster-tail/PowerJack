@@ -191,6 +191,55 @@ struct BandsTests {
         #expect(try plannedSets(week: 1, of: program).map(\.band) == ["Black", "Black"])
     }
 
+    // MARK: One-time substitutes
+
+    @Test("A band exercise standing in for a weighted lift shows bands, not the lift's weight, which stays for progression")
+    func bandSubstituteForWeightedLift() throws {
+        let program = try makeProgram(with: Exercise(exerciseName: "Row", exerciseEquipment: .barbell, primaryMuscleFocus: .back))
+        let bands = BandList.all(in: "", context: context)
+        let pullApart = makeBandExercise()
+        try logEarlierWorkout(of: pullApart, on: bands[2])
+
+        let workout = try #require(program.nextWorkout)
+        let row = try #require(workout.workoutExercises.first)
+        for set in row.workingSets { set.weightTenthsPlannedPounds = 1350 }
+        workout.startAndCascade()
+        row.substitute(with: pullApart)
+
+        let sets = row.workingSets
+        #expect(sets.allSatisfy { $0.weightTenthsPlannedPounds == nil && $0.weightTenthsPounds == nil })
+        #expect(sets.allSatisfy { $0.plannedBand?.name == "Blue" })
+        row.log(weightTenthsPounds: nil, reps: 12, on: sets[0])
+        #expect(sets[0].band?.name == "Blue")
+        // Progression still reads the planned row at its planned weight.
+        #expect(sets.allSatisfy { $0.progressionPlannedWeightTenthsPounds == 1350 })
+
+        let exported = HistoryExport.rows(for: program).filter { $0.setType == "Working" }
+        #expect(exported.allSatisfy { $0.targetWeightTenthsPounds == nil && $0.weightTenthsPounds == nil })
+        #expect(exported.map(\.targetBand) == ["Blue", "Blue"])
+        #expect(exported.map(\.band) == ["Blue", ""])
+    }
+
+    @Test("A weighted lift standing in for a band exercise shows no band, and undoing it brings the planned band back")
+    func weightedSubstituteForBandExercise() throws {
+        let program = try makeBandProgram()
+        let bands = BandList.all(in: "", context: context)
+        let workout = try #require(program.nextWorkout)
+        let pullApart = try #require(workout.workoutExercises.first)
+        for set in pullApart.workingSets { set.bandPlannedID = bands[1].storedID }
+        workout.startAndCascade()
+        let curl = Exercise(exerciseName: "Curl", exerciseEquipment: .dumbbell, primaryMuscleFocus: .biceps)
+        context.insert(curl)
+
+        pullApart.substitute(with: curl)
+        #expect(pullApart.workingSets.allSatisfy { $0.upcomingBandID == nil })
+        #expect(pullApart.workingSets.allSatisfy { $0.progressionPlannedWeightTenthsPounds == 100 })
+        #expect(HistoryExport.rows(for: program).allSatisfy { $0.targetBand.isEmpty && $0.band.isEmpty })
+
+        pullApart.undoSubstitute()
+        #expect(pullApart.workingSets.allSatisfy { $0.plannedBand?.name == "Red" })
+    }
+
     // MARK: History
 
     @Test("The export leaves the weight blank on band sets and adds Target Band and Band at the end")
@@ -291,14 +340,33 @@ struct BandsTests {
     }
 
     private func makeBandProgram() throws -> Program {
+        try makeProgram(with: makeBandExercise())
+    }
+
+    private func makeProgram(with exercise: Exercise) throws -> Program {
         BandList.seed(in: context, oncePerDevice: nil)
+        context.insert(exercise)
         let template = TemplateProgram(templateName: "Bands", workoutsPerWeek: 1, templateMuscleFocus: [.shoulders], templateType: .hypertrophy)
-        template.addTemplateWorkout().addTemplateExercise(exercise: makeBandExercise())
+        template.addTemplateWorkout().addTemplateExercise(exercise: exercise)
         context.insert(template)
         let program = Program(programLengthWeeks: 4, templateProgram: template)
         try context.insertAndSave(program)
         program.start()
         return program
+    }
+
+    /// Logs two sets of `exercise` on `band` in a workout of its own.
+    private func logEarlierWorkout(of exercise: Exercise, on band: Band) throws {
+        let workout = Workout(order: 0)
+        context.insert(workout)
+        let row = try #require(workout.addWorkoutExercise(exercise: exercise))
+        _ = row.addSet()
+        _ = row.addSet()
+        workout.startAndCascade()
+        for set in row.workingSets {
+            set.bandID = band.storedID
+            row.log(weightTenthsPounds: nil, reps: 12, on: set)
+        }
     }
 
     /// Logs every working set on `band` at `reps`, hard enough that no set is added, then plans the next week.

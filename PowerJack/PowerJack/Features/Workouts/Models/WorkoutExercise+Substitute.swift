@@ -32,9 +32,12 @@ extension WorkoutExercise {
         for type in [SetType.warmup, .working] {
             let sets = workoutSets.filter { $0.setType == type }
             let weights = Self.lastWeights(of: substitute, type: type, excluding: self)
+            // A band substitute shows the bands it last used and no weight; any other shows no band.
+            let bands = substitute.usesBands ? Self.lastBands(of: substitute, type: type, excluding: self) : []
             for (index, workoutSet) in sets.enumerated() {
-                let weight = weights.isEmpty ? nil : weights[min(index, weights.count - 1)]
+                let weight = weights.isEmpty || substitute.usesBands ? nil : weights[min(index, weights.count - 1)]
                 workoutSet.substituteWeight(weight, keepingPlanned: keepsPlanned)
+                workoutSet.substituteBand(bands.isEmpty ? nil : bands[min(index, bands.count - 1)], keepingPlanned: keepsPlanned)
             }
         }
         TraceLog.record(.workout, "Substituted \(substitute.traceName) for \(traceDescription)")
@@ -49,12 +52,22 @@ extension WorkoutExercise {
         substituteValue = nil
         for workoutSet in workoutSets {
             workoutSet.restorePlannedWeight()
+            workoutSet.restorePlannedBand()
         }
         TraceLog.record(.workout, "Undid the substitute for \(traceDescription)")
     }
 
     /// The weights of `exercise`'s most recently logged sets of `type`, done as itself or as a substitute.
     static func lastWeights(of exercise: Exercise, type: SetType, excluding row: WorkoutExercise) -> [Int?] {
+        lastLogged(of: exercise, type: type, excluding: row).map(\.weightTenthsPounds)
+    }
+
+    /// The bands of a band exercise's most recently logged sets of `type`.
+    static func lastBands(of exercise: Exercise, type: SetType, excluding row: WorkoutExercise) -> [UUID?] {
+        lastLogged(of: exercise, type: type, excluding: row).map(\.bandID)
+    }
+
+    private static func lastLogged(of exercise: Exercise, type: SetType, excluding row: WorkoutExercise) -> [WorkoutSet] {
         let ownRows = (exercise.workoutExercisesValue ?? []).filter { $0.substitute == nil }
         let rows = ownRows + (exercise.substitutedWorkoutExercisesValue ?? [])
         let logged = rows
@@ -62,7 +75,7 @@ extension WorkoutExercise {
             .map { $0.workoutSets.filter { $0.setType == type && $0.status == .complete } }
             .filter { !$0.isEmpty }
         let latest = logged.max { lastLogged($0) < lastLogged($1) }
-        return latest?.map(\.weightTenthsPounds) ?? []
+        return latest ?? []
     }
 
     private static func lastLogged(_ sets: [WorkoutSet]) -> Date {
@@ -79,11 +92,11 @@ extension WorkoutSet {
     var progressionReps: Int? { isSubstituted ? repsPlanned ?? reps : reps }
     // Band sets read their band as a rung (see `BandList.rung`), so plans move a band up like a weight.
     var progressionWeightTenthsPounds: Int? {
-        if isSubstituted { return originalPlannedWeightTenthsPounds }
+        if isSubstituted { return isBandSet ? bandRung(originalPlannedBandID) : originalPlannedWeightTenthsPounds }
         return isBandSet ? bandRung(bandID) : weightTenthsPounds
     }
     var progressionPlannedWeightTenthsPounds: Int? {
-        if isSubstituted { return originalPlannedWeightTenthsPounds }
+        if isSubstituted { return isBandSet ? bandRung(originalPlannedBandID) : originalPlannedWeightTenthsPounds }
         return isBandSet ? bandRung(bandPlannedID) : weightTenthsPlannedPounds
     }
     private var isBandSet: Bool { workoutExerciseValue?.exercise?.usesBands == true }

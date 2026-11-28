@@ -375,6 +375,11 @@ extension WorkoutExercise {
         // A set added to a substitute reads as one more of the planned exercise's sets.
         if substituteValue != nil {
             newSet.keepOriginalPlannedWeight(lastSet?.originalPlannedWeightTenthsPounds)
+            newSet.keepOriginalPlannedBand(lastSet?.originalPlannedBandID)
+        }
+        // A new band set starts on the band of the set before it, as a new set starts on its weight.
+        if shownExercise?.usesBands == true {
+            newSet.bandPlannedID = lastSet?.upcomingBandID
         }
         // Sets of an upcoming workout stay planned until the workout starts. Started once it's in the
         // exercise, so a loadable bodyweight set starts at bodyweight.
