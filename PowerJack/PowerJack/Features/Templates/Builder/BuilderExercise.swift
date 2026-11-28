@@ -77,12 +77,16 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
             multiJoint: traits.1,
             repsOnly: equipment == .bodyweight,
             addsToBodyweight: equipment == .loadableBodyweight,
+            // Bands plan like loads but are never a main lift, as in `PowerJackPlanner`.
+            usesBands: equipment == .bands,
+            isBarbell: equipment == .barbell,
             fatigue: fatigue,
             primary: primary,
             secondaries: secondaries
         )
         self.isCompound = traits.1 || secondaries.count >= 2
-        self.isStrengthMainLift = equipment != .bodyweight && equipment != .loadableBodyweight && secondaries.count >= 2
+        // `StrengthLifts.isCompound`: reps-only lifts (bodyweight, bands) and loadable bodyweight stay accessories.
+        self.isStrengthMainLift = ![.bodyweight, .bands, .loadableBodyweight].contains(equipment) && secondaries.count >= 2
         self.liftPattern = traits.0
         self.powerJackMainPattern = powerJack.isMainLiftEligible ? traits.0 : nil
     }
@@ -136,7 +140,7 @@ extension BuilderExercise {
     /// On free weights rather than a machine or cable, for Lean Toward.
     var isFreeWeight: Bool { Self.freeWeights.contains(equipment) }
 
-    private static let freeWeights: Set<Equipment> = [.barbell, .dumbbell, .kettlebell, .bodyweight, .loadableBodyweight]
+    private static let freeWeights: Set<Equipment> = [.barbell, .dumbbell, .kettlebell, .bodyweight, .loadableBodyweight, .bands]
 
     /// The same lift on another day, or near enough: the same movement and main muscle on the same
     /// equipment, or a Moves Like link between them.

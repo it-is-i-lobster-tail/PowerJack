@@ -44,6 +44,7 @@ struct BuildForMeView: View {
     @State private var review: TemplateProgramDraft?
     /// "Anything else?" Kept only while the form is open, never stored.
     @State private var note = ""
+    @FocusState private var noteIsFocused: Bool
 
     private let boxHeight: CGFloat = 85
     private let workoutsPerWeekOptions = Array(
@@ -79,7 +80,8 @@ struct BuildForMeView: View {
         GlassFormScaffold(
             navigationTitle: fill == nil ? "Build for Me" : "Fill the Rest",
             headerSystemImage: "wand.and.sparkles",
-            headerTitle: fill == nil ? "Pick a few things and get a full template to review" : "Build the empty days around yours"
+            headerTitle: fill == nil ? "Pick a few things and get a full template to review" : "Build the empty days around yours",
+            focusedID: noteIsFocused ? AnyHashable(NoteField.id) : nil
         ) {
             // Fill the Rest keeps the template's type and days.
             Group {
@@ -114,7 +116,7 @@ struct BuildForMeView: View {
             .powerJackGlassCard(interactive: true)
 
             if model.isAvailable {
-                NoteField(text: $note)
+                NoteField(text: $note, isFocused: $noteIsFocused)
             }
 
             if case .notEnoughEquipment(let message) = phase {
@@ -229,7 +231,10 @@ struct BuildForMeView: View {
 
 /// "Anything else?": a sentence or two the model reads, with a live word count.
 private struct NoteField: View {
+    static let id = "note"
+
     @Binding var text: String
+    var isFocused: FocusState<Bool>.Binding
 
     private var words: Int { TemplatePrompts.wordCount(text) }
 
@@ -247,10 +252,12 @@ private struct NoteField: View {
                 .lineLimit(3...6)
                 .textInputAutocapitalization(.sentences)
                 .accessibilityLabel("Anything else")
+                .focused(isFocused)
         }
         .padding(LayoutMetrics.sectionSpacing)
         .frame(maxWidth: .infinity, alignment: .leading)
         .powerJackGlassCard(interactive: true)
+        .id(Self.id)
     }
 }
 

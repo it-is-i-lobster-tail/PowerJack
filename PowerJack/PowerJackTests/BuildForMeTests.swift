@@ -81,6 +81,7 @@ struct BuildForMeTests {
     func formRemembersEquipment() async throws {
         let screen = try await HostedView(
             NavigationStack { BuildForMeView(type: .hypertrophy, onSave: {}) }.modelContainer(container)
+                .environment(\.templateModel, MissingTemplateModel())
         )
         defer { screen.close() }
 
@@ -90,6 +91,7 @@ struct BuildForMeTests {
 
         let next = try await HostedView(
             NavigationStack { BuildForMeView(type: .hypertrophy, onSave: {}) }.modelContainer(container)
+                .environment(\.templateModel, MissingTemplateModel())
         )
         defer { next.close() }
         #expect(await next.tap("Kettlebell"))
@@ -135,6 +137,7 @@ struct BuildForMeTests {
         UserDefaults.standard.set(equipment.stored, forKey: EquipmentChoice.storageKey)
         let screen = try await HostedView(
             NavigationStack { BuildForMeView(type: .hypertrophy, onSave: {}) }.modelContainer(container)
+                .environment(\.templateModel, MissingTemplateModel())
         )
         defer { screen.close() }
 
@@ -171,7 +174,7 @@ struct BuildForMeTests {
 
     @Test("The Templates + button offers New Template and Build for Me")
     func addMenu() async throws {
-        let screen = try await HostedView(TemplateProgramListView().modelContainer(container))
+        let screen = try await HostedView(TemplateProgramListView().modelContainer(container).environment(\.templateModel, MissingTemplateModel()))
         defer { screen.close() }
 
         #expect(await screen.tap("Add", settleFor: .milliseconds(800)), "\(screen.labels)")
@@ -181,7 +184,7 @@ struct BuildForMeTests {
 
     @Test("Build, review, then Save Template makes one template and moves the list to its type")
     func buildAndSave() async throws {
-        let screen = try await HostedView(TemplateProgramListView(creation: .buildForMe).modelContainer(container))
+        let screen = try await HostedView(TemplateProgramListView(creation: .buildForMe).modelContainer(container).environment(\.templateModel, MissingTemplateModel()))
         defer { screen.close() }
         #expect(await screen.waitUntil { screen.contains("Build") }, "\(screen.labels)")
 
@@ -206,7 +209,7 @@ struct BuildForMeTests {
 
     @Test("Going back from an untouched review keeps nothing and asks nothing")
     func leaveUntouched() async throws {
-        let screen = try await HostedView(TemplateProgramListView(creation: .buildForMe).modelContainer(container))
+        let screen = try await HostedView(TemplateProgramListView(creation: .buildForMe).modelContainer(container).environment(\.templateModel, MissingTemplateModel()))
         defer { screen.close() }
         #expect(await screen.waitUntil { screen.contains("Build") }, "\(screen.labels)")
         #expect(await screen.tap("Build", settleFor: .milliseconds(800)), "\(screen.labels)")
@@ -223,7 +226,7 @@ struct BuildForMeTests {
 
     @Test("After an edit, going back asks first, and Discard keeps nothing")
     func discardEdited() async throws {
-        let screen = try await HostedView(TemplateProgramListView(creation: .buildForMe).modelContainer(container))
+        let screen = try await HostedView(TemplateProgramListView(creation: .buildForMe).modelContainer(container).environment(\.templateModel, MissingTemplateModel()))
         defer { screen.close() }
         #expect(await screen.waitUntil { screen.contains("Build") }, "\(screen.labels)")
         #expect(await screen.tap("Build", settleFor: .milliseconds(800)), "\(screen.labels)")
