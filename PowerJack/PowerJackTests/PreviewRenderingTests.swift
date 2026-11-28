@@ -64,6 +64,7 @@ final class PreviewRenderingTests: XCTestCase {
             ("Your Data", AnyView(NavigationStack { YourDataSettingsView() }
                 .modelContainer(scenario.container)
                 .environment(settingsStore))),
+            ("Import Data", AnyView(NavigationStack { ImportDataView() })),
             ("Legal", AnyView(NavigationStack { LegalSettingsView() })),
             ("Rest Between Sets", AnyView(NavigationStack { RestBetweenSetsView() })),
             ("FAQ", AnyView(NavigationStack { FAQView() })),
