@@ -255,7 +255,7 @@ extension FAQ {
                 question: "How does PowerJack pick my weights?",
                 answer: [
                     "Tap a piece of equipment in Settings > My Gym > Equipment and choose its Loads.",
-                    "Even Steps uses the smallest jump it can make, like 5 lb on a barbell. Only These Weights uses just the weights you list, like the dumbbells or kettlebells you own.",
+                    "Even Steps uses the smallest jump it can make, like 5\u{00A0}lb on a barbell. Only These Weights uses just the weights you list, like the dumbbells or kettlebells you own.",
                     "Your plan only picks weights you can load. If the next weight up is a big jump, your reps come down to match it, then build back up.",
                 ]
             ),
