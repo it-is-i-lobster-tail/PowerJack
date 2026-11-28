@@ -28,7 +28,8 @@ enum PowerJackRunBridge {
     /// - a run Wind Run saved marks its step done with its time and distance, and the workout moves on,
     /// - a step skipped here, or left undone when the workout finished, marks its entry skipped, so it leaves
     ///   Wind Run's phone and watch,
-    /// - an entry is removed once its result is copied or it's skipped.
+    /// - an entry is removed once its result is copied, and a skipped one a week later, so a run saved before
+    ///   the skip still lands.
     /// Done and skipped are final on both sides, and the first result wins.
     /// - Returns: Whether any step changed. The caller saves.
     @MainActor
@@ -38,36 +39,37 @@ enum PowerJackRunBridge {
         var changed = false
         let rows = cardioRows(in: context)
         let byRunID = Dictionary(rows.compactMap { row in row.cardioRunIDValue.map { ($0, row) } }, uniquingKeysWith: { first, _ in first })
+        store.removeStale(now: now)
         var entries = Dictionary(store.entries().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        // Only the real store can say a step is gone. A store kept in memory, such as the empty one opened when
-        // the real one can't be, has none of them.
-        let knowsEveryStep = !context.container.configurations.contains(where: \.isStoredInMemoryOnly)
 
         for entry in entries.values {
+            // A run whose step isn't here is left alone: on this device its step may not have synced in yet.
+            // A step taken out in Edit Days marks its run skipped (`stepsRemoved`), and a waiting one goes after
+            // a week either way.
             guard let row = byRunID[entry.id] else {
-                // Its step is gone, such as taken out of the day: a waiting run leaves Wind Run.
-                guard knowsEveryStep else { continue }
-                if entry.isWaiting {
-                    store.save(entry.skipped(at: now))
-                } else {
+                if !entry.isWaiting, entry.isPastKeeping(now: now) {
                     store.remove(entry.id)
                     entries[entry.id] = nil
                 }
                 continue
             }
             let workoutIsOn = row.workoutValue?.status == .active
-            switch (entry.status, row.isFinished) {
-            case (.done, false) where workoutIsOn:
-                row.completeCardio(seconds: entry.durationSeconds ?? 0, meters: entry.distanceMeters ?? 0)
-                TraceLog.record(.workout, "PowerJack Run done in Wind Run")
-                changed = true
+            switch entry.status {
+            case .done:
+                // A run saved in Wind Run. Copied in even when the workout finished without it, since the run was
+                // saved first; a step skipped before the run finished keeps its skip, as merging decided.
+                if row.cardioResult == nil, row.status != .planned {
+                    row.completeCardio(seconds: entry.durationSeconds ?? 0, meters: entry.distanceMeters ?? 0)
+                    TraceLog.record(.workout, "PowerJack Run done in Wind Run")
+                    changed = true
+                }
                 store.remove(entry.id)
                 entries[entry.id] = nil
-            case (.waiting, true), (.waiting, false) where !workoutIsOn:
+            case .waiting where row.isFinished || !workoutIsOn:
                 // Skipped here, or the workout finished without it.
                 store.save(entry.skipped(at: now))
                 TraceLog.record(.workout, "PowerJack Run skipped")
-            case (.waiting, false):
+            case .waiting:
                 // The step's run changed in Edit Days.
                 let title = row.cardioPlan?.title(unit: unit) ?? entry.title
                 let plan = row.cardioPlan
@@ -80,18 +82,26 @@ enum PowerJackRunBridge {
                     updated.updatedAt = now
                     store.save(updated)
                 }
-            default:
-                // Final, with nothing left to copy: its result is in, or the step was skipped.
-                store.remove(entry.id)
-                entries[entry.id] = nil
+            case .skipped:
+                // Kept a week, so a run saved before the skip but arriving after it still lands.
+                if entry.isPastKeeping(now: now) {
+                    store.remove(entry.id)
+                    entries[entry.id] = nil
+                }
             }
         }
 
-        // Steps in a workout under way that have no entry yet.
-        for row in rows where row.workoutValue?.status == .active && row.status == .active && !row.isFinished {
-            if let id = row.cardioRunIDValue, entries[id] != nil { continue }
+        // Steps in a workout under way that have no waiting run.
+        for row in rows where row.workoutValue?.status == .active && row.status == .active {
+            let existing = row.cardioRunIDValue.flatMap { entries[$0] }
+            if existing?.isWaiting == true { continue }
             let plan = row.cardioPlan ?? CardioPlan()
+            // The step keeps its run's id, so another device of the lifter's, whose App Group doesn't have it yet,
+            // writes the same run rather than one that orphans it. Only a step brought back after its run was
+            // skipped (Restore Exercise) needs a new one, since a skip is final.
+            let id = existing?.status == .skipped ? UUID() : row.cardioRunIDValue ?? UUID()
             let entry = PowerJackRun(
+                id: id,
                 title: plan.title(unit: unit),
                 windRunWorkoutID: plan.workoutID,
                 minutes: plan.minutes,
@@ -99,11 +109,23 @@ enum PowerJackRunBridge {
                 createdAt: now
             )
             store.save(entry)
-            row.cardioRunIDValue = entry.id
+            entries[id] = entry
+            if row.cardioRunIDValue != id {
+                row.cardioRunIDValue = id
+                changed = true
+            }
             TraceLog.record(.workout, "PowerJack Run handed to Wind Run")
-            changed = true
         }
         return changed
+    }
+
+    /// Steps taken out of a workout in Edit Days: their waiting runs leave Wind Run.
+    @MainActor
+    static func stepsRemoved(_ runIDs: [UUID], store: PowerJackRunStore? = .shared, now: Date = .now) {
+        guard let store else { return }
+        for id in runIDs {
+            if let entry = store.entry(id), entry.isWaiting { store.save(entry.skipped(at: now)) }
+        }
     }
 
     /// Every cardio step in the store: few, since only cardio steps point at the Cardio exercise.

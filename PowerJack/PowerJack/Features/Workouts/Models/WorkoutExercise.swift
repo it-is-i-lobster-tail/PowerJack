@@ -247,6 +247,17 @@ extension WorkoutExercise {
         lockedValue = true
         Logger.workoutExercise.debug("WorkoutExercise completed")
     }
+    /// Marks a cardio step done with the run Wind Run saved. The step takes its first result only. A step the
+    /// workout's finish skipped takes it too, since the run was saved before then (`PowerJackRun.merged` decided
+    /// that), and counts as done in that finished workout. Nothing else about the workout changes.
+    func completeCardio(seconds: Int, meters: Double) {
+        guard isCardio, cardioSecondsValue == nil, status != .planned else { return }
+        cardioSecondsValue = max(0, seconds)
+        cardioDistanceMetersValue = max(0, meters)
+        statusValue = Status.complete
+        lockedValue = true
+        TraceLog.record(.workout, "Cardio done: \(seconds) s")
+    }
     func stop() {
         guard
             !lockedValue,
