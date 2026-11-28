@@ -49,7 +49,7 @@ struct EquipmentChips: View {
     /// The named pieces of a kind: the built-in ones first, then the lifter's own.
     private func pieces(of kind: Equipment) -> [String] {
         let builtIn = ExerciseCatalog.equipmentOptions.filter { $0.base == kind }.compactMap(\.name)
-        let own = customEquipment.filter { ($0.base == .loadableBodyweight ? .bodyweight : $0.base) == kind }.map(\.name)
+        let own = customEquipment.filter { ($0.kind == .loadableBodyweight ? .bodyweight : $0.kind) == kind }.map(\.name)
         var seen = Set<String>()
         return (builtIn + own).filter { seen.insert($0).inserted }
     }
