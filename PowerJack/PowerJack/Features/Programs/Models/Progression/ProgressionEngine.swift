@@ -269,8 +269,9 @@ private extension ProgressionEngine {
                   next > current + LoadGrid.storedTolerance
             else { return nil }
             var reps = min(set.reps, cap)
-            if weight > 0, next > current * (1 + StrengthRules.maxStepShare) + LoadGrid.storedTolerance {
-                let matched = matchedReps(set.reps, from: current, to: next)
+            // A band up is always a big step, with no real load to match reps on: it waits for the top of the range.
+            if weight > 0, grid.isBands || next > current * (1 + StrengthRules.maxStepShare) + LoadGrid.storedTolerance {
+                let matched = grid.isBands ? 0 : matchedReps(set.reps, from: current, to: next)
                 if matched >= exercise.minReps {
                     reps = min(matched, cap)
                 } else if atTop {

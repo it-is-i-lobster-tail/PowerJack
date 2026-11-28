@@ -74,7 +74,7 @@ enum ChartMeasure: String, Codable, CaseIterable {
     case skippedSets, reportedEffort, lastTwoSessions, repsAcrossSets, substitutions, exerciseOrder
     case returnAfterBreak, gainsByBlock, workoutDuration, repGoal, daysSinceTrained, loadByRepRange
     case twoLiftRelationship, recentStrengthRange, forecastErrors, successByLoad, estimateGaps
-    case bodyweightReps, volumeLoadChange, workoutLog
+    case bodyweightReps, volumeLoadChange, workoutLog, bandProgress
 
     init(_ study: TrainingStudy) {
         self = Self.allCases.first { $0.study == study } ?? .workoutLog
@@ -114,6 +114,7 @@ enum ChartMeasure: String, Codable, CaseIterable {
         case .bodyweightReps: .pushups
         case .volumeLoadChange: .tonnage
         case .workoutLog: .sessionLedger
+        case .bandProgress: .bands
         }
     }
 }

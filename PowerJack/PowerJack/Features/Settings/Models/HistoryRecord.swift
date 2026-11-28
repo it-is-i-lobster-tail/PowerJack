@@ -68,6 +68,9 @@ struct HistoryRow: Equatable {
     var setStarted: Date?
     var setLogged: Date?
     var setSeconds: Int?
+    /// A band set's planned and logged band, by name. Empty for every other set.
+    var targetBand = ""
+    var band = ""
 }
 
 @Model
@@ -125,6 +128,8 @@ final class HistoryRecord {
     var setStartedValue: Date?
     var setLoggedValue: Date?
     var setSecondsValue: Int?
+    var targetBandValue: String = ""
+    var bandValue: String = ""
 
     init(_ row: HistoryRow, batchID: UUID, savedAt: Date, programStarted: Date?, order: Int) {
         batchIDValue = batchID
@@ -167,6 +172,8 @@ final class HistoryRecord {
         setStartedValue = row.setStarted
         setLoggedValue = row.setLogged
         setSecondsValue = row.setSeconds
+        targetBandValue = row.targetBand
+        bandValue = row.band
     }
 }
 
@@ -184,9 +191,10 @@ extension HistoryRecord {
     }
 
     /// Shows a fix made to the set after its program ended.
-    func correct(reps: Int?, weightTenthsPounds: Int?) {
+    func correct(reps: Int?, weightTenthsPounds: Int?, band: String = "") {
         repsValue = reps
         weightTenthsPoundsValue = weightTenthsPounds
+        bandValue = band
     }
 
     var row: HistoryRow {
@@ -226,7 +234,9 @@ extension HistoryRecord {
             weightTenthsPounds: weightTenthsPoundsValue,
             setStarted: setStartedValue,
             setLogged: setLoggedValue,
-            setSeconds: setSecondsValue
+            setSeconds: setSecondsValue,
+            targetBand: targetBandValue,
+            band: bandValue
         )
     }
 }

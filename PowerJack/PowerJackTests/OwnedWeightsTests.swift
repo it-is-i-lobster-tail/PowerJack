@@ -236,7 +236,7 @@ struct OwnedWeightsTests {
         entry.warmups = [PowerJackSetPlan(reps: 5, load: 22), PowerJackSetPlan(reps: 3, load: 30), PowerJackSetPlan(reps: 1, load: 40)]
         let snapped = WeightUnit.$pinned.withValue(.pounds) {
             OwnedLoads.$pinned.withValue([.kettlebell: [20, 35, 45, 55]]) {
-                PowerJackPlanner.snappedToOwnedWeights(entry, deload: false, equipment: .kettlebell)
+                PowerJackPlanner.snappedToOwnedWeights(entry, deload: false, grid: LoadGrid(equipment: .kettlebell))
             }
         }
         #expect(snapped.sets.map(\.load) == [45, 45])
@@ -244,7 +244,7 @@ struct OwnedWeightsTests {
         #expect(snapped.warmups.map(\.load) == [20, 35])
 
         let even = WeightUnit.$pinned.withValue(.pounds) {
-            PowerJackPlanner.snappedToOwnedWeights(entry, deload: false, equipment: .kettlebell)
+            PowerJackPlanner.snappedToOwnedWeights(entry, deload: false, grid: LoadGrid(equipment: .kettlebell))
         }
         #expect(even == entry)
     }

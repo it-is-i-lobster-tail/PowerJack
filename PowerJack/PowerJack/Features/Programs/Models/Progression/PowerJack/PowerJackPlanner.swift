@@ -95,7 +95,7 @@ enum PowerJackPlanner: WeekPlanner {
     }
 
     private static func write(_ entry: PowerJackEntryPlan, in header: PowerJackWeekPlanHeader, to workoutExercise: WorkoutExercise) {
-        let snapped = snappedToOwnedWeights(entry, deload: header.type == .deload, equipment: workoutExercise.exercise?.equipment)
+        let snapped = snappedToOwnedWeights(entry, deload: header.type == .deload, grid: workoutExercise.exercise.flatMap { LoadGrid(exercise: $0) })
         workoutExercise.replacePlannedWarmups(snapped.warmups.map { tenths($0) })
         workoutExercise.replacePlannedWorkingSets(snapped.sets.map { tenths($0) })
         workoutExercise.setProgression(
@@ -113,8 +113,8 @@ enum PowerJackPlanner: WeekPlanner {
     /// With only owned weights listed, the planned loads move onto them: working sets to the nearest weight,
     /// and back-off sets, deloads and warm-ups down to one at or under the plan (or the lightest). Warm-ups that
     /// land on the same weight, or on the first working set's, are dropped. Even steps keep the engine's loads.
-    static func snappedToOwnedWeights(_ entry: PowerJackEntryPlan, deload: Bool, equipment: Equipment?) -> PowerJackEntryPlan {
-        guard let equipment, let grid = LoadGrid(equipment: equipment), grid.owned != nil else { return entry }
+    static func snappedToOwnedWeights(_ entry: PowerJackEntryPlan, deload: Bool, grid: LoadGrid?) -> PowerJackEntryPlan {
+        guard let grid, grid.owned != nil else { return entry }
         func snap(_ pounds: Double?, down: Bool) -> Double? {
             pounds.map { pounds in
                 let kilograms = pounds * WeightUnit.kilogramsPerPound
@@ -188,8 +188,10 @@ enum PowerJackPlanner: WeekPlanner {
             id: AnyHashable(ObjectIdentifier(exercise)),
             pattern: traits.0,
             multiJoint: traits.1,
-            repsOnly: exercise.repsOnly,
+            // A band exercise plans its bands as loads, and never as a main lift.
+            repsOnly: exercise.repsOnly && !exercise.usesBands,
             addsToBodyweight: exercise.addsToBodyweight,
+            usesBands: exercise.usesBands,
             isBarbell: exercise.equipment == .barbell,
             fatigue: exercise.fatigueLevel,
             primary: exercise.primaryMuscleFocus,

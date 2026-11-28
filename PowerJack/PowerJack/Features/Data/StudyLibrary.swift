@@ -35,6 +35,8 @@ extension StudyHistory {
             programming(id)
         case .repMix, .relationship, .typicalBench, .forecast, .squatSuccess, .missingEstimates:
             statistics(id)
+        case .bands:
+            bandProgress(id)
         }
     }
 
@@ -266,6 +268,7 @@ extension StudyHistory {
                         guard slot.sets.indices.contains(index) else { return "—" }
                         let set = slot.sets[index]
                         guard set.status == .complete, let reps = set.reps else { return "—" }
+                        if let band = band(of: set) { return "● \(band.name) × \(reps)" }
                         return set.load.map { "\(loadText($0)) × \(reps)" } ?? "\(reps) reps"
                     }
             }
