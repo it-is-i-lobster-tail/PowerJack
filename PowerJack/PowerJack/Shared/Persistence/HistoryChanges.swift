@@ -42,7 +42,7 @@ final class HistoryChanges {
 
     /// The rows a save inserted, updated or deleted. Read from the notification, not its context,
     /// since the context's store may be closed by the time the notification is handled.
-    private static func changed(in notification: Notification) -> [PersistentIdentifier] {
+    static func changed(in notification: Notification) -> [PersistentIdentifier] {
         let keys: [ModelContext.NotificationKey] = [.insertedIdentifiers, .updatedIdentifiers, .deletedIdentifiers]
         return keys.flatMap { notification.userInfo?[$0.rawValue] as? [PersistentIdentifier] ?? [] }
     }
