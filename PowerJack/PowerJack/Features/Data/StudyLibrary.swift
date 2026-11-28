@@ -10,6 +10,7 @@ extension StudyHistory {
            [.legWork, .frequency, .missingEstimates].contains(id) {
             result.title = Self.grouped(result.title ?? StudyTitle(full: id.genericName, caption: id.genericName), timeline)
         }
+        if result.figure == nil, let reason = id.appOnlyEmptyReason { result.emptyReason = reason }
         if !history.originalPeriod && !result.scope.contains(history.rangeLabel) {
             result.scope += " · " + history.rangeLabel
         }

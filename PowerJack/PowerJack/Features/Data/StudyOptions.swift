@@ -146,6 +146,9 @@ struct SavedStudyViews {
         entries = data.isEmpty ? [:] : (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 
+    /// True when the lifter saved choices for this chart.
+    func has(_ id: TrainingStudy) -> Bool { entries[String(id.rawValue)] != nil }
+
     subscript(id: TrainingStudy) -> StudyOptions {
         guard let entry = entries[String(id.rawValue)] as? [String: Any],
             let data = try? JSONSerialization.data(withJSONObject: entry),

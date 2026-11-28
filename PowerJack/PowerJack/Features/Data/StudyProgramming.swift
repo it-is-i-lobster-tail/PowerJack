@@ -253,3 +253,17 @@ extension StudyHistory {
         }
     }
 }
+
+extension TrainingStudy {
+    /// Charts built from what only PowerJack logs, such as effort ratings or timed workouts, so imported history never fills them.
+    var appOnlyEmptyReason: String? {
+        switch self {
+        case .effort: "Fills in once you rate effort on sets in PowerJack."
+        case .substitutions: "Fills in once you swap a planned exercise in a PowerJack program."
+        case .blocks: "Fills in after training a lift across program blocks."
+        case .duration: "Fills in after timed PowerJack workouts."
+        case .exerciseOrder: "Fills in after PowerJack workouts with the lift at different points in the session."
+        default: nil
+        }
+    }
+}
