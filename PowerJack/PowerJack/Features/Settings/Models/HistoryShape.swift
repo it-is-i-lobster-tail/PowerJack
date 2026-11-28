@@ -119,6 +119,9 @@ struct HistorySet: Codable, Equatable {
     var started: Date?
     var logged: Date?
     var seconds: Int?
+    /// A band set's planned and logged band, by name. Optional, so sets saved before bands still read.
+    var targetBand: String? = nil
+    var band: String? = nil
 
     init(_ row: HistoryRow) {
         type = row.setType
@@ -131,6 +134,8 @@ struct HistorySet: Codable, Equatable {
         started = row.setStarted
         logged = row.setLogged
         seconds = row.setSeconds
+        targetBand = row.targetBand.isEmpty ? nil : row.targetBand
+        band = row.band.isEmpty ? nil : row.band
     }
 }
 
@@ -228,7 +233,9 @@ extension HistoryProgram {
                     weightTenthsPounds: set.weightTenthsPounds,
                     setStarted: set.started,
                     setLogged: set.logged,
-                    setSeconds: set.seconds
+                    setSeconds: set.seconds,
+                    targetBand: set.targetBand ?? "",
+                    band: set.band ?? ""
                 )
             }
         }
@@ -248,12 +255,13 @@ extension HistoryExercise {
     }
 
     /// Shows a fix made to a set after its program ended.
-    func correct(setNumber: Int, setType: String, reps: Int?, weightTenthsPounds: Int?) {
+    func correct(setNumber: Int, setType: String, reps: Int?, weightTenthsPounds: Int?, band: String = "") {
         var sets = sets
         var changed = false
         for index in sets.indices where sets[index].number == setNumber && sets[index].type == setType {
             sets[index].reps = reps
             sets[index].weightTenthsPounds = weightTenthsPounds
+            sets[index].band = band.isEmpty ? nil : band
             changed = true
         }
         if changed { setsValue = try? JSONEncoder().encode(sets) }
