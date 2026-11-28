@@ -114,6 +114,8 @@ final class WatchStore {
             guard !isReplacingContainer, let context = container?.mainContext else { return }
             do {
                 if try ExerciseCatalog.removeDuplicates(in: context) { try context.save() }
+                BandList.removeDuplicates(in: context)
+                if context.hasChanges { try context.save() }
                 try SyncTidyUp.run(in: context, running: WatchReplica().runningOnIPhone, trigger: "iCloud import", scope: .recent)
             } catch {
                 Logger.sync.error("Could not tidy up after an iCloud import: \(error.localizedDescription)")

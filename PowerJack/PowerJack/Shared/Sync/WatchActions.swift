@@ -82,8 +82,8 @@ struct WatchActions {
     func enter(_ entry: SetEntry, on workoutSet: WorkoutSet, of workoutExercise: WorkoutExercise) {
         guard workoutSet.status == .active, !workoutSet.locked else { return }
         let changes = entry.changes(from: workoutSet, repsOnly: workoutExercise.shownExercise?.repsOnly ?? false)
-        guard changes.weightTenthsPounds != nil || changes.reps != nil else { return }
-        workoutExercise.enter(weightTenthsPounds: changes.weightTenthsPounds, reps: changes.reps, on: workoutSet)
-        replica.recordEntry(weightTenthsPounds: changes.weightTenthsPounds, reps: changes.reps, at: RowPath(workoutSet), together: together)
+        guard changes.weightTenthsPounds != nil || changes.reps != nil || changes.band != nil else { return }
+        workoutExercise.enter(weightTenthsPounds: changes.weightTenthsPounds, reps: changes.reps, bandID: changes.band, on: workoutSet)
+        replica.recordEntry(weightTenthsPounds: changes.weightTenthsPounds, reps: changes.reps, band: changes.band, at: RowPath(workoutSet), together: together)
     }
 }
