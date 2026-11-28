@@ -36,7 +36,8 @@ struct TemplateBuilder: View {
         lockedDays: [Int: LockedDay] = [:],
         dayNotes: [Int: String] = [:],
         loggedExercises: Set<UUID> = [],
-        keepsOneExercisePerDay: Bool = false
+        keepsOneExercisePerDay: Bool = false,
+        firstDay: Int = 0
     ) {
         let dayCount = draft.wrappedValue.workoutsPerWeek ?? 3
         let initialOptions = (1...dayCount).map { day in
@@ -53,7 +54,8 @@ struct TemplateBuilder: View {
         self.loggedExercises = loggedExercises
         self.keepsOneExercisePerDay = keepsOneExercisePerDay
         _options = State(initialValue: initialOptions)
-        _selection = State(initialValue: initialOptions[0])
+        // The day it opens on, like the first one Fill the Rest built.
+        _selection = State(initialValue: initialOptions.indices.contains(firstDay) ? initialOptions[firstDay] : initialOptions[0])
     }
     
     private var selectedIndex: Int? {

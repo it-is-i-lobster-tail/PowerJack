@@ -17,13 +17,15 @@ struct BuilderCandidates: Sendable {
     /// Muscles some candidate trains as its main one.
     let primaries: Set<Muscle>
 
-    init(_ exercises: [BuilderExercise], for request: TemplateRequest, perMuscle: Int = Self.perMuscle) {
+    /// - Parameter style: The lifter's own days, when Fill the Rest builds around them. Their lifts,
+    ///   then close variants, then lifts like theirs in kind and fatigue rank up.
+    init(_ exercises: [BuilderExercise], for request: TemplateRequest, style: BuilderStyle? = nil, perMuscle: Int = Self.perMuscle) {
         var seen = Set<String>()
         let usable = exercises.filter { request.allows($0) && seen.insert($0.id).inserted }
         // Ties keep the order they came in, so the result never changes from run to run.
         let sorted = usable.enumerated().sorted { first, second in
-            let firstScore = Self.score(first.element, for: request)
-            let secondScore = Self.score(second.element, for: request)
+            let firstScore = Self.score(first.element, for: request) + (style?.score(first.element) ?? 0)
+            let secondScore = Self.score(second.element, for: request) + (style?.score(second.element) ?? 0)
             return firstScore != secondScore ? firstScore > secondScore : first.offset < second.offset
         }
         let limit = perMuscle
@@ -42,8 +44,8 @@ struct BuilderCandidates: Sendable {
     static func score(_ exercise: BuilderExercise, for request: TemplateRequest) -> Double {
         var score = 0.0
         switch request.lean {
-        case .freeWeights where freeWeights.contains(exercise.equipment): score += 2
-        case .machines where !freeWeights.contains(exercise.equipment): score += 2
+        case .freeWeights where exercise.isFreeWeight: score += 2
+        case .machines where !exercise.isFreeWeight: score += 2
         default: break
         }
         if request.focus.contains(exercise.primary) { score += 1 }
@@ -61,6 +63,5 @@ struct BuilderCandidates: Sendable {
         return score
     }
 
-    private static let freeWeights: Set<Equipment> = [.barbell, .dumbbell, .kettlebell, .bodyweight, .loadableBodyweight]
     private static let powerJackBigFour: Set<String> = TemplateRules.bigThree.union(["barbell-overhead-press"])
 }
