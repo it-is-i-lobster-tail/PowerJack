@@ -31,8 +31,11 @@ final class PhoneSync {
         WorkoutMirroring.shared.start()
         DeviceLink.shared.start()
         Task { [weak self] in
-            for await _ in NotificationCenter.default.notifications(named: ModelContext.didSave) {
-                self?.scheduleSend()
+            for await notification in NotificationCenter.default.notifications(named: ModelContext.didSave) {
+                // Only saves of the training data, not of other stores such as the gallery search journal.
+                // Read from the notification, never its context: its container may be gone by now.
+                guard let self, HistoryChanges.counts(HistoryChanges.changed(in: notification)) else { continue }
+                scheduleSend()
             }
         }
         scheduleSend()
