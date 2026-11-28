@@ -149,12 +149,13 @@ struct TimeAxisZoom: ViewModifier {
 
 /// The x axis marks every chart shares: a gridline at each tick with its label centered right under it,
 /// so a dot or bar at that value sits on the line above its number instead of between two labels.
+/// The `.aligned` preset is what centers them: without it the label starts at its gridline.
 enum StudyXAxisMarks {
     static func numbers(_ values: [Double], tickMarks: Bool = false) -> some AxisContent {
-        AxisMarks(values: values) { tick in
+        AxisMarks(preset: .aligned, values: values) { tick in
             AxisGridLine()
             if tickMarks { AxisTick() }
-            AxisValueLabel(anchor: .top, collisionResolution: .disabled) {
+            AxisValueLabel(collisionResolution: .disabled) {
                 if let value = tick.as(Double.self) { Text(value.studyNumber) }
             }
         }
@@ -163,10 +164,10 @@ enum StudyXAxisMarks {
     static func time<Value: Plottable>(_ values: [Value], ticks: [StudyAxisPlan.TimeTick], tickMarks: Bool = false)
         -> some AxisContent
     {
-        AxisMarks(values: values) { tick in
+        AxisMarks(preset: .aligned, values: values) { tick in
             AxisGridLine()
             if tickMarks { AxisTick() }
-            AxisValueLabel(anchor: .top, collisionResolution: .disabled) {
+            AxisValueLabel(collisionResolution: .disabled) {
                 if ticks.indices.contains(tick.index) { StudyTimeTickLabel(tick: ticks[tick.index]) }
             }
         }
