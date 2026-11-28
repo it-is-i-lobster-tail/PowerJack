@@ -33,8 +33,8 @@ final class PhoneSync {
         Task { [weak self] in
             for await notification in NotificationCenter.default.notifications(named: ModelContext.didSave) {
                 // Only saves of the training data, not of other stores such as the gallery search journal.
-                guard let self, let context = notification.object as? ModelContext,
-                      context.container === self.store?.container else { continue }
+                // Read from the notification, never its context: its container may be gone by now.
+                guard let self, HistoryChanges.counts(HistoryChanges.changed(in: notification)) else { continue }
                 scheduleSend()
             }
         }
