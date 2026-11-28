@@ -31,6 +31,13 @@ struct PowerJackRunCloudTests {
         #expect(PowerJackRunCloud.entry(from: record) == entry)
     }
 
+    @Test func aDeviceOnlyDeletesRunsItRemovedItself() {
+        let mine = UUID(), anotherDevices = UUID()
+        #expect(PowerJackRunCloud.removedHere(heldBefore: [mine], heldNow: [], inICloud: [mine, anotherDevices]) == [mine])
+        // A second iPhone whose App Group hasn't got the run never deletes it.
+        #expect(PowerJackRunCloud.removedHere(heldBefore: [], heldNow: [], inICloud: [anotherDevices]).isEmpty)
+    }
+
     @Test func iCloudBackupOffSendsNothing() throws {
         let store = PowerJackRunStore(folder: folder())
         store.save(PowerJackRun(title: "Run", minutes: 20, createdAt: day))
