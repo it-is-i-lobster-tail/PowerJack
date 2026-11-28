@@ -23,6 +23,8 @@ enum HistoryExport {
             "Effort", "Pain", "Top Set RIR", "RIR Target", "Progression",
             "Set Type", "Set #", "Set Status", "Target Reps", "Reps",
             "Target Weight (\(unit.symbol))", "Weight (\(unit.symbol))", "Set Started", "Set Logged", "Set Seconds",
+            // Added last, so a spreadsheet built on the earlier columns keeps working.
+            "Target Band", "Band",
         ]
     }
 
@@ -52,7 +54,9 @@ enum HistoryExport {
         try HistoryArchive.saveEndedPrograms(in: context)
         let saved = try HistoryArchive.records(in: context)
         let programs = try context.fetch(FetchDescriptor<Program>())
-        let url = URL.temporaryDirectory.appending(path: "PowerJack History \(Date.now.formatted(Self.day)).csv")
+        // Earlier exports were already shared or abandoned.
+        FileManager.default.removeTemporaryFiles(prefix: Self.filePrefix, suffix: ".csv")
+        let url = URL.temporaryDirectory.appending(path: "\(Self.filePrefix)\(Date.now.formatted(Self.day)).csv")
         try csv(for: programs, saved: saved, unit: unit).write(to: url, atomically: true, encoding: .utf8)
         return url
     }
@@ -101,11 +105,14 @@ enum HistoryExport {
                             setStatus: workoutSet.status.label,
                             targetReps: workoutSet.repsPlanned,
                             reps: workoutSet.reps,
-                            targetWeightTenthsPounds: workoutSet.weightTenthsPlannedPounds,
-                            weightTenthsPounds: workoutSet.weightTenthsPounds,
+                            // Band sets log a band, never a weight, whatever a set held before a substitute.
+                            targetWeightTenthsPounds: exercise?.usesBands == true ? nil : workoutSet.weightTenthsPlannedPounds,
+                            weightTenthsPounds: exercise?.usesBands == true ? nil : workoutSet.weightTenthsPounds,
                             setStarted: workoutSet.startedAt,
                             setLogged: workoutSet.completedAt,
-                            setSeconds: workoutSet.duration.map { Int($0.rounded()) }
+                            setSeconds: workoutSet.duration.map { Int($0.rounded()) },
+                            targetBand: workoutSet.plannedBand?.name ?? "",
+                            band: workoutSet.band?.name ?? ""
                         ))
                     }
                 }
@@ -152,6 +159,8 @@ enum HistoryExport {
             date(row.setStarted),
             date(row.setLogged),
             row.setSeconds.map(String.init) ?? "",
+            row.targetBand,
+            row.band,
         ])
     }
 
@@ -184,6 +193,7 @@ enum HistoryExport {
 
     // Fixed formats, so the file reads the same in any region: "2026-11-15T02:03:22Z", "102.5".
     private static let time = Date.ISO8601FormatStyle()
+    private static let filePrefix = "PowerJack History "
     private static let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
 
     private static func date(_ date: Date?) -> String {

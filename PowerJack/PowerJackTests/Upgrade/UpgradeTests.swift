@@ -82,6 +82,7 @@ enum UpgradeStore {
         try ExerciseCatalog.adoptSameNameCopies(in: container.mainContext, defaults: UserDefaults(suiteName: UUID().uuidString)!)
         try ExerciseCatalog.seed(in: container.mainContext)
         try TemplateCatalog.seed(in: container.mainContext)
+        BandList.seed(in: container.mainContext, oncePerDevice: nil)
 
         let saved = try JSONDecoder().decode(UpgradeManifest.self, from: Data(contentsOf: fixture.manifest))
         try UpgradeCheck.verify(container, against: saved, from: fixture.version)
