@@ -44,6 +44,12 @@ struct PowerJackRootView: View {
         .onChange(of: store?.isReplacingContainer) { _, _ in
             WorkoutReminders.shared.refresh()
         }
+        // Once the first screen is up, and again for a new container after an iCloud Backup switch.
+        .task(id: ObjectIdentifier(modelContext.container)) {
+            // A moment later, so the first screens are drawn and restored first.
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            await store?.catchUpAfterLaunch()
+        }
         .onChange(of: selection) { _, selection in
             TraceLog.record(.screen, "Switched to \(selection.rawValue)")
         }
