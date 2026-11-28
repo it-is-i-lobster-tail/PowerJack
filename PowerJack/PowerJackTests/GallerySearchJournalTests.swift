@@ -112,6 +112,8 @@ struct GallerySearchJournalTests {
         #expect(screen.labels.contains("Suggested"))
         try #require(await screen.tap("My old squat question"))
         #expect(ran == "My old squat question")
+        #expect(screen.labels.contains("More for My old squat question"), "each recent has a ••• menu")
+        #expect(!screen.labels.contains { $0.hasPrefix("More for Workouts") }, "suggestions have no menu")
         let suggestion = try #require(screen.label(startingWith: "Workouts this year"), "the row reads its title and detail")
         try #require(await screen.tap(suggestion))
         #expect(ran == "Workouts this year")
