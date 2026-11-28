@@ -329,3 +329,21 @@ struct BandsTests {
         return workoutExercise.workingSets.map { ($0.plannedBand?.name, $0.repsPlanned, $0.weightTenthsPlannedPounds) }
     }
 }
+
+@MainActor
+struct BandSnapshotTests {
+    @Test("The iPhone sends its bands straight to the watch, which keeps one copy of each")
+    func snapshotCarriesBands() throws {
+        let phone = PowerJackSeed.makeInMemoryContainer()
+        BandList.seed(in: phone.mainContext, oncePerDevice: nil)
+        BandList.all(in: "", context: phone.mainContext)[1].name = "Light Red"
+        try phone.mainContext.save()
+        let snapshot = try ProgramSnapshot.make(in: phone.mainContext, applied: [:])
+        #expect(snapshot.bands?.count == 4)
+
+        let watch = PowerJackSeed.makeInMemoryContainer()
+        try snapshot.apply(to: watch.mainContext)
+        try snapshot.apply(to: watch.mainContext)
+        #expect(BandList.all(in: "", context: watch.mainContext).map(\.name) == ["Yellow", "Light Red", "Blue", "Black"])
+    }
+}
