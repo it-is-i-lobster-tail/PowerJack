@@ -119,6 +119,9 @@ struct SetState: Codable, Equatable {
     var weightTenthsPoundsPlanned: Int?
     /// The planned exercise's weight while a one-time substitute holds its own. Optional for older versions.
     var originalWeightTenthsPoundsPlanned: Int? = nil
+    /// The band used and planned on a band exercise. Optional for older versions.
+    var bandID: UUID? = nil
+    var bandPlannedID: UUID? = nil
     var status: Status
     var locked: Bool
     var completedAt: Date?
@@ -135,6 +138,8 @@ struct ExerciseState: Codable, Equatable {
     var customEquipmentName: String? = nil
     /// `nil` from older versions, which had no loadable bodyweight.
     var addsToBodyweight: Bool?
+    /// `nil` from older versions, which had no bands.
+    var usesBands: Bool? = nil
     var primaryMuscle: Muscle
     var secondaryMuscles: [Muscle]
     var userCreated: Bool

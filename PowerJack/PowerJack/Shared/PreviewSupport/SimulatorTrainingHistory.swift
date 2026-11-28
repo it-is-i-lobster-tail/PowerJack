@@ -43,6 +43,7 @@ enum SimulatorTrainingHistory {
     private static let bench = "barbell-bench-press"
     private static let lunge = "reverse-lunge-per-leg"
     private static let curl = "cable-curl"
+    private static let pullApart = "band-pull-apart"
 
     private struct Lift {
         var id: String
@@ -70,6 +71,12 @@ enum SimulatorTrainingHistory {
         reverseLunge.assignSyncID()
         context.insert(reverseLunge)
         exercises[lunge] = reverseLunge
+        BandList.seed(in: context, oncePerDevice: nil)
+        let bandPullApart = Exercise(exerciseName: "Band Pull-Apart", exerciseEquipment: .bands, primaryMuscleFocus: .shoulders,
+                                     secondaryMuscles: [.back], userCreated: true, minReps: 10, maxReps: 15, fatigueLevel: .low)
+        bandPullApart.assignSyncID()
+        context.insert(bandPullApart)
+        exercises[pullApart] = bandPullApart
 
         // All completed days precede this local Monday. A three-week gap separates the second and third programs.
         var calendar = Calendar(identifier: .gregorian)
@@ -157,7 +164,9 @@ enum SimulatorTrainingHistory {
                 Lift(bench, 4, week.isMultiple(of: 3) ? 10 : 8, 135),
                 Lift("dumbbell-hammer-curl", deload ? 2 : 3, 10, 25 + 5 * (step / 3)),
                 Lift("push-up", 3, 10 + step),
-                Lift("dumbbell-romanian-deadlift", 2, 8, 50 + 5 * (step / 2))
+                Lift("dumbbell-romanian-deadlift", 2, 8, 50 + 5 * (step / 2)),
+                // A band up roughly every three months.
+                Lift(pullApart, 3, 12 + phase % 4)
             ]
         }
     }
@@ -190,6 +199,10 @@ enum SimulatorTrainingHistory {
                 let variation = [0, 1, 0, -1, 2, 0, -2][(week + day + position) % 7]
                 set.reps = max(1, lift.reps + variation - index / 2)
                 set.weightTenthsPounds = workingPounds.map { $0 * 10 }
+                if let exercise = slot.exercise, exercise.usesBands, let context = slot.modelContext {
+                    let bands = BandList.all(in: exercise.bandCategory, context: context)
+                    set.bandID = bands.isEmpty ? nil : bands[min(bands.count - 1, week / 12)].storedID
+                }
                 let seconds = 100 + (position < 2 ? 65 : 0) + (week * 11 + index * 13) % 70
                 let end = cursor.addingTimeInterval(TimeInterval(seconds))
                 set.complete(at: end, startedAt: cursor)

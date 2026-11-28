@@ -53,6 +53,8 @@ struct HistoryParts: Codable {
     var ownLifts: [String: ExerciseSearch.Document] = [:]
     /// The calendar and time zone the imported days were dated in.
     var calendar = ""
+    /// Every band, so sets can show and chart theirs by ID, and renaming a band rebuilds nothing else.
+    var bands: [StudyBand] = []
 
     /// The picker's familiarity: finished workouts and imported days, oldest first.
     var familiarity: ExerciseFamiliarity {
@@ -88,7 +90,8 @@ extension HistoryParts {
 
     /// Every piece, from models already fetched.
     init(programs: [Program], archive: [ArchivedRow], logs: [WorkoutLog], imported: [ImportedSet],
-         exercises: [Exercise], calendar: Calendar) {
+         exercises: [Exercise], bands: [Band] = [], calendar: Calendar) {
+        self.bands = Self.bands(bands)
         for program in programs {
             programPrints[Self.rowID(program.persistentModelID)] = Self.print(of: program)
             for week in program.programWeeks {
@@ -113,7 +116,17 @@ extension HistoryParts {
     static func print(of exercise: Exercise) -> String {
         let assisting = exercise.secondaryMuscles.map(\.rawValue).joined(separator: ",")
         return [exercise.syncKey ?? "", exercise.searchKey, exercise.exerciseName, exercise.primaryMuscleFocus.rawValue,
-                assisting, "\(exercise.repsOnly)", "\(exercise.addsToBodyweight)"].joined(separator: "|")
+                assisting, "\(exercise.repsOnly)", "\(exercise.addsToBodyweight)", "\(exercise.usesBands)"].joined(separator: "|")
+    }
+
+    /// Each band with its place on its own list.
+    static func bands(_ bands: [Band]) -> [StudyBand] {
+        Dictionary(grouping: bands, by: \.category).values.flatMap { list in
+            list.sorted(by: BandList.lighter).enumerated().compactMap { rank, band in
+                band.storedID.map { StudyBand(id: $0, name: band.name, color: band.color.rawValue, rank: rank, category: band.category) }
+            }
+        }
+        .sorted { ($0.category, $0.rank) < ($1.category, $1.rank) }
     }
 
     /// Where `exercise` sits in `exercises`, adding it when it's new.
@@ -150,7 +163,8 @@ extension HistoryParts {
                 return StudySet(
                     reps: set.reps, load: set.weightTenthsPounds, target: set.repsPlanned,
                     targetLoad: set.weightTenthsPlannedPounds, status: set.status, logged: set.completedAt,
-                    rating: set.status == .complete && completed == rated ? feedback?.repsInReserve : nil)
+                    rating: set.status == .complete && completed == rated ? feedback?.repsInReserve : nil,
+                    band: exercise.usesBands ? set.bandID : nil)
             }
             sessions.append(
                 StudySession(
@@ -165,7 +179,7 @@ extension HistoryParts {
                     name: exercise.exerciseName, planned: slot.exercise.map { $0.syncKey ?? $0.exerciseName },
                     primary: exercise.primaryMuscleFocus, assisting: exercise.secondaryMuscles,
                     loaded: !exercise.repsOnly && !exercise.addsToBodyweight,
-                    repsOnly: exercise.repsOnly, targetRIR: slot.rirTarget,
+                    repsOnly: exercise.repsOnly, usesBands: exercise.usesBands, targetRIR: slot.rirTarget,
                     sets: sets, warmups: slot.warmupSets.map { set in
                         StudySet(reps: set.reps, load: set.weightTenthsPounds, target: set.repsPlanned,
                             targetLoad: set.weightTenthsPlannedPounds, status: set.status, logged: set.completedAt)
@@ -204,7 +218,7 @@ extension HistoryParts {
                     reps: row.reps, load: row.weightTenthsPounds, target: row.targetReps,
                     targetLoad: row.targetWeightTenthsPounds,
                     status: Status(rawValue: row.setStatus.lowercased()) ?? .planned,
-                    logged: row.setLogged)
+                    logged: row.setLogged, bandName: row.band.isEmpty ? nil : row.band)
             }
             if let last = sets.lastIndex(where: { $0.status == .complete }) {
                 sets[last].rating = RepsInReserve.allCases.first { $0.label == first.effort }
@@ -216,9 +230,10 @@ extension HistoryParts {
                 slot: first.exerciseNumber - 1, superset: !first.superset.isEmpty,
                 key: first.exerciseKey.isEmpty ? first.exerciseName : first.exerciseKey, name: first.exerciseName,
                 primary: Muscle(rawValue: first.primaryMuscle.lowercased()),
-                loaded: ![Equipment.bodyweight.displayName, Equipment.loadableBodyweight.displayName, ""].contains(
-                    first.equipment),
-                repsOnly: first.equipment == Equipment.bodyweight.displayName,
+                loaded: ![Equipment.bodyweight.displayName, Equipment.loadableBodyweight.displayName, Equipment.bands.displayName, ""]
+                    .contains(first.equipment),
+                repsOnly: [Equipment.bodyweight.displayName, Equipment.bands.displayName].contains(first.equipment),
+                usesBands: first.equipment == Equipment.bands.displayName,
                 targetRIR: Int(first.rirTarget), sets: sets,
                 warmups: rows.filter { $0.setType == "Warmup" }.map { row in
                     StudySet(reps: row.reps, load: row.weightTenthsPounds, target: row.targetReps,
@@ -236,7 +251,7 @@ extension HistoryParts {
             guard exercise.catalogID == nil, let key = exercise.syncKey else { return nil }
             return (key, ExerciseSearch.Document(exercise))
         }, uniquingKeysWith: { first, _ in first })
-        self.imported = Self.sessions(from: imported, exercises: exercises, calendar: calendar)
+        self.imported = Self.sessions(from: imported, exercises: exercises, bands: bands, calendar: calendar)
         importedFamiliar = Dictionary(grouping: imported, by: \.trainingDay).compactMap { day, rows in
             guard let date = Self.noon(of: day, in: calendar) else { return nil }
             return Familiar(date: date, keys: Set(rows.map(\.exerciseKey).filter { !$0.isEmpty }).sorted())
@@ -255,7 +270,7 @@ extension HistoryParts {
 
     /// Imported sets grouped into one session per exercise per training day, dated at local noon.
     /// Rows without reps (cardio, timed holds) aren't strength sets, so they are left out.
-    private static func sessions(from imported: [ImportedSet], exercises: [Exercise], calendar: Calendar) -> [StudySession] {
+    private static func sessions(from imported: [ImportedSet], exercises: [Exercise], bands: [StudyBand], calendar: Calendar) -> [StudySession] {
         let byKey = Dictionary(exercises.compactMap { e in e.syncKey.map { ($0, e) } }, uniquingKeysWith: { a, _ in a })
         let days = Dictionary(grouping: imported.filter { $0.reps != nil }, by: \.trainingDay)
         return days.keys.sorted().flatMap { day -> [StudySession] in
@@ -274,10 +289,27 @@ extension HistoryParts {
                     name: exercise?.exerciseName ?? first.exerciseName,
                     primary: exercise?.primaryMuscleFocus ?? Muscle(rawValue: first.muscle),
                     assisting: exercise?.secondaryMuscles, loaded: loaded, repsOnly: exercise?.repsOnly ?? !loaded,
-                    sets: rows.map { StudySet(reps: $0.reps, load: $0.weightTenthsPounds, status: .complete) },
+                    usesBands: exercise?.usesBands ?? false,
+                    sets: rows.map { row in
+                        // A band exercise imports reps only. A comment naming one of its bands fills the band in.
+                        guard let exercise, exercise.usesBands else {
+                            return StudySet(reps: row.reps, load: row.weightTenthsPounds, status: .complete)
+                        }
+                        let band = Self.band(named: row.comment, in: exercise.bandCategory, among: bands)
+                        return StudySet(reps: row.reps, load: nil, status: .complete, band: band?.id)
+                    },
                     importedNames: rows.map(\.sourceExercise).filter { !$0.isEmpty }.uniqued())
             }
         }
+    }
+}
+
+extension HistoryParts {
+    /// The band on `category`'s list whose name is exactly `comment`, ignoring case and spaces around it.
+    static func band(named comment: String, in category: String, among bands: [StudyBand]) -> StudyBand? {
+        let name = comment.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        return bands.first { $0.category == category && $0.name.caseInsensitiveCompare(name) == .orderedSame }
     }
 }
 
