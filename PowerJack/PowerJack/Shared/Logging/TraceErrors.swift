@@ -54,7 +54,7 @@ extension ModelContext {
         } catch {
             Logger.persistence.error("Could not save (\(reason, privacy: .public)): \(error.localizedDescription)")
             TraceLog.record(.data, "Save failed (\(reason)): \(TraceLog.describe(error))")
-            SaveHealth.shared.recordFailure(in: self)
+            SaveHealth.shared.recordFailure()
         }
     }
 }

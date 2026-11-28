@@ -43,26 +43,38 @@ struct SyncSaveHardeningTests {
         #expect(router.path == [.newProgram, .detail(scenario.program)])
     }
 
-    @Test("Two failed saves in a row show the warning, and a save that works clears it")
+    @Test("Two failed saves in a row show the warning, and a save of training data clears it")
     func unsavedWarning() async throws {
         let container = PowerJackSeed.makeInMemoryContainer()
         let context = container.mainContext
         let health = SaveHealth.shared
 
-        health.recordFailure(in: context)
+        health.recordFailure()
         #expect(!health.changesAreUnsaved)
-        health.recordFailure(in: context)
-        #expect(health.changesAreUnsaved)
-
-        // A save of another store says nothing about this one.
-        let other = PowerJackSeed.makeInMemoryContainer().mainContext
-        other.insert(Exercise(exerciseName: "Other Store Lift", exerciseEquipment: .barbell, primaryMuscleFocus: .back))
-        try other.save()
-        try await Task.sleep(for: .milliseconds(100))
+        health.recordFailure()
         #expect(health.changesAreUnsaved)
 
         context.insert(Exercise(exerciseName: "Saved Lift", exerciseEquipment: .barbell, primaryMuscleFocus: .back))
         try context.save()
+        for _ in 0..<50 where health.changesAreUnsaved {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(!health.changesAreUnsaved)
+    }
+
+    @Test("A save whose store is gone before its notification is handled clears the warning without crashing")
+    func saveFromReleasedStore() async throws {
+        let health = SaveHealth.shared
+        health.recordFailure()
+        health.recordFailure()
+        #expect(health.changesAreUnsaved)
+
+        do {
+            // Only the context is kept, so its container is released before the notification is handled.
+            let context = PowerJackSeed.makeInMemoryContainer().mainContext
+            context.insert(Exercise(exerciseName: "Released Store Lift", exerciseEquipment: .barbell, primaryMuscleFocus: .back))
+            try context.save()
+        }
         for _ in 0..<50 where health.changesAreUnsaved {
             try await Task.sleep(for: .milliseconds(20))
         }
