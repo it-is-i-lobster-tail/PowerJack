@@ -161,8 +161,8 @@ extension HistoryParts {
             let sets = working.map { set in
                 if set.status == .complete { completed += 1 }
                 return StudySet(
-                    reps: set.reps, load: set.weightTenthsPounds, target: set.repsPlanned,
-                    targetLoad: set.weightTenthsPlannedPounds, status: set.status, logged: set.completedAt,
+                    reps: set.reps, load: exercise.usesBands ? nil : set.weightTenthsPounds, target: set.repsPlanned,
+                    targetLoad: exercise.usesBands ? nil : set.weightTenthsPlannedPounds, status: set.status, logged: set.completedAt,
                     rating: set.status == .complete && completed == rated ? feedback?.repsInReserve : nil,
                     band: exercise.usesBands ? set.bandID : nil)
             }

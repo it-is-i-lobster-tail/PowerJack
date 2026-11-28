@@ -122,6 +122,8 @@ struct SetState: Codable, Equatable {
     /// The band used and planned on a band exercise. Optional for older versions.
     var bandID: UUID? = nil
     var bandPlannedID: UUID? = nil
+    /// The planned band exercise's band while a one-time substitute holds the set.
+    var originalBandPlannedID: UUID? = nil
     var status: Status
     var locked: Bool
     var completedAt: Date?

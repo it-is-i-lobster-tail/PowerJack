@@ -39,6 +39,8 @@ final class WorkoutSet {
     // The band a set of a band exercise used, and the band planned for it (see `Band`). Band sets log no weight.
     private var bandIDValue: UUID? = nil
     private var bandPlannedIDValue: UUID? = nil
+    // The planned band exercise's planned band while a one-time substitute holds the set (see `WorkoutExercise+Substitute`).
+    private var originalPlannedBandIDValue: UUID? = nil
 
     init(
         order: Int,
@@ -127,6 +129,8 @@ extension WorkoutSet {
     }
     /// The band this set shows: the one entered, else the planned one.
     var upcomingBandID: UUID? { bandIDValue ?? bandPlannedIDValue }
+    /// The planned band exercise's planned band while a substitute holds the set.
+    var originalPlannedBandID: UUID? { originalPlannedBandIDValue }
     // Status
     var status: Status { statusValue }
     // Locked
@@ -326,6 +330,28 @@ extension WorkoutSet {
             weightTenthsPoundsValue = weight ?? emptyWeightTenthsPounds
         }
     }
+    /// A substitute's band: the one it last used, or none. The planned band is kept for progression
+    /// when `keepingPlanned`, as the planned weight is.
+    func substituteBand(_ band: UUID?, keepingPlanned: Bool) {
+        guard !isDone else { return }
+        if keepingPlanned {
+            originalPlannedBandIDValue = bandPlannedIDValue
+        }
+        bandPlannedIDValue = band
+        bandIDValue = nil
+    }
+    /// Puts back the planned band a substitute held in its place.
+    func restorePlannedBand() {
+        if !isDone {
+            bandPlannedIDValue = originalPlannedBandIDValue
+            bandIDValue = nil
+        }
+        originalPlannedBandIDValue = nil
+    }
+    /// A set added to a substitute takes the planned band of the set before it.
+    func keepOriginalPlannedBand(_ band: UUID?) {
+        originalPlannedBandIDValue = band
+    }
     /// Puts back the planned weight a substitute held in its place.
     func restorePlannedWeight() {
         if !isDone {
@@ -453,6 +479,7 @@ extension WorkoutSet {
             originalWeightTenthsPoundsPlanned: originalPlannedWeightTenthsPoundsValue,
             bandID: bandIDValue,
             bandPlannedID: bandPlannedIDValue,
+            originalBandPlannedID: originalPlannedBandIDValue,
             status: statusValue,
             locked: lockedValue,
             completedAt: completedAtValue,
@@ -479,6 +506,7 @@ extension WorkoutSet {
         originalPlannedWeightTenthsPoundsValue = state.originalWeightTenthsPoundsPlanned
         bandIDValue = state.bandID
         bandPlannedIDValue = state.bandPlannedID
+        originalPlannedBandIDValue = state.originalBandPlannedID
         statusValue = state.status
         lockedValue = state.locked
         completedAtValue = state.completedAt
@@ -503,6 +531,7 @@ extension WorkoutSet {
         originalPlannedWeightTenthsPoundsValue = other.originalPlannedWeightTenthsPoundsValue
         bandIDValue = other.bandIDValue
         bandPlannedIDValue = other.bandPlannedIDValue
+        originalPlannedBandIDValue = other.originalPlannedBandIDValue
         statusValue = other.statusValue
         lockedValue = other.lockedValue
         completedAtValue = other.completedAtValue

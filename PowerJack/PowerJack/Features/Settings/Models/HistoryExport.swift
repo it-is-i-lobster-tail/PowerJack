@@ -105,8 +105,9 @@ enum HistoryExport {
                             setStatus: workoutSet.status.label,
                             targetReps: workoutSet.repsPlanned,
                             reps: workoutSet.reps,
-                            targetWeightTenthsPounds: workoutSet.weightTenthsPlannedPounds,
-                            weightTenthsPounds: workoutSet.weightTenthsPounds,
+                            // Band sets log a band, never a weight, whatever a set held before a substitute.
+                            targetWeightTenthsPounds: exercise?.usesBands == true ? nil : workoutSet.weightTenthsPlannedPounds,
+                            weightTenthsPounds: exercise?.usesBands == true ? nil : workoutSet.weightTenthsPounds,
                             setStarted: workoutSet.startedAt,
                             setLogged: workoutSet.completedAt,
                             setSeconds: workoutSet.duration.map { Int($0.rounded()) },
