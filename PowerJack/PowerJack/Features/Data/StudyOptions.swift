@@ -217,7 +217,6 @@ extension TrainingStudy {
         switch self {
         case .legWork, .frequency, .missingEstimates: [(.weeks, 6)]
         case .repChanges, .repMix: [(.comparisonDays, 28)]
-        case .records: [(.reps, nil)]
         case .fixedSquat: [(.load, 1850)]
         case .milestones: [(.reps, 5)]
         case .repeatBench: [(.load, 1850), (.sets, 3), (.reps, 5)]

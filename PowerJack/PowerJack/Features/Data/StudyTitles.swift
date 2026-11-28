@@ -240,6 +240,7 @@ extension TrainingStudy {
         case .pushups: ("Best set and total reps", "session reps", "push-ups")
         case .tonnage: ("Changes in volume load", "volume change", "back squat")
         case .sessionLedger: ("Sets in the first workout", "first workout", "legs")
+        case .bands: ("Bands used over time", "band progress", "band exercises")
         }
     }
 }
