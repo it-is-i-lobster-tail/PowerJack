@@ -28,6 +28,8 @@ struct PowerJackExercise: Equatable {
     /// Weighted pull-ups and dips: loads are added to the body, starting from 0.
     var addsToBodyweight: Bool = false
     var assisted: Bool = false
+    /// Bands: plans move up a band like a weight, but there's no real load to estimate a max from.
+    var usesBands: Bool = false
     var isBarbell: Bool = false
     var fatigue: FatigueLevel
     var primary: Muscle
@@ -35,7 +37,7 @@ struct PowerJackExercise: Equatable {
 
     var isMainLiftEligible: Bool {
         // Percentages of a loadable bodyweight lift's added weight mean little without the lifter's bodyweight.
-        multiJoint && (pattern?.canBeMainLift ?? false) && !repsOnly && !addsToBodyweight && !assisted
+        multiJoint && (pattern?.canBeMainLift ?? false) && !repsOnly && !addsToBodyweight && !assisted && !usesBands
     }
 }
 
@@ -114,6 +116,36 @@ extension PowerJackExercise {
         "smith-machine-split-squat": (.squat, true),
         "smith-machine-bulgarian-split-squat": (.squat, true),
         "smith-machine-reverse-lunge": (.squat, true),
+        // Compound lifts added with the expanded catalog.
+        "decline-barbell-bench-press": (.horizontalPush, true),
+        "dumbbell-floor-press": (.horizontalPush, true),
+        "incline-push-up": (.horizontalPush, true),
+        "inverted-row": (.horizontalPull, true),
+        "pendlay-row": (.horizontalPull, true),
+        "machine-high-row": (.horizontalPull, true),
+        "neutral-grip-lat-pulldown": (.verticalPull, true),
+        "machine-shoulder-press": (.verticalPush, true),
+        "single-arm-kettlebell-press": (.verticalPush, true),
+        "sumo-deadlift": (.hinge, true),
+        "barbell-box-squat": (.squat, true),
+        "dumbbell-step-up": (.squat, true),
+        "kettlebell-deadlift": (.hinge, true),
+        "single-leg-glute-bridge": (.hinge, true),
+        // Belt squat, landmine and the other added lifts.
+        "single-arm-cable-row": (.horizontalPull, true),
+        "t-bar-row": (.horizontalPull, true),
+        "landmine-row": (.horizontalPull, true),
+        "barbell-seal-row": (.horizontalPull, true),
+        "rack-pull": (.hinge, true),
+        "landmine-press": (.verticalPush, true),
+        "barbell-push-press": (.verticalPush, true),
+        "pike-push-up": (.verticalPush, true),
+        "bench-dip": (.verticalPush, true),
+        "belt-squat": (.squat, true),
+        "safety-squat-bar-squat": (.squat, true),
+        "dumbbell-hip-thrust": (.hinge, true),
+        "barbell-glute-bridge": (.hinge, true),
+        "barbell-reverse-lunge": (.squat, true),
     ]
 
     private static let catalogIDs = Set(ExerciseCatalog.entries.map(\.id))
