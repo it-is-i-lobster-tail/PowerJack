@@ -3,7 +3,8 @@
 //  PowerJack
 //
 //  The Build for Me form: a few quick choices, each with a default, then Build. The template opens
-//  for review unsaved; nothing is stored until the lifter saves it.
+//  for review unsaved; nothing is stored until the lifter saves it. Fill the Rest uses the same form
+//  with the template's type and days fixed, and builds only its empty days.
 //
 
 import SwiftData
@@ -16,11 +17,20 @@ struct BuildForMeView: View {
         case notEnoughEquipment(String)
     }
 
-    /// Called once the reviewed template is saved, to leave the flow.
-    let onSave: () -> Void
+    private enum Purpose {
+        /// A new template. Called once it's saved, to leave the flow.
+        case newTemplate(onSave: () -> Void)
+        /// The lifter's template, handed back with its empty days built.
+        case fill(FillTheRest, onFill: (TemplateProgramDraft) -> Void)
+    }
 
+    private let purpose: Purpose
+
+    @Environment(\.modelContext) private var modelContext
     @Query private var exercises: [Exercise]
     @AppStorage(EquipmentChoice.storageKey) private var storedEquipment = ""
+    // The Templates list moves to a new template's type.
+    @AppStorage(TemplateType.selectionKey) private var listedType: TemplateType = .hypertrophy
 
     @State private var choices: BuildForMeChoices
     @State private var phase = Phase.choosing
@@ -33,10 +43,24 @@ struct BuildForMeView: View {
     )
 
     init(type: TemplateType, onSave: @escaping () -> Void) {
-        self.onSave = onSave
+        purpose = .newTemplate(onSave: onSave)
         var choices = BuildForMeChoices(type: type)
-        choices.equipment = EquipmentChoice(stored: UserDefaults.standard.string(forKey: EquipmentChoice.storageKey) ?? "")
+        choices.equipment = Self.storedEquipment
         _choices = State(initialValue: choices)
+    }
+
+    /// Fill the Rest for `fill`'s template.
+    init(filling fill: FillTheRest, onFill: @escaping (TemplateProgramDraft) -> Void) {
+        purpose = .fill(fill, onFill: onFill)
+        _choices = State(initialValue: fill.choices(equipment: Self.storedEquipment))
+    }
+
+    private static var storedEquipment: EquipmentChoice {
+        EquipmentChoice(stored: UserDefaults.standard.string(forKey: EquipmentChoice.storageKey) ?? "")
+    }
+
+    private var fill: FillTheRest? {
+        if case .fill(let fill, _) = purpose { fill } else { nil }
     }
 
     var body: some View {
@@ -45,15 +69,20 @@ struct BuildForMeView: View {
 
     private var content: some View {
         GlassFormScaffold(
-            navigationTitle: "Build for Me",
+            navigationTitle: fill == nil ? "Build for Me" : "Fill the Rest",
             headerSystemImage: "wand.and.sparkles",
-            headerTitle: "Pick a few things and get a full template to review"
+            headerTitle: fill == nil ? "Pick a few things and get a full template to review" : "Build the empty days around yours"
         ) {
-            picker("Type", systemImage: "chart.line.uptrend.xyaxis", detail: "How it progresses",
-                   selection: $choices.type, options: TemplateType.allCases) { Text($0.name) }
+            // Fill the Rest keeps the template's type and days.
+            Group {
+                picker("Type", systemImage: "chart.line.uptrend.xyaxis", detail: fill == nil ? "How it progresses" : "From your template",
+                       selection: $choices.type, options: TemplateType.allCases) { Text($0.name) }
 
-            picker("Workouts per Week", systemImage: "calendar.badge.clock", detail: "Choose two to six workout days",
-                   selection: $choices.workoutsPerWeek, options: workoutsPerWeekOptions) { Text($0, format: .number) }
+                picker("Workouts per Week", systemImage: "calendar.badge.clock",
+                       detail: fill == nil ? "Choose two to six workout days" : "From your template",
+                       selection: $choices.workoutsPerWeek, options: workoutsPerWeekOptions) { Text($0, format: .number) }
+            }
+            .disabled(fill != nil)
 
             TemplateFocusSelectionLink(
                 boxHeight: boxHeight,
@@ -102,7 +131,9 @@ struct BuildForMeView: View {
         }
         .navigationDestination(isPresented: isReviewing) {
             if let review {
-                BuildForMeReview(draft: review, onSave: onSave)
+                // Fill the Rest opens on the first day it built.
+                BuildForMeReview(draft: review, discardTitle: fill == nil ? "Discard This Template?" : "Discard These Days?",
+                                 firstDay: fill?.emptyDays.first ?? 0, save: save)
             }
         }
     }
@@ -133,15 +164,17 @@ struct BuildForMeView: View {
         let choices = choices
         let exercises = Self.inBuildOrder(exercises)
         let snapshot = exercises.map { BuilderExercise($0, uses: ($0.workoutExercisesValue ?? []).count) }
+        let fill = fill
         buildTask = Task {
             // Lets the progress row show before the build runs.
             await Task.yield()
-            let outcome = BuildForMeOutcome(choices, exercises: snapshot)
+            let outcome = BuildForMeOutcome(choices, exercises: snapshot, pinned: fill?.pinnedDays ?? [:])
             guard !Task.isCancelled else { return }
             switch outcome {
             case .plan(let plan):
                 phase = .choosing
-                review = plan.makeDraft(for: choices.request, exercises: exercises)
+                review = fill.map { $0.review(plan, request: choices.request, exercises: exercises) }
+                    ?? plan.makeDraft(for: choices.request, exercises: exercises)
             case .notEnoughEquipment(let message):
                 phase = .notEnoughEquipment(message)
             }
@@ -156,6 +189,17 @@ struct BuildForMeView: View {
             let firstRank = first.catalogID.flatMap { catalogOrder[$0] } ?? Int.max
             let secondRank = second.catalogID.flatMap { catalogOrder[$0] } ?? Int.max
             return firstRank != secondRank ? firstRank < secondRank : first.exerciseName < second.exerciseName
+        }
+    }
+
+    private func save(_ reviewed: TemplateProgramDraft) throws {
+        switch purpose {
+        case .newTemplate(let onSave):
+            guard let template = try reviewed.insertNewTemplate(into: modelContext) else { return }
+            listedType = template.templateType
+            onSave()
+        case .fill(let fill, let onFill):
+            onFill(fill.filling(from: reviewed))
         }
     }
 
