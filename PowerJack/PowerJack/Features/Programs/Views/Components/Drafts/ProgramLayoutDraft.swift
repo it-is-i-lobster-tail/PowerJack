@@ -39,7 +39,8 @@ struct ProgramLayoutDraft {
                     guard let exercise = workoutExercise.exercise,
                           let draft = days.templateWorkoutDraftsValue[index].addTemplateExerciseDraft(
                               exercise: exercise,
-                              supersetID: workoutExercise.supersetID
+                              supersetID: workoutExercise.supersetID,
+                              cardio: workoutExercise.cardioPlan
                           )
                     else { continue }
                     sources[draft.id] = workoutExercise
@@ -54,7 +55,8 @@ struct ProgramLayoutDraft {
                     for entry in Self.nextWeekLayout(of: workout) {
                         days.templateWorkoutDraftsValue[index].addTemplateExerciseDraft(
                             exercise: entry.exercise,
-                            supersetID: entry.supersetID
+                            supersetID: entry.supersetID,
+                            cardio: entry.cardio
                         )
                     }
                     dayNotes[index] = "\(Self.status(of: workout, day: index + 1)). Changes start next week."
@@ -89,6 +91,7 @@ struct ProgramLayoutDraft {
             }
             let before = Self.layout(of: workout)
             let applied = workout.applyLayout(drafts.map { (sources[$0.id], $0.exercise, $0.supersetID) })
+            Self.applyCardio(from: drafts, to: applied)
             if !Self.same(before, Self.layout(of: workout)) {
                 TraceLog.record(.workout, "Edit Days: day \(index + 1) changes now: \(workout.traceLayout)")
             }
@@ -115,7 +118,7 @@ struct ProgramLayoutDraft {
         day.removeTemplateExercises(at: IndexSet(day.templateExerciseDrafts.indices))
         for workoutExercise in workoutExercises {
             guard let exercise = workoutExercise.exercise,
-                  let draft = day.addTemplateExerciseDraft(exercise: exercise, supersetID: workoutExercise.supersetID)
+                  let draft = day.addTemplateExerciseDraft(exercise: exercise, supersetID: workoutExercise.supersetID, cardio: workoutExercise.cardioPlan)
             else { continue }
             sources[draft.id] = workoutExercise
         }
@@ -129,17 +132,32 @@ struct ProgramLayoutDraft {
             if workout.nextWeekLayout != nil {
                 workout.clearNextWeekLayout()
             }
-        } else if !Self.same(layout, Self.nextWeekLayout(of: workout)) {
+        } else if !Self.same(layout, Self.nextWeekLayout(of: workout).map { (exercise: $0.exercise, supersetID: $0.supersetID) }) {
             workout.setNextWeekLayout(layout)
+            for (row, draft) in zip(workout.nextWeekLayout ?? [], drafts) where draft.cardio != nil {
+                row.cardioPlan = draft.cardio
+            }
+        }
+    }
+
+    /// Gives each cardio step the run its draft picked, in order, so a changed run is kept even when the
+    /// day's exercises stayed the same.
+    static func applyCardio(from drafts: [TemplateExerciseDraft], to workoutExercises: [WorkoutExercise]) {
+        let plans = drafts.compactMap(\.cardio)
+        let rows = workoutExercises.filter(\.isCardio)
+        for (row, plan) in zip(rows, plans) where row.cardioPlan != plan && !row.isFinished {
+            row.cardioPlan = plan
         }
     }
 
     /// The exercises a started day will have next week: its saved edit, or else this week's.
-    private static func nextWeekLayout(of workout: Workout) -> [(exercise: Exercise, supersetID: UUID?)] {
+    private static func nextWeekLayout(of workout: Workout) -> [(exercise: Exercise, supersetID: UUID?, cardio: CardioPlan?)] {
         if let rows = workout.nextWeekLayout {
-            return rows.compactMap { row in row.exercise.map { (exercise: $0, supersetID: row.supersetID) } }
+            return rows.compactMap { row in row.exercise.map { (exercise: $0, supersetID: row.supersetID, cardio: row.cardioPlan) } }
         }
-        return layout(of: workout)
+        return workout.workoutExercises.compactMap { workoutExercise in
+            workoutExercise.exercise.map { (exercise: $0, supersetID: workoutExercise.supersetID, cardio: workoutExercise.cardioPlan) }
+        }
     }
 
     /// The exercises a day has this week.

@@ -50,6 +50,7 @@ extension EnvironmentValues {
 struct WorkoutDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openURL) private var openURL
     // Optional so the view still works outside the Programs navigation stack.
     @Environment(ProgramsRouter.self) private var router: ProgramsRouter?
     @Environment(\.workoutUnlocks) private var unlocks
@@ -474,8 +475,14 @@ struct WorkoutDetailView: View {
     private func advance() {
         guard !isOnReview else { return }
         focusedSetField = nil
+        let next = Self.nextIndex(in: workout)
         withAnimation(.easeInOut(duration: 0.325)) {
-            selectedExerciseIndex = Self.nextIndex(in: workout)
+            selectedExerciseIndex = next
+        }
+        // Reaching a cardio step by finishing the exercise before it opens Wind Run on its run. A swipe doesn't.
+        if workout.workoutExercises.indices.contains(next), workout.isOnCardioStep, !workout.isPaused,
+           PowerJackRunBridge.isWindRunInstalled {
+            PowerJackRunBridge.handOff(workout.workoutExercises[next], in: modelContext, program: workout.programWeekValue?.programValue) { openURL($0) }
         }
     }
 
