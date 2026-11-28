@@ -21,10 +21,10 @@ enum PowerJackPlanner: WeekPlanner {
 
     /// The engine's plan for a program's week 1, from the exercises copied into it.
     static func firstPlan(for week: ProgramWeek, in program: Program) -> PowerJackWeekPlan {
-        let exercises = week.workouts.map { $0.workoutExercises.compactMap(\.exercise) }
+        let exercises = week.workouts.map { $0.liftExercises.compactMap(\.exercise) }
         return PowerJackEngine.firstWeek(
             exercises.map { $0.map { Self.exercise($0) } },
-            warmupsDisabled: week.workouts.map { $0.workoutExercises.map(\.warmupsDisabled) },
+            warmupsDisabled: week.workouts.map { $0.liftExercises.map(\.warmupsDisabled) },
             context: context(for: program, exercises: exercises.flatMap { $0 }, before: week)
         )
     }
@@ -45,7 +45,7 @@ enum PowerJackPlanner: WeekPlanner {
     /// Training already logged in `week`, the one being planned, is left out.
     static func nextPlan(after closed: [ProgramWeek], in program: Program, for week: ProgramWeek? = nil) -> PowerJackWeekPlan? {
         guard let source = closed.last else { return nil }
-        let exercises = source.workouts.flatMap { $0.workoutExercises.compactMap(\.exercise) }
+        let exercises = source.workouts.flatMap { $0.liftExercises.compactMap(\.exercise) }
         return PowerJackEngine.nextWeek(
             after: weekLogs(closed, programWeeks: program.programLengthWeeks),
             context: context(for: program, exercises: exercises, before: week)
@@ -70,7 +70,7 @@ enum PowerJackPlanner: WeekPlanner {
             else { continue }
             let sourceWorkout = source.workouts[dayIndex]
             // The plan has an entry for each of the day's exercises that has one.
-            let planned = sourceWorkout.workoutExercises.filter { $0.exercise != nil }
+            let planned = sourceWorkout.liftExercises.filter { $0.exercise != nil }
             let entries = plan.workouts[dayIndex]
             for (workoutExercise, sourceExercise) in workout.slotPairs(with: sourceWorkout) {
                 guard let entryIndex = planned.firstIndex(where: { $0 === sourceExercise }),
@@ -88,7 +88,7 @@ enum PowerJackPlanner: WeekPlanner {
     private static func apply(_ plan: PowerJackWeekPlan, to week: ProgramWeek) {
         week.setBlock(kind: plan.header.type == .deload ? .deload : .build, blockWeek: plan.header.blockWeek)
         for (workout, entries) in zip(week.workouts, plan.workouts) {
-            for (workoutExercise, entry) in zip(workout.workoutExercises, entries) {
+            for (workoutExercise, entry) in zip(workout.liftExercises, entries) {
                 write(entry, in: plan.header, to: workoutExercise)
             }
         }
@@ -255,7 +255,7 @@ enum PowerJackPlanner: WeekPlanner {
                 type: week.weekKind == .deload ? .deload : .build,
                 workouts: week.workouts.map { workout in
                     PowerJackWorkoutLog(
-                        entries: workout.workoutExercises.compactMap { entry($0) },
+                        entries: workout.liftExercises.compactMap { entry($0) },
                         skipped: workout.status == .skipped && workout.completedWorkingSets == 0
                     )
                 }

@@ -73,6 +73,15 @@ final class WorkoutExercise {
     var syncIDValue: UUID?
     // True when the watch made this row from the iPhone's snapshot.
     var fromSnapshotValue: Bool = false
+    // A cardio step's run (see `CardioPlan`), the PowerJack Run entry handed to Wind Run, and what the run
+    // did. All nil for every other exercise, and on rows saved before cardio steps existed.
+    var cardioMinutesValue: Int?
+    var cardioMetersValue: Double?
+    var cardioWorkoutIDValue: UUID?
+    var cardioWorkoutNameValue: String?
+    var cardioRunIDValue: UUID?
+    var cardioSecondsValue: Int?
+    var cardioDistanceMetersValue: Double?
 
     /// Working sets only. Warmups don't count toward this.
     static let maxSets = 5
@@ -155,6 +164,13 @@ extension WorkoutExercise {
     }
     /// e.g. "2 of 3 sets" or "0 of 1 set".
     var workingSetsDoneText: String {
+        if isCardio {
+            switch status {
+            case .complete: return cardioResult.map { CardioPlan.resultText(seconds: $0.seconds, meters: $0.meters, unit: .current) } ?? "Run done"
+            case .skipped, .stopped: return "Skipped"
+            default: return "Run in Wind Run"
+            }
+        }
         let count = workingSets.count
         return "\(completedWorkingSets) of \(count) \(count == 1 ? "set" : "sets")"
     }
@@ -699,6 +715,8 @@ extension WorkoutExercise {
     }
     /// Adds the warmups and working sets every exercise starts with.
     func addInitialSets() {
+        // A cardio step is a run in Wind Run, with no sets.
+        guard !isCardio else { return }
         addWarmupSets()
         for _ in 0..<Self.initialSets {
             _ = addSet()

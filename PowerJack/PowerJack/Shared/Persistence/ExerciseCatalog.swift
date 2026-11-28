@@ -387,6 +387,25 @@ enum ExerciseCatalog {
         name.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 
+    /// The built-in Cardio exercise behind every cardio step. It isn't in `entries`, so it isn't seeded:
+    /// it's made the first time a cardio step is added, so only lifters who use Wind Run ever have it.
+    static let cardioID = "cardio"
+
+    /// The Cardio exercise, made if this store doesn't have it yet. Copies from two devices merge like any
+    /// catalog exercise (`removeDuplicates`).
+    @MainActor
+    static func cardio(in context: ModelContext) -> Exercise {
+        let id: String? = cardioID
+        if let existing = try? context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.catalogID == id })).min(by: survivesBefore) {
+            return existing
+        }
+        let exercise = Exercise(exerciseName: "Cardio", exerciseEquipment: .bodyweight, primaryMuscleFocus: .quads, fatigueLevel: .low)
+        exercise.catalogID = cardioID
+        context.insert(exercise)
+        TraceLog.record(.data, "Made the Cardio exercise")
+        return exercise
+    }
+
     /// Bumped when catalog fatigue levels change, so each device moves its rows once.
     static let fatigueLevelsRevision = 1
     static let fatigueLevelsRevisionKey = "catalog.fatigueLevelsRevision"

@@ -68,6 +68,7 @@ private struct PowerJackScreens: View {
     @AppStorage(TemplateType.selectionKey) private var listedTemplateType: TemplateType = .hypertrophy
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
 
     private var showsWorkoutHeader: Bool {
         guard selection == .programs, case .session(let program) = router.path.last else { return false }
@@ -132,6 +133,15 @@ private struct PowerJackScreens: View {
             TraceLog.record(.screen, "Programs: \(path.isEmpty ? "My Programs" : path.map(\.traceName).joined(separator: " > "))")
         }
         .onOpenURL(perform: handleOpenURL)
+        // Back from Wind Run, or any time PowerJack comes to the front: a cardio step's run comes in.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard phase == .active else { return }
+            PowerJackRunBridge.pickUp(in: modelContext, program: activeProgram)
+        }
+        // A workout started, a cardio step added, skipped or left undone at the finish: Wind Run hears at once.
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave, object: modelContext)) { _ in
+            if PowerJackRunBridge.sync(in: modelContext) { modelContext.saveTraced("cardio") }
+        }
         .sheet(item: $sharedImport) { sharedImport in
             SharedImportView(sharedImport: sharedImport, onImported: showImported)
         }
@@ -179,6 +189,12 @@ private struct PowerJackScreens: View {
     private func handleOpenURL(_ url: URL) {
         if url.isFileURL {
             openSharedFile(at: url)
+            return
+        }
+        if PowerJackRunBridge.isReturnLink(url) {
+            TraceLog.record(.workout, "Back from Wind Run")
+            PowerJackRunBridge.pickUp(in: modelContext, program: activeProgram)
+            openCurrentExercise()
             return
         }
         guard url == RestActivityAttributes.currentExerciseURL else { return }

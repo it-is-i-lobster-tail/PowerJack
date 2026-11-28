@@ -133,7 +133,8 @@ extension HistoryParts {
         var lifts: [Int] = []
         var sessions: [StudySession] = []
         var familiarKeys: [String] = []
-        for slot in workout.workoutExercises {
+        // A cardio step is a run in Wind Run, not a lift.
+        for slot in workout.liftExercises {
             if let exercise = slot.exercise { lifts.append(lift(exercise)) }
             if let substitute = slot.substituteValue { lifts.append(lift(substitute)) }
             let working = slot.workingSets

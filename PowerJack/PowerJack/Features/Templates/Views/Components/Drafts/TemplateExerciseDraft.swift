@@ -13,17 +13,21 @@ struct TemplateExerciseDraft: Identifiable, Hashable {
     var exercise: Exercise
     /// Shared with the other exercises in its superset. Nil when it stands alone.
     var supersetID: UUID?
+    /// A cardio step's run. Nil for every other exercise.
+    var cardio: CardioPlan?
 
     init(
         id: UUID = UUID(),
         order: Int,
         exercise: Exercise,
-        supersetID: UUID? = nil
+        supersetID: UUID? = nil,
+        cardio: CardioPlan? = nil
     ) {
         self.id = id
         self.exercise = exercise
         self.order = order
         self.supersetID = supersetID
+        self.cardio = exercise.isCardio ? cardio ?? CardioPlan() : nil
     }
 }
 
