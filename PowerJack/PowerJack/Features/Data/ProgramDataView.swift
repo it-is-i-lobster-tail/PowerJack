@@ -359,10 +359,7 @@ struct DataSearchStart: View {
                     }
                     .padding(.horizontal, 4)
                     card(rows: showsAllRecents ? recent : Array(recent.prefix(Self.shownRecents))) { text in
-                        row(text, symbol: "magnifyingglass")
-                            .contextMenu {
-                                Button("Remove from Recents", systemImage: "trash", role: .destructive) { remove(text) }
-                            }
+                        recentRow(text)
                     }
                 }
             }
@@ -431,14 +428,39 @@ struct DataSearchStart: View {
         .powerJackGroupedCard()
     }
 
-    private func row(_ text: String, detail: String? = nil, symbol: String) -> some View {
+    /// A recent search: a plain magnifying glass, and a trailing ••• menu (also on long-press) to remove it.
+    private func recentRow(_ text: String) -> some View {
+        HStack(spacing: 0) {
+            row(text, symbol: "magnifyingglass", circled: false)
+            Menu {
+                removeButton(text)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .tint(.secondary)
+            .padding(.trailing, 4)
+            .accessibilityLabel("More for \(text)")
+        }
+        .contextMenu { removeButton(text) }
+    }
+
+    private func removeButton(_ text: String) -> some View {
+        Button("Remove from Recents", systemImage: "trash", role: .destructive) { remove(text) }
+    }
+
+    /// A row that runs its search. Suggested rows set their symbol in a small circle; recents keep it plain.
+    private func row(_ text: String, detail: String? = nil, symbol: String, circled: Bool = true) -> some View {
         Button { run(text) } label: {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
-                    .font(.subheadline.weight(.semibold))
+                    .font(circled ? .subheadline.weight(.semibold) : .body)
                     .foregroundStyle(.secondary)
                     .frame(width: 32, height: 32)
-                    .background(.quaternary, in: .circle)
+                    .background(circled ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .circle)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(text).foregroundStyle(.primary).lineLimit(1)
                     if let detail {
