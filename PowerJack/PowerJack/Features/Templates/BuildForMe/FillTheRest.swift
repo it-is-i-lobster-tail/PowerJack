@@ -68,11 +68,12 @@ struct FillTheRest {
         filling(from: plan.makeDraft(for: request, exercises: exercises))
     }
 
-    /// The template with only its empty days taken from `reviewed`.
-    func filling(from reviewed: TemplateProgramDraft) -> TemplateProgramDraft {
+    /// The template with only its empty days taken from `built`. The builder never touches the
+    /// lifter's days; only the lifter can, on the review.
+    func filling(from built: TemplateProgramDraft) -> TemplateProgramDraft {
         var filled = template
         for day in emptyDays {
-            guard let source = reviewed.templateWorkoutDraftsValue.first(where: { $0.order == day }),
+            guard let source = built.templateWorkoutDraftsValue.first(where: { $0.order == day }),
                   let index = filled.templateWorkoutDraftsValue.firstIndex(where: { $0.order == day }) else { continue }
             filled.templateWorkoutDraftsValue[index].copyTemplateExercises(from: source, replacing: true)
         }

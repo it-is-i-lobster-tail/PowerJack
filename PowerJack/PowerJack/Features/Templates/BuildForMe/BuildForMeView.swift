@@ -20,11 +20,14 @@ struct BuildForMeView: View {
     private enum Purpose {
         /// A new template. Called once it's saved, to leave the flow.
         case newTemplate(onSave: () -> Void)
-        /// The lifter's template, handed back with its empty days built.
-        case fill(FillTheRest, onFill: (TemplateProgramDraft) -> Void)
+        /// The lifter's template, handed back as reviewed: its empty days built, and any edit the
+        /// lifter made on the review.
+        case fill(onFill: (TemplateProgramDraft) -> Void)
     }
 
     private let purpose: Purpose
+    /// Set for Fill the Rest.
+    private let fill: FillTheRest?
 
     @Environment(\.modelContext) private var modelContext
     @Query private var exercises: [Exercise]
@@ -44,6 +47,7 @@ struct BuildForMeView: View {
 
     init(type: TemplateType, onSave: @escaping () -> Void) {
         purpose = .newTemplate(onSave: onSave)
+        fill = nil
         var choices = BuildForMeChoices(type: type)
         choices.equipment = Self.storedEquipment
         _choices = State(initialValue: choices)
@@ -51,7 +55,8 @@ struct BuildForMeView: View {
 
     /// Fill the Rest for `fill`'s template.
     init(filling fill: FillTheRest, onFill: @escaping (TemplateProgramDraft) -> Void) {
-        purpose = .fill(fill, onFill: onFill)
+        self.fill = fill
+        purpose = .fill(onFill: onFill)
         _choices = State(initialValue: fill.choices(equipment: Self.storedEquipment))
     }
 
@@ -59,9 +64,7 @@ struct BuildForMeView: View {
         EquipmentChoice(stored: UserDefaults.standard.string(forKey: EquipmentChoice.storageKey) ?? "")
     }
 
-    private var fill: FillTheRest? {
-        if case .fill(let fill, _) = purpose { fill } else { nil }
-    }
+
 
     var body: some View {
         content.traceScreen("Build for Me")
@@ -132,7 +135,7 @@ struct BuildForMeView: View {
         .navigationDestination(isPresented: isReviewing) {
             if let review {
                 // Fill the Rest opens on the first day it built.
-                BuildForMeReview(draft: review, discardTitle: fill == nil ? "Discard This Template?" : "Discard These Days?",
+                BuildForMeReview(draft: review, discardTitle: fill == nil ? "Discard This Template?" : "Discard These Changes?",
                                  firstDay: fill?.emptyDays.first ?? 0, save: save)
             }
         }
@@ -198,8 +201,8 @@ struct BuildForMeView: View {
             guard let template = try reviewed.insertNewTemplate(into: modelContext) else { return }
             listedType = template.templateType
             onSave()
-        case .fill(let fill, let onFill):
-            onFill(fill.filling(from: reviewed))
+        case .fill(let onFill):
+            onFill(reviewed)
         }
     }
 

@@ -4,7 +4,8 @@
 //
 //  The built template in the usual template builder, unsaved. Every edit works as it does anywhere
 //  else, and nothing is stored until Save Template. Going back asks first only after an edit.
-//  Fill the Rest shows the lifter's whole template, and its Save keeps only the days it built.
+//  Fill the Rest shows the lifter's whole template; Save keeps the built days and any edit the
+//  lifter made here, to their own days too.
 //
 
 import SwiftUI
