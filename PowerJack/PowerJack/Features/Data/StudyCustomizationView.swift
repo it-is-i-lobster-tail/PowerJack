@@ -127,6 +127,7 @@ struct StudyCustomizationView: View {
         case .traces, .liftPanels: "Trend (default)"
         case .bars: "Bars (default)"
         case .table: "Table (default)"
+        case .bandSets: "Bands (default)"
         case .attempts: "Attempt counts (default)"
         case .comparison: "Comparison (default)"
         case nil: "Chart default"
@@ -142,6 +143,7 @@ struct StudyCustomizationView: View {
         var names: [String: String] = [:]
         for session in history.sessions where !session.done.isEmpty {
             if id == .pushups && !session.repsOnly { continue }
+            if id == .bands && !session.usesBands { continue }
             if [
                 .legMax, .records, .fixedSquat, .milestones, .repeatBench, .yearlyRecords, .blocks, .relationship,
                 .typicalBench, .forecast, .squatSuccess, .missingEstimates, .tonnage, .lastCurl, .benchSets, .exerciseOrder,

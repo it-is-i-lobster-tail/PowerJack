@@ -81,7 +81,8 @@ extension WorkoutSet {
             progress: progress,
             reps: upcomingReps,
             weightTenthsPounds: repsOnly ? nil : upcomingWeightTenthsPounds,
-            usesKilograms: WeightUnit.current == .kilograms
+            usesKilograms: WeightUnit.current == .kilograms,
+            band: upcomingBand?.name
         )
     }
 
