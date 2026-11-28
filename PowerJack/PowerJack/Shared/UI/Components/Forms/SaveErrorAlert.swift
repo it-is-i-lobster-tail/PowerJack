@@ -26,5 +26,8 @@ extension View {
         } message: {
             Text(message.wrappedValue ?? "Please try again.")
         }
+        .sensoryFeedback(.error, trigger: message.wrappedValue != nil) { _, isPresented in
+            isPresented
+        }
     }
 }
