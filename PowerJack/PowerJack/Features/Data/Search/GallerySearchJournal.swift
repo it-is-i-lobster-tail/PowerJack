@@ -89,6 +89,17 @@ final class GallerySearchJournal {
         save()
     }
 
+    /// Forgets one recent search, keeping its saved model plan like `clearRecent()`.
+    func removeRecent(_ input: String) {
+        let key = Self.key(for: input)
+        guard let context, let phrase = phrase(key) else { return }
+        for visit in (try? context.fetch(FetchDescriptor<GallerySearchVisit>())) ?? [] where Self.key(for: visit.text) == key {
+            context.delete(visit)
+        }
+        if phrase.planData == nil { context.delete(phrase) } else { phrase.lastUsed = nil }
+        save()
+    }
+
     /// A saved plan that is still fresh.
     func cachedPlan(_ input: String, now: Date = .now) -> ChartSearchPlan? {
         guard let saved = saved(input), now.timeIntervalSince(saved.date) < Self.lifetime else { return nil }
