@@ -144,7 +144,7 @@ struct AppScreenTests {
             ("My Gym", "Weight Unit"),
             ("Appearance", "Dark"),
             ("Your Data", "iCloud Backup"),
-            ("Your Data", "Import from FitNotes"),
+            ("Your Data", "Import Data"),
             ("FAQ", "What is PowerJack?"),
             ("Legal", "Privacy Policy"),
             ("Developer Tools", "Trace Logging"),
@@ -160,6 +160,21 @@ struct AppScreenTests {
             #expect(await screen.goBack(), "\(group)")
             #expect(screen.contains("Personalization"), "\(group) didn't go back: \(screen.labels)")
         }
+    }
+
+    @Test("Your Data opens an Import Data page that lists FitNotes")
+    func importDataSources() async throws {
+        let screen = try await HostedView(
+            NavigationStack { YourDataSettingsView() }
+                .modelContainer(container)
+                .environment(PowerJackStore(inMemory: true))
+        )
+        defer { screen.close() }
+
+        #expect(screen.label(startingWith: "FitNotes") == nil, "FitNotes is loose on Your Data: \(screen.labels)")
+        let importData = try #require(screen.label(startingWith: "Import Data"), "\(screen.labels)")
+        #expect(await screen.tap(importData, settleFor: .milliseconds(600)), "\(screen.labels)")
+        #expect(screen.label(startingWith: "FitNotes") != nil, "Import Data is missing FitNotes: \(screen.labels)")
     }
 
     @Test("Weight Unit is a menu: one tap opens it and leaves the unit as it was")
