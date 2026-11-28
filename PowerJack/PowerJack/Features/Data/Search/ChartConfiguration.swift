@@ -40,6 +40,8 @@ extension ChartQuery {
             let target: StudyParameter =
                 key == .reps && supported.contains(.goalReps) ? .goalReps
                 : key == .comparisonDays && supported.contains(.gapDays) ? .gapDays : key
+            // Load records show every rep count, so a rep count in the search only picks the chart.
+            if study == .records && target == .reps { continue }
             guard supported.contains(target), target.range.contains(value) else { return [] }
             options.parameters[target] = value
         }
