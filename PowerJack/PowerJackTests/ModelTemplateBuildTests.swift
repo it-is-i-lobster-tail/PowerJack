@@ -233,6 +233,21 @@ struct ModelTemplateBuildTests {
         #expect(model.prompts.isEmpty)
     }
 
+    // MARK: - Bands
+
+    @Test("A band exercise is reps-only: never a main lift, offered with Bands on and left out with them off")
+    func bands() {
+        let band = BuilderExercise(id: "own:band-squat", name: "Band Squat", equipment: .bands, primary: .quads,
+                                   secondaries: [.glutes, .hamstrings], fatigue: .moderate, pattern: .squat)
+        #expect(!band.isStrengthMainLift)
+        #expect(band.powerJackMainPattern == nil)
+        #expect(band.isFreeWeight)
+        #expect(TemplateRequest().allows(band))
+        #expect(!TemplateRequest(equipment: TemplateRequest.allEquipment.subtracting([.bands])).allows(band))
+        let prompts = TemplatePrompts(request: TemplateRequest(), note: "", pinned: [:], ownLifts: [])
+        #expect(prompts.day(0, muscles: [.quads], about: 4, list: [band], usedEarlier: [:]).contains("1. Band Squat | Bands | quads"))
+    }
+
     // MARK: - Prompts
 
     @Test("Prompts mark the note as data, cut it to 50 words, and send own exercises without fatigue")
