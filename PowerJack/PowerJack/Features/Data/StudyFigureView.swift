@@ -535,7 +535,7 @@ struct StudyCategoryPlot: View {
 
     @ViewBuilder private var horizontalPlot: some View {
         let values = valueAxis
-        let row = rowHeight(labels: categories)
+        let row = Self.rowHeight(labels: categories)
         let nameHeight = row - Self.barBand
         let plot = Chart(Array(bars.enumerated()), id: \.offset) { _, bar in
             mark(x: .value(study.xLabel, bar.value), y: .value(study.yLabel, bar.label), group: bar.group)
@@ -717,7 +717,8 @@ struct StudyMatrix: View {
     @Environment(\.colorScheme) private var scheme
     let study: StudyResult
     @State private var selection: String?
-    @State private var headerHeight: CGFloat = 0
+    /// Each column header's latest height, so the names' spacer shrinks again when text gets smaller.
+    @State private var headerHeights: [Int: CGFloat] = [:]
     let columns: [String]
     let rows: [String]
     let values: [[Double?]]
@@ -770,6 +771,10 @@ struct StudyMatrix: View {
         }
     }
 
+    private var headerHeight: CGFloat {
+        columns.indices.compactMap { headerHeights[$0] }.max() ?? 0
+    }
+
     private var grid: some View {
         Grid(horizontalSpacing: 3, verticalSpacing: 4) {
             GridRow {
@@ -777,7 +782,7 @@ struct StudyMatrix: View {
                     Text(columns[i]).font(.caption2).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true).frame(width: Self.width(for: columns[i]))
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                            headerHeight = max(headerHeight, $0)
+                            headerHeights[i] = $0
                         }
                         .id(i)
                 }

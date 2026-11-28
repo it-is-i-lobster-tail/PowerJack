@@ -138,15 +138,17 @@ struct StudyMatrixTests {
         #expect(StudyMatrix.opacity(0.1, dark: true) > StudyMatrix.opacity(0.1, dark: false))
     }
 
-    @Test("The name column holds two lines of 20 characters beside every rep range column")
+    @Test("The name column wraps 30 character names onto two lines beside every rep range column")
     func nameColumnWidth() {
         let font = UIFont.systemFont(
             ofSize: UIFont.preferredFont(
                 forTextStyle: .caption1, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)
             ).pointSize,
             weight: .medium)
-        let line = ("Dumbbell Romanian De" as NSString).size(withAttributes: [.font: font]).width
-        #expect(line <= StudyMatrix.labelWidth)
+        // "Dumbbell Bulgarian Split Squat" and "Smith Machine Romanian Deadlift" break at these words.
+        for line in ["Dumbbell Bulgarian", "Split Squat", "Smith Machine", "Romanian Deadlift"] {
+            #expect((line as NSString).size(withAttributes: [.font: font]).width <= StudyMatrix.labelWidth)
+        }
         // Five rep range columns and the gap still fit on a 402 pt wide phone with 16 pt margins.
         let cells = ["1–3", "4–6", "7–11", "12–15", "16+"].map(StudyMatrix.width(for:)).reduce(0, +) + 4 * 3
         #expect(StudyMatrix.labelWidth + 8 + cells <= 402 - 32)
