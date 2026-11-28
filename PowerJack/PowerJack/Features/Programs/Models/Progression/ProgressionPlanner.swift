@@ -157,9 +157,10 @@ enum ProgressionPlanner {
             maxReps: exercise.repRange.upperBound,
             primaryMuscle: exercise.primaryMuscleFocus,
             secondaryMuscles: exercise.secondaryMuscles,
-            repsOnly: exercise.repsOnly,
+            // A band exercise plans its bands as loads (see `BandList.rung`).
+            repsOnly: exercise.repsOnly && !exercise.usesBands,
             addsToBodyweight: exercise.addsToBodyweight,
-            loadGrid: LoadGrid(equipment: exercise.equipment)
+            loadGrid: LoadGrid(exercise: exercise)
         )
     }
 

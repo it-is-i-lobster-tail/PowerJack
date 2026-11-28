@@ -19,6 +19,18 @@ struct SetEntry: Equatable {
     let addsToBodyweight: Bool
     /// The weights the lifter owns, in `unit`, lightest first. Each click of the Digital Crown is the next one.
     let ownedWeights: [Double]?
+    /// A band exercise's band, which takes the weight's place.
+    var band: UUID?
+    /// The bands to pick from, lightest first. Empty unless the exercise uses bands.
+    let bands: [BandChoice]
+
+    struct BandChoice: Equatable {
+        var id: UUID
+        var name: String
+        var color: BandColor
+    }
+
+    var usesBands: Bool { !bands.isEmpty }
 
     /// An entered value takes precedence over the prescription for this set.
     init(for workoutSet: WorkoutSet, unit: WeightUnit = .current) {
@@ -28,20 +40,33 @@ struct SetEntry: Equatable {
         self.weightStep = StrengthLoadSteps.step(for: equipment, in: unit) ?? 1
         self.addsToBodyweight = equipment == .loadableBodyweight
         self.ownedWeights = OwnedLoads.active(for: equipment, in: unit)
+        self.bands = (workoutExercise?.bandChoices(for: workoutSet) ?? []).compactMap { band in
+            band.storedID.map { BandChoice(id: $0, name: band.name, color: band.color) }
+        }
 
         weight = workoutSet.upcomingWeightTenthsPounds.map { unit.value(fromTenthsPounds: $0) }
+        band = workoutSet.upcomingBandID
         reps = workoutSet.upcomingReps
     }
+
+    /// The band picked, or nil.
+    var bandChoice: BandChoice? { bands.first { $0.id == band } }
 
     /// The weight counted in load steps, so each click of the Digital Crown is one step, whatever its size.
     /// With owned weights, step n is the nth lightest one, and a weight typed between two sits between their steps.
     var weightSteps: Double {
         get {
+            if usesBands { return Double((bands.firstIndex { $0.id == band } ?? -1) + 1) }
             guard let weight else { return addsToBodyweight ? -1 : 0 }
             guard let ownedWeights else { return weight / weightStep }
             return Self.position(of: weight, in: ownedWeights)
         }
         set {
+            if usesBands {
+                let index = Int(newValue.rounded()) - 1
+                if bands.indices.contains(index) { band = bands[index].id }
+                return
+            }
             var steps = newValue.rounded()
             // From a weight typed between two owned ones, the first click goes to the neighbour on that side.
             if let ownedWeights, let weight, weight > 0 {
@@ -67,6 +92,7 @@ struct SetEntry: Equatable {
 
     /// The heaviest weight a set can log, in load steps.
     var maxWeightSteps: Double {
+        if usesBands { return Double(bands.count) }
         if let ownedWeights { return Double(ownedWeights.count) }
         return (unit.maxEntry / weightStep).rounded(.down)
     }
@@ -90,8 +116,9 @@ struct SetEntry: Equatable {
     /// Loadable bodyweight with nothing added.
     var isBodyweight: Bool { addsToBodyweight && weight == 0 }
 
-    /// e.g. "225", or "BW" for bodyweight alone.
+    /// e.g. "225", "BW" for bodyweight alone, or a band's name.
     var weightText: String {
+        if usesBands { return bandChoice?.name ?? "—" }
         guard let weight else { return "—" }
         return isBodyweight ? "BW" : weight.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
     }
@@ -99,18 +126,19 @@ struct SetEntry: Equatable {
     /// Whether this entry holds what the dial starts on for `workoutSet`.
     func matches(_ workoutSet: WorkoutSet, repsOnly: Bool) -> Bool {
         let shown = SetEntry(for: workoutSet, unit: unit)
-        return reps == shown.reps && (repsOnly || weightTenthsPounds == shown.weightTenthsPounds)
+        return reps == shown.reps && band == shown.band && (repsOnly || weightTenthsPounds == shown.weightTenthsPounds)
     }
 
     /// The part of this entry that differs from what the dial starts on for `workoutSet`, so only
     /// what the lifter changed is entered.
     /// Bodyweight sets compare reps only.
-    func changes(from workoutSet: WorkoutSet, repsOnly: Bool) -> (weightTenthsPounds: Int?, reps: Int?) {
+    func changes(from workoutSet: WorkoutSet, repsOnly: Bool) -> (weightTenthsPounds: Int?, reps: Int?, band: UUID?) {
         let shown = SetEntry(for: workoutSet, unit: unit)
         let weight = repsOnly ? nil : weightTenthsPounds
         return (
             weight == shown.weightTenthsPounds ? nil : weight,
-            reps == shown.reps ? nil : reps
+            reps == shown.reps ? nil : reps,
+            band == shown.band ? nil : band
         )
     }
 }
@@ -120,27 +148,30 @@ extension WorkoutExercise {
     /// to the later sets still to do, except from a TOP set, which is heavier than the BACK sets after it.
     func log(_ entry: SetEntry, on workoutSet: WorkoutSet, at date: Date = .now) {
         guard let reps = entry.reps else { return }
-        log(weightTenthsPounds: entry.weightTenthsPounds, reps: reps, on: workoutSet, at: date)
+        log(weightTenthsPounds: entry.weightTenthsPounds, reps: reps, bandID: entry.band, on: workoutSet, at: date)
     }
 
     /// Logs `reps` at `weightTenthsPounds` on `workoutSet`, as `log(_:on:at:)` does. The iPhone runs
     /// this too for a set logged on the watch, naming the watch as the `device`.
-    func log(weightTenthsPounds: Int?, reps: Int, on workoutSet: WorkoutSet, at date: Date = .now, device: String = SyncDevice.current) {
+    func log(weightTenthsPounds: Int?, reps: Int, bandID: UUID? = nil, on workoutSet: WorkoutSet, at date: Date = .now, device: String = SyncDevice.current) {
         guard workoutSet.status == .active, !workoutSet.locked, WorkoutSet.isValidReps(reps) else { return }
         let repsOnly = shownExercise?.repsOnly ?? false
         guard repsOnly || weightTenthsPounds != nil else { return }
 
-        enter(weightTenthsPounds: weightTenthsPounds, reps: reps, on: workoutSet)
+        enter(weightTenthsPounds: weightTenthsPounds, reps: reps, bandID: bandID, on: workoutSet)
         completeSet(workoutSet, at: date, on: device)
     }
 
     /// Enters weight and reps on a set still to do without logging it, as typing them on the iPhone
     /// does: the weight carries to the later sets still holding the old one, except from a TOP set.
     /// Nil leaves that value as it is. The iPhone runs this too for what was dialed in on the watch.
-    func enter(weightTenthsPounds: Int?, reps: Int?, on workoutSet: WorkoutSet) {
+    func enter(weightTenthsPounds: Int?, reps: Int?, bandID: UUID? = nil, on workoutSet: WorkoutSet) {
         guard workoutSet.status == .active, !workoutSet.locked else { return }
         if let reps, WorkoutSet.isValidReps(reps) {
             workoutSet.reps = reps
+        }
+        if let bandID, shownExercise?.usesBands == true {
+            enterBand(bandID, on: workoutSet)
         }
         guard let weightTenthsPounds, !(shownExercise?.repsOnly ?? false) else { return }
         let previousWeight = workoutSet.weightTenthsPounds
