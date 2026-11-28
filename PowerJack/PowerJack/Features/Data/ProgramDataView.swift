@@ -42,6 +42,7 @@ private struct StudyGallery: View {
         if let data = try? SavedStudyViews(data: storedOptions).saving(options, for: id) {
             storedOptions = data
         }
+        ChartInterest.note(options)
     }
     @Namespace private var zoom
     private let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .top), count: 2)
@@ -70,9 +71,9 @@ private struct StudyGallery: View {
         let searching = !appliedQuery.isEmpty
         let starting = query.isEmpty && searchPresented
         let favorites = searching ? [] : favorites
-        let filled = results.cards.filter { $0.result.figure != nil }
-        let empty = searching ? results.cards.filter { $0.result.figure == nil } : []
-        let shown = searching && !showsAllCharts ? Array(filled.prefix(Self.shownCharts)) : searching ? filled : results.cards
+        let layout = GalleryLayout(results: results, searching: searching, showsAll: showsAllCharts, limit: Self.shownCharts)
+        let shown = layout.shown
+        let empty = layout.empty
         return NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -92,18 +93,18 @@ private struct StudyGallery: View {
                         if !favorites.isEmpty {
                             Text("Favorites").font(.title3.bold())
                             LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                                ForEach(favorites) { tile($0, expanded: false) }
+                                ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
                             }
                             Text("All charts").font(.title3.bold()).padding(.top, 8)
                         }
                         if let answer = results.answer {
-                            tile(answer, expanded: true)
+                            tile(answer, expanded: true, fixedName: false)
                         }
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                            ForEach(shown) { tile($0, expanded: false) }
+                            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
                         }
-                        if shown.count < filled.count {
-                            Button("All \(filled.count) charts for \(scopeName)") { showsAllCharts = true }
+                        if shown.count < layout.filledCount {
+                            Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
                                 .font(.subheadline.weight(.semibold))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .accessibilityIdentifier("data.search.all")
@@ -111,7 +112,7 @@ private struct StudyGallery: View {
                         if !empty.isEmpty {
                             DisclosureGroup("\(empty.count) \(empty.count == 1 ? "chart has" : "charts have") no data for this search") {
                                 LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                                    ForEach(empty) { tile($0, expanded: false) }
+                                    ForEach(empty) { tile($0, expanded: false, fixedName: false) }
                                 }
                                 .padding(.top, 12)
                             }
@@ -126,6 +127,9 @@ private struct StudyGallery: View {
             .overlay {
                 if !starting, searching, results.isEmpty, results.note == nil, results.suggestion == nil, results.scope.isEmpty {
                     ContentUnavailableView.search(text: appliedQuery)
+                } else if !starting, !searching, shown.isEmpty, favorites.isEmpty {
+                    ContentUnavailableView("No Charts Yet", systemImage: "chart.xyaxis.line",
+                                           description: Text("Log a workout or import your history to see charts here."))
                 }
             }
             .searchable(text: $query, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lift, muscle, date, or chart")
@@ -186,6 +190,7 @@ private struct StudyGallery: View {
                         if keepsEdits { searchEdits[id] = updated } else { save(updated, for: id.study) }
                     }
                     .navigationTransition(.zoom(sourceID: id, in: zoom))
+                    .onAppear { ChartInterest.note(options) }
                 }
             }
         }
@@ -214,12 +219,15 @@ private struct StudyGallery: View {
         guard !text.isEmpty, text != lastRecorded else { return }
         journal.record(text)
         lastRecorded = text
+        let read = ChartQuery(text, history: history)
+        ChartInterest.note(lifts: read.exerciseKeys, muscles: read.muscles)
     }
 
     private func toggleFavorite(_ study: TrainingStudy, options: StudyOptions, name: String) {
         if let data = try? FavoriteCharts(data: storedFavorites).toggling(study, options: options, name: name) {
             storedFavorites = data
         }
+        ChartInterest.note(options)
     }
 
     /// Local results are already on screen. A question can add the model's chart picks a moment later.
@@ -290,7 +298,8 @@ private struct StudyGallery: View {
         }
     }
 
-    private func tile(_ card: GalleryCard, expanded: Bool) -> some View {
+    /// A tile in the gallery shows the chart's fixed name. Searches and favorites name what they show.
+    private func tile(_ card: GalleryCard, expanded: Bool, fixedName: Bool) -> some View {
         let options = searchEdits[card.id] ?? card.options
         let study = searchEdits[card.id] == nil ? card.result : history.result(for: card.id.study, options: options)
         let display = study.presented(as: options.presentation, transpose: options.transpose)
@@ -302,12 +311,18 @@ private struct StudyGallery: View {
                         .powerJackGlassCard()
                         .matchedTransitionSource(id: card.id, in: zoom)
                 }
-                Text(study.galleryCaption)
+                Text(study.galleryName(fixed: fixedName))
                     .font(expanded ? .headline : .subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 3)
+                if study.figure == nil && !expanded {
+                    Text(study.emptyReason).font(.footnote).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 3)
+                }
                 if expanded {
                     Text(study.summary).font(.subheadline).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
@@ -326,7 +341,7 @@ private struct StudyGallery: View {
                 }
             }
         }
-        .accessibilityLabel(study.galleryAccessibilityLabel + (expanded ? ". " + study.summary : ""))
+        .accessibilityLabel(study.galleryAccessibilityName(fixed: fixedName) + (expanded ? ". " + study.summary : ""))
         .accessibilityHint(study.figure == nil ? "No matching history. Opens chart details." : "Opens full-size chart.")
         .accessibilityIdentifier(card.id.favorite != nil ? "data.favorite.\(study.id.rawValue)"
                                  : expanded ? "data.answer" : "data.study.\(study.id.rawValue)")

@@ -13,6 +13,21 @@ struct ChartSearchResults {
     var isEmpty: Bool { answer == nil && cards.isEmpty }
 }
 
+/// Which tiles the Data tab shows. The gallery shows only charts with data. A search shows its best
+/// charts first, and lists the ones with no data for it apart.
+struct GalleryLayout {
+    let shown: [GalleryCard]
+    let filledCount: Int
+    let empty: [GalleryCard]
+
+    init(results: ChartSearchResults, searching: Bool, showsAll: Bool, limit: Int) {
+        let filled = results.cards.filter { $0.result.figure != nil }
+        filledCount = filled.count
+        shown = searching && !showsAll ? Array(filled.prefix(limit)) : filled
+        empty = searching ? results.cards.filter { $0.result.figure == nil } : []
+    }
+}
+
 /// One thing a search read, such as a lift, a muscle group, a period or a weight. Each offers the
 /// searches without it, and a lift also the searches for the other lifts its words could mean.
 struct ScopeChip: Identifiable, Equatable {
@@ -70,11 +85,13 @@ extension ChartQuery {
 /// plan can then move its charts to the front and name a number to compute. It never changes
 /// the scope, and when it is unavailable or fails, the local results stay as they are.
 enum ChartSearch {
-    /// Every chart with its saved controls, for an empty search.
-    static func gallery(history: StudyHistory, saved: SavedStudyViews,
+    /// Every chart with its saved controls, for an empty search. A chart the lifter never set up
+    /// opens on a lift or muscle that has data.
+    static func gallery(history: StudyHistory, saved: SavedStudyViews, interest: ChartInterest = .saved(),
                         cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
         ChartSearchResults(cards: TrainingStudy.allCases.map { study in
-            let options = saved[study]
+            let options = saved.has(study) ? saved[study]
+                : cache.defaultOptions(for: study, in: history, interest: interest)
             return GalleryCard(id: GalleryCardID(study: study, exerciseKeys: []), options: options,
                                result: cache.result(for: study, options: options, in: history))
         })
@@ -166,18 +183,34 @@ final class ChartResultCache {
     private var revision: Int?
     private var entries: [TrainingStudy: [(options: StudyOptions, result: StudyResult)]] = [:]
     private var count = 0
+    /// Each chart's automatic choices, worked out once per history.
+    private var defaults: [TrainingStudy: StudyOptions] = [:]
 
     func result(for study: TrainingStudy, options: StudyOptions, in history: StudyHistory) -> StudyResult {
         // New sets, a new day or another unit change every chart. A long session of searches starts over too.
-        if revision != history.revision || count > 300 {
+        if revision != history.revision {
+            defaults = [:]
             entries = [:]
             count = 0
             revision = history.revision
+        } else if count > 300 {
+            entries = [:]
+            count = 0
         }
         if let saved = entries[study]?.first(where: { $0.options == options }) { return saved.result }
         let result = history.result(for: study, options: options)
         entries[study, default: []].append((options, result))
         count += 1
         return result
+    }
+
+    /// The options a chart opens with when the lifter saved none: its own, or a lift or muscle that has data.
+    func defaultOptions(for study: TrainingStudy, in history: StudyHistory,
+                        interest: @autoclosure () -> ChartInterest) -> StudyOptions {
+        let plain = result(for: study, options: StudyOptions(), in: history)
+        if let known = defaults[study] { return known }
+        let options = ChartDefaults.options(for: study, history: history, interest: interest(), plain: plain)
+        defaults[study] = options
+        return options
     }
 }
