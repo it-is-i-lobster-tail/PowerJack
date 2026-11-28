@@ -137,10 +137,20 @@ private struct PowerJackScreens: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             PowerJackRunBridge.pickUp(in: modelContext, program: activeProgram)
+            PowerJackRunBridge.shareWithICloud()
         }
         // A workout started, a cardio step added, skipped or left undone at the finish: Wind Run hears at once.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave, object: modelContext)) { _ in
             if PowerJackRunBridge.sync(in: modelContext) { modelContext.saveTraced("cardio") }
+            PowerJackRunBridge.shareWithICloud()
+        }
+        // With iCloud Backup on, a run finished on another device comes in through iCloud.
+        .task {
+            PowerJackRunCloud.shared.received = { entries, deleted in
+                PowerJackRunBridge.takeFromICloud(entries, deleted: deleted)
+                PowerJackRunBridge.pickUp(in: modelContext, program: activeProgram)
+                PowerJackRunBridge.shareWithICloud()
+            }
         }
         .sheet(item: $sharedImport) { sharedImport in
             SharedImportView(sharedImport: sharedImport, onImported: showImported)
