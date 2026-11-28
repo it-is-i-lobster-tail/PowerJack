@@ -3,7 +3,7 @@
 //  PowerJackTests
 //
 //  Fill the Rest from the template form: when its row shows, the choices it starts with, and the
-//  flow from the row to the review and back, where Save fills only the empty days.
+//  flow from the row to the review and back, where Save keeps the built days and the lifter's edits.
 //
 
 import Foundation
@@ -142,6 +142,34 @@ struct FillTheRestTests {
         #expect(screen.label(startingWith: "Fill the Rest") == nil, "\(screen.labels)")
     }
 
+    @Test("An edit to the lifter's own day on the review is kept by Save")
+    func ownDayEditKept() async throws {
+        let template = try partlyBuilt()
+        let before = layout(template)
+        let screen = try await editScreen(template)
+        defer { screen.close() }
+
+        let row = try #require(screen.label(startingWith: "Fill the Rest"), "\(screen.labels)")
+        await screen.tap(row, settleFor: .milliseconds(800))
+        #expect(await screen.tap("Build", settleFor: .milliseconds(800)), "\(screen.labels)")
+        #expect(await screen.waitUntil { screen.contains("Save Template") }, "\(screen.labels)")
+
+        // The review opens on day 2, the first it built, so switch to day 1 and add to it.
+        #expect(await screen.selectSegment("Day 1"), "\(screen.labels)")
+        #expect(await screen.tap("Add", settleFor: .milliseconds(800)), "\(screen.labels)")
+        // The picker's rows read "Name, Equipment, |, Muscle", unlike the day's own rows.
+        let squat = try #require(screen.label(startingWith: "Barbell Box Squat,"), "\(screen.labels)")
+        await screen.tap(squat, settleFor: .milliseconds(800))
+        #expect(await screen.waitUntil { !screen.contains("Close") }, "\(screen.labels)")
+
+        await screen.tap("Save Template", settleFor: .milliseconds(800))
+        #expect(await screen.waitUntil { !screen.contains("Save Template") }, "\(screen.labels)")
+        let after = layout(template)
+        #expect(after[0] == before[0] + ["barbell-box-squat"], "\(after)")
+        #expect(after[2] == before[2], "\(after)")
+        #expect(after[1].count >= TemplateRules.minimumExercises && after[3].count >= TemplateRules.minimumExercises, "\(after)")
+    }
+
     @Test("Going back from the review and the form changes nothing")
     func goBackChangesNothing() async throws {
         let template = try partlyBuilt()
@@ -156,7 +184,7 @@ struct FillTheRestTests {
 
         #expect(await screen.goBack())
         #expect(await screen.waitUntil { screen.contains("Build") && !screen.contains("Save Template") }, "\(screen.labels)")
-        #expect(!screen.contains("Discard These Days?"))
+        #expect(!screen.contains("Discard These Changes?"))
         #expect(await screen.goBack())
         #expect(await screen.waitUntil { screen.label(startingWith: "Fill the Rest") != nil }, "\(screen.labels)")
         #expect(layout(template) == before)

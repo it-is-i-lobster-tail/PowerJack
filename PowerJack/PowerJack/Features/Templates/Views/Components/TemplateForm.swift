@@ -101,7 +101,7 @@ struct TemplateForm: View {
             EmptyView()
         }
         .navigationDestination(isPresented: $isFilling) {
-            // Saving hands back the template with its empty days built, which saves like any edit.
+            // Saving hands back the reviewed template, which saves like any edit.
             BuildForMeView(filling: FillTheRest(template: draft)) { filled in
                 draft = filled
                 isFilling = false
