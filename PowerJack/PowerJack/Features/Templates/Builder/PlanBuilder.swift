@@ -266,18 +266,27 @@ struct PlanBuilder: Sendable {
         // Days with the most time left come first.
         let byTime = days.sorted { rules.seconds(plan.days[$0]) < rules.seconds(plan.days[$1]) }
         let placement = rules.resolve(plan).placement
+        // An edit that runs its day over time is kept only if no edit tried fits, so a quicker
+        // lift further down the ranking gets its turn before a long one that breaks G3.
+        var overTime: TemplatePlan?
+        func improves(_ edited: TemplatePlan, day index: Int) -> Bool {
+            guard score(edited) < current else { return false }
+            if rules.seconds(edited.days[index]) <= request.sessionSeconds { return true }
+            if overTime == nil { overTime = edited }
+            return false
+        }
         for exercise in candidates.ranked.lazy.filter(wanted).prefix(Self.editCandidates) {
             for index in byTime {
                 if placement.allows(exercise, onDay: index) {
                     var added = plan
                     add(exercise, toDay: index, in: &added)
-                    if score(added) < current { return added }
+                    if improves(added, day: index) { return added }
                 }
                 for removed in rules.resolve(plan.days[index]) where placement.allows(exercise, onDay: index, removing: removed) {
                     var swapped = plan
                     remove(removed.id, fromDay: index, in: &swapped)
                     add(exercise, toDay: index, in: &swapped)
-                    if score(swapped) < current { return swapped }
+                    if improves(swapped, day: index) { return swapped }
                     // A bigger lift may need two to make room.
                     if rules.seconds(swapped.days[index]) > request.sessionSeconds,
                        let room = bestRemoval(from: swapped, days: [index], muscle: nil, keeping: exercise.id),
@@ -287,6 +296,7 @@ struct PlanBuilder: Sendable {
                 }
             }
         }
+        if let overTime { return overTime }
         // A focus muscle can also come out ahead when a spare exercise for another muscle goes.
         if violation.rule == .g6, let removal = bestRemoval(from: plan, days: Array(plan.days.indices), muscle: nil),
            removal.score < current {
