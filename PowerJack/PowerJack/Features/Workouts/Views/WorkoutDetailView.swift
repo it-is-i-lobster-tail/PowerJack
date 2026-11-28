@@ -68,6 +68,7 @@ struct WorkoutDetailView: View {
     @State private var presentedSheet: WorkoutSheet?
     @State private var exerciseToEdit: Exercise?
     @State private var supersetSheet: SupersetSheet?
+    @State private var supersetHandoffs = 0
     /// Finish Workout is asking partly logged exercises for feedback, one at a time, before it finishes.
     @State private var finishesAfterFeedback = false
     /// Where the pages are scrolled to. The strip and the header follow it.
@@ -239,6 +240,7 @@ struct WorkoutDetailView: View {
             }
             // Keep the exercise strip in place as the number pad slides over it.
             .keyboardSlidesOver()
+            .sensoryFeedback(.impact(weight: .light), trigger: supersetHandoffs)
             .sheet(item: $presentedSheet, onDismiss: continueFinishing) { sheet in
                 switch sheet {
                 case .feedback(let workoutExercise):
@@ -372,6 +374,11 @@ struct WorkoutDetailView: View {
         focusedSetField = nil
         withAnimation(.easeInOut(duration: 0.325).delay(Self.supersetSlideDelay)) {
             selectedExerciseIndex = index
+        } completion: {
+            // Cue the new exercise after the set checkmark's success feedback.
+            if self.selectedWorkoutExercise === next {
+                supersetHandoffs += 1
+            }
         }
     }
 
