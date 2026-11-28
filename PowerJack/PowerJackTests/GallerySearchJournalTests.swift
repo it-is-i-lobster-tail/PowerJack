@@ -87,18 +87,36 @@ struct GallerySearchJournalTests {
         #expect(journal.cachedPlan("Bench") == plan)
     }
 
-    @Test func emptySearchOffersRecentsAndIdeasAndRunsTheTappedOne() async throws {
+    @Test func removingOneRecentKeepsTheOthersAndItsSavedPlan() async throws {
+        let journal = GallerySearchJournal(inMemory: true)
+        for word in ["Bench", "Rows", "Squat"] { journal.record(word) }
+        let plan = ChartSearchPlan(charts: [.estimatedMaxTrend], total: nil)
+        _ = await journal.resolve("Bench") { plan }
+        journal.removeRecent("  bench ")
+        journal.removeRecent("Rows")
+        #expect(journal.suggestions(for: "") == ["Squat"])
+        #expect(journal.cachedPlan("Bench") == plan)
+        journal.record("Rows")
+        #expect(journal.suggestions(for: "") == ["Rows", "Squat"], "a removed search comes back when searched again")
+    }
+
+    @Test func emptySearchOffersChipsRecentsAndIdeasAndRunsTheTappedOne() async throws {
         var ran = ""
         var cleared = false
-        let screen = try await HostedView(DataSearchStart(recent: ["My old squat question"], ideas: ["Workouts this year"],
-                                                          run: { ran = $0 }, clear: { cleared = true }))
+        let idea = SearchIdea(text: "Workouts this year", detail: "Workout count", symbol: "calendar")
+        let chip = SearchIdea(text: "Volume", detail: "Volume charts", symbol: "chart.bar.fill")
+        let screen = try await HostedView(DataSearchStart(recent: ["My old squat question"], ideas: [idea], chips: [chip],
+                                                          run: { ran = $0 }, remove: { _ in }, clear: { cleared = true }))
         defer { screen.close() }
-        #expect(screen.labels.contains("Recent searches"))
-        #expect(screen.labels.contains("Try a search"))
+        #expect(screen.labels.contains("Recents"))
+        #expect(screen.labels.contains("Suggested"))
         try #require(await screen.tap("My old squat question"))
         #expect(ran == "My old squat question")
-        try #require(await screen.tap("Workouts this year"))
+        let suggestion = try #require(screen.label(startingWith: "Workouts this year"), "the row reads its title and detail")
+        try #require(await screen.tap(suggestion))
         #expect(ran == "Workouts this year")
+        try #require(await screen.tap("Volume"))
+        #expect(ran == "Volume")
         try #require(await screen.tap("Clear"))
         #expect(cleared)
     }
