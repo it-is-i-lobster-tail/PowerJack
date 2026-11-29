@@ -17,6 +17,8 @@ struct BuildForMeReview: View {
     let save: (TemplateProgramDraft) throws -> Void
     private let discardTitle: LocalizedStringKey
     private let firstDay: Int
+    /// A short line on what the lifter's note ruled out, shown above Save.
+    private let noteLine: String?
 
     @State private var draft: TemplateProgramDraft
     @State private var isConfirmingDiscard = false
@@ -25,7 +27,8 @@ struct BuildForMeReview: View {
 
     /// - Parameter firstDay: The day it opens on, by index.
     init(draft: TemplateProgramDraft, discardTitle: LocalizedStringKey = "Discard This Template?", firstDay: Int = 0,
-         save: @escaping (TemplateProgramDraft) throws -> Void) {
+         noteLine: String? = nil, save: @escaping (TemplateProgramDraft) throws -> Void) {
+        self.noteLine = noteLine
         self.save = save
         self.discardTitle = discardTitle
         self.firstDay = firstDay
@@ -40,6 +43,13 @@ struct BuildForMeReview: View {
     private var content: some View {
         VStack(spacing: LayoutMetrics.sectionSpacing) {
             TemplateBuilder(draft: $draft, firstDay: firstDay)
+            if let noteLine {
+                Label(noteLine, systemImage: "text.bubble")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, LayoutMetrics.sectionSpacing)
+            }
             FormSubmitButton(title: "Save Template", isEnabled: true, action: saveTemplate)
                 .padding(.horizontal, LayoutMetrics.sectionSpacing)
         }
