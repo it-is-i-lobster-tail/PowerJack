@@ -41,6 +41,8 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
     /// Catalog IDs of the built-ins it moves like: a built-in's own list, or the ones the lifter
     /// linked their own exercise to (`MovesLike`).
     let movesLike: [String]
+    /// Joint movements it works as a main action, such as "shoulder.flexion", for a note's limits.
+    let mainMovements: Set<String>
 
     init(
         id: String,
@@ -54,7 +56,8 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
         pattern: MovementPattern?,
         restSeconds: Int? = nil,
         uses: Int = 0,
-        movesLike: [String] = []
+        movesLike: [String] = [],
+        actions: [JointAction] = []
     ) {
         self.id = id
         self.name = name
@@ -69,6 +72,7 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
         self.setups = Set(ExerciseFilters.Setup.allCases.filter { $0.isUsed(by: ExerciseQuery.words(name)) })
         self.uses = uses
         self.movesLike = movesLike
+        mainMovements = Set(ExerciseStructure(actions: actions, pattern: nil).actions.filter { $0.value >= 1 }.keys)
 
         let traits = PowerJackExercise.traits(catalogID: catalogID, primary: primary, fatigue: fatigue)
         let powerJack = PowerJackExercise(
@@ -92,6 +96,8 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
     }
 
     init(_ exercise: Exercise, uses: Int = 0) {
+        let entry = exercise.catalogID.flatMap { Self.catalogEntries[$0] }
+        let ownMovesLike = entry == nil ? MovesLike.keys(of: exercise) : []
         self.init(
             id: StrengthLifts.key(for: exercise),
             name: exercise.exerciseName,
@@ -104,8 +110,9 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
             pattern: exercise.movementPattern,
             restSeconds: Int(exercise.restDuration.components.seconds),
             uses: uses,
-            movesLike: exercise.catalogID.flatMap { Self.catalogMovesLike[$0] }
-                ?? MovesLike.keys(of: exercise).map { $0.replacingOccurrences(of: "catalog:", with: "") }
+            movesLike: entry?.movesLike ?? ownMovesLike.map { $0.replacingOccurrences(of: "catalog:", with: "") },
+            // A built-in's own joint actions, or those of the built-ins an own lift moves like.
+            actions: entry?.profile.actions ?? MovesLike.actions(of: ownMovesLike)
         )
     }
 
@@ -120,11 +127,12 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
             secondaries: entry.secondaryMuscles,
             fatigue: entry.fatigueLevel,
             pattern: entry.profile.pattern,
-            movesLike: entry.movesLike
+            movesLike: entry.movesLike,
+            actions: entry.profile.actions
         )
     }
 
-    private static let catalogMovesLike = Dictionary(uniqueKeysWithValues: ExerciseCatalog.entries.map { ($0.id, $0.movesLike) })
+    private static let catalogEntries = Dictionary(uniqueKeysWithValues: ExerciseCatalog.entries.map { ($0.id, $0) })
 
     /// The built-in exercises as they are seeded.
     static let catalog = ExerciseCatalog.entries.map { BuilderExercise($0) }

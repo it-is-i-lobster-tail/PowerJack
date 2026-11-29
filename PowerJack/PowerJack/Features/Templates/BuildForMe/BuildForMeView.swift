@@ -42,6 +42,8 @@ struct BuildForMeView: View {
     @State private var phase = Phase.choosing
     @State private var buildTask: Task<Void, Never>?
     @State private var review: TemplateProgramDraft?
+    /// What the note ruled out, for the review.
+    @State private var reviewNoteLine: String?
     /// "Anything else?" Kept only while the form is open, never stored.
     @State private var note = ""
     @FocusState private var noteIsFocused: Bool
@@ -150,7 +152,7 @@ struct BuildForMeView: View {
             if let review {
                 // Fill the Rest opens on the first day it built.
                 BuildForMeReview(draft: review, discardTitle: fill == nil ? "Discard This Template?" : "Discard These Changes?",
-                                 firstDay: fill?.emptyDays.first ?? 0, save: save)
+                                 firstDay: fill?.emptyDays.first ?? 0, noteLine: reviewNoteLine, save: save)
             }
         }
     }
@@ -190,8 +192,12 @@ struct BuildForMeView: View {
             await Task.yield()
             let built = try? await build.run { day, total in phase = .building(day: day, of: total) }
             guard !Task.isCancelled else { return }
-            if let plan = built?.plan {
+            if let built {
+                let plan = built.plan
                 phase = .choosing
+                reviewNoteLine = built.avoidDropped
+                    ? "Your note rules out too much to fill every day, so its limits weren't all kept."
+                    : built.avoid.map { "From your note: \($0.summary)" }
                 review = fill.map { $0.review(plan, request: choices.request, exercises: exercises) }
                     ?? plan.makeDraft(for: choices.request, exercises: exercises)
             } else {

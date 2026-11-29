@@ -88,6 +88,26 @@ struct BuildForMeModelScreenTests {
         return view.subviews.lazy.compactMap { textView(in: $0) }.first
     }
 
+    @Test("The review says what the note ruled out, or that it couldn't all be kept")
+    func noteLineOnReview() async throws {
+        let note = "No overhead pressing. No " + Equipment.allCases.map(\.displayName).joined(separator: ", no ")
+        for (reading, expected) in [
+            ([ModelAvoidItem(words: "overhead pressing", value: "move.overheadPress")], "From your note: no overhead press"),
+            (Equipment.allCases.map { ModelAvoidItem(words: $0.displayName, value: "equipment.\($0.rawValue)") }, "Your note rules out too much"),
+        ] {
+            let model = standIn()
+            model.avoid = { _ in reading }
+            let screen = try await form(model)
+            let box = try #require(Self.textView(in: screen.window))
+            box.becomeFirstResponder()
+            box.insertText(note)
+            await screen.dismissKeyboard()
+            #expect(await screen.tap("Build", settleFor: .milliseconds(800)), "\(screen.labels)")
+            #expect(await screen.waitUntil(timeout: .seconds(10)) { screen.label(startingWith: expected) != nil }, "\(screen.labels)")
+            screen.close()
+        }
+    }
+
     @Test("Building shows which day the model is picking, with Cancel")
     func dayProgress() async throws {
         let screen = try await form(standIn(dayDelay: .milliseconds(400)))

@@ -41,6 +41,8 @@ struct BuildForMeGoldenTests {
         struct Result: Codable {
             var name: String
             var templateName: String
+            /// What the note was read to rule out, or why its limits were dropped.
+            var noteRead: String
             var ruleBreaksBeforeRepair: [String]
             var ruleBreaksAfterRepair: [String]
             var traitsMet: [String: Bool]
@@ -143,6 +145,7 @@ struct BuildForMeGoldenTests {
             results.append(Report.Result(
                 name: golden.name,
                 templateName: built.plan.name,
+                noteRead: built.avoidDropped ? "dropped: too tight" : built.avoid?.summary ?? "",
                 ruleBreaksBeforeRepair: built.builder.rules.violations(built.beforeRepair).map(\.description),
                 ruleBreaksAfterRepair: after,
                 traitsMet: Dictionary(uniqueKeysWithValues: golden.traits.map { ($0.0, $0.1(week)) }),

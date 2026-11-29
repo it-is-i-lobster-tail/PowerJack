@@ -12,11 +12,20 @@ import Foundation
 import FoundationModels
 import SwiftUI
 
-/// The model's week plan: each day's muscles in order, and a name.
+/// The model's week plan: each day's muscles in order, and a name. Names are as the model wrote
+/// them; code keeps only real muscles.
 struct ModelWeekPlan: Hashable, Sendable {
     var name: String
-    /// Muscle names as the model wrote them. Code keeps only real ones.
     var days: [[String]]
+}
+
+/// One thing the note leaves out, with the note's own words for it so code can check the model
+/// didn't invent it. `value` is one of `TemplateAvoid.values`, as the model wrote it.
+struct ModelAvoidItem: Hashable, Sendable {
+    var words: String
+    var value: String
+    /// A number from the prompt's list of lifts, when `value` is "lift".
+    var lift: Int? = nil
 }
 
 enum TemplateModelError: Error, Equatable {
@@ -38,6 +47,8 @@ protocol TemplateModel {
     /// The tokens a prompt takes with its call's instructions, where the OS can count them.
     func tokenCount(_ prompt: String) async -> Int?
     func planWeek(_ prompt: String) async throws -> ModelWeekPlan
+    /// What a note rules out, each with the note's words for it.
+    func readAvoid(_ prompt: String) async throws -> [ModelAvoidItem]
     /// Numbers from the prompt's list, in order.
     func pickDay(_ prompt: String) async throws -> [Int]
     /// Numbers from the prompt's list for each day, in order. For a context that fits the whole week.
@@ -80,6 +91,12 @@ final class FoundationTemplateModel: TemplateModel {
         return ModelWeekPlan(name: answer.name, days: answer.days.map(\.muscles))
     }
 
+    func readAvoid(_ prompt: String) async throws -> [ModelAvoidItem] {
+        try await respond(LanguageModelSession(instructions: Self.avoidInstructions), prompt, AvoidAnswer.self).items.map {
+            ModelAvoidItem(words: $0.words, value: $0.value, lift: $0.lift)
+        }
+    }
+
     func pickDay(_ prompt: String) async throws -> [Int] {
         try await respond(LanguageModelSession(instructions: Self.dayInstructions), prompt, DayAnswer.self).numbers
     }
@@ -104,6 +121,23 @@ final class FoundationTemplateModel: TemplateModel {
         var name: String
         @Guide(description: "One entry for each workout day, in order.")
         var days: [DayMuscles]
+    }
+
+    @Generable
+    struct AvoidAnswer {
+        @Guide(description: "Each thing the note says to leave out. Empty for most notes.", .maximumCount(4))
+        var items: [AvoidReading]
+    }
+
+    @Generable
+    struct AvoidReading {
+        @Guide(description: "The note's exact words for the thing left out, copied from the note, such as overhead pressing or lunges.")
+        var words: String
+        @Guide(description: "What those words leave out: a kind of movement such as move.overheadPress or move.splitSquatLunge, equipment such as equipment.machine, setup such as setup.bench, a joint movement, or lift for one listed lift.",
+               .anyOf(TemplateAvoid.values))
+        var value: String
+        @Guide(description: "The listed number of the lift, only when the value is lift.")
+        var lift: Int?
     }
 
     @Generable
@@ -136,6 +170,13 @@ final class FoundationTemplateModel: TemplateModel {
         muscles it trains, most important first. Train chest, back, shoulders, quads, hamstrings and glutes \
         at least twice a week when there are 3 or more days. Give focus muscles more work. You may use one \
         of the standard splits given or change it to suit the lifter. Also suggest a short plain name.
+        \(safety)
+        """
+
+    private static let avoidInstructions = """
+        You read a lifter's note about their training plan and list what it says to leave out of the plan: \
+        kinds of movement, exercises, equipment or setup. Give each with the note's own words. Wanting more \
+        of something leaves nothing out. Most notes leave nothing out.
         \(safety)
         """
 
