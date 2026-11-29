@@ -5,11 +5,13 @@
 //  Created by trogdor on 7/21/26.
 //
 
+import SwiftData
 import SwiftUI
 import TipKit
 
 struct TemplateBuilder: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     
     @Binding private var draft: TemplateProgramDraft
     /// Days that can't be edited, with why. Used by a running program in its last week.
@@ -137,7 +139,12 @@ struct TemplateBuilder: View {
                     onSelect: { exercise in
                         _ = draft.templateWorkoutDraftsValue[index]
                             .addTemplateExerciseDraft(exercise: exercise)
-                    }
+                    },
+                    // A run in Wind Run, offered only when Wind Run is on this iPhone.
+                    onCardio: PowerJackRunBridge.isWindRunInstalled ? { plan in
+                        _ = draft.templateWorkoutDraftsValue[index]
+                            .addTemplateExerciseDraft(exercise: ExerciseCatalog.cardio(in: modelContext), cardio: plan)
+                    } : nil
                 )
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
@@ -225,6 +232,8 @@ struct TemplateWorkoutBuilder: View {
     @State private var supersetToEdit: UUID?
     /// The exercise being swapped for another, in the same spot.
     @State private var exerciseToChange: TemplateExerciseDraft?
+    /// The cardio step whose run is being changed.
+    @State private var cardioToEdit: TemplateExerciseDraft?
     
     var body: some View {
         // No NavigationStack of its own: Edit Days shows this inside the Programs stack, whose typed
@@ -283,6 +292,20 @@ struct TemplateWorkoutBuilder: View {
                 templateWorkoutDraft.changeExercise(changing.id, to: exercise)
             }
         }
+        .sheet(item: $cardioToEdit) { editing in
+            NavigationStack {
+                CardioPlanForm(plan: editing.cardio, saveTitle: "Save") { plan in
+                    templateWorkoutDraft.setCardio(editing.id, to: plan)
+                    cardioToEdit = nil
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { cardioToEdit = nil }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
     }
 
     @ViewBuilder
@@ -308,6 +331,22 @@ struct TemplateWorkoutBuilder: View {
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     unstackButton(block)
                 }
+        } else if block.exercises[0].exercise.isCardio {
+            // A run in Wind Run: tap to change it. It can't join a superset or be swapped for a lift.
+            let templateExerciseDraft = block.exercises[0]
+            let isLogged = loggedExercises.contains(templateExerciseDraft.id)
+            Button {
+                cardioToEdit = templateExerciseDraft
+            } label: {
+                CardioTemplateLabel(plan: templateExerciseDraft.cardio, isLogged: isLogged)
+                    .powerJackGlassPanel()
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(isLogged)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if !isLogged { trashButton(templateExerciseDraft) }
+            }
         } else {
             let templateExerciseDraft = block.exercises[0]
             let isLogged = loggedExercises.contains(templateExerciseDraft.id)
@@ -498,6 +537,37 @@ struct SupersetBuilder: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .powerJackGlassPanel()
+    }
+}
+
+/// A cardio step in the builder: "Cardio" and the run it does in Wind Run.
+struct CardioTemplateLabel: View {
+    @AppStorage(AppSettings.Key.weightUnit) private var weightUnit = WeightUnit.deviceDefault
+    let plan: CardioPlan?
+    var isLogged = false
+
+    var body: some View {
+        HStack {
+            Image(systemName: "figure.run")
+                .foregroundStyle(.blue)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading) {
+                Text("Cardio")
+                    .foregroundStyle(.blue)
+                Text("\((plan ?? CardioPlan()).title(unit: weightUnit)) in Wind Run")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if isLogged {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.blue)
+                    .accessibilityLabel("Done")
+            }
+        }
+        .padding(.horizontal, 15)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
     }
 }
 

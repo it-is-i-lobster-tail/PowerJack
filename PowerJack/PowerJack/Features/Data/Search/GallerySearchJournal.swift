@@ -42,7 +42,7 @@ final class GallerySearchJournal {
 
     init(inMemory: Bool = false) {
         let schema = Schema([GallerySearchPhrase.self, GallerySearchVisit.self])
-        let config = ModelConfiguration("GallerySearch", schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
+        let config = ModelConfiguration("GallerySearch", schema: schema, isStoredInMemoryOnly: inMemory, groupContainer: .none, cloudKitDatabase: .none)
         do {
             context = ModelContext(try ModelContainer(for: schema, configurations: [config]))
         } catch {
