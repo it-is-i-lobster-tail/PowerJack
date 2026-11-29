@@ -34,7 +34,7 @@ struct HistoryExportTests {
         let bench = try #require(rows.first { $0["Exercise"] == "Bench" && $0["Set Type"] == "Working" && $0["Set #"] == "1" })
 
         #expect(bench["Program #"] == "1")
-        #expect(bench["Program"] == "Custom Template 1")
+        #expect(bench["Program"] == "Push")
         #expect(bench["Program Type"] == "Hypertrophy")
         #expect(bench["Week"] == "1" && bench["Day"] == "1")
         #expect(bench["Equipment"] == "Barbell" && bench["Exercise Source"] == "Built-in")
@@ -62,24 +62,17 @@ struct HistoryExportTests {
         #expect(dip["Weight (kg)"] == "0" && dip["Exercise Source"] == "Custom")
     }
 
-    @Test("Names the lifter typed are left out, built-in names stay, and times are UTC")
-    func nothingPersonal() throws {
+    @Test("The lifter's own templates and exercises keep their names, and times are UTC")
+    func names() throws {
         let workout = try makeLoggedWorkout()
         let program = try #require(workout.programWeekValue?.programValue)
-        let csv = HistoryExport.csv(for: [program], unit: .pounds)
-        #expect(!csv.contains("Push") && !csv.contains("Dip"))
-
-        let rows = records(csv)
+        let rows = records(HistoryExport.csv(for: [program], unit: .pounds))
         let dips = rows.filter { $0["Exercise Source"] == "Custom" }
-        #expect(!dips.isEmpty && dips.allSatisfy { $0["Exercise"] == "Custom Exercise 1" })
-        #expect(rows.allSatisfy { $0["Program"] == "Custom Template 1" })
+        #expect(!dips.isEmpty && dips.allSatisfy { $0["Exercise"] == #"Dip, "Weighted""# })
+        #expect(rows.allSatisfy { $0["Program"] == "Push" })
         // Times carry no offset that hints at where the lifter is.
         let times = rows.flatMap { [$0["Workout Started"], $0["Set Logged"]] }.compactMap { $0 }.filter { !$0.isEmpty }
         #expect(!times.isEmpty && times.allSatisfy { $0.hasSuffix("Z") })
-
-        // A built-in template keeps its name.
-        program.templateNameValue = "Full Body"
-        #expect(records(HistoryExport.csv(for: [program], unit: .pounds)).allSatisfy { $0["Program"] == "Full Body" })
     }
 
     @Test("The file is written and named for today")
@@ -201,6 +194,32 @@ struct HistoryExportTests {
         #expect(rows.filter { $0["Program #"] == "1" }.allSatisfy { $0["Program ID"] == first.syncID?.uuidString })
         #expect(rows.filter { $0["Program #"] == "2" }.allSatisfy { $0["Program ID"] == second.syncID?.uuidString })
         #expect(rows.count == HistoryExport.rows(for: first).count + HistoryExport.rows(for: second).count)
+    }
+
+    @Test("Each launch skips programs already saved, saves trained ones that aren't, and leaves untrained ones alone")
+    func launchSaveChecksSavedFirst() throws {
+        let context = container.mainContext
+        let saved = try #require(try makeLoggedWorkout().programWeekValue?.programValue)
+        saved.finishWorkout(try #require(saved.programWeeks.first?.workouts.first))
+        let batch = try HistoryArchive.records(in: context).map(\.batchID)
+        #expect(!batch.isEmpty)
+        #expect(try !HistoryArchive.save(saved, in: context), "already saved")
+        #expect(try HistoryArchive.records(in: context).map(\.batchID) == batch)
+
+        let unsaved = try #require(try makeLoggedWorkout(at: start + 86_400).programWeekValue?.programValue)
+        #expect(try HistoryArchive.save(unsaved, in: context))
+        #expect(try !HistoryArchive.save(unsaved, in: context))
+
+        // A program that never trained gets no sync IDs and no rows, as before.
+        let template = TemplateProgram(templateName: "Push", workoutsPerWeek: 1, templateMuscleFocus: [.chest])
+        _ = template.addTemplateWorkout()
+        context.insert(template)
+        let untrained = Program(programLengthWeeks: 1, templateProgram: template)
+        try context.insertAndSave(untrained)
+        let untrainedID = untrained.syncID
+        #expect(try !HistoryArchive.save(untrained, in: context))
+        #expect(untrained.syncID == untrainedID)
+        #expect(Set(try HistoryArchive.records(in: context).compactMap(\.programID)) == [saved.syncID, unsaved.syncID])
     }
 
     @Test("When two iPhones saved the same program, the export keeps one copy")

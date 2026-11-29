@@ -2,8 +2,8 @@
 //  WorkoutExercise+Substitute.swift
 //  PowerJack
 //
-//  One-Time Substitute: when the equipment is busy, the lifter swaps in another exercise for the same
-//  muscle, for this workout only. `exercise` stays the planned exercise, so next week, Edit Days, Reset
+//  One-Time Substitute: when the equipment is busy, the lifter swaps in another exercise
+//  for this workout only. `exercise` stays the planned exercise, so next week, Edit Days, Reset
 //  Progression and templates never see the swap, and progression counts the work toward the planned exercise.
 //
 
@@ -20,14 +20,6 @@ extension WorkoutExercise {
         !locked && status == .active && completedWorkingSets == 0
     }
 
-    /// Exercises that can stand in for the planned one: the same primary muscle, sorted by name.
-    func substituteOptions(from exercises: [Exercise]) -> [Exercise] {
-        guard let exercise else { return [] }
-        return exercises
-            .filter { $0 !== exercise && $0.primaryMuscleFocus == exercise.primaryMuscleFocus }
-            .sorted { $0.exerciseName.localizedStandardCompare($1.exerciseName) == .orderedAscending }
-    }
-
     /// Swaps `substitute` in for this workout. Sets still to do take its weights from the last time it was done.
     /// Reps keep the plan.
     func substitute(with substitute: Exercise) {
@@ -40,9 +32,12 @@ extension WorkoutExercise {
         for type in [SetType.warmup, .working] {
             let sets = workoutSets.filter { $0.setType == type }
             let weights = Self.lastWeights(of: substitute, type: type, excluding: self)
+            // A band substitute shows the bands it last used and no weight; any other shows no band.
+            let bands = substitute.usesBands ? Self.lastBands(of: substitute, type: type, excluding: self) : []
             for (index, workoutSet) in sets.enumerated() {
-                let weight = weights.isEmpty ? nil : weights[min(index, weights.count - 1)]
+                let weight = weights.isEmpty || substitute.usesBands ? nil : weights[min(index, weights.count - 1)]
                 workoutSet.substituteWeight(weight, keepingPlanned: keepsPlanned)
+                workoutSet.substituteBand(bands.isEmpty ? nil : bands[min(index, bands.count - 1)], keepingPlanned: keepsPlanned)
             }
         }
         TraceLog.record(.workout, "Substituted \(substitute.traceName) for \(traceDescription)")
@@ -57,12 +52,22 @@ extension WorkoutExercise {
         substituteValue = nil
         for workoutSet in workoutSets {
             workoutSet.restorePlannedWeight()
+            workoutSet.restorePlannedBand()
         }
         TraceLog.record(.workout, "Undid the substitute for \(traceDescription)")
     }
 
     /// The weights of `exercise`'s most recently logged sets of `type`, done as itself or as a substitute.
     static func lastWeights(of exercise: Exercise, type: SetType, excluding row: WorkoutExercise) -> [Int?] {
+        lastLogged(of: exercise, type: type, excluding: row).map(\.weightTenthsPounds)
+    }
+
+    /// The bands of a band exercise's most recently logged sets of `type`.
+    static func lastBands(of exercise: Exercise, type: SetType, excluding row: WorkoutExercise) -> [UUID?] {
+        lastLogged(of: exercise, type: type, excluding: row).map(\.bandID)
+    }
+
+    private static func lastLogged(of exercise: Exercise, type: SetType, excluding row: WorkoutExercise) -> [WorkoutSet] {
         let ownRows = (exercise.workoutExercisesValue ?? []).filter { $0.substitute == nil }
         let rows = ownRows + (exercise.substitutedWorkoutExercisesValue ?? [])
         let logged = rows
@@ -70,7 +75,7 @@ extension WorkoutExercise {
             .map { $0.workoutSets.filter { $0.setType == type && $0.status == .complete } }
             .filter { !$0.isEmpty }
         let latest = logged.max { lastLogged($0) < lastLogged($1) }
-        return latest?.map(\.weightTenthsPounds) ?? []
+        return latest ?? []
     }
 
     private static func lastLogged(_ sets: [WorkoutSet]) -> Date {
@@ -85,8 +90,14 @@ extension WorkoutSet {
     // What progression reads. A substitute's loads aren't comparable to the planned exercise's, so its sets
     // read as the planned exercise done to plan: its planned weight and planned reps. Skipped sets stay skipped.
     var progressionReps: Int? { isSubstituted ? repsPlanned ?? reps : reps }
-    var progressionWeightTenthsPounds: Int? { isSubstituted ? originalPlannedWeightTenthsPounds : weightTenthsPounds }
-    var progressionPlannedWeightTenthsPounds: Int? {
-        isSubstituted ? originalPlannedWeightTenthsPounds : weightTenthsPlannedPounds
+    // Band sets read their band as a rung (see `BandList.rung`), so plans move a band up like a weight.
+    var progressionWeightTenthsPounds: Int? {
+        if isSubstituted { return isBandSet ? bandRung(originalPlannedBandID) : originalPlannedWeightTenthsPounds }
+        return isBandSet ? bandRung(bandID) : weightTenthsPounds
     }
+    var progressionPlannedWeightTenthsPounds: Int? {
+        if isSubstituted { return isBandSet ? bandRung(originalPlannedBandID) : originalPlannedWeightTenthsPounds }
+        return isBandSet ? bandRung(bandPlannedID) : weightTenthsPlannedPounds
+    }
+    private var isBandSet: Bool { workoutExerciseValue?.exercise?.usesBands == true }
 }

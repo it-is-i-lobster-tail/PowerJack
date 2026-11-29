@@ -34,6 +34,8 @@ final class PhoneReferee {
     /// Applies every change not applied yet, in order, tidies up, and answers with the program.
     /// `tidiesUp` false leaves the tidy-up to the caller, which can run it less often.
     func receive(_ changes: [WatchChange], in context: ModelContext, tidiesUp: Bool = true) throws -> ProgramSnapshot {
+        // The iPhone's own edits are saved first, so undoing a failed save below never takes them with it.
+        if context.hasChanges { try context.save() }
         var applied = self.applied
         let programs = try context.fetch(FetchDescriptor<Program>())
         for change in changes.sorted(by: { $0.id < $1.id }) {
@@ -51,9 +53,15 @@ final class PhoneReferee {
             }
             applied[install] = change.id
         }
-        try context.save()
+        do {
+            try context.save()
+        } catch {
+            // Half-applied changes would be applied again on top of themselves when the watch resends.
+            context.rollback()
+            throw error
+        }
         self.applied = applied
-        if tidiesUp { try SyncTidyUp.run(in: context, trigger: "watch changes") }
+        if tidiesUp { try SyncTidyUp.run(in: context, trigger: "watch changes", scope: .recent) }
         return try snapshot(in: context)
     }
 }
@@ -62,6 +70,10 @@ extension WatchChange {
     /// Does on the iPhone what the watch did, the same way the watch's screens did it.
     /// - Returns: false when the iPhone has no row where the change names one.
     func apply(to program: Program, in context: ModelContext) -> Bool {
+        if let exerciseEdit {
+            guard let exercise = program.workoutExercise(at: row), let workout = exercise.workoutValue else { return false }
+            return exerciseEdit.apply(to: exercise, in: workout, program: program)
+        }
         switch action {
         case .startWorkout:
             guard let workout = program.workout(at: row) else { return false }
@@ -88,15 +100,19 @@ extension WatchChange {
         case .finishWorkout:
             guard let workout = program.workout(at: row) else { return false }
             if workout.status == .active {
-                workout.skipRemainingSets()
-                program.finishWorkout(workout)
+                if skippedWorkout == true {
+                    program.skipWorkout(workout)
+                } else {
+                    workout.skipRemainingSets()
+                    program.finishWorkout(workout)
+                }
             }
         case .skipRemainingSets:
             guard let workout = program.workout(at: row) else { return false }
             if workout.status == .active { workout.skipRemainingSets() }
         case .enterSet(let weightTenthsPounds, let reps):
             guard let workoutSet = program.workoutSet(at: row), let workoutExercise = workoutSet.workoutExerciseValue else { return false }
-            workoutExercise.enter(weightTenthsPounds: weightTenthsPounds, reps: reps, on: workoutSet)
+            workoutExercise.enter(weightTenthsPounds: weightTenthsPounds, reps: reps, bandID: enteredBand, on: workoutSet)
         }
         return true
     }
@@ -110,7 +126,7 @@ extension WatchChange {
             // Warmups. What the lifter did stands, so the set opens again to take the log.
             let reopens = workoutSet.status == .skipped && !workoutExercise.locked
             if reopens { workoutSet.unskip() }
-            workoutExercise.log(weightTenthsPounds: log.weightTenthsPounds, reps: reps, on: workoutSet, at: log.completedAt, device: SyncDevice.watch)
+            workoutExercise.log(weightTenthsPounds: log.weightTenthsPounds, reps: reps, bandID: log.bandID, on: workoutSet, at: log.completedAt, device: SyncDevice.watch)
             if workoutSet.status != .complete {
                 if reopens { workoutSet.skip() }
                 Logger.sync.warning("Couldn't place a set logged on the watch: the iPhone had already closed it")

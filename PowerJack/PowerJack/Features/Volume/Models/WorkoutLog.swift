@@ -11,6 +11,11 @@ import SwiftData
 
 @Model
 final class WorkoutLog {
+    // Speeds up fetches that filter or sort by these. Local store only: iCloud records carry no indexes.
+    // Indexes alone don't change the model's hash, so the hash modifier below makes existing stores migrate and build them.
+    #Index<WorkoutLog>([\.sessionIDValue], [\.dateValue])
+
+    @Attribute(hashModifier: "indexes-1")
     private var dateValue: Date = Date.now
     private var chestValue: Double = 0
     private var shouldersValue: Double = 0
@@ -47,13 +52,27 @@ extension WorkoutLog {
     var sessionID: UUID? { sessionIDValue }
     var programType: TemplateType? { programTypeValue.flatMap(TemplateType.init(rawValue:)) }
 
-    /// Logs that name the workout they came from. Older logs don't, and are never merged.
-    static func withSession(in context: ModelContext) throws -> [WorkoutLog] {
-        try context.fetch(FetchDescriptor<WorkoutLog>(predicate: #Predicate { $0.sessionIDValue != nil }))
+    /// Logs written since `date` that name the workout they came from. Older logs don't, and are never merged.
+    static func withSession(since date: Date = .distantPast, in context: ModelContext) throws -> [WorkoutLog] {
+        try context.fetch(FetchDescriptor<WorkoutLog>(predicate: #Predicate { $0.sessionIDValue != nil && $0.dateValue >= date }))
+    }
+
+    /// The log `workout` wrote as it ended: the one carrying its sync ID, or, for a log from before logs
+    /// named their workout, the closest one within a second of its end, unless that one names another workout.
+    static func written(by workout: Workout, in context: ModelContext?) -> WorkoutLog? {
+        if let sessionID = workout.syncID {
+            let descriptor = FetchDescriptor<WorkoutLog>(predicate: #Predicate { $0.sessionIDValue == sessionID })
+            if let log = try? context?.fetch(descriptor).first { return log }
+        }
+        guard let endedAt = workout.endedAt,
+              let log = written(near: endedAt, in: context),
+              log.sessionID == nil
+        else { return nil }
+        return log
     }
 
     /// The log written closest to `date`, within a second of it. A skip writes its log as it ends the workout.
-    static func written(near date: Date, in context: ModelContext?) -> WorkoutLog? {
+    private static func written(near date: Date, in context: ModelContext?) -> WorkoutLog? {
         let earliest = date.addingTimeInterval(-1)
         let latest = date.addingTimeInterval(1)
         let descriptor = FetchDescriptor<WorkoutLog>(

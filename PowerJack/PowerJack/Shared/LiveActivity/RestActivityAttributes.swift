@@ -43,6 +43,13 @@ nonisolated struct WorkoutActivityState: Codable, Hashable {
     var canCompleteAtTarget: Bool
     /// `nil` when no rest is running, e.g. at the start of a workout or of a new exercise.
     var rest: ClosedRange<Date>?
+    var heartRateBPM: Int?
+
+    var compactSetText: String {
+        setText
+            .replacingOccurrences(of: "Warmup ", with: "Warmup Set ", options: .anchored)
+            .replacingOccurrences(of: " of ", with: "/")
+    }
 
     /// The sets the Live Activity shows as chips, at most `size`: the one before the current set,
     /// the current one and the ones after. `before` and `after` count the sets left off each side.
@@ -87,12 +94,15 @@ nonisolated struct ActivitySet: Codable, Hashable {
     var weightTenthsPounds: Int?
     /// Shows the weight in kilograms. Weights are always stored in tenths of a pound.
     var usesKilograms: Bool?
+    /// A band set's band name, shown in the weight's place. Optional, so activities from older versions still read.
+    var band: String? = nil
 
     var repsText: String {
         reps.map(String.init) ?? "–"
     }
 
     func weightText(repsOnly: Bool) -> String {
+        if let band { return band }
         if repsOnly { return "BW" }
         guard let weightTenthsPounds else { return "–" }
         return Self.weight(tenthsPounds: weightTenthsPounds, inKilograms: usesKilograms == true)
@@ -104,6 +114,7 @@ nonisolated struct ActivitySet: Codable, Hashable {
     /// e.g. "225 lb", "102.5 kg", "BW" or "–".
     func weightWithUnit(repsOnly: Bool) -> String {
         let weight = weightText(repsOnly: repsOnly)
+        if let band { return "\(band) band" }
         guard !repsOnly, let weightTenthsPounds, weightTenthsPounds != 0 else { return weight }
         return "\(weight) \(unitText)"
     }

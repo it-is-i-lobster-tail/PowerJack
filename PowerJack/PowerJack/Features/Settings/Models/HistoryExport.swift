@@ -6,9 +6,8 @@
 //  spreadsheet, or rebuild it somewhere else. One row per set, in program, week, day, exercise and
 //  set order, with the program, workout and exercise it belongs to repeated on each row.
 //
-//  Nothing personal goes in. Names the lifter typed (their own templates and exercises) could say
-//  anything, so they become "Custom Template 1" or "Custom Exercise 2", numbered in the order they
-//  first appear. Built-in names stay. Times are in UTC, so they don't give away where the lifter is.
+//  Templates and exercises keep their names, the lifter's own included, so the file reads as
+//  they logged it. Times are in UTC, so they don't give away where the lifter is.
 //
 
 import Foundation
@@ -24,12 +23,14 @@ enum HistoryExport {
             "Effort", "Pain", "Top Set RIR", "RIR Target", "Progression",
             "Set Type", "Set #", "Set Status", "Target Reps", "Reps",
             "Target Weight (\(unit.symbol))", "Weight (\(unit.symbol))", "Set Started", "Set Logged", "Set Seconds",
+            // Added last, so a spreadsheet built on the earlier columns keeps working.
+            "Target Band", "Band",
         ]
     }
 
     /// The whole history as CSV text, oldest program first: the saved rows of programs that
-    /// ended (see `HistoryRecord`), then each of `programs` not among them, read as it is now.
-    static func csv(for programs: [Program], saved: [HistoryRecord] = [], unit: WeightUnit = .current) -> String {
+    /// ended (see `HistoryArchive`), then each of `programs` not among them, read as it is now.
+    static func csv(for programs: [Program], saved: [ArchivedRow] = [], unit: WeightUnit = .current) -> String {
         let savedIDs = Set(saved.compactMap(\.programID))
         let savedPrograms = Dictionary(grouping: saved) { $0.programID ?? $0.batchID }.values.map { records in
             (started: records.first?.programStarted ?? .distantFuture, rows: records.sorted { $0.order < $1.order }.map(\.row))
@@ -42,9 +43,8 @@ enum HistoryExport {
             .map(\.element.rows)
 
         var lines = [row(columns(unit: unit))]
-        var names = Names()
         for (index, rows) in ordered.enumerated() {
-            lines += rows.map { line(for: $0, number: index + 1, unit: unit, names: &names) }
+            lines += rows.map { line(for: $0, number: index + 1, unit: unit) }
         }
         return lines.joined(separator: "\r\n") + "\r\n"
     }
@@ -54,7 +54,9 @@ enum HistoryExport {
         try HistoryArchive.saveEndedPrograms(in: context)
         let saved = try HistoryArchive.records(in: context)
         let programs = try context.fetch(FetchDescriptor<Program>())
-        let url = URL.temporaryDirectory.appending(path: "PowerJack History \(Date.now.formatted(Self.day)).csv")
+        // Earlier exports were already shared or abandoned.
+        FileManager.default.removeTemporaryFiles(prefix: Self.filePrefix, suffix: ".csv")
+        let url = URL.temporaryDirectory.appending(path: "\(Self.filePrefix)\(Date.now.formatted(Self.day)).csv")
         try csv(for: programs, saved: saved, unit: unit).write(to: url, atomically: true, encoding: .utf8)
         return url
     }
@@ -103,11 +105,14 @@ enum HistoryExport {
                             setStatus: workoutSet.status.label,
                             targetReps: workoutSet.repsPlanned,
                             reps: workoutSet.reps,
-                            targetWeightTenthsPounds: workoutSet.weightTenthsPlannedPounds,
-                            weightTenthsPounds: workoutSet.weightTenthsPounds,
+                            // Band sets log a band, never a weight, whatever a set held before a substitute.
+                            targetWeightTenthsPounds: exercise?.usesBands == true ? nil : workoutSet.weightTenthsPlannedPounds,
+                            weightTenthsPounds: exercise?.usesBands == true ? nil : workoutSet.weightTenthsPounds,
                             setStarted: workoutSet.startedAt,
                             setLogged: workoutSet.completedAt,
-                            setSeconds: workoutSet.duration.map { Int($0.rounded()) }
+                            setSeconds: workoutSet.duration.map { Int($0.rounded()) },
+                            targetBand: workoutSet.plannedBand?.name ?? "",
+                            band: workoutSet.band?.name ?? ""
                         ))
                     }
                 }
@@ -116,11 +121,11 @@ enum HistoryExport {
         return rows
     }
 
-    private static func line(for row: HistoryRow, number: Int, unit: WeightUnit, names: inout Names) -> String {
+    private static func line(for row: HistoryRow, number: Int, unit: WeightUnit) -> String {
         Self.row([
             "\(number)",
             row.programID?.uuidString ?? "",
-            names.template(row.programName),
+            row.programName,
             row.programType,
             "\(row.programWeeks)",
             "\(row.daysPerWeek)",
@@ -133,7 +138,7 @@ enum HistoryExport {
             date(row.workoutEnded),
             decimal(row.workoutSeconds.map { $0 / 60 }),
             "\(row.exerciseNumber)",
-            names.exercise(row),
+            row.exerciseName,
             row.equipment,
             row.primaryMuscle,
             row.exerciseSource,
@@ -154,6 +159,8 @@ enum HistoryExport {
             date(row.setStarted),
             date(row.setLogged),
             row.setSeconds.map(String.init) ?? "",
+            row.targetBand,
+            row.band,
         ])
     }
 
@@ -186,6 +193,7 @@ enum HistoryExport {
 
     // Fixed formats, so the file reads the same in any region: "2026-11-15T02:03:22Z", "102.5".
     private static let time = Date.ISO8601FormatStyle()
+    private static let filePrefix = "PowerJack History "
     private static let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
 
     private static func date(_ date: Date?) -> String {
@@ -207,31 +215,6 @@ enum HistoryExport {
             return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         .joined(separator: ",")
-    }
-}
-
-/// Stands in for names the lifter typed, so the file holds only names PowerJack ships with.
-private struct Names {
-    private static let builtInTemplates = Set(TemplateCatalog.entries.map(\.name))
-    private var templates: [String: String] = [:]
-    private var exercises: [String: String] = [:]
-
-    /// A built-in template's name, even for a program made from an edited copy, as long as the name is unchanged.
-    mutating func template(_ name: String) -> String {
-        if Self.builtInTemplates.contains(name) { return name }
-        if let label = templates[name] { return label }
-        let label = "Custom Template \(templates.count + 1)"
-        templates[name] = label
-        return label
-    }
-
-    /// Built-in exercises can't be renamed, so only the lifter's own get a stand-in.
-    mutating func exercise(_ row: HistoryRow) -> String {
-        guard row.isCustomExercise else { return row.exerciseName }
-        if let label = exercises[row.exerciseKey] { return label }
-        let label = "Custom Exercise \(exercises.count + 1)"
-        exercises[row.exerciseKey] = label
-        return label
     }
 }
 

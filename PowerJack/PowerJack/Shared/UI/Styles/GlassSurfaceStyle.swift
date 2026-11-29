@@ -22,6 +22,12 @@ extension View {
         )
     }
 
+    /// A flat grouped card, like a Settings or Maps list: a solid fill with no glass or shadow.
+    func powerJackGroupedCard() -> some View {
+        background(Color(.secondarySystemBackground),
+                   in: .rect(cornerRadius: LayoutMetrics.cardCornerRadius, style: .continuous))
+    }
+
     func powerJackGlassPanel() -> some View {
         glassEffect(
             .regular.tint(.glassSurface.opacity(VisualOpacity.subtle)),
