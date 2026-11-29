@@ -48,7 +48,7 @@ struct WatchExerciseView: View {
                                 .frame(maxWidth: .infinity, alignment: .center)
                             Spacer(minLength: 4)
                         } else {
-                            Label(workoutExercise.workingSetsDoneText, systemImage: workoutExercise.status == .skipped ? "forward.circle" : "checkmark.circle")
+                            Label(workoutExercise.workingSetsDoneText, systemImage: Self.doneSymbol(workoutExercise))
                                 .font(.footnote)
                         }
                     }
@@ -436,5 +436,14 @@ extension Exercise {
             return Equipment.machine.displayName
         }
         return equipment.displayName
+    }
+}
+
+extension WatchExerciseView {
+    /// A cardio step still waiting runs in Wind Run; a finished one shows a check, a skipped one a skip.
+    static func doneSymbol(_ workoutExercise: WorkoutExercise) -> String {
+        if workoutExercise.status == .skipped { return "forward.circle" }
+        if workoutExercise.isCardio && !workoutExercise.isFinished { return "figure.run" }
+        return "checkmark.circle"
     }
 }

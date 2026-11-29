@@ -91,6 +91,7 @@ final class Program {
                 }
 
                 newWorkoutExercise.setSuperset(templateExercise.supersetID)
+                newWorkoutExercise.cardioPlan = templateExercise.cardioPlan
                 newWorkoutExercise.addInitialSets()
             }
         }

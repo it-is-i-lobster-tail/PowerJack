@@ -115,7 +115,7 @@ enum ProgressionPlanner {
     static func muscleSetCredits(in week: ProgramWeek) -> [Muscle: Double] {
         var credits: [Muscle: Double] = [:]
         for workout in week.workouts {
-            for workoutExercise in workout.workoutExercises {
+            for workoutExercise in workout.liftExercises {
                 let completed = Double(workoutExercise.completedWorkingSets)
                 guard completed > 0, let exercise = workoutExercise.exercise else { continue }
                 let perSet = ProgressionEngine.setCredits(
@@ -200,7 +200,7 @@ enum ProgressionPlanner {
     ) -> WorkoutExercise? {
         guard
             let olderWorkout = week.workouts.first(where: { $0.order == workout.order }),
-            let olderExercise = olderWorkout.workoutExercises.first(where: { $0.order == workoutExercise.order }),
+            let olderExercise = olderWorkout.liftExercises.first(where: { $0.order == workoutExercise.order }),
             olderExercise.exercise === workoutExercise.exercise
         else {
             return nil
