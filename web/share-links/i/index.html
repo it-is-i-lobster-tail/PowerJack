@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Open in PowerJack</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <h1>PowerJack</h1>
+  <p class="name" id="name">A shared workout</p>
+  <p id="detail">Open it in PowerJack to add it to your library.</p>
+  <a class="button" id="open" href="powerjack://import">Open in PowerJack</a>
+  <a class="button secondary" href="https://apps.apple.com/search?term=PowerJack">Get PowerJack</a>
+</main>
+<script>
+  // What's shared lives after "#", which never leaves this phone. Read it only to show the name.
+  const payload = location.hash.slice(1);
+  if (payload) document.getElementById("open").href = "powerjack://import#" + payload;
+  (async () => {
+    try {
+      const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+      const bytes = Uint8Array.from(atob(base64 + "===".slice((base64.length + 3) % 4)), c => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      const file = JSON.parse(await new Response(stream).text());
+      const name = file.template ? file.template.name : file.exercises?.[0]?.name;
+      if (!name) return;
+      document.getElementById("name").textContent = name;
+      document.getElementById("detail").textContent = file.template
+        ? "A template shared from PowerJack. Open it to add it to your templates."
+        : "An exercise shared from PowerJack. Open it to add it to your library.";
+    } catch {}
+  })();
+</script>
+</body>
+</html>
