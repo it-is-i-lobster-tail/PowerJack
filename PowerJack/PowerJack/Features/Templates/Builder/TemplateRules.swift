@@ -238,10 +238,11 @@ struct TemplateRules: Sendable {
         let needed = request.sessionMinutes > Self.shortSessionMinutes ? average + 1 : average.rounded(.down)
         var found: [TemplateViolation] = request.focus.compactMap { muscle in
             let count = Double(week.direct[muscle, default: 0])
-            // Focus work is extra: it asks only while a day has room for it under the session's cap.
-            // With pinned days, a focus push also waits while pulls can't keep up, as G8 outweighs it.
+            // Focus work asks while a day has room for it under the session's cap, or a spare
+            // accessory to give up for it. With pinned days, a focus push also waits while pulls
+            // can't keep up, as G8 outweighs it.
             guard count < needed, hasCandidate(for: muscle), !isSaturated(muscle, in: week),
-                  fits({ $0.primary == muscle }, in: week),
+                  fits({ $0.primary == muscle }, in: week) || canSwapIn(muscle, in: week),
                   canStillAdd({ $0.primary == muscle && ($0.direction != .push || pulls(in: week) > pushes(in: week)) }, in: week)
             else { return nil }
             return TemplateViolation(rule: .g6, muscle: muscle, detail: "focus \(muscle.rawValue) not above the rest",
@@ -372,6 +373,46 @@ struct TemplateRules: Sendable {
                                          detail: "full body without \(group.map(\.rawValue).joined(separator: " or "))", amount: 1)
             }
         }
+    }
+
+    /// Whether a focus lift can take a spare accessory's place (`isSpareForFocus`) on a built day,
+    /// keeping the push and pull balance and the session's time.
+    func canSwapIn(_ muscle: Muscle, in week: Week) -> Bool {
+        let focus = candidates.ranked.filter { $0.primary == muscle }
+        let pulls = pulls(in: week), pushes = pushes(in: week)
+        // Pulls minus pushes after the swap, which mustn't fall below zero, or below where it was.
+        func balance(adding added: BuilderExercise, removing removed: BuilderExercise) -> Int {
+            func lean(_ lift: BuilderExercise) -> Int { lift.direction == .pull ? 1 : lift.direction == .push ? -1 : 0 }
+            return pulls - pushes + lean(added) - lean(removed)
+        }
+        return week.days.indices.contains { index in
+            guard isEditable(index) else { return false }
+            let spares = week.days[index].filter { isSpareForFocus($0, onDay: index, in: week) }
+            return focus.contains { exercise in
+                spares.contains { spare in
+                    guard week.placement.allows(exercise, onDay: index, removing: spare),
+                          balance(adding: exercise, removing: spare) >= min(0, pulls - pushes) else { return false }
+                    var swapped = week.plan.days[index]
+                    swapped.exerciseIDs.removeAll { $0 == spare.id }
+                    swapped.supersets.removeAll { $0.contains(spare.id) }
+                    swapped.exerciseIDs.append(exercise.id)
+                    return seconds(swapped) <= request.sessionSeconds
+                }
+            }
+        }
+    }
+
+    /// A lift a focus lift may take the place of: a non-focus accessory, or a non-focus lift whose
+    /// muscle the day trains with another lift too, that isn't a main lift, the day's only lift for a
+    /// full-body muscle, nor one a big muscle needs to stay trained as often as G5 asks.
+    func isSpareForFocus(_ lift: BuilderExercise, onDay index: Int, in week: Week) -> Bool {
+        let day = week.days[index]
+        let doubled = day.count { $0.primary == lift.primary } > 1
+        return (lift.isAccessory || doubled) && !request.focus.contains(lift.primary) && !isMainLift(lift, in: day, week: week)
+            && !(fullBodyDays.contains(index) && Self.fullBodyGroups.contains { group in
+                group.contains(lift.primary) && day.count { group.contains($0.primary) } == 1
+            })
+            && !(Self.majorMuscles.contains(lift.primary) && exposure(of: lift.primary, in: week) - 1 < weeklyExposureNeeded)
     }
 
     /// Whether a lift for the group can still go on the day: added under the session's cap, or

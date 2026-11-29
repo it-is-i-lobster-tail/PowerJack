@@ -291,6 +291,33 @@ struct ModelTemplateBuildTests {
         #expect(failures.isEmpty, "\(failures.prefix(8).joined(separator: "\n"))")
     }
 
+    @Test("Arms or calves focus reaches G6 at every cap by swapping out spare accessories, with no rule broken")
+    func focusAtTheCap() async throws {
+        var failures: [String] = []
+        for focus in [[Muscle.biceps, .triceps], [.calves]] {
+            for type in TemplateType.allCases {
+                for days in 2...6 {
+                    for minutes in TemplateRequest.sessionLengths {
+                        let request = TemplateRequest(type: type, workoutsPerWeek: days, focus: focus, sessionMinutes: minutes)
+                        // One lift per muscle, so the days fill to the cap without the focus muscles' extras.
+                        let model = sensibleModel()
+                        model.week = { _ in ModelWeekPlan(name: "", days: []) }
+                        guard let result = try await build(request, model) else { continue }
+                        let label = "\(focus) \(type) \(days)x \(minutes)min"
+                        let violations = result.builder.rules.violations(result.plan)
+                        if !violations.isEmpty { failures.append("\(label): \(violations)") }
+                        // With 4+ days of an hour or more, the days hold spare accessories to give up.
+                        if days >= 4, minutes >= 60 {
+                            let counts = focus.map { muscle in result.plan.days.flatMap(\.exerciseIDs).count { Self.byID[$0]?.primary == muscle } }
+                            if counts.contains(where: { $0 < 3 }) { failures.append("\(label): focus counts \(counts)") }
+                        }
+                    }
+                }
+            }
+        }
+        #expect(failures.isEmpty, "\(failures.count): \(failures.prefix(8).joined(separator: "\n"))")
+    }
+
     @Test("A two-day week plan that isn't full body falls back to the standard full-body split")
     func twoDaysAreFullBody() async throws {
         let model = sensibleModel()
