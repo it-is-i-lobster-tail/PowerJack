@@ -74,6 +74,7 @@ private struct PowerJackScreens: View {
     @AppStorage(TemplateType.selectionKey) private var listedTemplateType: TemplateType = .hypertrophy
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
 
     private var showsWorkoutHeader: Bool {
         guard selection == .programs, case .session(let program) = router.path.last else { return false }
@@ -138,6 +139,25 @@ private struct PowerJackScreens: View {
             TraceLog.record(.screen, "Programs: \(path.isEmpty ? "My Programs" : path.map(\.traceName).joined(separator: " > "))")
         }
         .onOpenURL(perform: handleOpenURL)
+        // Back from Wind Run, or any time PowerJack comes to the front: a cardio step's run comes in.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard phase == .active else { return }
+            PowerJackRunBridge.pickUp(in: modelContext, program: activeProgram)
+            PowerJackRunBridge.shareWithICloud()
+        }
+        // A workout started, a cardio step added, skipped or left undone at the finish: Wind Run hears at once.
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave, object: modelContext)) { _ in
+            if PowerJackRunBridge.sync(in: modelContext) { modelContext.saveTraced("cardio") }
+            PowerJackRunBridge.shareWithICloud()
+        }
+        // With iCloud Backup on, a run finished on another device comes in through iCloud.
+        .task {
+            PowerJackRunCloud.shared.received = { entries, deleted in
+                PowerJackRunBridge.takeFromICloud(entries, deleted: deleted)
+                PowerJackRunBridge.pickUp(in: modelContext, program: activeProgram)
+                PowerJackRunBridge.shareWithICloud()
+            }
+        }
         .sheet(item: $sharedImport) { sharedImport in
             SharedImportView(sharedImport: sharedImport, onImported: showImported)
         }
@@ -187,6 +207,16 @@ private struct PowerJackScreens: View {
             openSharedFile(at: url)
             return
         }
+        if PowerJackRunBridge.isReturnLink(url) {
+            TraceLog.record(.workout, "Back from Wind Run")
+            PowerJackRunBridge.pickUp(in: modelContext, program: activeProgram)
+            openCurrentExercise()
+            return
+        }
+        if SharedLink.isShareLink(url) {
+            openSharedLink(url)
+            return
+        }
         guard url == RestActivityAttributes.currentExerciseURL else { return }
         openCurrentExercise()
     }
@@ -204,6 +234,16 @@ private struct PowerJackScreens: View {
         // The system's copy in the app's Inbox is no longer needed.
         if url.path().contains("/Inbox/") {
             try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private func openSharedLink(_ url: URL) {
+        TraceLog.record(.data, "Opened a shared link")
+        do {
+            guard let file = try SharedLink.file(from: url) else { return }
+            sharedImport = try SharedImport(file: file, in: modelContext)
+        } catch {
+            sharedImportError = (error as? SharedFileError)?.errorDescription ?? SharedFileError.unreadable.errorDescription
         }
     }
 

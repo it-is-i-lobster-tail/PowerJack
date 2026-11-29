@@ -53,7 +53,7 @@ struct ExercisePickerResults {
         let source = mode.source
         // Archived exercises keep their history but are never offered again.
         let eligible = exercises.filter { exercise in
-            exercise !== source && !exercise.isArchived && (muscles.isEmpty || muscles.contains(exercise.primaryMuscleFocus)
+            exercise !== source && !exercise.isArchived && !exercise.isCardio && (muscles.isEmpty || muscles.contains(exercise.primaryMuscleFocus)
                 || !muscles.isDisjoint(with: exercise.secondaryMuscles))
         }
         // The muscle filter lists lifts that work a chosen muscle most before those that assist.

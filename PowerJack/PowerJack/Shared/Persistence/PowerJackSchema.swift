@@ -45,12 +45,21 @@ enum PowerJackSchema {
     /// autosave can still be scheduled, so each store stays open for the life of the process.
     private static var inMemoryStores: [ModelContainer] = []
 
-    static func makeModelContainer(inMemory: Bool = false, syncsWithICloud: Bool = false) throws -> ModelContainer {
-        let configuration = ModelConfiguration(
+    /// Where the store lives: the app's own container, never the App Group, and the runner's private iCloud
+    /// database only while sync is on.
+    static func configuration(inMemory: Bool = false, syncsWithICloud: Bool = false) -> ModelConfiguration {
+        ModelConfiguration(
             schema: schema,
             isStoredInMemoryOnly: inMemory,
+            // The store stays in the app's own container. Without this, the App Group shared with Wind Run
+            // would move it there, and an update would open an empty store.
+            groupContainer: .none,
             cloudKitDatabase: syncsWithICloud && !inMemory ? .private(cloudKitContainerID) : .none
         )
+    }
+
+    static func makeModelContainer(inMemory: Bool = false, syncsWithICloud: Bool = false) throws -> ModelContainer {
+        let configuration = configuration(inMemory: inMemory, syncsWithICloud: syncsWithICloud)
 
         do {
             let container = try ModelContainer(
