@@ -123,6 +123,37 @@ struct StudyAxisPlanTests {
         #expect(years.map(\.label) == ["2024", "2025", "2026"])
     }
 
+    @Test("Bucketed charts tick in the middle of a bucket, right where its dot or bar is drawn")
+    func bucketTicksSitOnMarks() {
+        for (span, unit) in [
+            (range(date(2026, 1, 1), date(2027, 1, 1)), Calendar.Component.weekOfYear),
+            (range(date(2026, 9, 1), date(2026, 12, 1)), .weekOfYear),
+            (range(date(2026, 11, 1), date(2026, 11, 29)), .weekOfYear),
+            (range(date(2021, 3, 1), date(2026, 11, 29)), .month),
+            (range(date(2018, 1, 1), date(2026, 11, 29)), .quarter),
+        ] {
+            let timeline = StudyTimeline(range: span, unit: unit, calendar: calendar)
+            let ticks = timeline.ticks(calendar: calendar)
+            #expect(!ticks.isEmpty)
+            #expect(Set(ticks.map(\.date)).count == ticks.count)
+            let middles = Set(timeline.buckets.map { $0.interval.start.addingTimeInterval($0.interval.duration / 2) })
+            #expect(ticks.allSatisfy { middles.contains($0.date) })
+            #expect(ticks.allSatisfy { $0.date <= span.end.addingTimeInterval(-span.duration * StudyAxisPlan.timeTickInset) })
+        }
+    }
+
+    @Test("Date ticks leave room at both ends for a label centered on its tick")
+    func centeredTimeTicks() {
+        for span in [range(date(2026, 1, 1), date(2027, 1, 1)), range(date(2026, 9, 1), date(2026, 12, 1)),
+                     range(date(2023, 9, 26), date(2026, 11, 24)), range(date(2026, 11, 1), date(2026, 11, 15))] {
+            let ticks = StudyAxisPlan.timeTicks(in: span, calendar: calendar)
+            let inset = span.duration * StudyAxisPlan.timeTickInset
+            #expect(!ticks.isEmpty)
+            #expect(ticks.allSatisfy { $0.date.timeIntervalSince(span.start) >= inset })
+            #expect(ticks.allSatisfy { span.end.timeIntervalSince($0.date) >= inset })
+        }
+    }
+
     @Test("A day range has a single day bucket and a tick naming it")
     func dayRange() {
         let day = range(date(2026, 11, 21), date(2026, 11, 22))
