@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["KWZTWNA57G.com.stanleycloud.PowerJackv1"],
+        "components": [
+          { "/": "/i", "comment": "A shared template or exercise" },
+          { "/": "/i/", "comment": "A shared template or exercise" }
+        ]
+      }
+    ]
+  }
+}
