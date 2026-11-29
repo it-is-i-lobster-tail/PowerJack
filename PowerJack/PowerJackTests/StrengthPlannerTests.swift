@@ -257,6 +257,27 @@ struct StrengthPlannerTests {
         #expect(try context.fetchCount(FetchDescriptor<StrengthLog>()) == 1)
     }
 
+    @Test("Rotating the strength log keeps only the newest logs, and the latest records stay the same")
+    func strengthLogRotation() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let dates = (0..<12).map { start.addingTimeInterval(Double($0) * 7 * 86_400) }
+        // Inserted out of order, so the rotation has to sort by date.
+        for (week, date) in dates.enumerated().shuffled() {
+            var state = StrengthState()
+            state.clock.trainedWeeks = week + 1
+            context.insert(StrengthLog(date: date, state: state))
+        }
+        let latest = StrengthLog.latestState(in: context)
+
+        try StrengthLog.rotate(in: context)
+        try context.save()
+
+        let kept = try context.fetch(FetchDescriptor<StrengthLog>()).map(\.date).sorted()
+        #expect(kept == Array(dates.suffix(StrengthLog.keptLogs)))
+        #expect(StrengthLog.latestState(in: context) == latest)
+        #expect(latest.clock.trainedWeeks == 12)
+    }
+
     @Test("A lift whose first week was skipped before it started still loads from its e1RM (2.6)")
     func skippedFirstWeekLoadsFromRecords() throws {
         var record = StrengthLiftRecord(e1rmKg: 400 * WeightUnit.kilogramsPerPound, calibrationWeeksLeft: 0)
@@ -508,6 +529,20 @@ struct StrengthPlannerTests {
         #expect(squat.progressionNote == nil)
         // Resetting reads the lift records; it doesn't log the week again.
         #expect(try context.fetch(FetchDescriptor<StrengthLog>()).count == 1)
+    }
+
+    @Test("Forecasting a bench target leaves the saved workout and block untouched")
+    func benchPreviewIsReadOnly() throws {
+        let program = try makeProgram()
+        let workout = try #require(program.nextWorkout)
+        let week = try #require(program.programWeek(containing: workout))
+        let before = workout.planSummary
+        let blockBefore = week.weekKind
+
+        #expect(StrengthPlanner.previewStability(workout, in: program, at: .now).normalBench.isEmpty)
+        #expect(workout.planSummary == before)
+        #expect(week.weekKind == blockBefore)
+        #expect(workout.status == .planned)
     }
 
     // MARK: Helpers

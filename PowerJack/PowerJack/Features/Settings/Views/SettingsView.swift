@@ -15,16 +15,16 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                NavigationLink(value: Page.personalization) {
-                    SettingsGroupLabel(title: "Personalization", systemImage: "slider.horizontal.3")
+                NavigationLink(value: Page.appearance) {
+                    SettingsGroupLabel(title: "Appearance", systemImage: "circle.lefthalf.filled")
                 }
 
                 NavigationLink(value: Page.myGym) {
                     SettingsGroupLabel(title: "My Gym", systemImage: "dumbbell")
                 }
 
-                NavigationLink(value: Page.appearance) {
-                    SettingsGroupLabel(title: "Appearance", systemImage: "circle.lefthalf.filled")
+                NavigationLink(value: Page.personalization) {
+                    SettingsGroupLabel(title: "Personalization", systemImage: "slider.horizontal.3")
                 }
 
                 NavigationLink(value: Page.yourData) {

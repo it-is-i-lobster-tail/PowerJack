@@ -43,19 +43,24 @@ struct ExerciseForm: View {
                     isFocused: $nameIsFocused
                 )
 
-                GlassPickerField(
-                    selection: $draft.equipment,
-                    options: Equipment.allCases.sorted { $0.displayName < $1.displayName },
-                    height: boxHeight
-                ) {
-                    FormFieldLabel(
-                        systemImage: "figure.cross.training",
-                        title: "Equipment",
-                        detail: "Select equipment"
-                    )
-                } optionLabel: { equipment in
-                    Text(equipment.displayName)
+                NavigationLink {
+                    EquipmentList { base, name in
+                        draft.equipment = base
+                        draft.customEquipmentName = name
+                    }
+                } label: {
+                    HStack {
+                        FormFieldLabel(
+                            systemImage: "figure.cross.training",
+                            title: "Equipment",
+                            detail: LocalizedStringKey(draft.customEquipmentName ?? draft.equipment?.displayName ?? "Select equipment")
+                        )
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    }
                 }
+                .padding(.horizontal, LayoutMetrics.sectionSpacing)
+                .frame(height: boxHeight)
+                .powerJackGlassCard(interactive: true)
 
                 GlassPickerField(
                     selection: $draft.primaryMuscle,
@@ -97,6 +102,8 @@ struct ExerciseForm: View {
                 height: boxHeight
             )
 
+            ExerciseAdvancedDataLink(draft: $draft, height: boxHeight)
+
             ExerciseFormNote(isBuiltIn: draft.isBuiltIn)
         } footer: {
             FormSubmitButton(
@@ -106,10 +113,36 @@ struct ExerciseForm: View {
             )
         }
         .onChange(of: draft.primaryMuscle, handlePrimaryMuscleChange)
+        .task(id: ProposalInput(draft)) { await proposeMovesLike() }
     }
 
     private func handlePrimaryMuscleChange() {
         draft.removePrimaryFromSecondary()
+    }
+
+    /// What a "Moves like" proposal reads.
+    private struct ProposalInput: Hashable {
+        let name: String
+        let equipment: Equipment?
+        let primary: Muscle?
+
+        init(_ draft: ExerciseDraft) {
+            name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            equipment = draft.equipment
+            primary = draft.primaryMuscle
+        }
+    }
+
+    /// Proposes built-ins once typing pauses, until the lifter picks one.
+    private func proposeMovesLike() async {
+        guard draft.wantsMovesLikeProposal else { return }
+        let input = ProposalInput(draft)
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled else { return }
+        let keys = input.name.count < 3 ? []
+            : await MovesLike.propose(name: input.name, equipment: input.equipment, primary: input.primary)
+        guard !Task.isCancelled else { return }
+        draft.propose(movesLike: keys)
     }
 }
 
@@ -266,14 +299,8 @@ private struct ExerciseFormNote: View {
     let isBuiltIn: Bool
 
     var body: some View {
-        HStack {
-            Image(systemName: "info.circle")
-                .foregroundStyle(.blue)
-            Text(isBuiltIn
-                 ? "Built-in exercises keep their name, equipment and muscles."
-                 : "You can edit these details at any time.")
-                .font(.caption)
-            Spacer()
-        }
+        FormInfoNote(isBuiltIn
+                     ? "Built-in exercises keep their name, equipment and muscles."
+                     : "You can edit these details at any time.")
     }
 }

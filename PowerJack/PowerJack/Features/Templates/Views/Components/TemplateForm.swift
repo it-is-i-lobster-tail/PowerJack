@@ -21,6 +21,7 @@ struct TemplateForm: View {
     )
     
     @FocusState private var nameIsFocused: Bool
+    @State private var isFilling = false
     // The Templates list follows the template's type, so it's there on the way back.
     @AppStorage(TemplateType.selectionKey) private var listedType: TemplateType = .hypertrophy
     
@@ -76,19 +77,35 @@ struct TemplateForm: View {
                 boxHeight: boxHeight,
                 draft: $draft
             )
-            
-            HStack {
-                Image(systemName: "info.circle")
-                    .foregroundStyle(.blue)
-                Text(draft.isDraft
-                     ? "Saves as a draft until every field and workout is filled in."
-                     : "You can edit these details at any time.")
-                    .font(.caption)
-                Spacer()
+
+            if FillTheRest.isOffered(for: draft) {
+                Button {
+                    isFilling = true
+                } label: {
+                    FormFieldLabel(
+                        systemImage: "wand.and.sparkles",
+                        title: "Fill the Rest",
+                        detail: "Build the empty days around yours"
+                    )
+                }
+                .padding(.horizontal, LayoutMetrics.sectionSpacing)
+                .frame(maxWidth: .infinity, minHeight: boxHeight, maxHeight: boxHeight)
+                .powerJackGlassCard(interactive: true)
             }
+            
+            FormInfoNote(draft.isDraft
+                         ? "Saves as a draft until every field and workout is filled in."
+                         : "You can edit these details at any time.")
             
         } footer: {
             EmptyView()
+        }
+        .navigationDestination(isPresented: $isFilling) {
+            // Saving hands back the reviewed template, which saves like any edit.
+            BuildForMeView(filling: FillTheRest(template: draft)) { filled in
+                draft = filled
+                isFilling = false
+            }
         }
     }
 
@@ -104,8 +121,9 @@ struct TemplateForm: View {
     }
 }
 
-private struct TemplateFocusSelectionLink: View {
+struct TemplateFocusSelectionLink: View {
     let boxHeight: CGFloat
+    var detail: LocalizedStringKey = "Choose one to four muscles"
 
     @Binding var selectedMuscles: [Muscle]
 
@@ -122,7 +140,7 @@ private struct TemplateFocusSelectionLink: View {
                 FormFieldLabel(
                     systemImage: "target",
                     title: "Focus Muscles",
-                    detail: "Choose one to four muscles"
+                    detail: detail
                 )
 
                 VStack {

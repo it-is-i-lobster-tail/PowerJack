@@ -41,6 +41,15 @@ struct PowerJackRootView: View {
                     }
             }
         }
+        .onChange(of: store?.isReplacingContainer) { _, _ in
+            WorkoutReminders.shared.refresh()
+        }
+        // Once the first screen is up, and again for a new container after an iCloud Backup switch.
+        .task(id: ObjectIdentifier(modelContext.container)) {
+            // A moment later, so the first screens are drawn and restored first.
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            await store?.catchUpAfterLaunch()
+        }
         .onChange(of: selection) { _, selection in
             TraceLog.record(.screen, "Switched to \(selection.rawValue)")
         }
@@ -51,7 +60,7 @@ private struct PowerJackScreens: View {
     @Binding var selection: MainBrowserOption
     @Binding var settingsPath: NavigationPath
 
-    @Query private var programs: [Program]
+    @Query(filter: Program.ownRows) private var programs: [Program]
 
     private var activeProgram: Program? { programs.active }
 
@@ -59,6 +68,12 @@ private struct PowerJackScreens: View {
     @State private var didRestore = false
     // A workout fades the bars away while it sits idle.
     @State private var idleControls = IdleControls()
+    // A shared template or exercise opened from another app.
+    @State private var sharedImport: SharedImport?
+    @State private var sharedImportError: String?
+    @AppStorage(TemplateType.selectionKey) private var listedTemplateType: TemplateType = .hypertrophy
+
+    @Environment(\.modelContext) private var modelContext
 
     private var showsWorkoutHeader: Bool {
         guard selection == .programs, case .session(let program) = router.path.last else { return false }
@@ -101,6 +116,7 @@ private struct PowerJackScreens: View {
                 .powerJackTabPage()
             }
         }
+        .tabBarMinimizeBehavior(.onScrollDown)
         .scrollEdgeEffectHidden(true, for: .bottom)
         .restTimer(inWorkoutHeader: showsWorkoutHeader, onOpenCurrentExercise: openCurrentExercise)
         .environment(router)
@@ -115,10 +131,24 @@ private struct PowerJackScreens: View {
             }
         }
         .onAppear(perform: restoreActiveWorkout)
+        .onChange(of: WorkoutReminders.shared.previewRequest, initial: true) { _, _ in
+            openRequestedPreview()
+        }
         .onChange(of: router.path) { _, path in
             TraceLog.record(.screen, "Programs: \(path.isEmpty ? "My Programs" : path.map(\.traceName).joined(separator: " > "))")
         }
         .onOpenURL(perform: handleOpenURL)
+        .sheet(item: $sharedImport) { sharedImport in
+            SharedImportView(sharedImport: sharedImport, onImported: showImported)
+        }
+        .alert("Couldn't Open File", isPresented: Binding(
+            get: { sharedImportError != nil },
+            set: { if !$0 { sharedImportError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(sharedImportError ?? "")
+        }
     }
 
     /// On launch, and after an iCloud Backup switch, reopen the active program's current workout.
@@ -130,6 +160,21 @@ private struct PowerJackScreens: View {
         router.restore(activeProgram: activeProgram)
     }
 
+    private func openRequestedPreview() {
+        guard let requested = WorkoutReminders.shared.takePreviewRequest() else { return }
+        didRestore = true
+        selection = .programs
+        guard let activeProgram, let workout = activeProgram.nextWorkout else {
+            router.popToRoot()
+            return
+        }
+        if workout.syncID == requested.workoutID, workout.status == .planned, !workout.workoutExercises.isEmpty {
+            router.showPreview(workout, in: activeProgram, highlight: requested.highlight)
+        } else {
+            router.showDetailOnly(activeProgram)
+        }
+    }
+
     /// Takes the user to the exercise they should be doing, from the rest timer or its Live Activity.
     private func openCurrentExercise() {
         guard let activeProgram, activeProgram.nextWorkout != nil else { return }
@@ -138,8 +183,35 @@ private struct PowerJackScreens: View {
     }
 
     private func handleOpenURL(_ url: URL) {
+        if url.isFileURL {
+            openSharedFile(at: url)
+            return
+        }
         guard url == RestActivityAttributes.currentExerciseURL else { return }
         openCurrentExercise()
+    }
+
+    private func openSharedFile(at url: URL) {
+        TraceLog.record(.data, "Opened a shared file")
+        do {
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            let data = try Data(contentsOf: url)
+            sharedImport = try SharedImport(file: SharedFile.decode(data), in: modelContext)
+        } catch {
+            sharedImportError = (error as? SharedFileError)?.errorDescription ?? SharedFileError.unreadable.errorDescription
+        }
+        // The system's copy in the app's Inbox is no longer needed.
+        if url.path().contains("/Inbox/") {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// A new template shows in Templates, in its own section.
+    private func showImported(_ template: TemplateProgram?) {
+        guard let template else { return }
+        listedTemplateType = template.templateType
+        selection = .templates
     }
 }
 

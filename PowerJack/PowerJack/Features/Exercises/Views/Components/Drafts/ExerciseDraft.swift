@@ -6,10 +6,12 @@
 //
 
 import Foundation
+import SwiftData
 
 struct ExerciseDraft {
     var name: String = ""
     var equipment: Equipment?
+    var customEquipmentName: String?
     var primaryMuscle: Muscle?
     var secondaryMuscles: [Muscle] = []
     var minReps: Int = Exercise.defaultMinReps
@@ -25,6 +27,19 @@ struct ExerciseDraft {
     var customRestTime: Int?
     // Built-in exercises keep their name, equipment and muscles. Only rep range, fatigue and rest change.
     private(set) var isBuiltIn = false
+    /// The built-in lifts (their sync keys), up to three, whose joint actions this one copies,
+    /// the first also its pattern and style. Proposed from the name until the lifter picks, or None.
+    private(set) var movesLike: [String] = []
+    private(set) var isMovesLikeChosen = false
+    /// What the exercise had when the form opened, so saving rewrites its movement only if it changed.
+    private var savedMovesLike: [String] = []
+    /// Secondary muscles filled in from `movesLike`. Once the lifter changes them, they stay.
+    private var suggestedSecondary: [Muscle] = []
+    /// Joint actions the lifter set in Advanced Data, replacing the `movesLike` lift's. Nil follows `movesLike`.
+    private(set) var customActions: [JointAction]?
+    private var savedCustomActions: [JointAction]?
+    /// A built-in's joint actions, from the catalog.
+    private var builtInActions: [JointAction] = []
 
     static let repLimits = Exercise.minRepsAllowed...Exercise.maxRepsAllowed
     static let restLimits = Int(RestLength.range.lowerBound.components.seconds)
@@ -40,6 +55,7 @@ struct ExerciseDraft {
     init(exercise: Exercise) {
         name = exercise.exerciseName
         equipment = exercise.equipment
+        customEquipmentName = exercise.customEquipmentName
         primaryMuscle = exercise.primaryMuscleFocus
         secondaryMuscles = exercise.secondaryMusclesValue
         minReps = exercise.minReps
@@ -47,6 +63,71 @@ struct ExerciseDraft {
         fatigueLevel = exercise.fatigueLevel
         customRestTime = exercise.customRestTime
         isBuiltIn = !exercise.userCreated
+        movesLike = MovesLike.keys(of: exercise)
+        savedMovesLike = movesLike
+        customActions = isBuiltIn ? nil : CustomJointActions.read(exercise) ?? Self.storedActions(of: exercise, movesLike: movesLike)
+        savedCustomActions = customActions
+        isMovesLikeChosen = !movesLike.isEmpty || customActions != nil
+        builtInActions = ExerciseCatalog.entries.first { $0.id == exercise.catalogID }?.profile.actions ?? []
+    }
+
+    /// Rows an own exercise carries that match no built-in, read at full weight as search reads them.
+    private static func storedActions(of exercise: Exercise, movesLike: [String]) -> [JointAction]? {
+        guard movesLike.isEmpty else { return nil }
+        let actions = (exercise.jointActions ?? []).compactMap { action in
+            action.movement.map { JointAction(movement: $0.key, weight: 1, role: action.role) }
+        }
+        return actions.isEmpty ? nil : actions
+    }
+
+    /// What the lift does at each joint: the catalog's for a built-in, else the lifter's own,
+    /// else the `movesLike` lifts' together.
+    var jointActions: [JointAction] {
+        isBuiltIn ? builtInActions : customActions ?? MovesLike.actions(of: movesLike)
+    }
+
+    /// Sets how an own lift uses one worked joint movement, or clears it for nil. The lift then
+    /// keeps its own joint actions instead of the `movesLike` lift's.
+    mutating func setJoint(_ movement: String, to involvement: JointInvolvement?) {
+        guard !isBuiltIn else { return }
+        isMovesLikeChosen = true
+        customActions = JointInvolvement.setting(movement, to: involvement, in: jointActions)
+    }
+
+    /// The picks' names, such as "Lateral Raise, Cable Y Raise", or "Custom" once the lifter set
+    /// joint actions by hand. Nil with no pick.
+    var movesLikeName: String? {
+        if customActions != nil { return "Custom" }
+        let names = movesLike.compactMap { MovesLike.entry($0)?.name }
+        return names.isEmpty ? nil : names.joined(separator: ", ")
+    }
+
+    /// Whether the form should still propose a lift from the name.
+    var wantsMovesLikeProposal: Bool { !isBuiltIn && !isMovesLikeChosen }
+
+    /// A proposal from the name. Ignored once the lifter has chosen.
+    mutating func propose(movesLike keys: [String]) {
+        guard wantsMovesLikeProposal else { return }
+        movesLike = Array(keys.uniqued().prefix(MovesLike.maxPicks))
+        suggestSecondaryMuscles()
+    }
+
+    /// The lifter's own picks, up to three, or none for None, which keeps the muscles as they are.
+    mutating func choose(movesLike keys: [String]) {
+        guard !isBuiltIn else { return }
+        isMovesLikeChosen = true
+        movesLike = Array(keys.uniqued().prefix(MovesLike.maxPicks))
+        // Picking lifts, or None, replaces any joint actions set by hand.
+        customActions = nil
+        if !movesLike.isEmpty { suggestSecondaryMuscles() }
+    }
+
+    /// Fills secondary muscles from every `movesLike` pick while the lifter hasn't picked their own.
+    /// The primary muscle is never set for them.
+    private mutating func suggestSecondaryMuscles() {
+        guard secondaryMuscles.isEmpty || secondaryMuscles == suggestedSecondary else { return }
+        suggestedSecondary = MovesLike.secondaryMuscles(of: movesLike, primary: primaryMuscle)
+        secondaryMuscles = suggestedSecondary
     }
 
     private var trimmedName: String {
@@ -86,6 +167,7 @@ struct ExerciseDraft {
     mutating func removePrimaryFromSecondary() {
         guard let primaryMuscle else { return }
         secondaryMuscles.removeAll { $0 == primaryMuscle }
+        suggestedSecondary.removeAll { $0 == primaryMuscle }
     }
 
     func makeExercise(userCreated: Bool = true) -> Exercise? {
@@ -106,6 +188,7 @@ struct ExerciseDraft {
             maxReps: maxReps,
             fatigueLevel: fatigueLevel
         )
+        exercise.customEquipmentName = customEquipmentName
         exercise.customRestTime = customRestTime
         return exercise
     }
@@ -118,6 +201,7 @@ struct ExerciseDraft {
         if exercise.userCreated, !isBuiltIn, let equipment, let primaryMuscle {
             exercise.exerciseName = trimmedName
             exercise.equipment = equipment
+            exercise.customEquipmentName = customEquipmentName
             exercise.primaryMuscleFocus = primaryMuscle
             exercise.secondaryMuscles = secondaryMuscles
         }
@@ -125,6 +209,21 @@ struct ExerciseDraft {
         exercise.maxReps = maxReps
         exercise.fatigueLevel = fatigueLevel
         exercise.customRestTime = customRestTime
+        applyMovement(to: exercise)
         return true
+    }
+
+    /// Writes the lifter's joint actions, or else `movesLike`, onto an own exercise in a store,
+    /// if either changed since the form opened. `makeExercise()` can't, because the exercise
+    /// isn't in a store yet: insert it first.
+    func applyMovement(to exercise: Exercise) {
+        guard exercise.userCreated, !isBuiltIn,
+              movesLike != savedMovesLike || customActions != savedCustomActions,
+              let context = exercise.modelContext else { return }
+        if let customActions {
+            CustomJointActions.write(customActions, to: exercise, in: context)
+        } else {
+            MovesLike.copy(movesLike, to: exercise, in: context)
+        }
     }
 }
