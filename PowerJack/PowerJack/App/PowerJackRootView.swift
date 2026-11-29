@@ -187,6 +187,10 @@ private struct PowerJackScreens: View {
             openSharedFile(at: url)
             return
         }
+        if SharedLink.isShareLink(url) {
+            openSharedLink(url)
+            return
+        }
         guard url == RestActivityAttributes.currentExerciseURL else { return }
         openCurrentExercise()
     }
@@ -204,6 +208,16 @@ private struct PowerJackScreens: View {
         // The system's copy in the app's Inbox is no longer needed.
         if url.path().contains("/Inbox/") {
             try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private func openSharedLink(_ url: URL) {
+        TraceLog.record(.data, "Opened a shared link")
+        do {
+            guard let file = try SharedLink.file(from: url) else { return }
+            sharedImport = try SharedImport(file: file, in: modelContext)
+        } catch {
+            sharedImportError = (error as? SharedFileError)?.errorDescription ?? SharedFileError.unreadable.errorDescription
         }
     }
 
