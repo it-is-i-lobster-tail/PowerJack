@@ -81,12 +81,7 @@ struct StudyFigureView: View {
             }
             .chartXScale(domain: values.domain)
             .chartXAxis {
-                if !compact {
-                    AxisMarks(values: values.ticks) { tick in
-                        AxisGridLine()
-                        AxisValueLabel { if let value = tick.as(Double.self) { Text(value.studyNumber) } }
-                    }
-                }
+                if !compact { StudyXAxisMarks.numbers(values.ticks) }
             }
             .chartYAxis {
                 if !compact { AxisMarks(values: categories) { AxisGridLine() } }
@@ -273,12 +268,7 @@ private struct StudyXAxis: ViewModifier {
             let axis = numeric
             content
                 .chartXScale(domain: axis.domain)
-                .chartXAxis {
-                    AxisMarks(values: axis.ticks) { tick in
-                        AxisGridLine()
-                        if let value = tick.as(Double.self) { AxisValueLabel { Text(value.studyNumber) } }
-                    }
-                }
+                .chartXAxis { StudyXAxisMarks.numbers(axis.ticks) }
         }
     }
 
@@ -344,10 +334,7 @@ private struct StudyDateInspection: ViewModifier {
                 .chartXScale(domain: domain.start...domain.end)
                 .chartXAxis {
                     let ticks = StudyAxisPlan.timeTicks(in: domain)
-                    AxisMarks(values: ticks.map(\.date)) { tick in
-                        AxisGridLine()
-                        AxisValueLabel { if ticks.indices.contains(tick.index) { StudyTimeTickLabel(tick: ticks[tick.index]) } }
-                    }
+                    StudyXAxisMarks.time(ticks.map(\.date), ticks: ticks)
                 }
         }
     }
@@ -427,7 +414,7 @@ struct StudyCategoryPlot: View {
 
     private func timePlot(_ timeline: StudyTimeline) -> some View {
         let values = valueAxis
-        let ticks = StudyAxisPlan.timeTicks(in: timeline.range)
+        let ticks = timeline.ticks()
         let side = study.presentation == .bar ? groups.count : 1
         var stacked: [String: Double] = [:]
         let marks = bars.map { bar in
@@ -448,13 +435,7 @@ struct StudyCategoryPlot: View {
             if compact {
                 plot.chartXAxis(.hidden).chartYScale(domain: values.domain).chartYAxis(.hidden).chartLegend(.hidden)
             } else {
-                plot.chartXAxis {
-                    AxisMarks(values: ticks.map(\.date)) { tick in
-                        AxisGridLine()
-                        AxisTick()
-                        AxisValueLabel { if ticks.indices.contains(tick.index) { StudyTimeTickLabel(tick: ticks[tick.index]) } }
-                    }
-                }
+                plot.chartXAxis { StudyXAxisMarks.time(ticks.map(\.date), ticks: ticks, tickMarks: true) }
                 .modifier(StudyAxes(compact: false, x: timeline.noun, y: study.yLabel, values: values))
             }
         }
@@ -549,10 +530,7 @@ struct StudyCategoryPlot: View {
             plot.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
         } else {
             plot.chartXAxis {
-                AxisMarks(values: values.ticks) { tick in
-                    AxisGridLine()
-                    AxisValueLabel { if let value = tick.as(Double.self) { Text(value.studyNumber) } }
-                }
+                StudyXAxisMarks.numbers(values.ticks)
                 AxisMarks(values: [0]) { AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Color.secondary) }
             }
             .chartYAxis(.hidden)
