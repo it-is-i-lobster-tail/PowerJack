@@ -106,7 +106,8 @@ struct TimeAxisZoomTests {
                 let length = window.visible.upperBound - window.visible.lowerBound
                 #expect(ticks.count <= 6)
                 #expect(ticks.allSatisfy {
-                    $0 >= window.visible.lowerBound + length * 0.02 - 1 && $0 <= window.visible.upperBound - length * 0.14 + 1
+                    $0 >= window.visible.lowerBound + length * StudyAxisPlan.timeTickInset - 1
+                        && $0 <= window.visible.upperBound - length * StudyAxisPlan.timeTickInset + 1
                 })
             }
         }
