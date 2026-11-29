@@ -445,6 +445,9 @@ extension Workout {
             locked: lockedValue,
             startedAt: startedAtValue,
             endedAt: endedAtValue,
+            pausedAt: pausedAtValue,
+            pausedSeconds: pausedSecondsValue,
+            setPausedSeconds: setPausedSecondsValue,
             createdAt: createdAtValue,
             createdOn: createdOnValue,
             startedOn: startedOnValue,
@@ -469,6 +472,12 @@ extension Workout {
         lockedValue = state.locked
         startedAtValue = state.startedAt
         endedAtValue = state.endedAt
+        // Older phones omit the pause clock. Keep any clock already synced through iCloud.
+        if let seconds = state.pausedSeconds {
+            pausedAtValue = state.pausedAt
+            pausedSecondsValue = seconds
+            setPausedSecondsValue = state.setPausedSeconds ?? 0
+        }
         createdAtValue = state.createdAt
         createdOnValue = state.createdOn
         startedOnValue = state.startedOn
@@ -533,5 +542,12 @@ extension Workout {
 
     static func fromSnapshot(in context: ModelContext) throws -> [Workout] {
         try context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.fromSnapshotValue }))
+    }
+
+    /// Days planned since `date`. Days saved before plans kept a time aren't among them.
+    static func planned(since date: Date, in context: ModelContext) throws -> [Workout] {
+        try context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { workout in
+            if let createdAt = workout.createdAtValue { createdAt >= date } else { false }
+        }))
     }
 }

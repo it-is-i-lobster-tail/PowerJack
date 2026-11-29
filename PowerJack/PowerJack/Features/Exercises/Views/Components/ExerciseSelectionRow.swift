@@ -9,7 +9,9 @@ import SwiftUI
 
 struct ExerciseSelectionRow: View {
     let exercise: Exercise
-    let isEnabled: Bool
+    var isSelected = false
+    /// A short tag after the muscle, such as "Imported".
+    var note: String? = nil
     let onSelect: () -> Void
 
     var body: some View {
@@ -19,7 +21,7 @@ struct ExerciseSelectionRow: View {
                     Text(exercise.exerciseName)
 
                     HStack {
-                        Text(exercise.equipment.displayName)
+                        Text(exercise.equipmentDisplayName)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text("|")
@@ -28,13 +30,25 @@ struct ExerciseSelectionRow: View {
                         Text(exercise.primaryMuscleFocus.rawValue.localizedCapitalized)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if let note {
+                            Text("|")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(note)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
 
                 Spacer()
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
+                }
             }
+            .contentShape(.rect)
         }
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : VisualOpacity.standard)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

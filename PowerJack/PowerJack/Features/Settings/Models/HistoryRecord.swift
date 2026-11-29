@@ -29,8 +29,7 @@ enum HistoryProgramStatus: String, CaseIterable {
     }
 }
 
-/// One set as the history export shows it, before names the lifter typed are hidden and
-/// weights take the lifter's unit.
+/// One set as the history export shows it, before weights take the lifter's unit.
 struct HistoryRow: Equatable {
     var programID: UUID?
     var programName = ""
@@ -69,14 +68,20 @@ struct HistoryRow: Equatable {
     var setStarted: Date?
     var setLogged: Date?
     var setSeconds: Int?
-
-    var isCustomExercise: Bool { exerciseSource == "Custom" }
+    /// A band set's planned and logged band, by name. Empty for every other set.
+    var targetBand = ""
+    var band = ""
 }
 
 @Model
 final class HistoryRecord {
+    // Speeds up fetches that filter or sort by these. Local store only: iCloud records carry no indexes.
+    // Indexes alone don't change the model's hash, so the hash modifier below makes existing stores migrate and build them.
+    #Index<HistoryRecord>([\.programIDValue])
+
     // Every field has a default or is optional and there are no relationships, so the rows
     // sync with iCloud and any later field can be added the same way.
+    @Attribute(hashModifier: "indexes-1")
     var programIDValue: UUID?
     /// The rows saved together for one program. Two iPhones can each save a program before
     /// iCloud brings the other's rows, and the export keeps only one batch.
@@ -123,6 +128,8 @@ final class HistoryRecord {
     var setStartedValue: Date?
     var setLoggedValue: Date?
     var setSecondsValue: Int?
+    var targetBandValue: String = ""
+    var bandValue: String = ""
 
     init(_ row: HistoryRow, batchID: UUID, savedAt: Date, programStarted: Date?, order: Int) {
         batchIDValue = batchID
@@ -165,6 +172,8 @@ final class HistoryRecord {
         setStartedValue = row.setStarted
         setLoggedValue = row.setLogged
         setSecondsValue = row.setSeconds
+        targetBandValue = row.targetBand
+        bandValue = row.band
     }
 }
 
@@ -182,9 +191,10 @@ extension HistoryRecord {
     }
 
     /// Shows a fix made to the set after its program ended.
-    func correct(reps: Int?, weightTenthsPounds: Int?) {
+    func correct(reps: Int?, weightTenthsPounds: Int?, band: String = "") {
         repsValue = reps
         weightTenthsPoundsValue = weightTenthsPounds
+        bandValue = band
     }
 
     var row: HistoryRow {
@@ -224,7 +234,9 @@ extension HistoryRecord {
             weightTenthsPounds: weightTenthsPoundsValue,
             setStarted: setStartedValue,
             setLogged: setLoggedValue,
-            setSeconds: setSecondsValue
+            setSeconds: setSecondsValue,
+            targetBand: targetBandValue,
+            band: bandValue
         )
     }
 }

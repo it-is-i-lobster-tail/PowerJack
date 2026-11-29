@@ -18,6 +18,8 @@ enum PowerJackSchema {
         WorkoutSet.self,
         ExerciseFeedback.self,
         Exercise.self,
+        CustomEquipment.self,
+        Band.self,
         Joint.self,
         JointMovement.self,
         ExerciseJointAction.self,
@@ -28,12 +30,20 @@ enum PowerJackSchema {
         StrengthLog.self,
         SetReceipt.self,
         HistoryRecord.self,
+        HistoryProgram.self,
+        HistoryExercise.self,
+        DeviceSchemaMark.self,
+        ImportedSet.self,
     ]
 
     static let schema = Schema(modelTypes)
 
     /// The user's private iCloud database. Only they can read it.
     static let cloudKitContainerID = "iCloud.com.stanleycloud.PowerJack"
+
+    /// In-memory stores back previews and tests. A closed screen can still update once more, and an
+    /// autosave can still be scheduled, so each store stays open for the life of the process.
+    private static var inMemoryStores: [ModelContainer] = []
 
     static func makeModelContainer(inMemory: Bool = false, syncsWithICloud: Bool = false) throws -> ModelContainer {
         let configuration = ModelConfiguration(
@@ -43,10 +53,12 @@ enum PowerJackSchema {
         )
 
         do {
-            return try ModelContainer(
+            let container = try ModelContainer(
                 for: schema,
                 configurations: [configuration]
             )
+            if inMemory { inMemoryStores.append(container) }
+            return container
         } catch {
             // Written straight to disk: the app usually stops right after a store fails to open.
             TraceLog.recordNow(
