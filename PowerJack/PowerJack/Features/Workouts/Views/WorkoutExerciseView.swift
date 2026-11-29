@@ -44,6 +44,19 @@ struct WorkoutExerciseView: View {
     }
 
     var body: some View {
+        if workoutExercise.isCardio {
+            // A run in Wind Run, with no sets. Its result coming back moves the workout on, like a last set.
+            CardioStepView(workoutExercise: workoutExercise)
+                .onChange(of: workoutExercise.isDone) { wasDone, isDone in
+                    guard !wasDone, isDone else { return }
+                    onSetsDone(workoutExercise)
+                }
+        } else {
+            setsPage
+        }
+    }
+
+    private var setsPage: some View {
         // The exercise's name and equipment are in the header bubble above.
         ScrollView {
             VStack(spacing: 0) {

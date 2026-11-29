@@ -400,11 +400,15 @@ extension Workout {
         guard let layout = source.nextWeekLayout else { return }
         TraceLog.record(.workout, "Applying last week's edit to \(traceDescription)")
         var unclaimed = workoutExercises
-        applyLayout(layout.compactMap { row in
+        let applied = applyLayout(layout.compactMap { row in
             guard let exercise = row.exercise else { return nil }
             let match = unclaimed.firstIndex { $0.exercise === exercise }.map { unclaimed.remove(at: $0) }
             return (workoutExercise: match, exercise: exercise, supersetID: row.supersetID)
         })
+        // Cardio steps run what the edit picked, in order.
+        for (workoutExercise, plan) in zip(applied.filter(\.isCardio), layout.compactMap(\.cardioPlan)) {
+            workoutExercise.cardioPlan = plan
+        }
         source.clearNextWeekLayout()
     }
     // Move WorkoutExercises

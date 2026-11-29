@@ -18,6 +18,12 @@ final class TemplateExercise {
     var templateWorkoutValue: TemplateWorkout?
     // Set instead of a template workout when the row is a program day's edit waiting for next week.
     var nextWeekWorkoutValue: Workout?
+    // A cardio step's run (see `CardioPlan`): minutes or meters for a plain run, or a Wind Run workout.
+    // All nil for every other exercise, and on rows saved before cardio steps existed.
+    var cardioMinutesValue: Int?
+    var cardioMetersValue: Double?
+    var cardioWorkoutIDValue: UUID?
+    var cardioWorkoutNameValue: String?
 
     init(exercise: Exercise, order: Int, supersetID: UUID? = nil) {
         self.exerciseValue = exercise
