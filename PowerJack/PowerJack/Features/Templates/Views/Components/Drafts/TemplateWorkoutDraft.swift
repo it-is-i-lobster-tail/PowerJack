@@ -30,7 +30,8 @@ struct TemplateWorkoutDraft: Identifiable {
                 guard let exercise = templateExercise.exercise else { continue }
                 addTemplateExerciseDraft(
                     exercise: exercise,
-                    supersetID: templateExercise.supersetID
+                    supersetID: templateExercise.supersetID,
+                    cardio: templateExercise.cardioPlan
                 )
             }
         }
@@ -90,13 +91,15 @@ extension TemplateWorkoutDraft {
 //    }
 
     @discardableResult
-    mutating func addTemplateExerciseDraft(exercise: Exercise, supersetID: UUID? = nil) -> TemplateExerciseDraft? {
+    mutating func addTemplateExerciseDraft(exercise: Exercise, supersetID: UUID? = nil, cardio: CardioPlan? = nil) -> TemplateExerciseDraft? {
         // guard !contains(exercise) else { return nil }
 
         let newTemplateExerciseDraft = TemplateExerciseDraft(
             order: templateExerciseDraftsValue.count,
             exercise: exercise,
-            supersetID: supersetID
+            // A cardio step stands alone.
+            supersetID: exercise.isCardio ? nil : supersetID,
+            cardio: cardio
         )
         templateExerciseDraftsValue.append(newTemplateExerciseDraft)
         return newTemplateExerciseDraft
@@ -117,7 +120,7 @@ extension TemplateWorkoutDraft {
                 copiedSupersetIDs[sourceID] = copiedID
                 return copiedID
             }
-            addTemplateExerciseDraft(exercise: templateExerciseDraft.exercise, supersetID: supersetID)
+            addTemplateExerciseDraft(exercise: templateExerciseDraft.exercise, supersetID: supersetID, cardio: templateExerciseDraft.cardio)
         }
     }
 
@@ -238,6 +241,13 @@ extension TemplateWorkoutDraft {
 
     /// Swaps one exercise for another in the same spot, in its superset if it's in one.
     /// The swap gets a new ID, so a running day treats it as a new exercise with its own sets.
+    /// Changes what a cardio step runs.
+    mutating func setCardio(_ exerciseID: UUID, to plan: CardioPlan) {
+        guard let index = templateExerciseDraftsValue.firstIndex(where: { $0.id == exerciseID }),
+              templateExerciseDraftsValue[index].exercise.isCardio else { return }
+        templateExerciseDraftsValue[index].cardio = plan
+    }
+
     mutating func changeExercise(_ exerciseID: UUID, to exercise: Exercise) {
         guard
             let index = templateExerciseDraftsValue.firstIndex(where: { $0.id == exerciseID }),

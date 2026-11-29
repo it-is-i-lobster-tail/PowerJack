@@ -37,7 +37,9 @@ struct ProgramUpNext: View {
                     HStack {
                         Text(workoutExercise.shownExercise?.exerciseName ?? "Exercise")
                         Spacer()
-                        Text(setCount(workoutExercise.workingSets.count))
+                        Text(workoutExercise.isCardio
+                             ? workoutExercise.cardioPlan?.title(unit: .current) ?? "Run"
+                             : setCount(workoutExercise.workingSets.count))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
