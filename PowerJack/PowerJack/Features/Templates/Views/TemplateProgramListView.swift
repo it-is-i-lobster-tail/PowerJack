@@ -85,6 +85,7 @@ struct TemplateProgramListView: View {
                             Label("Delete", systemImage: "trash")
                         }
                         .tint(.red)
+                        .labelStyle(.iconOnly)
 
                         Button {
                             select(template)
@@ -92,6 +93,7 @@ struct TemplateProgramListView: View {
                             Label("Edit", systemImage: "pencil")
                         }
                         .tint(.blue)
+                        .labelStyle(.iconOnly)
                     }
                 }
                 .listRowSpacing(10)

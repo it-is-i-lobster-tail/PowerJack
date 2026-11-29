@@ -62,6 +62,7 @@ struct EquipmentList: View {
                     // No destructive role: it removes the row before the user confirms.
                     Button("Delete", systemImage: "trash") { deleting = item }
                         .tint(.red)
+                        .labelStyle(.iconOnly)
                 }
         }
     }

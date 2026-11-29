@@ -157,6 +157,7 @@ struct ExerciseSelectionView: View {
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button("Edit", systemImage: "pencil") { edit(exercise) }
                         .tint(.blue)
+                        .labelStyle(.iconOnly)
                 }
         }
     }

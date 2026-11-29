@@ -156,6 +156,7 @@ struct ProgramListView: View {
             }
             .tint(program.status == .active ? .gray : .red)
             .disabled(program.status == .active)
+            .labelStyle(.iconOnly)
         }
     }
 

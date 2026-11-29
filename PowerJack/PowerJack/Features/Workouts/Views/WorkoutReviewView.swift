@@ -47,6 +47,7 @@ struct WorkoutReviewView: View {
                             onSkipRemainingSets(workoutExercise)
                         }
                         .tint(.orange)
+                        .labelStyle(.iconOnly)
                     }
                 }
             }

@@ -48,6 +48,7 @@ struct WorkoutSupersetEditor: View {
                                 Label("Remove", systemImage: "minus.circle")
                             }
                             .tint(.blue)
+                            .labelStyle(.iconOnly)
                         }
                     }
                     .onMove { source, destination in
