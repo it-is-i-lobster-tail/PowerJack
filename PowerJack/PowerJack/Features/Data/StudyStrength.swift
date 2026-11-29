@@ -41,8 +41,7 @@ extension StudyHistory {
             let byReps = Dictionary(
                 grouping: squats.flatMap { s in
                     s.done.compactMap { set -> (Int, Int, Date, String)? in
-                        guard let r = set.reps, options.parameters[.reps].map({ $0 == r }) ?? true, let load = set.load
-                        else { return nil }
+                        guard let r = set.reps, let load = set.load else { return nil }
                         return (r, load, s.date, s.workout)
                     }
                 }, by: { $0.0 })

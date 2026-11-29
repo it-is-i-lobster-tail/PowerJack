@@ -20,11 +20,14 @@ private struct StudyGallery: View {
     let history: StudyHistory
     @AppStorage(SavedStudyViews.storageKey) private var storedOptions = Data()
     @AppStorage(FavoriteCharts.storageKey) private var storedFavorites = Data()
+    @AppStorage(ChartInterest.storageKey) private var storedInterest = Data()
 
     private let journal = GallerySearchJournal.shared
     private let model = ChartSearchModel.shared
     @State private var query = ""
     @FocusState private var searchFocused: Bool
+    /// True from tapping the search field until Close, so a tap that hides the keyboard keeps the start screen.
+    @State private var searchPresented = false
     @State private var recent: [String] = []
     @State private var lastRecorded = ""
     @State private var appliedQuery = ""
@@ -40,6 +43,14 @@ private struct StudyGallery: View {
         if let data = try? SavedStudyViews(data: storedOptions).saving(options, for: id) {
             storedOptions = data
         }
+        noteInterest(options)
+    }
+
+    /// Remembers what the lifter looks at, so charts they never set up open on it.
+    private func noteInterest(_ options: StudyOptions) {
+        let interest = ChartInterest(data: storedInterest)
+        let updated = interest.noting(options)
+        if updated != interest { storedInterest = updated.encoded }
     }
     @Namespace private var zoom
     private let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .top), count: 2)
@@ -49,11 +60,13 @@ private struct StudyGallery: View {
         let text: String
         let plan: ChartSearchPlan?
         let saved: Data
+        let interest: Data
         let revision: Int
     }
 
     private var searchInput: SearchInput {
-        SearchInput(text: appliedQuery, plan: plan, saved: storedOptions, revision: history.revision)
+        SearchInput(text: appliedQuery, plan: plan, saved: storedOptions, interest: storedInterest,
+                    revision: history.revision)
     }
 
     /// A search shows its best charts first. The rest wait behind a row.
@@ -66,16 +79,21 @@ private struct StudyGallery: View {
 
     var body: some View {
         let searching = !appliedQuery.isEmpty
-        let starting = query.isEmpty && searchFocused
+        let starting = query.isEmpty && searchPresented
         let favorites = searching ? [] : favorites
-        let filled = results.cards.filter { $0.result.figure != nil }
-        let empty = searching ? results.cards.filter { $0.result.figure == nil } : []
-        let shown = searching && !showsAllCharts ? Array(filled.prefix(Self.shownCharts)) : searching ? filled : results.cards
+        let layout = GalleryLayout(results: results, searching: searching, showsAll: showsAllCharts, limit: Self.shownCharts)
+        let shown = layout.shown
+        let empty = layout.empty
         return NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if starting {
-                        DataSearchStart(recent: recent, ideas: SearchIdeas.make(from: history), run: run) {
+                        DataSearchStart(recent: recent, ideas: SearchIdeas.make(from: history),
+                                        chips: SearchIdeas.chips(from: history), run: run, remove: { text in
+                            journal.removeRecent(text)
+                            recent.removeAll { $0 == text }
+                            lastRecorded = ""
+                        }) {
                             journal.clearRecent()
                             recent = []
                             lastRecorded = ""
@@ -85,18 +103,18 @@ private struct StudyGallery: View {
                         if !favorites.isEmpty {
                             Text("Favorites").font(.title3.bold())
                             LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                                ForEach(favorites) { tile($0, expanded: false) }
+                                ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
                             }
                             Text("All charts").font(.title3.bold()).padding(.top, 8)
                         }
                         if let answer = results.answer {
-                            tile(answer, expanded: true)
+                            tile(answer, expanded: true, fixedName: false)
                         }
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                            ForEach(shown) { tile($0, expanded: false) }
+                            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
                         }
-                        if shown.count < filled.count {
-                            Button("All \(filled.count) charts for \(scopeName)") { showsAllCharts = true }
+                        if shown.count < layout.filledCount {
+                            Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
                                 .font(.subheadline.weight(.semibold))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .accessibilityIdentifier("data.search.all")
@@ -104,7 +122,7 @@ private struct StudyGallery: View {
                         if !empty.isEmpty {
                             DisclosureGroup("\(empty.count) \(empty.count == 1 ? "chart has" : "charts have") no data for this search") {
                                 LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                                    ForEach(empty) { tile($0, expanded: false) }
+                                    ForEach(empty) { tile($0, expanded: false, fixedName: false) }
                                 }
                                 .padding(.top, 12)
                             }
@@ -119,16 +137,19 @@ private struct StudyGallery: View {
             .overlay {
                 if !starting, searching, results.isEmpty, results.note == nil, results.suggestion == nil, results.scope.isEmpty {
                     ContentUnavailableView.search(text: appliedQuery)
+                } else if !starting, !searching, shown.isEmpty, favorites.isEmpty {
+                    ContentUnavailableView("No Charts Yet", systemImage: "chart.xyaxis.line",
+                                           description: Text("Log a workout or import your history to see charts here."))
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lift, muscle, date, or chart")
+            .searchable(text: $query, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lift, muscle, date, or chart")
             .searchAutocorrects()
             .searchFocused($searchFocused)
             .textInputAutocapitalization(.never)
             .onSubmit(of: .search) { run(query) }
             .onChange(of: searchFocused) { _, focused in
                 if focused {
-                    recent = journal.suggestions(for: "", limit: 5)
+                    recent = journal.suggestions(for: "", limit: DataSearchStart.recentLimit)
                     model.prewarm()
                 } else {
                     record()
@@ -150,7 +171,8 @@ private struct StudyGallery: View {
                     isEmpty: { $0.isEmpty && $0.suggestion == nil }
                 ) { text in
                     ChartSearch.results(for: ChartQuery(text, history: history), plan: plan,
-                                        history: history, saved: saved, cache: cache)
+                                        history: history, saved: saved,
+                                        interest: ChartInterest(data: storedInterest), cache: cache)
                 }
             }
             .task {
@@ -179,6 +201,7 @@ private struct StudyGallery: View {
                         if keepsEdits { searchEdits[id] = updated } else { save(updated, for: id.study) }
                     }
                     .navigationTransition(.zoom(sourceID: id, in: zoom))
+                    .onAppear { noteInterest(options) }
                 }
             }
         }
@@ -207,12 +230,15 @@ private struct StudyGallery: View {
         guard !text.isEmpty, text != lastRecorded else { return }
         journal.record(text)
         lastRecorded = text
+        let read = ChartQuery(text, history: history)
+        noteInterest(StudyOptions(muscles: read.muscles, exerciseKeys: read.exerciseKeys))
     }
 
     private func toggleFavorite(_ study: TrainingStudy, options: StudyOptions, name: String) {
         if let data = try? FavoriteCharts(data: storedFavorites).toggling(study, options: options, name: name) {
             storedFavorites = data
         }
+        noteInterest(options)
     }
 
     /// Local results are already on screen. A question can add the model's chart picks a moment later.
@@ -283,7 +309,8 @@ private struct StudyGallery: View {
         }
     }
 
-    private func tile(_ card: GalleryCard, expanded: Bool) -> some View {
+    /// A tile in the gallery shows the chart's fixed name. Searches and favorites name what they show.
+    private func tile(_ card: GalleryCard, expanded: Bool, fixedName: Bool) -> some View {
         let options = searchEdits[card.id] ?? card.options
         let study = searchEdits[card.id] == nil ? card.result : history.result(for: card.id.study, options: options)
         let display = study.presented(as: options.presentation, transpose: options.transpose)
@@ -295,12 +322,18 @@ private struct StudyGallery: View {
                         .powerJackGlassCard()
                         .matchedTransitionSource(id: card.id, in: zoom)
                 }
-                Text(study.galleryCaption)
+                Text(study.galleryName(fixed: fixedName))
                     .font(expanded ? .headline : .subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 3)
+                if study.figure == nil && !expanded {
+                    Text(study.emptyReason).font(.footnote).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 3)
+                }
                 if expanded {
                     Text(study.summary).font(.subheadline).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
@@ -319,59 +352,156 @@ private struct StudyGallery: View {
                 }
             }
         }
-        .accessibilityLabel(study.galleryAccessibilityLabel + (expanded ? ". " + study.summary : ""))
+        .accessibilityLabel(study.galleryAccessibilityName(fixed: fixedName) + (expanded ? ". " + study.summary : ""))
         .accessibilityHint(study.figure == nil ? "No matching history. Opens chart details." : "Opens full-size chart.")
         .accessibilityIdentifier(card.id.favorite != nil ? "data.favorite.\(study.id.rawValue)"
                                  : expanded ? "data.answer" : "data.study.\(study.id.rawValue)")
     }
 }
 
-/// What an empty search offers: the lifter's recent searches and a few to try.
+/// What an empty search offers, laid out like Maps: quick chips, the lifter's recent searches and a few to try.
 struct DataSearchStart: View {
     let recent: [String]
-    let ideas: [String]
+    let ideas: [SearchIdea]
+    let chips: [SearchIdea]
     let run: (String) -> Void
+    let remove: (String) -> Void
     let clear: () -> Void
+
+    /// Recents kept on hand, and how many show before the lifter opens the rest.
+    static let recentLimit = 12
+    private static let shownRecents = 4
+    @State private var showsAllRecents = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
+            chipRow
             if !recent.isEmpty {
-                section("Recent searches", rows: recent, icon: "clock.arrow.circlepath") {
-                    Button("Clear", action: clear).font(.subheadline)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        recentsTitle
+                        Spacer()
+                        Button("Clear", action: clear).font(.subheadline)
+                    }
+                    .padding(.horizontal, 4)
+                    card(rows: showsAllRecents ? recent : Array(recent.prefix(Self.shownRecents))) { text in
+                        recentRow(text)
+                    }
                 }
             }
-            section("Try a search", rows: ideas, icon: "magnifyingglass") { EmptyView() }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Suggested").font(.title3.bold()).padding(.horizontal, 4)
+                    .accessibilityAddTraits(.isHeader)
+                card(rows: ideas) { idea in
+                    row(idea.text, detail: idea.detail, symbol: idea.symbol)
+                }
+            }
         }
     }
 
-    private func section(_ title: String, rows: [String], icon: String,
-                         @ViewBuilder trailing: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(title).font(.headline)
-                Spacer()
-                trailing()
+    /// "Recents", with a chevron that opens the rest when there are more than fit.
+    @ViewBuilder private var recentsTitle: some View {
+        if recent.count > Self.shownRecents {
+            Button {
+                withAnimation(.snappy) { showsAllRecents.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Text("Recents")
+                    Image(systemName: "chevron.right")
+                        .font(.headline).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(showsAllRecents ? 90 : 0))
+                }
+                .font(.title3.bold())
+                .contentShape(.rect)
             }
-            .padding(.horizontal, 4)
-            VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { index, text in
-                    if index > 0 { Divider().padding(.leading, 48) }
-                    Button { run(text) } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: icon).foregroundStyle(.secondary).frame(width: 20)
-                            Text(text).foregroundStyle(.tint).lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 48)
-                        .contentShape(.rect)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Recents")
+            .accessibilityValue(showsAllRecents ? "All shown" : "\(Self.shownRecents) of \(recent.count) shown")
+            .accessibilityHint(showsAllRecents ? "Shows fewer recent searches." : "Shows all recent searches.")
+            .accessibilityAddTraits(.isHeader)
+        } else {
+            Text("Recents").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private var chipRow: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(chips, id: \.self) { chip in
+                    Button { run(chip.text) } label: {
+                        Label(chip.text, systemImage: chip.symbol).font(.subheadline).lineLimit(1)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Searches for it.")
+                    .buttonStyle(.glass)
+                    .accessibilityHint("Searches \(chip.detail.lowercased()).")
                 }
             }
-            .powerJackGlassCard()
+            .padding(.vertical, 2)
         }
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .padding(.horizontal, -16)
+        .scrollIndicators(.hidden)
+        .accessibilityIdentifier("data.search.chips")
+    }
+
+    /// Rows in one rounded card, with separators that start at the text.
+    private func card<Row: Hashable>(rows: [Row], @ViewBuilder content: @escaping (Row) -> some View) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element) { index, row in
+                if index > 0 { Divider().padding(.leading, 58) }
+                content(row)
+            }
+        }
+        .powerJackGroupedCard()
+    }
+
+    /// A recent search: a plain magnifying glass, and a trailing ••• menu (also on long-press) to remove it.
+    private func recentRow(_ text: String) -> some View {
+        HStack(spacing: 0) {
+            row(text, symbol: "magnifyingglass", circled: false)
+            Menu {
+                removeButton(text)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .tint(.secondary)
+            .padding(.trailing, 4)
+            .accessibilityLabel("More for \(text)")
+        }
+        .contextMenu { removeButton(text) }
+    }
+
+    private func removeButton(_ text: String) -> some View {
+        Button("Remove from Recents", systemImage: "trash", role: .destructive) { remove(text) }
+    }
+
+    /// A row that runs its search. Suggested rows set their symbol in a small circle; recents keep it plain.
+    private func row(_ text: String, detail: String? = nil, symbol: String, circled: Bool = true) -> some View {
+        Button { run(text) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(circled ? .subheadline.weight(.semibold) : .body)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 32, height: 32)
+                    .background(circled ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .circle)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(text).foregroundStyle(.primary).lineLimit(1)
+                    if let detail {
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: detail == nil ? 50 : 58)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Searches for it.")
     }
 }
 
@@ -483,8 +613,8 @@ private struct StudyDetail: View {
         .controlSize(.small)
         .sheet(isPresented: $editingReps) {
             NavigationStack {
-                StudyNumberEditor(parameter: .reps, id: study.id, defaultValue: defaultReps,
-                                  unit: history.unit, value: Binding(
+                StudyRepsEditor(title: StudyParameter.reps.label(for: study.id), defaultValue: defaultReps,
+                                value: Binding(
                                     get: { options.parameters[.reps] },
                                     set: { var updated = options; updated.parameters[.reps] = $0; apply(updated) }))
             }
@@ -550,6 +680,9 @@ private struct StudyDetail: View {
         case .traces(let series, _):
             view.frame(height: chartHeight)
             legend(series.map(\.name))
+        case .bandSets(let chart):
+            // Each band gets a row, so a long list still reads.
+            view.frame(height: max(chartHeight, CGFloat(chart.bands.count) * 34))
         case .bars(let bars):
             if study.horizontalCategories {
                 // Every row keeps its height. Past twelve the chart scrolls inside the card.

@@ -23,6 +23,8 @@ enum HistoryExport {
             "Effort", "Pain", "Top Set RIR", "RIR Target", "Progression",
             "Set Type", "Set #", "Set Status", "Target Reps", "Reps",
             "Target Weight (\(unit.symbol))", "Weight (\(unit.symbol))", "Set Started", "Set Logged", "Set Seconds",
+            // Added last, so a spreadsheet built on the earlier columns keeps working.
+            "Target Band", "Band",
         ]
     }
 
@@ -103,11 +105,14 @@ enum HistoryExport {
                             setStatus: workoutSet.status.label,
                             targetReps: workoutSet.repsPlanned,
                             reps: workoutSet.reps,
-                            targetWeightTenthsPounds: workoutSet.weightTenthsPlannedPounds,
-                            weightTenthsPounds: workoutSet.weightTenthsPounds,
+                            // Band sets log a band, never a weight, whatever a set held before a substitute.
+                            targetWeightTenthsPounds: exercise?.usesBands == true ? nil : workoutSet.weightTenthsPlannedPounds,
+                            weightTenthsPounds: exercise?.usesBands == true ? nil : workoutSet.weightTenthsPounds,
                             setStarted: workoutSet.startedAt,
                             setLogged: workoutSet.completedAt,
-                            setSeconds: workoutSet.duration.map { Int($0.rounded()) }
+                            setSeconds: workoutSet.duration.map { Int($0.rounded()) },
+                            targetBand: workoutSet.plannedBand?.name ?? "",
+                            band: workoutSet.band?.name ?? ""
                         ))
                     }
                 }
@@ -154,6 +159,8 @@ enum HistoryExport {
             date(row.setStarted),
             date(row.setLogged),
             row.setSeconds.map(String.init) ?? "",
+            row.targetBand,
+            row.band,
         ])
     }
 

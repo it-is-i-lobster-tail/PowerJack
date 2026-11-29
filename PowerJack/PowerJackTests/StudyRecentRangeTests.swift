@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 
 @testable import PowerJack
 
@@ -119,7 +120,7 @@ struct StudyRecentRangeTests {
             #expect(weekly.xRange == chosen)
             #expect(weekly.timeline?.unit == .weekOfYear)
             #expect(weekly.timeline?.buckets.first?.interval.start == chosen.start)
-            #expect(weekly.displayTitle.hasSuffix(span.label))
+            #expect(weekly.displayTitle.hasSuffix(span.label.chartTitleCased))
             let goal = history.result(for: .pushups, options: options)
             if case .traces(let series, true) = goal.figure {
                 #expect(goal.dateDomain(for: series) == chosen)
@@ -135,6 +136,22 @@ struct StudyMatrixTests {
         #expect(StudyMatrix.opacity(0, dark: false) == 0.12)
         #expect(StudyMatrix.opacity(1, dark: true) == StudyMatrix.opacity(1, dark: false))
         #expect(StudyMatrix.opacity(0.1, dark: true) > StudyMatrix.opacity(0.1, dark: false))
+    }
+
+    @Test("The name column wraps 30 character names onto two lines beside every rep range column")
+    func nameColumnWidth() {
+        let font = UIFont.systemFont(
+            ofSize: UIFont.preferredFont(
+                forTextStyle: .caption1, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)
+            ).pointSize,
+            weight: .medium)
+        // "Dumbbell Bulgarian Split Squat" and "Smith Machine Romanian Deadlift" break at these words.
+        for line in ["Dumbbell Bulgarian", "Split Squat", "Smith Machine", "Romanian Deadlift"] {
+            #expect((line as NSString).size(withAttributes: [.font: font]).width <= StudyMatrix.labelWidth)
+        }
+        // Five rep range columns and the gap still fit on a 402 pt wide phone with 16 pt margins.
+        let cells = ["1–3", "4–6", "7–11", "12–15", "16+"].map(StudyMatrix.width(for:)).reduce(0, +) + 4 * 3
+        #expect(StudyMatrix.labelWidth + 8 + cells <= 402 - 32)
     }
 
     @Test("A heatmap opens on its first column with data")

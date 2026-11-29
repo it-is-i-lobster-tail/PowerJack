@@ -87,13 +87,16 @@ struct StudyCustomizationView: View {
                 if !settings.isEmpty {
                     Section("Chart settings") {
                         ForEach(settings, id: \.0) { parameter, fallback in
+                            let value = Binding(
+                                get: { draft.parameters[parameter] },
+                                set: { draft.parameters[parameter] = $0 })
                             NavigationLink {
-                                StudyNumberEditor(
-                                    parameter: parameter, id: id, defaultValue: fallback,
-                                    unit: history.unit,
-                                    value: Binding(
-                                        get: { draft.parameters[parameter] },
-                                        set: { draft.parameters[parameter] = $0 }))
+                                if parameter == .reps {
+                                    StudyRepsEditor(title: parameter.label(for: id), defaultValue: fallback, value: value)
+                                } else {
+                                    StudyNumberEditor(parameter: parameter, id: id, defaultValue: fallback,
+                                                      unit: history.unit, value: value)
+                                }
                             } label: {
                                 LabeledContent(parameter.label(for: id), value: text(for: parameter, fallback: fallback))
                             }
@@ -127,6 +130,7 @@ struct StudyCustomizationView: View {
         case .traces, .liftPanels: "Trend (default)"
         case .bars: "Bars (default)"
         case .table: "Table (default)"
+        case .bandSets: "Bands (default)"
         case .attempts: "Attempt counts (default)"
         case .comparison: "Comparison (default)"
         case nil: "Chart default"
@@ -142,6 +146,7 @@ struct StudyCustomizationView: View {
         var names: [String: String] = [:]
         for session in history.sessions where !session.done.isEmpty {
             if id == .pushups && !session.repsOnly { continue }
+            if id == .bands && !session.usesBands { continue }
             if [
                 .legMax, .records, .fixedSquat, .milestones, .repeatBench, .yearlyRecords, .blocks, .relationship,
                 .typicalBench, .forecast, .squatSuccess, .missingEstimates, .tonnage, .lastCurl, .benchSets, .exerciseOrder,

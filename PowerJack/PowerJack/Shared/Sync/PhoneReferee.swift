@@ -112,7 +112,7 @@ extension WatchChange {
             if workout.status == .active { workout.skipRemainingSets() }
         case .enterSet(let weightTenthsPounds, let reps):
             guard let workoutSet = program.workoutSet(at: row), let workoutExercise = workoutSet.workoutExerciseValue else { return false }
-            workoutExercise.enter(weightTenthsPounds: weightTenthsPounds, reps: reps, on: workoutSet)
+            workoutExercise.enter(weightTenthsPounds: weightTenthsPounds, reps: reps, bandID: enteredBand, on: workoutSet)
         }
         return true
     }
@@ -126,7 +126,7 @@ extension WatchChange {
             // Warmups. What the lifter did stands, so the set opens again to take the log.
             let reopens = workoutSet.status == .skipped && !workoutExercise.locked
             if reopens { workoutSet.unskip() }
-            workoutExercise.log(weightTenthsPounds: log.weightTenthsPounds, reps: reps, on: workoutSet, at: log.completedAt, device: SyncDevice.watch)
+            workoutExercise.log(weightTenthsPounds: log.weightTenthsPounds, reps: reps, bandID: log.bandID, on: workoutSet, at: log.completedAt, device: SyncDevice.watch)
             if workoutSet.status != .complete {
                 if reopens { workoutSet.skip() }
                 Logger.sync.warning("Couldn't place a set logged on the watch: the iPhone had already closed it")

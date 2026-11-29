@@ -194,10 +194,17 @@ extension FAQ {
                 ]
             ),
             Entry(
-                question: "What does the Data tab show?",
+                question: "Can I share a template or an exercise?",
                 answer: [
-                    "Hypertrophy shows your average weekly working sets by muscle. Pick Current Program, 30 days, or 90 days.",
-                    "Scroll to Target vs Actual to compare planned reps and weight with the sets you logged. Exercises are listed by name for the selected range. Tap a graph’s expand button to see it on its own. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
+                    "Yes. Tap Share on a template, or on an exercise you made, and send it with AirDrop, Messages, Mail or Files. A template brings every exercise it uses along with it.",
+                    "When someone opens the file, PowerJack shows what's in it before anything is added. If they already have an exercise with the same name but set up differently, they can use theirs or keep both.",
+                ]
+            ),
+            Entry(
+                question: "Can PowerJack remind me to lift?",
+                answer: [
+                    "Yes. Turn on Preview Reminders in Settings > Personalization. Once PowerJack learns when you usually lift, it sends a preview of your next workout a few hours before. Tap it to see the workout.",
+                    "If you usually lift before 9 a.m., the preview comes the evening before instead, at the Evening Reminder time you pick.",
                 ]
             ),
             Entry(
@@ -209,8 +216,89 @@ extension FAQ {
             Entry(
                 question: "What can I change in Settings?",
                 answer: [
-                    "Personalization has the rest timer, how long you rest and hints. My Gym has lb or kg and your equipment. Appearance picks light or dark. Your Data has iCloud Backup, exporting your history and importing it from FitNotes.",
-                    "Tap equipment in My Gym > Equipment to set its load step, the smallest weight jump it can make. Strength programs round your weights to it, so set it to match the plates and dumbbells you have.",
+                    "Appearance picks light or dark. My Gym has lb or kg, your equipment and the exercises you've added. Personalization has the rest timer, how long you rest, workout reminders and hints. Your Data has iCloud Backup, exporting your history and importing it from another app.",
+                ]
+            ),
+        ]),
+        Topic(title: "Exercises and Equipment", entries: [
+            Entry(
+                question: "How do I find an exercise?",
+                answer: [
+                    "Search by name, muscle or equipment, like \"incline db press\" or \"rear delts\". Typos and gym shorthand are fine.",
+                    "On iPhones with Apple Intelligence, longer searches work too. Type something like \"shoulders, no bench\" and tap Search.",
+                ]
+            ),
+            Entry(
+                question: "Can I add my own exercise?",
+                answer: [
+                    "Yes. When you add an exercise, type its name and tap Add below the results, or tap +. Give it its muscles and equipment.",
+                    "PowerJack fills in what it moves like from the name, so it shows up next to similar lifts in search, Change and your charts. To set it yourself, open Advanced Data and pick up to three lifts it moves like, or set its joints by hand.",
+                    "All the exercises you've added or imported are in Settings > My Gym > My Custom Exercises.",
+                ]
+            ),
+            Entry(
+                question: "Can I delete an exercise I made?",
+                answer: [
+                    "Yes. Open it and tap the trash button. If you've never used it, it's deleted.",
+                    "If it has logged sets or is in a template or program, you can archive it or merge it. Archive hides it from search and keeps its history. Find it again in Settings > My Gym > Archived Exercises, and swipe to unarchive it. Merge moves all its sets into another exercise, so its history carries on there.",
+                    "Built-in exercises can't be deleted.",
+                ]
+            ),
+            Entry(
+                question: "How does equipment work?",
+                answer: [
+                    "Settings > My Gym > Equipment lists everything, grouped by kind: barbells, dumbbells, machines and more. Some machines have their own names, like the Smith Machine, Hack Squat or Pec Deck, so you can tell them apart in your exercises.",
+                    "Add your own equipment with +. To delete one that exercises use, choose another piece of equipment to move them to first. Their logged sets stay with them.",
+                ]
+            ),
+            Entry(
+                question: "How does PowerJack pick my weights?",
+                answer: [
+                    "Tap a piece of equipment in Settings > My Gym > Equipment and choose its Loads.",
+                    "Even Steps uses the smallest jump it can make, like 5\u{00A0}lb on a barbell. Only These Weights uses just the weights you list, like the dumbbells or kettlebells you own.",
+                    "Your plan only picks weights you can load. If the next weight up is a big jump, your reps come down to match it, then build back up.",
+                ]
+            ),
+        ]),
+        Topic(title: "Data and Charts", entries: [
+            Entry(
+                question: "What does the Data tab show?",
+                answer: [
+                    "Charts of your training: strength trends, records, sets by muscle, how often you train and more. Tap a chart to open it. Use Dates to pick a range, like Last 4 weeks, Last 3 months, a year or all history, and Chart view to see it another way.",
+                    "Each graph has its own expand button to see it full screen and share it. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
+                ]
+            ),
+            Entry(
+                question: "How do I find a chart?",
+                answer: [
+                    "Search the way you'd ask, like \"bench last 3 months\", \"squat vs deadlift\" or \"rear delt sets\". Tap a quick search under the field, or one of your recent or suggested searches.",
+                    "If nothing matches, PowerJack says why and suggests what you might have meant.",
+                ]
+            ),
+            Entry(
+                question: "Can I keep my favorite charts?",
+                answer: [
+                    "Yes. Tap the star on a chart to add it to Favorites at the top of the Data tab. It keeps the dates and view you picked. On a page with several graphs, each graph has its own star.",
+                ]
+            ),
+            Entry(
+                question: "Can I bring in my history from another app?",
+                answer: [
+                    "Yes. Go to Settings > Your Data > Import Data and pick the app. FitNotes is the first one.",
+                    "Export a CSV from FitNotes, choose it, and PowerJack suggests a match for each exercise. Confirm it, pick another exercise, make a new one, or skip it. Then import.",
+                    "Imported sets show in your charts. Importing the same file again only adds what's new.",
+                ]
+            ),
+            Entry(
+                question: "Can I remove imported sets?",
+                answer: [
+                    "Yes. Settings > Your Data > View Imported Data lists every imported set by day. Search, tap Select, choose the sets you don't want and tap Delete. Importing the file again brings them back.",
+                ]
+            ),
+            Entry(
+                question: "What does Clear Local Cache do?",
+                answer: [
+                    "The Data tab keeps its charts ready on your iPhone so they open fast. Clear Local Cache throws that away and builds the charts again the next time you open Data. Your workouts aren't touched.",
                 ]
             ),
         ]),
@@ -259,6 +347,7 @@ extension FAQ {
                 question: "How do Hypertrophy programs progress?",
                 answer: [
                     "Reps first, then weight, one set at a time. Each set's next target comes from what you logged on it, so 7 and 5 reps become 8 and 6. Weight keeps your reps inside the range, and finishing with reps to spare adds sets on top.",
+                    "When the weight goes up, it moves to the next weight your equipment can load. If that's a big jump, the reps come down to match.",
                     .figure(.hypertrophy),
                     "Hypertrophy programs have no blocks or lighter weeks. Each week is built from the one before it.",
                 ]
@@ -269,7 +358,7 @@ extension FAQ {
                     "Heavier through each block. Your main lifts, up to four, like the squat, bench press, deadlift and the first big lift of each day, start with one heavy top set, then lighter back-off sets.",
                     .figure(.strength),
                     "The top set builds from triples to a heavy single close to your max. After a lighter week, the next block starts again from triples, a little heavier.",
-                    "Weights round to each equipment's load step in Settings > My Gym > Equipment. Close variants of your main lifts, like a front squat, keep their reps and move their weight. Your other exercises add reps first, then weight, like in Hypertrophy programs.",
+                    "Weights round to what each piece of equipment can load, set in Settings > My Gym > Equipment. Close variants of your main lifts, like a front squat, keep their reps and move their weight. Your other exercises add reps first, then weight, like in Hypertrophy programs.",
                     "If one lift keeps feeling harder than planned, it gets a short lighter week of its own. If a lift stalls for a couple of months, PowerJack changes things up to get it moving again.",
                 ]
             ),

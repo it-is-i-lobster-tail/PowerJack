@@ -11,10 +11,13 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     case missingEstimates
     case pushups = 33
     case tonnage, sessionLedger
+    case bands
 
     var id: Self { self }
 
-    var caption: String {
+    var caption: String { plainCaption.chartTitleCased }
+
+    private var plainCaption: String {
         switch self {
         case .legWork: "Weekly leg muscle work"
         case .armReps: "Monthly arm rep totals"
@@ -48,6 +51,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .pushups: "Push-up reps over time"
         case .tonnage: "Changes in squat volume load"
         case .sessionLedger: "First leg workout sets"
+        case .bands: "Bands used over time"
         }
     }
 }
@@ -101,6 +105,20 @@ enum StudyFigure: Equatable {
     case bars([StudyBar])
     case matrix(columns: [String], rows: [String], values: [[Double?]])
     case table(StudyTable)
+    /// Each logged band set by date, one row per band of the lift's list, lightest at the bottom.
+    case bandSets(StudyBandChart)
+}
+
+struct StudyBandChart: Equatable {
+    struct Point: Equatable {
+        var date: Date
+        var rank: Int
+        var reps: Int?
+    }
+
+    /// The lift's bands, lightest first, by rank.
+    var bands: [StudyBand]
+    var points: [Point]
 }
 
 struct StudyResult: Identifiable, Equatable {
@@ -126,6 +144,9 @@ struct StudyResult: Identifiable, Equatable {
     var displayTitle: String { title?.full ?? id.caption }
     var galleryCaption: String { title?.caption ?? id.genericName }
     var galleryAccessibilityLabel: String { title?.full ?? id.genericName }
+    /// The gallery shows each chart under one fixed name, whatever lift or dates it shows.
+    func galleryName(fixed: Bool) -> String { fixed ? id.genericName : galleryCaption }
+    func galleryAccessibilityName(fixed: Bool) -> String { fixed ? id.genericName : galleryAccessibilityLabel }
 }
 
 extension Double {
