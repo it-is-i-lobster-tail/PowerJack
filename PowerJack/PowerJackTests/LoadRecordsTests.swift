@@ -42,7 +42,7 @@ struct LoadRecordsTests {
 
         let result = history().result(for: .records, options: options)
         #expect(result.alternateBars.map(\.label) == ["5", "8", "10"])
-        #expect(result.displayTitle == "Load records by rep count for back squat · All history")
+        #expect(result.displayTitle == "Load Records by Rep Count for Back Squat · All History")
         #expect(!result.galleryCaption.contains("8"))
     }
 
