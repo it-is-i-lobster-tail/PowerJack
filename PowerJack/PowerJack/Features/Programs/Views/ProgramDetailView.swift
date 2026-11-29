@@ -16,6 +16,8 @@ struct ProgramDetailView: View {
     @AppStorage(AppSettings.Key.developerTools) private var developerToolsEnabled = AppSettings.Default.developerTools
     @State private var isConfirmingProgressionUpdate = false
     @State private var saveErrorMessage: String?
+    @State private var isShowingTravelMode = false
+    @State private var editedTrip: Trip?
 
     /// Each early workout gets its own hint on Start Workout, shown until it starts.
     private var startWorkoutHint: (any Hint)? {
@@ -33,8 +35,11 @@ struct ProgramDetailView: View {
         }
     }
 
-    /// "Week 5 of 8 · 50%" while the program runs, otherwise its status.
+    /// "Week 5 of 8 · 50%" while the program runs, "Travel until Dec 16" on a trip, otherwise its status.
     private var subtitle: String {
+        if let trip = program.currentTrip() {
+            return "Travel until \(trip.end.travelShortDay)"
+        }
         if let workout = program.nextWorkout, let week = program.weekNumber(containing: workout) {
             return "Week \(week) of \(program.programLengthWeeks) · \(program.percentFinished)%"
         }
@@ -44,7 +49,9 @@ struct ProgramDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: LayoutMetrics.sectionSpacing) {
-                if let nextWorkout = program.nextWorkout {
+                if let trip = program.currentTrip() {
+                    TravelBreakCard(trip: trip)
+                } else if let nextWorkout = program.nextWorkout {
                     ProgramUpNext(program: program, workout: nextWorkout, startHint: startWorkoutHint)
                 } else {
                     EmptyStateView(
@@ -75,6 +82,11 @@ struct ProgramDetailView: View {
                                 togglePause(workout)
                             }
                         }
+                        if let trip = program.currentTrip() {
+                            Button("Edit Travel", systemImage: "airplane") { editedTrip = trip }
+                        } else if program.canStartTrip() {
+                            Button("Travel Mode", systemImage: "airplane") { isShowingTravelMode = true }
+                        }
                         // Pushed through the router like every other Programs screen.
                         Button("Edit Days", systemImage: "square.and.pencil") {
                             router.showEditDays(program)
@@ -97,6 +109,19 @@ struct ProgramDetailView: View {
             Text("Workouts you haven't started this week get fresh sets, reps and weights from your ratings. Any changes you made to them will be replaced.")
         }
         .saveErrorAlert($saveErrorMessage)
+        .sheet(isPresented: $isShowingTravelMode) {
+            TravelModeSheet(program: program)
+        }
+        .sheet(item: $editedTrip) { trip in
+            EditTravelSheet(program: program, trip: trip)
+        }
+        // A trip whose end day came picks the program up, skipping the rest of its week if asked.
+        .onAppear(perform: endFinishedTrips)
+    }
+
+    private func endFinishedTrips() {
+        program.endFinishedTrips()
+        if modelContext.hasChanges { modelContext.saveTraced("trip ended") }
     }
 
     /// A paused workout's clock stands still until Resume Workout or the next logged set.

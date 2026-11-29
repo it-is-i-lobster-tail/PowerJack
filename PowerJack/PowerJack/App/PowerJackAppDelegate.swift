@@ -35,6 +35,10 @@ final class PowerJackAppDelegate: NSObject, UIApplicationDelegate, UNUserNotific
     ) {
         defer { completionHandler() }
         let content = response.notification.request.content
+        if content.categoryIdentifier == TravelNotices.category {
+            WorkoutReminders.shared.opensProgramPage = true
+            return
+        }
         guard content.categoryIdentifier == WorkoutReminders.category,
               [UNNotificationDefaultActionIdentifier, WorkoutReminders.previewAction].contains(response.actionIdentifier),
               let id = content.userInfo[WorkoutReminders.workoutIDKey] as? String,
@@ -47,7 +51,8 @@ final class PowerJackAppDelegate: NSObject, UIApplicationDelegate, UNUserNotific
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler(notification.request.content.categoryIdentifier == WorkoutReminders.category ? [.banner, .list, .sound] : [])
+        let category = notification.request.content.categoryIdentifier
+        completionHandler([WorkoutReminders.category, TravelNotices.category].contains(category) ? [.banner, .list, .sound] : [])
     }
 
     func applicationWillTerminate(_ application: UIApplication) {

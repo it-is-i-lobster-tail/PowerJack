@@ -13,6 +13,7 @@ enum PowerJackSchema {
     static let modelTypes: [any PersistentModel.Type] = [
         Program.self,
         ProgramWeek.self,
+        Trip.self,
         Workout.self,
         WorkoutExercise.self,
         WorkoutSet.self,
