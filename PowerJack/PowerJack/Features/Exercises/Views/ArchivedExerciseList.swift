@@ -23,9 +23,8 @@ struct ArchivedExerciseList: View {
                     ExerciseSelectionRow(exercise: exercise) { editing = exercise }
                         .buttonStyle(.plain)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button("Unarchive", systemImage: "tray.and.arrow.up") { unarchive(exercise) }
+                            Button(swipeAction: "Unarchive", systemImage: "tray.and.arrow.up") { unarchive(exercise) }
                                 .tint(.blue)
-                                .labelStyle(.iconOnly)
                         }
                 }
             } footer: {

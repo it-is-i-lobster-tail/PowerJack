@@ -32,14 +32,12 @@ struct BandListSection: View {
                 row(band)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if WorkoutSet.anyUses(band, in: context) {
-                            Button("Hide", systemImage: "eye.slash") { band.hidden = true }
+                            Button(swipeAction: "Hide", systemImage: "eye.slash") { band.hidden = true }
                                 .tint(.gray)
-                                .labelStyle(.iconOnly)
                         } else {
                             // No destructive role: it removes the row before the delete is saved.
-                            Button("Delete", systemImage: "trash") { context.delete(band) }
+                            Button(swipeAction: "Delete", systemImage: "trash") { context.delete(band) }
                                 .tint(.red)
-                                .labelStyle(.iconOnly)
                         }
                     }
             }
@@ -56,7 +54,7 @@ struct BandListSection: View {
                     row(band)
                         .foregroundStyle(.secondary)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button("Show", systemImage: "eye") { band.hidden = false }
+                            Button(swipeAction: "Show", systemImage: "eye") { band.hidden = false }
                                 .tint(.blue)
                         }
                 }

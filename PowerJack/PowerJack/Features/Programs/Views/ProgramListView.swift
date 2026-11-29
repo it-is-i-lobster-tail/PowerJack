@@ -152,11 +152,10 @@ struct ProgramListView: View {
             Button {
                 programPendingDelete = program
             } label: {
-                Label("Delete", systemImage: "trash")
+                SwipeActionLabel("Delete", systemImage: "trash")
             }
             .tint(program.status == .active ? .gray : .red)
             .disabled(program.status == .active)
-            .labelStyle(.iconOnly)
         }
     }
 
