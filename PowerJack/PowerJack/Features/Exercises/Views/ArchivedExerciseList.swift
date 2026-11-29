@@ -25,6 +25,7 @@ struct ArchivedExerciseList: View {
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button("Unarchive", systemImage: "tray.and.arrow.up") { unarchive(exercise) }
                                 .tint(.blue)
+                                .labelStyle(.iconOnly)
                         }
                 }
             } footer: {

@@ -255,7 +255,8 @@ struct TemplateWorkoutBuilder: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .animation(.default, value: templateWorkoutDraft.templateExerciseDrafts)
-        .powerJackGlassCard(interactive: true)
+        // Not interactive: interactive glass under a List takes the taps meant for revealed swipe buttons.
+        .powerJackGlassCard()
         .alert("A Day Needs an Exercise", isPresented: $isExplainingLastExercise) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -303,9 +304,11 @@ struct TemplateWorkoutBuilder: View {
                 .buttonStyle(.plain)
                 .swipeActions(edge: .leading, allowsFullSwipe: false) {
                     unstackButton(block)
+                        .labelStyle(.iconOnly)
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     unstackButton(block)
+                        .labelStyle(.iconOnly)
                 }
         } else {
             let templateExerciseDraft = block.exercises[0]
@@ -345,6 +348,9 @@ struct TemplateWorkoutBuilder: View {
             case .trash: trashButton(templateExerciseDraft)
             }
         }
+        // On a tall row a titled button only answers on its circle, never the word under it.
+        // Icons alone fill the row's height, so the whole button takes the tap.
+        .labelStyle(.iconOnly)
     }
 
     private func supersetButton(_ block: TemplateExerciseBlock) -> some View {

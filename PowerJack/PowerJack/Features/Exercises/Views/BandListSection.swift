@@ -34,10 +34,12 @@ struct BandListSection: View {
                         if WorkoutSet.anyUses(band, in: context) {
                             Button("Hide", systemImage: "eye.slash") { band.hidden = true }
                                 .tint(.gray)
+                                .labelStyle(.iconOnly)
                         } else {
                             // No destructive role: it removes the row before the delete is saved.
                             Button("Delete", systemImage: "trash") { context.delete(band) }
                                 .tint(.red)
+                                .labelStyle(.iconOnly)
                         }
                     }
             }

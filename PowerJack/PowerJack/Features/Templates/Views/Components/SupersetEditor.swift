@@ -48,6 +48,7 @@ struct SupersetEditor: View {
                                 Label("Remove", systemImage: "minus.circle")
                             }
                             .tint(.blue)
+                            .labelStyle(.iconOnly)
 
                             if !loggedExercises.contains(templateExerciseDraft.id) {
                                 Button {
@@ -56,6 +57,7 @@ struct SupersetEditor: View {
                                     Label("Change", systemImage: "slider.horizontal.3")
                                 }
                                 .tint(.orange)
+                                .labelStyle(.iconOnly)
                             }
                         }
                     }
