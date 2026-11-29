@@ -31,6 +31,7 @@ With [Wind Run](https://github.com/it-is-i-lobster-tail/wind-run) on the iPhone,
 - Starting the workout hands each cardio step to Wind Run as a PowerJack Run, a file in the App Group the two apps share (`group.com.stanleycloud.shared`, `Shared/Sync/PowerJackRun.swift`, the same file in both apps). A step added mid-workout is handed over then. No network or iCloud is needed.
 - Finishing the exercise before a cardio step opens Wind Run on that run (`windrun://powerjack-run?id=…`), and ends the rest Live Activity and the watch's strength session, as Pause Workout does. A swipe to the step doesn't; its page has **Open Wind Run**.
 - Whenever PowerJack comes to the front, a run Wind Run saved marks its step done with the run's time and distance, and the workout moves on (`PowerJackRunBridge`). Skipping the step, or finishing the workout without it, takes it off Wind Run. Done and skipped are final, and the first result wins.
+- With iCloud Backup on, the runs also go to the lifter's private iCloud database in the container both apps share, `iCloud.com.stanleycloud.Shared`, as plain records in a `PowerJackRun` zone (`PowerJackRunCloud`, the same file in both apps, on `CKSyncEngine`). A run finished on the watch with the iPhone left behind comes back that way. It starts only once there's a cardio step.
 - The new fields (`cardio…Value` on `TemplateExercise` and `WorkoutExercise`) are all optional. An older version shows a synced cardio step as a "Cardio" exercise with no sets.
 
 ## Contact
