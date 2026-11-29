@@ -9,11 +9,11 @@ struct StudyTitleTests {
         StudyHistory(programs: [], archive: [], logs: [], unit: unit)
     }
 
-    @Test("The gallery has 32 unique generic names of three to six words")
+    @Test("The gallery has 33 unique generic names of three to six words")
     func genericNames() {
         let names = TrainingStudy.allCases.map(\.genericName)
-        #expect(names.count == 32 && Set(names).count == names.count)
-        #expect(TrainingStudy.armReps.genericName == "Rep totals over time")
+        #expect(names.count == 33 && Set(names).count == names.count)
+        #expect(TrainingStudy.armReps.genericName == "Rep Totals Over Time")
         for id in TrainingStudy.allCases {
             #expect((3...6).contains(id.genericName.split(whereSeparator: \.isWhitespace).count))
             let history = history()
@@ -39,7 +39,7 @@ struct StudyTitleTests {
         for period in [StudyPeriod.year(2025), .year(2026), .month(year: 2026, month: 3),
                        .month(year: 2026, month: 11), .all] {
             let source = history.result(for: id, options: .init(period: period))
-            #expect(source.displayTitle.contains(period.label))
+            #expect(source.displayTitle.localizedCaseInsensitiveContains(period.label))
             #expect((3...6).contains(source.galleryCaption.split(whereSeparator: \.isWhitespace).count))
             labels.insert(source.displayTitle)
             captions.insert(source.galleryCaption)
@@ -71,16 +71,16 @@ struct StudyTitleTests {
         var options = StudyOptions(period: .month(year: 2026, month: 11), muscles: [.quads])
         let history = history()
         let november = history.result(for: .armReps, options: options)
-        #expect(november.displayTitle == "Daily reps for quads · " + options.period.label)
+        #expect(november.displayTitle == "Daily Reps for Quads · " + options.period.label)
         #expect(november.galleryCaption.lowercased().contains("quads"))
         options.muscles = [.quads, .glutes]
         let legs = history.result(for: .armReps, options: options)
         options.muscles = [.biceps, .triceps]
         let arms = history.result(for: .armReps, options: options)
         #expect(legs.galleryCaption != arms.galleryCaption)
-        #expect(arms.displayTitle.contains("biceps") && arms.displayTitle.contains("triceps"))
+        #expect(arms.displayTitle.contains("Biceps") && arms.displayTitle.contains("Triceps"))
         options.period = .year(2025)
-        #expect(history.result(for: .armReps, options: options).displayTitle.hasPrefix("Monthly reps"))
+        #expect(history.result(for: .armReps, options: options).displayTitle.hasPrefix("Monthly Reps"))
     }
 
     @Test("Titles use the selected load unit and only the settings active in the query")
@@ -89,12 +89,12 @@ struct StudyTitleTests {
         let options = StudyOptions(parameters: [.load: 1850, .reps: 8, .sets: 4])
         let name = history.result(for: .repeatBench, options: options).displayTitle
         #expect(name.contains(history.loadText(1850)))
-        #expect(name.contains("8 reps") && name.contains("4 working sets"))
+        #expect(name.contains("8 Reps") && name.contains("4 Working Sets"))
         var weeks = StudyOptions(parameters: [.weeks: 3])
-        #expect(history.result(for: .frequency, options: weeks).displayTitle.contains("3 weeks"))
-        #expect(history.result(for: .frequency, options: weeks).galleryCaption.contains("3-week"))
+        #expect(history.result(for: .frequency, options: weeks).displayTitle.contains("3 Weeks"))
+        #expect(history.result(for: .frequency, options: weeks).galleryCaption.contains("3-Week"))
         weeks.period = .year(2025)
-        #expect(!history.result(for: .frequency, options: weeks).displayTitle.contains("3 weeks"))
+        #expect(!history.result(for: .frequency, options: weeks).displayTitle.contains("3 Weeks"))
         let maximums = history.result(for: .yearlyRecords, options: .init(period: .all, exerciseKeys: [StudyHistory.bench]))
         #expect(maximums.displayTitle.contains("Lifetime") && maximums.displayTitle.contains("Bench Press"))
         #expect(!maximums.displayTitle.contains("Period"))

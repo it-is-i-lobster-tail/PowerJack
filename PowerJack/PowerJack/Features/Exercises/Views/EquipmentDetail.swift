@@ -13,6 +13,7 @@ struct EquipmentDetail: View {
     @AppStorage(AppSettings.Key.weightUnit) private var weightUnit = WeightUnit.deviceDefault
     @State private var deleting: CustomEquipment?
     @FocusState private var addingWeight: Bool
+    @State private var editingBand: Band?
 
     private let name: String
     private let base: Equipment
@@ -27,22 +28,28 @@ struct EquipmentDetail: View {
 
     init(custom: CustomEquipment) {
         name = custom.name
-        base = custom.base
+        base = custom.kind
         self.custom = custom
     }
 
     var body: some View {
         Form {
-            Section {
-                if custom != nil {
-                    LabeledContent("Type", value: base.displayName)
+            if custom != nil || base.hasLoadStep {
+                Section {
+                    if custom != nil {
+                        LabeledContent("Type", value: base.displayName)
+                    }
+                    if base.hasLoadStep {
+                        LoadModePicker(equipment: base, unit: weightUnit)
+                            .id(weightUnit)
+                    }
+                } footer: {
+                    if base.hasLoadStep { Text(footer) }
                 }
-                if base.hasLoadStep {
-                    LoadModePicker(equipment: base, unit: weightUnit)
-                        .id(weightUnit)
-                }
-            } footer: {
-                if base.hasLoadStep { Text(footer) }
+            }
+
+            if base == .bands {
+                BandListSection(category: custom?.name ?? "", editing: $editingBand)
             }
 
             if base.hasLoadStep {
@@ -61,6 +68,9 @@ struct EquipmentDetail: View {
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .equipmentDeletion($deleting) { dismiss() }
+        .sheet(item: $editingBand) { band in
+            BandEditor(band: band)
+        }
         .traceScreen("Equipment Detail")
     }
 

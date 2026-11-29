@@ -30,6 +30,8 @@ struct StudyFigureView: View {
             }
             .modifier(StudyAxes(compact: compact, x: study.xLabel, y: study.yLabel, values: values))
             .modifier(StudyXAxis(series: series, study: study, compact: compact, dates: dates))
+        case .bandSets(let chart):
+            StudyBandChartView(chart: chart, compact: compact)
         case .liftPanels(let all):
             VStack(alignment: .leading, spacing: compact ? 3 : 18) {
                 ForEach(Array(all.prefix(compact ? 3 : all.count).enumerated()), id: \.offset) { index, whole in
@@ -79,12 +81,7 @@ struct StudyFigureView: View {
             }
             .chartXScale(domain: values.domain)
             .chartXAxis {
-                if !compact {
-                    AxisMarks(values: values.ticks) { tick in
-                        AxisGridLine()
-                        AxisValueLabel { if let value = tick.as(Double.self) { Text(value.studyNumber) } }
-                    }
-                }
+                if !compact { StudyXAxisMarks.numbers(values.ticks) }
             }
             .chartYAxis {
                 if !compact { AxisMarks(values: categories) { AxisGridLine() } }
@@ -271,12 +268,7 @@ private struct StudyXAxis: ViewModifier {
             let axis = numeric
             content
                 .chartXScale(domain: axis.domain)
-                .chartXAxis {
-                    AxisMarks(values: axis.ticks) { tick in
-                        AxisGridLine()
-                        if let value = tick.as(Double.self) { AxisValueLabel { Text(value.studyNumber) } }
-                    }
-                }
+                .chartXAxis { StudyXAxisMarks.numbers(axis.ticks) }
         }
     }
 
@@ -342,10 +334,7 @@ private struct StudyDateInspection: ViewModifier {
                 .chartXScale(domain: domain.start...domain.end)
                 .chartXAxis {
                     let ticks = StudyAxisPlan.timeTicks(in: domain)
-                    AxisMarks(values: ticks.map(\.date)) { tick in
-                        AxisGridLine()
-                        AxisValueLabel { if ticks.indices.contains(tick.index) { StudyTimeTickLabel(tick: ticks[tick.index]) } }
-                    }
+                    StudyXAxisMarks.time(ticks.map(\.date), ticks: ticks)
                 }
         }
     }
@@ -425,7 +414,7 @@ struct StudyCategoryPlot: View {
 
     private func timePlot(_ timeline: StudyTimeline) -> some View {
         let values = valueAxis
-        let ticks = StudyAxisPlan.timeTicks(in: timeline.range)
+        let ticks = timeline.ticks()
         let side = study.presentation == .bar ? groups.count : 1
         var stacked: [String: Double] = [:]
         let marks = bars.map { bar in
@@ -446,13 +435,7 @@ struct StudyCategoryPlot: View {
             if compact {
                 plot.chartXAxis(.hidden).chartYScale(domain: values.domain).chartYAxis(.hidden).chartLegend(.hidden)
             } else {
-                plot.chartXAxis {
-                    AxisMarks(values: ticks.map(\.date)) { tick in
-                        AxisGridLine()
-                        AxisTick()
-                        AxisValueLabel { if ticks.indices.contains(tick.index) { StudyTimeTickLabel(tick: ticks[tick.index]) } }
-                    }
-                }
+                plot.chartXAxis { StudyXAxisMarks.time(ticks.map(\.date), ticks: ticks, tickMarks: true) }
                 .modifier(StudyAxes(compact: false, x: timeline.noun, y: study.yLabel, values: values))
             }
         }
@@ -547,10 +530,7 @@ struct StudyCategoryPlot: View {
             plot.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
         } else {
             plot.chartXAxis {
-                AxisMarks(values: values.ticks) { tick in
-                    AxisGridLine()
-                    AxisValueLabel { if let value = tick.as(Double.self) { Text(value.studyNumber) } }
-                }
+                StudyXAxisMarks.numbers(values.ticks)
                 AxisMarks(values: [0]) { AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Color.secondary) }
             }
             .chartYAxis(.hidden)
@@ -717,14 +697,22 @@ struct StudyMatrix: View {
     @Environment(\.colorScheme) private var scheme
     let study: StudyResult
     @State private var selection: String?
-    @State private var headerHeight: CGFloat = 0
+    /// Each column header's latest height, so the names' spacer shrinks again when text gets smaller.
+    @State private var headerHeights: [Int: CGFloat] = [:]
     let columns: [String]
     let rows: [String]
     let values: [[Double?]]
     let compact: Bool
 
-    private static let rowHeight: CGFloat = 44
-    private static let labelWidth: CGFloat = 116
+    /// Room for two lines of about 20 characters each, so names up to ~30 characters wrap
+    /// instead of truncating. Both grow with Dynamic Type.
+    @ScaledMetric(relativeTo: .caption) private var labelWidth: CGFloat = StudyMatrix.labelWidth
+    @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = 44
+    static let labelWidth: CGFloat = 128
+    /// At the largest text sizes names truncate sooner so a few cells still fit beside them.
+    private static let maxLabelWidth: CGFloat = 200
+    /// The small gap between the names and the first column of cells.
+    private static let labelGap: CGFloat = 8
 
     var body: some View {
         if compact {
@@ -740,14 +728,17 @@ struct StudyMatrix: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 300, alignment: .leading)
                 // Row names stay put while the cells scroll, and the grid opens on the first column with data.
-                HStack(alignment: .top, spacing: 3) {
+                HStack(alignment: .top, spacing: Self.labelGap) {
+                    let nameWidth = min(labelWidth, Self.maxLabelWidth)
                     VStack(alignment: .leading, spacing: 4) {
                         Color.clear.frame(height: headerHeight)
                         ForEach(rows.indices, id: \.self) { r in
                             Text(rows[r]).font(.caption.weight(.medium)).lineLimit(2)
-                                .frame(width: Self.labelWidth, height: Self.rowHeight, alignment: .leading)
+                                .frame(height: rowHeight, alignment: .leading)
                         }
                     }
+                    // A fixed width keeps the names from sharing the spare room with the cells.
+                    .frame(width: nameWidth, alignment: .leading)
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal) { grid }
                             .scrollIndicators(.hidden)
@@ -760,6 +751,10 @@ struct StudyMatrix: View {
         }
     }
 
+    private var headerHeight: CGFloat {
+        columns.indices.compactMap { headerHeights[$0] }.max() ?? 0
+    }
+
     private var grid: some View {
         Grid(horizontalSpacing: 3, verticalSpacing: 4) {
             GridRow {
@@ -767,7 +762,7 @@ struct StudyMatrix: View {
                     Text(columns[i]).font(.caption2).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true).frame(width: Self.width(for: columns[i]))
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                            headerHeight = max(headerHeight, $0)
+                            headerHeights[i] = $0
                         }
                         .id(i)
                 }
@@ -782,7 +777,7 @@ struct StudyMatrix: View {
                         Button {
                             selection = label
                         } label: {
-                            cell(r, c).frame(width: Self.width(for: columns[c]), height: Self.rowHeight)
+                            cell(r, c).frame(width: Self.width(for: columns[c]), height: rowHeight)
                                 .overlay {
                                     if selection == label {
                                         RoundedRectangle(cornerRadius: 4).strokeBorder(.primary, lineWidth: 2)

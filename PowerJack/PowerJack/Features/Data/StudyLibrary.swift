@@ -10,6 +10,7 @@ extension StudyHistory {
            [.legWork, .frequency, .missingEstimates].contains(id) {
             result.title = Self.grouped(result.title ?? StudyTitle(full: id.genericName, caption: id.genericName), timeline)
         }
+        if result.figure == nil, let reason = id.appOnlyEmptyReason { result.emptyReason = reason }
         if !history.originalPeriod && !result.scope.contains(history.rangeLabel) {
             result.scope += " · " + history.rangeLabel
         }
@@ -35,6 +36,8 @@ extension StudyHistory {
             programming(id)
         case .repMix, .relationship, .typicalBench, .forecast, .squatSuccess, .missingEstimates:
             statistics(id)
+        case .bands:
+            bandProgress(id)
         }
     }
 
@@ -266,6 +269,7 @@ extension StudyHistory {
                         guard slot.sets.indices.contains(index) else { return "—" }
                         let set = slot.sets[index]
                         guard set.status == .complete, let reps = set.reps else { return "—" }
+                        if let band = band(of: set) { return "● \(band.name) × \(reps)" }
                         return set.load.map { "\(loadText($0)) × \(reps)" } ?? "\(reps) reps"
                     }
             }

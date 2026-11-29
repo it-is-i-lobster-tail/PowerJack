@@ -38,6 +38,11 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
     let liftPattern: PowerJackPattern?
     /// The pattern it can be the PowerJack main lift of (`PowerJackExercise.isMainLiftEligible`).
     let powerJackMainPattern: PowerJackPattern?
+    /// Catalog IDs of the built-ins it moves like: a built-in's own list, or the ones the lifter
+    /// linked their own exercise to (`MovesLike`).
+    let movesLike: [String]
+    /// Joint movements it works as a main action, such as "shoulder.flexion", for a note's limits.
+    let mainMovements: Set<String>
 
     init(
         id: String,
@@ -50,7 +55,9 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
         fatigue: FatigueLevel,
         pattern: MovementPattern?,
         restSeconds: Int? = nil,
-        uses: Int = 0
+        uses: Int = 0,
+        movesLike: [String] = [],
+        actions: [JointAction] = []
     ) {
         self.id = id
         self.name = name
@@ -64,6 +71,8 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
         self.restSeconds = restSeconds ?? Int(fatigue.restLength.defaultDuration.components.seconds)
         self.setups = Set(ExerciseFilters.Setup.allCases.filter { $0.isUsed(by: ExerciseQuery.words(name)) })
         self.uses = uses
+        self.movesLike = movesLike
+        mainMovements = Set(ExerciseStructure(actions: actions, pattern: nil).actions.filter { $0.value >= 1 }.keys)
 
         let traits = PowerJackExercise.traits(catalogID: catalogID, primary: primary, fatigue: fatigue)
         let powerJack = PowerJackExercise(
@@ -72,17 +81,23 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
             multiJoint: traits.1,
             repsOnly: equipment == .bodyweight,
             addsToBodyweight: equipment == .loadableBodyweight,
+            // Bands plan like loads but are never a main lift, as in `PowerJackPlanner`.
+            usesBands: equipment == .bands,
+            isBarbell: equipment == .barbell,
             fatigue: fatigue,
             primary: primary,
             secondaries: secondaries
         )
         self.isCompound = traits.1 || secondaries.count >= 2
-        self.isStrengthMainLift = equipment != .bodyweight && equipment != .loadableBodyweight && secondaries.count >= 2
+        // `StrengthLifts.isCompound`: reps-only lifts (bodyweight, bands) and loadable bodyweight stay accessories.
+        self.isStrengthMainLift = ![.bodyweight, .bands, .loadableBodyweight].contains(equipment) && secondaries.count >= 2
         self.liftPattern = traits.0
         self.powerJackMainPattern = powerJack.isMainLiftEligible ? traits.0 : nil
     }
 
     init(_ exercise: Exercise, uses: Int = 0) {
+        let entry = exercise.catalogID.flatMap { Self.catalogEntries[$0] }
+        let ownMovesLike = entry == nil ? MovesLike.keys(of: exercise) : []
         self.init(
             id: StrengthLifts.key(for: exercise),
             name: exercise.exerciseName,
@@ -94,7 +109,10 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
             fatigue: exercise.fatigueLevel,
             pattern: exercise.movementPattern,
             restSeconds: Int(exercise.restDuration.components.seconds),
-            uses: uses
+            uses: uses,
+            movesLike: entry?.movesLike ?? ownMovesLike.map { $0.replacingOccurrences(of: "catalog:", with: "") },
+            // A built-in's own joint actions, or those of the built-ins an own lift moves like.
+            actions: entry?.profile.actions ?? MovesLike.actions(of: ownMovesLike)
         )
     }
 
@@ -108,9 +126,13 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
             primary: entry.primaryMuscle,
             secondaries: entry.secondaryMuscles,
             fatigue: entry.fatigueLevel,
-            pattern: entry.profile.pattern
+            pattern: entry.profile.pattern,
+            movesLike: entry.movesLike,
+            actions: entry.profile.actions
         )
     }
+
+    private static let catalogEntries = Dictionary(uniqueKeysWithValues: ExerciseCatalog.entries.map { ($0.id, $0) })
 
     /// The built-in exercises as they are seeded.
     static let catalog = ExerciseCatalog.entries.map { BuilderExercise($0) }
@@ -122,6 +144,21 @@ extension BuilderExercise {
 
     /// A lift that wants warmup sets before it.
     var isBigLift: Bool { fatigue == .high || isStrengthMainLift }
+
+    /// On free weights rather than a machine or cable, for Lean Toward.
+    var isFreeWeight: Bool { Self.freeWeights.contains(equipment) }
+
+    private static let freeWeights: Set<Equipment> = [.barbell, .dumbbell, .kettlebell, .bodyweight, .loadableBodyweight, .bands]
+
+    /// The same lift on another day, or near enough: the same movement and main muscle on the same
+    /// equipment, or a Moves Like link between them.
+    func isVariant(of other: BuilderExercise) -> Bool {
+        guard id != other.id else { return false }
+        if movesLike.contains(other.id) || other.movesLike.contains(id) || !Set(movesLike).isDisjoint(with: other.movesLike) {
+            return true
+        }
+        return pattern != nil && pattern == other.pattern && primary == other.primary && equipment == other.equipment
+    }
 
     /// Pressing or pulling with the upper body, by movement pattern. Lifts with no pattern read from
     /// their main muscle.

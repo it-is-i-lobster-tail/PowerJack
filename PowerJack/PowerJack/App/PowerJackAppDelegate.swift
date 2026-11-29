@@ -24,22 +24,30 @@ final class PowerJackAppDelegate: NSObject, UIApplicationDelegate, UNUserNotific
         return true
     }
 
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-    ) async {
+    // iOS calls these on the main thread, and the completion handler must be called there too:
+    // after a tap, iOS takes the app's snapshot inside it, which stops the app when done off the
+    // main thread. So these stay on the main actor, without async versions, which call it from a
+    // background thread.
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        defer { completionHandler() }
         let content = response.notification.request.content
         guard content.categoryIdentifier == WorkoutReminders.category,
               [UNNotificationDefaultActionIdentifier, WorkoutReminders.previewAction].contains(response.actionIdentifier),
               let id = content.userInfo[WorkoutReminders.workoutIDKey] as? String,
               let workoutID = UUID(uuidString: id) else { return }
         let highlight = content.userInfo[WorkoutReminders.highlightKey] as? Data
-        await WorkoutReminders.shared.open(workoutID: workoutID, highlightData: highlight)
+        WorkoutReminders.shared.open(workoutID: workoutID, highlightData: highlight)
     }
 
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        notification.request.content.categoryIdentifier == WorkoutReminders.category ? [.banner, .list, .sound] : []
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler(notification.request.content.categoryIdentifier == WorkoutReminders.category ? [.banner, .list, .sound] : [])
     }
 
     func applicationWillTerminate(_ application: UIApplication) {

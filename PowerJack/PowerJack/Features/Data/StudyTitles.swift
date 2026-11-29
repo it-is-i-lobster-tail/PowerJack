@@ -1,8 +1,49 @@
 import Foundation
 
+/// A chart's name, in title case.
 struct StudyTitle: Equatable {
     let full: String
     let caption: String
+
+    init(full: String, caption: String) {
+        self.full = full.chartTitleCased
+        self.caption = caption.chartTitleCased
+    }
+}
+
+extension String {
+    private static let smallWords: Set<String> = [
+        "a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "per", "the", "to", "vs",
+        "with", "across", "after", "between", "versus",
+    ]
+    private static let units: Set<String> = ["lb", "lbs", "kg", "min"]
+
+    /// Chart names in title case: every word starts with a capital except small words such as "of" and
+    /// "the" after the first word. Numbers, units and words with capitals inside, such as "1RM", stay as written.
+    var chartTitleCased: String {
+        var result = ""
+        var word = ""
+        var isFirst = true
+        func flush() {
+            guard !word.isEmpty else { return }
+            let lower = word.lowercased()
+            let keeps = word.contains(where: \.isNumber) || Self.units.contains(lower)
+                || word.dropFirst().contains(where: \.isUppercase) || (!isFirst && Self.smallWords.contains(lower))
+            result += keeps ? word : word.prefix(1).uppercased() + word.dropFirst()
+            word = ""
+            isFirst = false
+        }
+        for character in self {
+            if character.isLetter || character.isNumber || character == "'" || character == "’" {
+                word.append(character)
+            } else {
+                flush()
+                result.append(character)
+            }
+        }
+        flush()
+        return result
+    }
 }
 
 extension StudyHistory {
@@ -155,9 +196,9 @@ extension StudyHistory {
 extension TrainingStudy {
     var genericName: String {
         switch self {
-        case .armReps: "Rep totals over time"
-        case .relationship: "Strength changes across two lifts"
-        default: titleMetric(period: .original).full
+        case .armReps: "Rep totals over time".chartTitleCased
+        case .relationship: "Strength changes across two lifts".chartTitleCased
+        default: titleMetric(period: .original).full.chartTitleCased
         }
     }
 
@@ -199,6 +240,7 @@ extension TrainingStudy {
         case .pushups: ("Best set and total reps", "session reps", "push-ups")
         case .tonnage: ("Changes in volume load", "volume change", "back squat")
         case .sessionLedger: ("Sets in the first workout", "first workout", "legs")
+        case .bands: ("Bands used over time", "band progress", "band exercises")
         }
     }
 }
