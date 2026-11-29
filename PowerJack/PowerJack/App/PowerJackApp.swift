@@ -61,8 +61,11 @@ struct PowerJackApp: App {
 
     var body: some Scene {
         WindowGroup {
-            PowerJackAppContent()
-                .environment(Self.store)
+            // The gate only covers the screens. The store above opens and syncs as before.
+            AgeGated {
+                PowerJackAppContent()
+            }
+            .environment(Self.store)
         }
     }
 }
