@@ -100,7 +100,7 @@ struct TemplateProgramDraft {
                 newTemplateWorkout.addTemplateExercise(
                     exercise: templateExerciseDraft.exercise,
                     supersetID: templateExerciseDraft.supersetID
-                )
+                ).cardioPlan = templateExerciseDraft.cardio
             }
         }
         return newTemplateProgram
@@ -143,7 +143,7 @@ struct TemplateProgramDraft {
                 newTemplateWorkout.addTemplateExercise(
                     exercise: templateExerciseDraft.exercise,
                     supersetID: templateExerciseDraft.supersetID
-                )
+                ).cardioPlan = templateExerciseDraft.cardio
             }
         }
 
@@ -158,13 +158,14 @@ extension TemplateProgramDraft {
     private struct LayoutEntry: Equatable {
         let exerciseID: PersistentIdentifier
         let supersetID: UUID?
+        let cardio: CardioPlan?
     }
 
     /// The exercises in each enabled workout, in order, and the supersets they're stacked in.
     private var workoutLayout: [[LayoutEntry]] {
         templateWorkoutDrafts.map { workout in
             workout.templateExerciseDrafts.map {
-                LayoutEntry(exerciseID: $0.exercise.persistentModelID, supersetID: $0.supersetID)
+                LayoutEntry(exerciseID: $0.exercise.persistentModelID, supersetID: $0.supersetID, cardio: $0.cardio)
             }
         }
     }
@@ -173,7 +174,7 @@ extension TemplateProgramDraft {
         templateProgram.templateWorkouts.map { workout in
             workout.templateExercises.compactMap { templateExercise in
                 templateExercise.exercise.map {
-                    LayoutEntry(exerciseID: $0.persistentModelID, supersetID: templateExercise.supersetID)
+                    LayoutEntry(exerciseID: $0.persistentModelID, supersetID: templateExercise.supersetID, cardio: templateExercise.cardioPlan)
                 }
             }
         }
