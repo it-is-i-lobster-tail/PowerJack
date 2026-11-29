@@ -195,10 +195,10 @@ struct ChartSearchReadingTests {
         let plan = ChartSearchPlan(charts: [], total: .maximumLoad)
         #expect(search("is my bench going up", plan: plan).answer == nil)
         #expect(search("did i skip sets", plan: plan).answer == nil)
-        #expect(search("when did i last squat", plan: plan).answer?.result.displayTitle.hasPrefix("Last trained") == true)
+        #expect(search("when did i last squat", plan: plan).answer?.result.displayTitle.hasPrefix("Last Trained") == true)
         let sets = ChartSearchPlan(charts: [], total: .workingSets)
-        #expect(search("how many push ups did i do", plan: sets).answer?.result.displayTitle.hasPrefix("Working sets") == true)
-        #expect(search("how many push ups did i do").answer?.result.displayTitle.hasPrefix("Total reps") == true)
+        #expect(search("how many push ups did i do", plan: sets).answer?.result.displayTitle.hasPrefix("Working Sets") == true)
+        #expect(search("how many push ups did i do").answer?.result.displayTitle.hasPrefix("Total Reps") == true)
     }
 
     @Test("A search with no charts says why and offers a closer search")
