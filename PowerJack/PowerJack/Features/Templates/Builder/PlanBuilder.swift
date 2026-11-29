@@ -396,7 +396,10 @@ struct PlanBuilder: Sendable {
                     add(exercise, toDay: index, in: &added)
                     if improves(added, day: index) { return added }
                 }
-                for removed in rules.resolve(plan.days[index]) where placement.allows(exercise, onDay: index, removing: removed) {
+                // A focus lift only takes a spare accessory's place.
+                let week = rules.resolve(plan)
+                for removed in rules.resolve(plan.days[index]) where placement.allows(exercise, onDay: index, removing: removed)
+                    && (violation.rule != .g6 || rules.isSpareForFocus(removed, onDay: index, in: week)) {
                     var swapped = plan
                     remove(removed.id, fromDay: index, in: &swapped)
                     add(exercise, toDay: index, in: &swapped)
