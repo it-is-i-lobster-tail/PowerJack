@@ -214,4 +214,32 @@ struct SharingTests {
         #expect(SharedFileItem(name: "Push/Pull: A", data: Data()).fileName == "Push-Pull- A.powerjack")
         #expect(SharedFileItem(name: "  ", data: Data()).fileName == "PowerJack.powerjack")
     }
+
+    @Test("A shared link carries the whole template and opens like the file")
+    func linkRoundTrip() throws {
+        let (template, _, _) = try sharedTemplate()
+        let file = SharedFile(template: template)
+        let url = try SharedLink.url(for: file, host: "links.example.com")
+        #expect(url.absoluteString.hasPrefix("https://links.example.com/i#"))
+        #expect(try SharedLink.file(from: url, host: "links.example.com") == file)
+
+        // The web page's Open button uses the app's own scheme with the same payload.
+        let appURL = try #require(URL(string: "powerjack://import#\(url.fragment(percentEncoded: true) ?? "")"))
+        let opened = try #require(try SharedLink.file(from: appURL, host: nil))
+        #expect(try SharedImport(file: opened, in: receiver).itemsToShow.map(\.shared.name) == ["Low Cable Fly"])
+    }
+
+    @Test("Other links are left alone, and a broken share link is refused")
+    func otherLinks() throws {
+        let host = "links.example.com"
+        #expect(try SharedLink.file(from: RestActivityAttributes.currentExerciseURL, host: host) == nil)
+        #expect(try SharedLink.file(from: #require(URL(string: "https://links.example.com/other#abc")), host: host) == nil)
+        #expect(try SharedLink.file(from: #require(URL(string: "https://elsewhere.com/i#abc")), host: host) == nil)
+        #expect(throws: SharedFileError.unreadable) {
+            try SharedLink.file(from: #require(URL(string: "https://links.example.com/i#not-a-file")), host: host)
+        }
+        #expect(throws: SharedFileError.unreadable) {
+            try SharedLink.file(from: #require(URL(string: "https://links.example.com/i")), host: host)
+        }
+    }
 }
