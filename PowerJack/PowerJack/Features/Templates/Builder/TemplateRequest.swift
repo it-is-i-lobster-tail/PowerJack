@@ -30,6 +30,8 @@ struct TemplateRequest: Hashable, Sendable {
     let sessionMinutes: Int
     let lean: Lean
     let supersets: Bool
+    /// Lifts the lifter's note rules out (`TemplateAvoid`), by ID.
+    let excludedIDs: Set<String>
 
     init(
         type: TemplateType = .hypertrophy,
@@ -40,7 +42,8 @@ struct TemplateRequest: Hashable, Sendable {
         setups: Set<ExerciseFilters.Setup> = Self.allSetups,
         sessionMinutes: Int = 60,
         lean: Lean = .mix,
-        supersets: Bool = false
+        supersets: Bool = false,
+        excludedIDs: Set<String> = []
     ) {
         self.type = type
         self.workoutsPerWeek = min(
@@ -56,14 +59,23 @@ struct TemplateRequest: Hashable, Sendable {
         self.sessionMinutes = Self.sessionLengths.min { abs($0 - sessionMinutes) < abs($1 - sessionMinutes) } ?? 60
         self.lean = lean
         self.supersets = supersets
+        self.excludedIDs = excludedIDs
     }
 
     var sessionSeconds: Int { sessionMinutes * 60 }
 
+    /// The same request with these lifts ruled out too.
+    func excluding(_ ids: Set<String>) -> TemplateRequest {
+        TemplateRequest(type: type, workoutsPerWeek: workoutsPerWeek, focus: focus, equipment: equipment,
+                        missingEquipmentNames: missingEquipmentNames, setups: setups, sessionMinutes: sessionMinutes,
+                        lean: lean, supersets: supersets, excludedIDs: excludedIDs.union(ids))
+    }
+
     /// True when the lifter has the exercise's equipment, its named piece if it needs one, and every
-    /// setup it needs.
+    /// setup it needs, and their note doesn't rule it out.
     func allows(_ exercise: BuilderExercise) -> Bool {
-        equipment.contains { $0.covers(exercise.equipment) }
+        !excludedIDs.contains(exercise.id)
+            && equipment.contains { $0.covers(exercise.equipment) }
             && !(exercise.equipmentName.map(missingEquipmentNames.contains) ?? false)
             && exercise.setups.isSubset(of: setups)
     }
