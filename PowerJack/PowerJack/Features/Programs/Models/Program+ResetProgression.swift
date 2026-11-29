@@ -42,8 +42,8 @@ extension Workout {
     /// Pairs each exercise with the same exercise of `source`, the same day of an earlier week: the first
     /// with the first, the second with the second. Exercises `source` doesn't have are left out.
     func slotPairs(with source: Workout) -> [(WorkoutExercise, WorkoutExercise)] {
-        var unmatched = source.workoutExercises
-        return workoutExercises.compactMap { workoutExercise in
+        var unmatched = source.liftExercises
+        return liftExercises.compactMap { workoutExercise in
             guard
                 let exercise = workoutExercise.exercise,
                 let index = unmatched.firstIndex(where: { $0.exercise === exercise })

@@ -42,7 +42,7 @@ enum WorkoutPageHeader {
     }
 
     var equipment: String? {
-        if case .exercise(let exercise, _) = self { return exercise?.equipmentDisplayName }
+        if case .exercise(let exercise, _) = self { return exercise?.isCardio == true ? "Wind Run" : exercise?.equipmentDisplayName }
         return nil
     }
 

@@ -14,6 +14,8 @@ struct ExerciseSelectionView: View {
     let navigationTitle: String
     let mode: ExercisePickerMode
     let onSelect: ((Exercise) -> Void)?
+    /// Offers a cardio step first, for adding to a day. Nil hides it, as when Wind Run isn't installed.
+    let onCardio: ((CardioPlan) -> Void)?
 
     @Query private var exercises: [Exercise]
     @State private var index: ExerciseSearch.Index?
@@ -27,10 +29,11 @@ struct ExerciseSelectionView: View {
     @State private var reading: ExerciseFilters?
     @State private var readText = ""
 
-    init(navigationTitle: String, mode: ExercisePickerMode = .add, onSelect: ((Exercise) -> Void)? = nil) {
+    init(navigationTitle: String, mode: ExercisePickerMode = .add, onSelect: ((Exercise) -> Void)? = nil, onCardio: ((CardioPlan) -> Void)? = nil) {
         self.navigationTitle = navigationTitle
         self.mode = mode
         self.onSelect = onSelect
+        self.onCardio = onCardio
     }
 
     var body: some View {
@@ -56,6 +59,25 @@ struct ExerciseSelectionView: View {
                                 .labelStyle(.iconOnly)
                                 .foregroundStyle(.secondary)
                                 .buttonStyle(.borderless)
+                        }
+                    }
+                }
+                if let onCardio, typed.isEmpty, muscles.isEmpty {
+                    Section {
+                        NavigationLink {
+                            CardioPlanForm { plan in
+                                onCardio(plan)
+                                dismiss()
+                            }
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading) {
+                                    Text("Cardio")
+                                    Text("A run in Wind Run").font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: "figure.run")
+                            }
                         }
                     }
                 }
@@ -155,7 +177,7 @@ struct ExerciseSelectionView: View {
         } else {
             ExerciseSelectionRow(exercise: exercise) { selectOrEdit(exercise) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    Button("Edit", systemImage: "pencil") { edit(exercise) }
+                    Button(swipeAction: "Edit", systemImage: "pencil") { edit(exercise) }
                         .tint(.blue)
                 }
         }

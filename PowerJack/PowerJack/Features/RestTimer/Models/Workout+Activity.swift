@@ -10,10 +10,12 @@ import Foundation
 extension Workout {
     /// The current set and the rest before it while that rest is still running.
     /// A rest that has already run out is left off: iOS drops an activity that starts out stale.
-    /// A paused workout has none, so pausing ends the Live Activity and resuming brings it back.
+    /// A paused workout has none, so pausing ends the Live Activity and resuming brings it back. Nor does a
+    /// cardio step: the run is in Wind Run, and the next lift's sets come back once it's done.
     func activityState(at now: Date = .now) -> WorkoutActivityState? {
         guard
             !isPaused,
+            !isOnCardioStep,
             let current = currentSet,
             let exercise = current.workoutExercise.shownExercise
         else {

@@ -66,6 +66,11 @@ extension WeekPlanner {
                 // An exercise with warmups disabled on this day gets none (see `WorkoutExercise.canAddSet`).
                 workoutExercise.inheritWarmupsDisabled(from: sourceExercise)
                 workoutExercise.inheritSuperset(from: sourceExercise)
+                // A cardio step runs the same again, with no sets and nothing to progress.
+                if sourceExercise.isCardio {
+                    workoutExercise.cardioPlan = sourceExercise.cardioPlan
+                    continue
+                }
                 copied(workoutExercise, sourceExercise, sourceWorkout)
             }
         }
