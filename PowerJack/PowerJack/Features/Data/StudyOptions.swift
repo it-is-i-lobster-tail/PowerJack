@@ -69,7 +69,8 @@ enum StudyParameter: String, Codable, Hashable {
     var range: ClosedRange<Int> {
         switch self {
         case .load: 0...12000
-        case .reps, .sets: 1...100
+        case .reps: 1...WorkoutSet.maxReps
+        case .sets: 1...100
         case .sessions, .lookback, .weeks: 1...100
         case .gapDays, .comparisonDays: 1...365
         case .minutes: 1...600
