@@ -137,13 +137,19 @@ struct ChartSearchSampleHistoryTests {
         #expect(slowest < .milliseconds(150), "slowest keystroke took \(slowest)")
     }
 
+    /// Like typing above, this checks the best of three runs: a shared CI machine can stall one,
+    /// but recomputing the charts is slow every time.
     @Test("The model's plan arriving reorders charts without recomputing them")
     func planLatency() {
-        let cache = ChartResultCache()
         let question = "How is my bench doing lately?"
-        _ = search(question, cache: cache)
-        let start = ContinuousClock.now
-        _ = search(question, plan: ChartSearchPlan(charts: [.estimatedMaxTrend, .repRecords], total: nil), cache: cache)
-        #expect(ContinuousClock.now - start < .milliseconds(50))
+        let plan = ChartSearchPlan(charts: [.estimatedMaxTrend, .repRecords], total: nil)
+        let fastest = (1...3).map { _ in
+            let cache = ChartResultCache()
+            _ = search(question, cache: cache)
+            let start = ContinuousClock.now
+            _ = search(question, plan: plan, cache: cache)
+            return ContinuousClock.now - start
+        }.min()!
+        #expect(fastest < .milliseconds(50), "applying the plan took \(fastest)")
     }
 }
