@@ -587,8 +587,8 @@ private struct StudyDetail: View {
         .controlSize(.small)
         .sheet(isPresented: $editingReps) {
             NavigationStack {
-                StudyNumberEditor(parameter: .reps, id: study.id, defaultValue: defaultReps,
-                                  unit: history.unit, value: Binding(
+                StudyRepsEditor(title: StudyParameter.reps.label(for: study.id), defaultValue: defaultReps,
+                                value: Binding(
                                     get: { options.parameters[.reps] },
                                     set: { var updated = options; updated.parameters[.reps] = $0; apply(updated) }))
             }
