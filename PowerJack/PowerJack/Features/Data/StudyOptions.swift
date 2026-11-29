@@ -69,7 +69,8 @@ enum StudyParameter: String, Codable, Hashable {
     var range: ClosedRange<Int> {
         switch self {
         case .load: 0...12000
-        case .reps, .sets: 1...100
+        case .reps: 1...WorkoutSet.maxReps
+        case .sets: 1...100
         case .sessions, .lookback, .weeks: 1...100
         case .gapDays, .comparisonDays: 1...365
         case .minutes: 1...600
@@ -146,6 +147,9 @@ struct SavedStudyViews {
         entries = data.isEmpty ? [:] : (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 
+    /// True when the lifter saved choices for this chart.
+    func has(_ id: TrainingStudy) -> Bool { entries[String(id.rawValue)] != nil }
+
     subscript(id: TrainingStudy) -> StudyOptions {
         guard let entry = entries[String(id.rawValue)] as? [String: Any],
             let data = try? JSONSerialization.data(withJSONObject: entry),
@@ -214,7 +218,6 @@ extension TrainingStudy {
         switch self {
         case .legWork, .frequency, .missingEstimates: [(.weeks, 6)]
         case .repChanges, .repMix: [(.comparisonDays, 28)]
-        case .records: [(.reps, nil)]
         case .fixedSquat: [(.load, 1850)]
         case .milestones: [(.reps, 5)]
         case .repeatBench: [(.load, 1850), (.sets, 3), (.reps, 5)]

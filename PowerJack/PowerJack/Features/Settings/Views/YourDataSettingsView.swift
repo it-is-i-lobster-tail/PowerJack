@@ -60,12 +60,12 @@ struct YourDataSettingsView: View {
                 .foregroundStyle(.primary)
 
                 NavigationLink {
-                    FitNotesImportView()
+                    ImportDataView()
                 } label: {
                     SettingsRowLabel(
                         systemImage: "square.and.arrow.down",
-                        title: "Import from FitNotes",
-                        detail: "Bring in your past sets from a FitNotes spreadsheet file (CSV)."
+                        title: "Import Data",
+                        detail: "Bring in your past sets from another app."
                     )
                 }
 

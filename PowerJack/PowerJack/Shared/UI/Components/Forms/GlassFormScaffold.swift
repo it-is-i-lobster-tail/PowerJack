@@ -12,6 +12,8 @@ struct GlassFormScaffold<Fields: View, Footer: View>: View {
     let headerSystemImage: String
     let headerTitle: LocalizedStringKey
 
+    /// The field with focus, by its `.id`, kept in sight above a keyboard that slides over the form.
+    private let focusedID: AnyHashable?
     private let fields: () -> Fields
     private let footer: () -> Footer
 
@@ -19,12 +21,14 @@ struct GlassFormScaffold<Fields: View, Footer: View>: View {
         navigationTitle: LocalizedStringKey,
         headerSystemImage: String,
         headerTitle: LocalizedStringKey,
+        focusedID: AnyHashable? = nil,
         @ViewBuilder fields: @escaping () -> Fields,
         @ViewBuilder footer: @escaping () -> Footer
     ) {
         self.navigationTitle = navigationTitle
         self.headerSystemImage = headerSystemImage
         self.headerTitle = headerTitle
+        self.focusedID = focusedID
         self.fields = fields
         self.footer = footer
     }
@@ -44,6 +48,7 @@ struct GlassFormScaffold<Fields: View, Footer: View>: View {
                     .padding([.horizontal, .top], LayoutMetrics.sectionSpacing)
                 }
             }
+            .keepsFocusAboveKeyboard(focusedID)
 
             footer()
                 .padding(.horizontal, LayoutMetrics.sectionSpacing)

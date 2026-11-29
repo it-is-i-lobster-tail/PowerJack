@@ -66,6 +66,8 @@ struct WatchChange: Codable, Equatable, Identifiable {
 
     /// Optional so older companions can still decode mixed batches containing ordinary set logs.
     var skippedWorkout: Bool? = nil
+    /// The band dialed in with an `enterSet`. Optional, so older iPhones read the rest and leave the band.
+    var enteredBand: UUID? = nil
     var exerciseEdit: ExerciseEdit? = nil
 
     /// Counts up on each watch install, so the iPhone applies each change once and in order.

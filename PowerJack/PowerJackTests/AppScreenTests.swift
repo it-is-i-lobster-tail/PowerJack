@@ -144,7 +144,7 @@ struct AppScreenTests {
             ("My Gym", "Weight Unit"),
             ("Appearance", "Dark"),
             ("Your Data", "iCloud Backup"),
-            ("Your Data", "Import from FitNotes"),
+            ("Your Data", "Import Data"),
             ("FAQ", "What is PowerJack?"),
             ("Legal", "Privacy Policy"),
             ("Developer Tools", "Trace Logging"),
@@ -160,6 +160,21 @@ struct AppScreenTests {
             #expect(await screen.goBack(), "\(group)")
             #expect(screen.contains("Personalization"), "\(group) didn't go back: \(screen.labels)")
         }
+    }
+
+    @Test("Your Data opens an Import Data page that lists FitNotes")
+    func importDataSources() async throws {
+        let screen = try await HostedView(
+            NavigationStack { YourDataSettingsView() }
+                .modelContainer(container)
+                .environment(PowerJackStore(inMemory: true))
+        )
+        defer { screen.close() }
+
+        #expect(screen.label(startingWith: "FitNotes") == nil, "FitNotes is loose on Your Data: \(screen.labels)")
+        let importData = try #require(screen.label(startingWith: "Import Data"), "\(screen.labels)")
+        #expect(await screen.tap(importData, settleFor: .milliseconds(600)), "\(screen.labels)")
+        #expect(screen.label(startingWith: "FitNotes") != nil, "Import Data is missing FitNotes: \(screen.labels)")
     }
 
     @Test("Weight Unit is a menu: one tap opens it and leaves the unit as it was")
@@ -242,6 +257,8 @@ struct AppScreenTests {
         )
         defer { screen.close() }
 
+        // The gallery shows only charts with data, so give it some.
+        try SimulatorTrainingHistory.populate(in: container.mainContext)
         await screen.selectTab("Data")
         let left = TrainingStudy.legWork.genericName
         let right = TrainingStudy.armReps.genericName
@@ -252,7 +269,6 @@ struct AppScreenTests {
         #expect(abs(first.minY - second.minY) < 2)
         try #require(await screen.tap(right))
         #expect(await screen.waitUntil { screen.contains(TrainingStudy.armReps.caption) })
-        #expect(await screen.waitUntil { screen.contains("No matching history") })
         #expect(screen.contains("How to Read"))
         let question = "Where did your direct reps go?"
         #expect(!screen.contains(question))
@@ -269,11 +285,13 @@ struct AppScreenTests {
         let suite = "PowerJackSavedChartTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let reps = StudyOptions(period: .year(2025), muscles: [.biceps])
-        let credits = StudyOptions(period: .year(2026), muscles: [.quads])
+        let reps = StudyOptions(period: .all, muscles: [.biceps])
+        let credits = StudyOptions(period: .all, muscles: [.quads])
         var data = try SavedStudyViews(data: Data()).saving(reps, for: .armReps)
         data = try SavedStudyViews(data: data).saving(credits, for: .legWork)
         defaults.set(data, forKey: SavedStudyViews.storageKey)
+        // The gallery shows only charts with data, under their fixed names.
+        try SimulatorTrainingHistory.populate(in: container.mainContext)
         let history = StudyHistory(programs: [], archive: [], logs: [], unit: .pounds)
         let repsTitle = history.result(for: .armReps, options: reps).displayTitle
         let creditsTitle = history.result(for: .legWork, options: credits).displayTitle
@@ -284,7 +302,7 @@ struct AppScreenTests {
         do {
             let first = try await gallery()
             defer { first.close() }
-            try #require(await first.tap(repsTitle))
+            try #require(await first.tap(TrainingStudy.armReps.genericName))
             #expect(await first.waitUntil { first.contains(repsTitle) && first.contains("How to Read") })
         }
         let reset = try SavedStudyViews(data: data).saving(StudyOptions(), for: .armReps)
@@ -292,7 +310,7 @@ struct AppScreenTests {
         let reopened = try await gallery()
         defer { reopened.close() }
         #expect(reopened.contains(TrainingStudy.armReps.genericName))
-        try #require(await reopened.tap(creditsTitle))
+        try #require(await reopened.tap(TrainingStudy.legWork.genericName))
         #expect(await reopened.waitUntil { reopened.contains(creditsTitle) && reopened.contains("How to Read") })
     }
 

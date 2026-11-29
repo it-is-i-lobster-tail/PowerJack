@@ -6,6 +6,9 @@
 //  passes every rule. Main lifts go in first, then each day fills from its split in candidate rank
 //  order, then small edits fix whatever a rule still finds. Sets, reps and rest are never touched.
 //
+//  Fill the Rest pins the lifter's own days: they stay exactly as they are, count toward the week,
+//  and set the style the empty days are built in.
+//
 
 import Foundation
 
@@ -22,27 +25,66 @@ struct PlanBuilder: Sendable {
     let request: TemplateRequest
     let candidates: BuilderCandidates
     let rules: TemplateRules
+    /// The lifter's own days, by index, never changed.
+    let pinned: [Int: TemplatePlan.Day]
+    /// How the pinned days are built. Nil without them.
+    let style: BuilderStyle?
+    /// Each day's muscles in order, as the model planned the week. Nil for the standard split.
+    let split: [[Muscle]]?
 
-    init(request: TemplateRequest, exercises: [BuilderExercise]) {
+    /// - Parameters:
+    ///   - pinned: Days to keep as they are, by index. Their exercises come from `exercises`.
+    ///   - split: Each day's muscles in order, in place of the standard split for the day count.
+    init(request: TemplateRequest, exercises: [BuilderExercise], pinned: [Int: TemplatePlan.Day] = [:],
+         split: [[Muscle]]? = nil) {
         self.request = request
-        candidates = BuilderCandidates(exercises, for: request)
-        rules = TemplateRules(request: request, candidates: candidates)
+        let split = split.flatMap { $0.count == request.workoutsPerWeek && $0.allSatisfy { !$0.isEmpty } ? $0 : nil }
+        self.split = split
+        let pinned = pinned.filter { $0.key >= 0 && $0.key < request.workoutsPerWeek }
+        self.pinned = pinned
+        let pinnedIDs = Set(pinned.values.flatMap(\.exerciseIDs))
+        let pinnedExercises = Dictionary(exercises.filter { pinnedIDs.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        style = BuilderStyle(days: Array(pinned.values), exercises: pinnedExercises)
+        candidates = BuilderCandidates(exercises, for: request, style: style)
+        rules = TemplateRules(
+            request: request, candidates: candidates,
+            editable: (0..<request.workoutsPerWeek).map { pinned[$0] == nil },
+            pinnedExercises: pinnedExercises,
+            fullBodyDays: split.map(TemplateRules.fullBodyDays(in:))
+        )
+    }
+
+    /// The days the builder fills, by index.
+    var editableDays: [Int] { (0..<request.workoutsPerWeek).filter { pinned[$0] == nil } }
+
+    /// Pinned days as they are, and empty ones.
+    private var startingPlan: TemplatePlan {
+        TemplatePlan(
+            name: TemplateSplit.name(for: request.workoutsPerWeek),
+            days: (0..<request.workoutsPerWeek).map { pinned[$0] ?? TemplatePlan.Day() }
+        )
     }
 
     // MARK: - Building and repairing
 
+    /// With every day pinned there's nothing to build, and the plan is the pinned days.
     func build() -> Result {
+        var plan = startingPlan
+        guard !editableDays.isEmpty else { return .plan(plan) }
         guard mainLiftOrder.count > 0 || request.type == .hypertrophy else { return .notEnoughEquipment }
-        var plan = TemplatePlan(
-            name: TemplateSplit.name(for: request.workoutsPerWeek),
-            days: Array(repeating: TemplatePlan.Day(), count: request.workoutsPerWeek)
-        )
         placeMainLifts(in: &plan)
         complete(&plan)
-        guard plan.days.allSatisfy({ $0.exerciseIDs.count >= TemplateRules.minimumExercises }) else {
-            return .notEnoughEquipment
+        return hasShortDay(plan) ? .notEnoughEquipment : .plan(plan)
+    }
+
+    /// A built day under G4's 3 exercises. With pinned days, a day may stay short when they leave
+    /// nothing more to fit on it, as G4 then reads it, but never empty.
+    private func hasShortDay(_ plan: TemplatePlan) -> Bool {
+        guard !pinned.isEmpty else {
+            return editableDays.contains { plan.days[$0].exerciseIDs.count < TemplateRules.minimumExercises }
         }
-        return .plan(plan)
+        return editableDays.contains { plan.days[$0].exerciseIDs.isEmpty }
+            || rules.g4(plan, rules.resolve(plan)).contains { $0.day != nil && !$0.tooMuch }
     }
 
     /// Keeps what it can of `plan`: drops IDs that aren't candidates or repeat, trims extras from the end
@@ -51,10 +93,11 @@ struct PlanBuilder: Sendable {
     /// plan still fails, it's the code-only plan.
     func repair(_ plan: TemplatePlan) -> TemplatePlan {
         var repaired = cleaned(plan)
+        for (index, day) in pinned { repaired.days[index] = day }
         complete(&repaired)
         guard !rules.violations(repaired).isEmpty, case .plan(let built) = build() else { return repaired }
 
-        for index in repaired.days.indices {
+        for index in editableDays {
             var trial = repaired
             trial.days[index] = built.days[index]
             if score(trial) < score(repaired) { repaired = trial }
@@ -63,8 +106,35 @@ struct PlanBuilder: Sendable {
     }
 
     private func complete(_ plan: inout TemplatePlan) {
-        for index in plan.days.indices { fill(&plan, day: index) }
+        for index in editableDays {
+            makeRoomForFullBody(&plan, day: index)
+            fill(&plan, day: index)
+        }
         fix(&plan)
+    }
+
+    /// A full-body day missing one of its main muscles, with no room left for it under the
+    /// session's cap or time, gives up its least important lifts from the end: ones that are
+    /// neither a main lift nor the day's only lift for a full-body muscle. The fill then covers
+    /// what's missing.
+    private func makeRoomForFullBody(_ plan: inout TemplatePlan, day index: Int) {
+        guard rules.fullBodyDays.contains(index) else { return }
+        // A typical Moderate lift, for the time a missing muscle needs.
+        let perLift = TemplateRules.estimateSets * (TemplateRules.workSeconds + 120) + TemplateRules.setupSeconds
+        while true {
+            let day = rules.resolve(plan.days[index])
+            let trained = Set(day.map(\.primary))
+            let missing = TemplateRules.fullBodyGroups.count { $0.contains(where: rules.hasCandidate) && trained.isDisjoint(with: $0) }
+            let short = day.count + missing > rules.maximumPerDay
+                || rules.seconds(plan.days[index]) + missing * perLift > request.sessionSeconds
+            let spare = day.last { lift in
+                !rules.isMainLift(lift, in: day) && !TemplateRules.fullBodyGroups.contains { group in
+                    group.contains(lift.primary) && day.count { group.contains($0.primary) } == 1
+                }
+            }
+            guard missing > 0, short, let spare else { return }
+            remove(spare.id, fromDay: index, in: &plan)
+        }
     }
 
     // MARK: - Cleaning
@@ -91,9 +161,11 @@ struct PlanBuilder: Sendable {
                 weekly[exercise.primary, default: 0] += 1
                 ids.append(id)
             }
-            // Too many: accessories go first, from the end.
-            while ids.count > TemplateRules.maximumExercises {
-                let index = ids.lastIndex { candidates.byID[$0]?.isAccessory == true } ?? ids.count - 1
+            // Too many for the session: accessories go first, from the end, then anything but a main lift.
+            while ids.count > rules.maximumPerDay {
+                let index = ids.lastIndex { candidates.byID[$0]?.isAccessory == true }
+                    ?? ids.lastIndex { !rules.isMainLift(candidates.byID[$0]!, in: ids.compactMap { candidates.byID[$0] }) }
+                    ?? ids.count - 1
                 weekly[candidates.byID[ids[index]]!.primary, default: 0] -= 1
                 ids.remove(at: index)
             }
@@ -152,6 +224,11 @@ struct PlanBuilder: Sendable {
         guard !order.isEmpty else { return }
         var next = 0
         for index in plan.days.indices {
+            // A pinned day takes its turn, so the next day gets the next lifts.
+            guard pinned[index] == nil else {
+                next += 2
+                continue
+            }
             for _ in 0..<2 {
                 let lift = order[next % order.count]
                 next += 1
@@ -165,25 +242,34 @@ struct PlanBuilder: Sendable {
     // MARK: - Filling
 
     /// Fills a day from its split, focus muscles with one more slot each, in candidate rank order,
-    /// while the session has time. Then makes sure it has the 3 exercises G4 asks for.
+    /// while the session has time, and up to the pinned days' length when there are some. Then makes
+    /// sure it has the 3 exercises G4 asks for.
     private func fill(_ plan: inout TemplatePlan, day index: Int) {
-        let base = TemplateSplit.days(for: request.workoutsPerWeek)[index].slots
+        let base = splitSlots(forDay: index) + leftOut(byDay: index, in: plan)
         let all = base + request.focus.compactMap { muscle in base.first { $0.muscle == muscle } }
-        // Each big muscle's first slot, then focus muscles, then the rest, so focus work never crowds out coverage.
+        let covered = coveredByPinnedDays
+        // Each big muscle's first slot, then focus muscles, then the rest, so focus work never crowds
+        // out coverage. Muscles the pinned days already train enough go last.
         var seen = Set<Muscle>()
         var ranks: [Int] = []
         for slot in all {
             let first = TemplateRules.majorMuscles.contains(slot.muscle) && seen.insert(slot.muscle).inserted
-            ranks.append(first ? 0 : request.focus.contains(slot.muscle) ? 1 : 2)
+            let focus = request.focus.contains(slot.muscle)
+            ranks.append(covered.contains(slot.muscle) && !focus ? 3 : first ? 0 : focus ? 1 : 2)
         }
-        let slots = all.indices.sorted { ranks[$0] != ranks[$1] ? ranks[$0] < ranks[$1] : $0 < $1 }.map { all[$0] }
+        let most = min(rules.maximumPerDay, max(TemplateRules.minimumExercises, style?.exercisesPerDay ?? TemplateRules.maximumExercises))
+        let order = all.indices.sorted { ranks[$0] != ranks[$1] ? ranks[$0] < ranks[$1] : $0 < $1 }
+        let slots = order.map { all[$0] }
+        // The pinned days' length caps the extras, never a big muscle's first slot.
+        let firsts = order.filter { ranks[$0] == 0 }.count
 
         let quickest = quickest(for: slots, day: index, in: plan)
         // A slot counts only what fits it, so a deadlift on the day doesn't stand in for a row.
         var wanted: [TemplateSplit.Slot: Int] = [:]
         for (position, slot) in slots.enumerated() {
             wanted[slot, default: 0] += 1
-            guard plan.days[index].exerciseIDs.count < TemplateRules.maximumExercises else { break }
+            let cap = position < firsts ? rules.maximumPerDay : most
+            guard plan.days[index].exerciseIDs.count < cap else { continue }
             let have = rules.resolve(plan.days[index]).filter(slot.matches).count
             guard have < wanted[slot, default: 0] else { continue }
             let reserve = reserve(for: slots.dropFirst(position + 1), besides: slot.muscle, day: plan.days[index], quickest: quickest)
@@ -193,6 +279,29 @@ struct PlanBuilder: Sendable {
             guard addBest(where: { _ in true }, toDay: index, in: &plan, fitting: true)
                 || addBest(where: { _ in true }, toDay: index, in: &plan, fitting: false) else { break }
         }
+    }
+
+    /// The day's slots: the planned muscles one slot each, or the standard split's.
+    private func splitSlots(forDay index: Int) -> [TemplateSplit.Slot] {
+        split.map { $0[index].map { TemplateSplit.Slot(muscle: $0) } } ?? TemplateSplit.days(for: request.workoutsPerWeek)[index].slots
+    }
+
+    /// Muscles the pinned days alone train more often than G5 asks for big ones.
+    private var coveredByPinnedDays: Set<Muscle> {
+        let exercises = pinned.values.flatMap { rules.resolve($0) }
+        let counts = Dictionary(grouping: exercises, by: \.primary).mapValues(\.count)
+        return Set(counts.filter { Double($0.value) > rules.weeklyExposureNeeded }.keys)
+    }
+
+    /// With pinned days, a slot for each big muscle the week is still short of and each focus
+    /// muscle that the day's split leaves out, as the pinned days may not train what the split
+    /// gave them. None without pinned days.
+    private func leftOut(byDay index: Int, in plan: TemplatePlan) -> [TemplateSplit.Slot] {
+        guard !pinned.isEmpty else { return [] }
+        let split = splitSlots(forDay: index).map(\.muscle)
+        let week = rules.resolve(plan)
+        let short = TemplateRules.majorMuscles.filter { rules.exposure(of: $0, in: week) < rules.weeklyExposureNeeded }
+        return (short + request.focus).filter { !split.contains($0) }.uniqued().map { TemplateSplit.Slot(muscle: $0) }
     }
 
     /// Time kept back for the big and focus muscles later in the day that have nothing yet: the
@@ -255,10 +364,15 @@ struct PlanBuilder: Sendable {
     /// The first edit that helps with `violation`: dropping an exercise for rules about too much, adding
     /// or swapping one in for rules about too little.
     private func improvement(of plan: TemplatePlan, for violation: TemplateViolation, below current: Double) -> TemplatePlan? {
-        let days = violation.day.map { [$0] } ?? Array(plan.days.indices)
+        let days = violation.day.map { [$0] } ?? editableDays
         if violation.tooMuch {
-            let removal = bestRemoval(from: plan, days: days, muscle: violation.rule == .g7 ? violation.muscle : nil)
-            if let removal, removal.score < current { return removal.plan }
+            // A day over its count gives up anything but a main lift first.
+            let muscle = violation.rule == .g7 ? violation.muscle : nil
+            for spare in violation.rule == .g4 ? [true, false] : [false] {
+                if let removal = bestRemoval(from: plan, days: days, muscle: muscle, sparingMainLifts: spare), removal.score < current {
+                    return removal.plan
+                }
+            }
             return violation.rule == .g3 ? quickerSwap(in: plan, day: days[0], below: current) : nil
         }
 
@@ -266,18 +380,30 @@ struct PlanBuilder: Sendable {
         // Days with the most time left come first.
         let byTime = days.sorted { rules.seconds(plan.days[$0]) < rules.seconds(plan.days[$1]) }
         let placement = rules.resolve(plan).placement
+        // An edit that runs its day over time is kept only if no edit tried fits, so a quicker
+        // lift further down the ranking gets its turn before a long one that breaks G3.
+        var overTime: TemplatePlan?
+        func improves(_ edited: TemplatePlan, day index: Int) -> Bool {
+            guard score(edited) < current else { return false }
+            if rules.seconds(edited.days[index]) <= request.sessionSeconds { return true }
+            if overTime == nil { overTime = edited }
+            return false
+        }
         for exercise in candidates.ranked.lazy.filter(wanted).prefix(Self.editCandidates) {
             for index in byTime {
                 if placement.allows(exercise, onDay: index) {
                     var added = plan
                     add(exercise, toDay: index, in: &added)
-                    if score(added) < current { return added }
+                    if improves(added, day: index) { return added }
                 }
-                for removed in rules.resolve(plan.days[index]) where placement.allows(exercise, onDay: index, removing: removed) {
+                // A focus lift only takes a spare accessory's place.
+                let week = rules.resolve(plan)
+                for removed in rules.resolve(plan.days[index]) where placement.allows(exercise, onDay: index, removing: removed)
+                    && (violation.rule != .g6 || rules.isSpareForFocus(removed, onDay: index, in: week)) {
                     var swapped = plan
                     remove(removed.id, fromDay: index, in: &swapped)
                     add(exercise, toDay: index, in: &swapped)
-                    if score(swapped) < current { return swapped }
+                    if improves(swapped, day: index) { return swapped }
                     // A bigger lift may need two to make room.
                     if rules.seconds(swapped.days[index]) > request.sessionSeconds,
                        let room = bestRemoval(from: swapped, days: [index], muscle: nil, keeping: exercise.id),
@@ -287,8 +413,9 @@ struct PlanBuilder: Sendable {
                 }
             }
         }
+        if let overTime { return overTime }
         // A focus muscle can also come out ahead when a spare exercise for another muscle goes.
-        if violation.rule == .g6, let removal = bestRemoval(from: plan, days: Array(plan.days.indices), muscle: nil),
+        if violation.rule == .g6, let removal = bestRemoval(from: plan, days: editableDays, muscle: nil),
            removal.score < current {
             return removal.plan
         }
@@ -310,11 +437,12 @@ struct PlanBuilder: Sendable {
         return nil
     }
 
-    private func bestRemoval(from plan: TemplatePlan, days: [Int], muscle: Muscle?,
-                             keeping kept: String? = nil) -> (plan: TemplatePlan, score: Double)? {
+    private func bestRemoval(from plan: TemplatePlan, days: [Int], muscle: Muscle?, keeping kept: String? = nil,
+                             sparingMainLifts: Bool = false) -> (plan: TemplatePlan, score: Double)? {
         var best: (plan: TemplatePlan, score: Double)?
         for index in days {
-            for id in plan.days[index].exerciseIDs where id != kept && (muscle == nil || candidates.byID[id]?.primary == muscle) {
+            for id in plan.days[index].exerciseIDs where id != kept && (muscle == nil || candidates.byID[id]?.primary == muscle)
+                && !(sparingMainLifts && candidates.byID[id].map { rules.isMainLift($0, in: rules.resolve(plan.days[index]), week: rules.resolve(plan)) } == true) {
                 var trial = plan
                 remove(id, fromDay: index, in: &trial)
                 let score = score(trial)
@@ -346,7 +474,11 @@ struct PlanBuilder: Sendable {
             // Far enough apart that no number of focus misses outweighs one coverage miss.
             let weight: Double = switch violation.rule {
             case .g1, .g2, .g4, .g9, .g10, .g11: 300
-            case .g3, .g5, .g8: 30
+            // Coverage outweighs push and pull balance, so a missing muscle's push can still go in.
+            case .g5: 50
+            // A full-body day missing a main muscle outweighs a weekly count, so a swap can fix it.
+            case .g13: 60
+            case .g3, .g8: 30
             case .g6, .g7: 1
             }
             return total + weight * (1 + violation.amount)

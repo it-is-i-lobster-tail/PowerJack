@@ -45,7 +45,7 @@ struct WorkoutSupersetEditor: View {
                                 workout.removeFromSuperset(workoutExercise)
                                 save()
                             } label: {
-                                Label("Remove", systemImage: "minus.circle")
+                                SwipeActionLabel("Remove", systemImage: "minus.circle")
                             }
                             .tint(.blue)
                         }

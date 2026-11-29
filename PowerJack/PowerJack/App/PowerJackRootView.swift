@@ -44,6 +44,12 @@ struct PowerJackRootView: View {
         .onChange(of: store?.isReplacingContainer) { _, _ in
             WorkoutReminders.shared.refresh()
         }
+        // Once the first screen is up, and again for a new container after an iCloud Backup switch.
+        .task(id: ObjectIdentifier(modelContext.container)) {
+            // A moment later, so the first screens are drawn and restored first.
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            await store?.catchUpAfterLaunch()
+        }
         .onChange(of: selection) { _, selection in
             TraceLog.record(.screen, "Switched to \(selection.rawValue)")
         }
@@ -197,6 +203,10 @@ private struct PowerJackScreens: View {
             openCurrentExercise()
             return
         }
+        if SharedLink.isShareLink(url) {
+            openSharedLink(url)
+            return
+        }
         guard url == RestActivityAttributes.currentExerciseURL else { return }
         openCurrentExercise()
     }
@@ -214,6 +224,16 @@ private struct PowerJackScreens: View {
         // The system's copy in the app's Inbox is no longer needed.
         if url.path().contains("/Inbox/") {
             try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private func openSharedLink(_ url: URL) {
+        TraceLog.record(.data, "Opened a shared link")
+        do {
+            guard let file = try SharedLink.file(from: url) else { return }
+            sharedImport = try SharedImport(file: file, in: modelContext)
+        } catch {
+            sharedImportError = (error as? SharedFileError)?.errorDescription ?? SharedFileError.unreadable.errorDescription
         }
     }
 

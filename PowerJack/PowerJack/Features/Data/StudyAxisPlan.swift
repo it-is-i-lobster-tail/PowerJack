@@ -146,8 +146,11 @@ extension StudyAxisPlan {
         return .year
     }
 
+    /// How far in from each end of a date axis the first and last ticks may sit. Labels are centered on
+    /// their tick, so this keeps half of the widest label inside the plot at both ends.
+    static let timeTickInset = 0.06
+
     /// Ticks on whole calendar days, weeks, months or years inside `range`, never before its start.
-    /// Labels start at their tick, so the last part of the axis keeps room for the widest one.
     /// `origin` keeps day and week ticks on the same dates while a zoomed axis pans.
     static func timeTicks(
         in range: DateInterval, origin: Date? = nil, maximumCount: Int = 4, calendar: Calendar = .current
@@ -161,8 +164,8 @@ extension StudyAxisPlan {
         default: multiples = [1, 2, 5, 10, 20, 50]
         }
         let inner = DateInterval(
-            start: range.start.addingTimeInterval(range.duration * 0.02),
-            end: range.end.addingTimeInterval(-range.duration * 0.14))
+            start: range.start.addingTimeInterval(range.duration * timeTickInset),
+            end: range.end.addingTimeInterval(-range.duration * timeTickInset))
         // Short week labels fit closer together, so three months can step every second week.
         let limit = unit == .weekOfYear ? max(maximumCount, 6) : maximumCount
         var dates: [Date] = []
@@ -274,6 +277,19 @@ struct StudyTimeline: Equatable {
     }
 
     func interval(for label: String) -> DateInterval? { buckets.first { $0.label == label }?.interval }
+
+    /// Ticks for a bucketed chart. Each one moves to the middle of the bucket it falls in, where that
+    /// bucket's bar or dot is drawn, so every labeled tick has its mark right on it.
+    func ticks(maximumCount: Int = 4, calendar: Calendar = .current) -> [StudyAxisPlan.TimeTick] {
+        let last = range.end.addingTimeInterval(-range.duration * StudyAxisPlan.timeTickInset)
+        var used = Set<Date>()
+        return StudyAxisPlan.timeTicks(in: range, maximumCount: maximumCount, calendar: calendar).compactMap { tick in
+            guard let bucket = bucket(containing: tick.date), used.insert(bucket.interval.start).inserted else { return nil }
+            let middle = bucket.interval.start.addingTimeInterval(bucket.interval.duration / 2)
+            guard middle <= last || used.count == 1 else { return nil }
+            return StudyAxisPlan.TimeTick(date: middle, label: tick.label, year: tick.year)
+        }
+    }
 
     /// Weekly charts over long spans switch to months, then quarters, and stay under about 400 marks.
     static func unit(forWeekly range: DateInterval, series: Int = 1) -> Calendar.Component {
