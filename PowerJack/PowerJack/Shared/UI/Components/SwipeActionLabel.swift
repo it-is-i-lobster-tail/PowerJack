@@ -30,6 +30,11 @@ struct SwipeActionLabel: View {
         .labelStyle(.iconOnly)
     }
 
+    /// The picture's size, centred in the 50pt round button.
+    static let size = CGSize(width: 42, height: 32)
+    /// Narrower than the picture, so the word clears the button's curved edge.
+    static let wordWidth: CGFloat = 32
+
     /// Drawn once per word, symbol and screen scale.
     private static var pictures: [String: UIImage] = [:]
 
@@ -37,18 +42,20 @@ struct SwipeActionLabel: View {
         let key = "\(title)|\(systemImage)|\(scale)"
         if let picture = pictures[key] { return picture }
         let renderer = ImageRenderer(content:
-            VStack(spacing: 3) {
+            VStack(spacing: 2) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     // Same height for every symbol, so the words line up.
-                    .frame(height: 20)
+                    .frame(height: 18)
                 Text(title)
                     .font(.system(size: 9, weight: .semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    // Long words shrink rather than reach the round edge.
+                    .minimumScaleFactor(0.5)
+                    // The word sits low, where the circle is narrow, so keep it well inside.
+                    .frame(width: wordWidth)
             }
-            // Fits inside the round button.
-            .frame(width: 42, height: 36)
+            .frame(width: size.width, height: size.height)
         )
         renderer.scale = scale
         // Template, so the system tints it like its own symbols.
