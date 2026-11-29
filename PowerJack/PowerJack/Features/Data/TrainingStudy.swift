@@ -15,7 +15,9 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    var caption: String {
+    var caption: String { plainCaption.chartTitleCased }
+
+    private var plainCaption: String {
         switch self {
         case .legWork: "Weekly leg muscle work"
         case .armReps: "Monthly arm rep totals"
@@ -142,6 +144,9 @@ struct StudyResult: Identifiable, Equatable {
     var displayTitle: String { title?.full ?? id.caption }
     var galleryCaption: String { title?.caption ?? id.genericName }
     var galleryAccessibilityLabel: String { title?.full ?? id.genericName }
+    /// The gallery shows each chart under one fixed name, whatever lift or dates it shows.
+    func galleryName(fixed: Bool) -> String { fixed ? id.genericName : galleryCaption }
+    func galleryAccessibilityName(fixed: Bool) -> String { fixed ? id.genericName : galleryAccessibilityLabel }
 }
 
 extension Double {
