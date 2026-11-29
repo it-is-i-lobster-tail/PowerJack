@@ -143,9 +143,31 @@ struct TimeAxisZoom: ViewModifier {
     }
 
     private func marks<Value: Plottable>(_ values: [Value], ticks: [StudyAxisPlan.TimeTick]) -> some AxisContent {
-        AxisMarks(values: values) { tick in
+        StudyXAxisMarks.time(values, ticks: ticks)
+    }
+}
+
+/// The x axis marks every chart shares: a gridline at each tick with its label centered right under it,
+/// so a dot or bar at that value sits on the line above its number instead of between two labels.
+/// The `.aligned` preset is what centers them: without it the label starts at its gridline.
+enum StudyXAxisMarks {
+    static func numbers(_ values: [Double], tickMarks: Bool = false) -> some AxisContent {
+        AxisMarks(preset: .aligned, values: values) { tick in
             AxisGridLine()
-            AxisValueLabel {
+            if tickMarks { AxisTick() }
+            AxisValueLabel(collisionResolution: .disabled) {
+                if let value = tick.as(Double.self) { Text(value.studyNumber) }
+            }
+        }
+    }
+
+    static func time<Value: Plottable>(_ values: [Value], ticks: [StudyAxisPlan.TimeTick], tickMarks: Bool = false)
+        -> some AxisContent
+    {
+        AxisMarks(preset: .aligned, values: values) { tick in
+            AxisGridLine()
+            if tickMarks { AxisTick() }
+            AxisValueLabel(collisionResolution: .disabled) {
                 if ticks.indices.contains(tick.index) { StudyTimeTickLabel(tick: ticks[tick.index]) }
             }
         }
@@ -156,7 +178,7 @@ struct TimeAxisZoom: ViewModifier {
 struct StudyTimeTickLabel: View {
     let tick: StudyAxisPlan.TimeTick
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .center, spacing: 0) {
             Text(tick.label)
             if let year = tick.year { Text(year).foregroundStyle(.secondary) }
         }

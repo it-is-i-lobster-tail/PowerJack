@@ -71,7 +71,21 @@ struct StudyBandChartView: View {
         }
         .chartYScale(domain: domain)
         .chartYAxis { yAxis }
-        .chartXAxis(compact ? .hidden : .automatic)
+        .chartXScale(domain: dates.start...dates.end)
+        .chartXAxis {
+            if !compact {
+                let ticks = StudyAxisPlan.timeTicks(in: dates)
+                StudyXAxisMarks.time(ticks.map(\.date), ticks: ticks)
+            }
+        }
+    }
+
+    /// From the first logged day through the end of the last one.
+    private var dates: DateInterval {
+        let calendar = Calendar.current
+        let first = calendar.startOfDay(for: chart.points.map(\.date).min() ?? .now)
+        let last = calendar.startOfDay(for: chart.points.map(\.date).max() ?? .now)
+        return DateInterval(start: first, end: calendar.date(byAdding: .day, value: 1, to: last) ?? last)
     }
 
     private func mark(_ point: StudyBandChart.Point) -> some ChartContent {
