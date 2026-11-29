@@ -60,7 +60,7 @@ struct EquipmentList: View {
             NavigationLink(item.name) { EquipmentDetail(custom: item) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     // No destructive role: it removes the row before the user confirms.
-                    Button("Delete", systemImage: "trash") { deleting = item }
+                    Button(swipeAction: "Delete", systemImage: "trash") { deleting = item }
                         .tint(.red)
                 }
         }
