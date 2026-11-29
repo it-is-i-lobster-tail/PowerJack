@@ -111,7 +111,7 @@ struct FillTheRestTests {
     // MARK: - The flow
 
     private func editScreen(_ template: TemplateProgram) async throws -> HostedView {
-        try await HostedView(NavigationStack { TemplateProgramDetailView(templateProgram: template) }.modelContainer(container))
+        try await HostedView(NavigationStack { TemplateProgramDetailView(templateProgram: template) }.modelContainer(container).environment(\.templateModel, MissingTemplateModel()))
     }
 
     @Test("Fill the Rest, Build, then Save fills only the empty days of the same template")

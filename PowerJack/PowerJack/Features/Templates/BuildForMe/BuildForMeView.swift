@@ -4,7 +4,8 @@
 //
 //  The Build for Me form: a few quick choices, each with a default, then Build. The template opens
 //  for review unsaved; nothing is stored until the lifter saves it. Fill the Rest uses the same form
-//  with the template's type and days fixed, and builds only its empty days.
+//  with the template's type and days fixed, and builds only its empty days. With Apple's on-device
+//  model, an "Anything else?" note shapes the picks; it is never stored.
 //
 
 import SwiftData
@@ -13,7 +14,8 @@ import SwiftUI
 struct BuildForMeView: View {
     private enum Phase: Equatable {
         case choosing
-        case building
+        /// The day being picked and how many there are, once the model is picking days.
+        case building(day: Int, of: Int)
         case notEnoughEquipment(String)
     }
 
@@ -30,6 +32,7 @@ struct BuildForMeView: View {
     private let fill: FillTheRest?
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.templateModel) private var model
     @Query private var exercises: [Exercise]
     @AppStorage(EquipmentChoice.storageKey) private var storedEquipment = ""
     // The Templates list moves to a new template's type.
@@ -39,6 +42,11 @@ struct BuildForMeView: View {
     @State private var phase = Phase.choosing
     @State private var buildTask: Task<Void, Never>?
     @State private var review: TemplateProgramDraft?
+    /// What the note ruled out, for the review.
+    @State private var reviewNoteLine: String?
+    /// "Anything else?" Kept only while the form is open, never stored.
+    @State private var note = ""
+    @FocusState private var noteIsFocused: Bool
 
     private let boxHeight: CGFloat = 85
     private let workoutsPerWeekOptions = Array(
@@ -74,7 +82,8 @@ struct BuildForMeView: View {
         GlassFormScaffold(
             navigationTitle: fill == nil ? "Build for Me" : "Fill the Rest",
             headerSystemImage: "wand.and.sparkles",
-            headerTitle: fill == nil ? "Pick a few things and get a full template to review" : "Build the empty days around yours"
+            headerTitle: fill == nil ? "Pick a few things and get a full template to review" : "Build the empty days around yours",
+            focusedID: noteIsFocused ? AnyHashable(NoteField.id) : nil
         ) {
             // Fill the Rest keeps the template's type and days.
             Group {
@@ -108,6 +117,10 @@ struct BuildForMeView: View {
             .frame(maxWidth: .infinity, minHeight: boxHeight, maxHeight: boxHeight)
             .powerJackGlassCard(interactive: true)
 
+            if model.isAvailable {
+                NoteField(text: $note, isFocused: $noteIsFocused)
+            }
+
             if case .notEnoughEquipment(let message) = phase {
                 Label(message, systemImage: "exclamationmark.triangle")
                     .font(.footnote)
@@ -115,18 +128,21 @@ struct BuildForMeView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         } footer: {
-            if phase == .building {
+            if case .building(let day, let total) = phase {
                 HStack {
                     ProgressView()
-                    Text("Building…")
+                    Text(total > 1 ? "Day \(day) of \(total)" : "Building…")
+                        .monospacedDigit()
                     Spacer()
                     Button("Cancel", action: cancel)
                 }
                 .padding(.vertical, 10)
             } else {
-                FormSubmitButton(title: "Build", isEnabled: true, action: build)
+                FormSubmitButton(title: "Build", isEnabled: TemplatePrompts.wordCount(note) <= TemplatePrompts.maximumNoteWords,
+                                 action: build)
             }
         }
+        .onAppear { model.prewarm() }
         .onChange(of: choices) { _, newValue in
             storedEquipment = newValue.equipment.stored
             // A change might fix what the message names, so it waits for the next Build.
@@ -136,7 +152,7 @@ struct BuildForMeView: View {
             if let review {
                 // Fill the Rest opens on the first day it built.
                 BuildForMeReview(draft: review, discardTitle: fill == nil ? "Discard This Template?" : "Discard These Changes?",
-                                 firstDay: fill?.emptyDays.first ?? 0, save: save)
+                                 firstDay: fill?.emptyDays.first ?? 0, noteLine: reviewNoteLine, save: save)
             }
         }
     }
@@ -163,23 +179,29 @@ struct BuildForMeView: View {
     }
 
     private func build() {
-        phase = .building
+        phase = .building(day: 0, of: 0)
         let choices = choices
         let exercises = Self.inBuildOrder(exercises)
         let snapshot = exercises.map { BuilderExercise($0, uses: ($0.workoutExercisesValue ?? []).count) }
         let fill = fill
+        let pinned = fill?.pinnedDays ?? [:]
+        let build = ModelTemplateBuild(request: choices.request, exercises: snapshot, pinned: pinned,
+                                       note: model.isAvailable ? note : "", model: model)
         buildTask = Task {
             // Lets the progress row show before the build runs.
             await Task.yield()
-            let outcome = BuildForMeOutcome(choices, exercises: snapshot, pinned: fill?.pinnedDays ?? [:])
+            let built = try? await build.run { day, total in phase = .building(day: day, of: total) }
             guard !Task.isCancelled else { return }
-            switch outcome {
-            case .plan(let plan):
+            if let built {
+                let plan = built.plan
                 phase = .choosing
+                reviewNoteLine = built.avoidDropped
+                    ? "Your note rules out too much to fill every day, so its limits weren't all kept."
+                    : built.avoid.map { "From your note: \($0.summary)" }
                 review = fill.map { $0.review(plan, request: choices.request, exercises: exercises) }
                     ?? plan.makeDraft(for: choices.request, exercises: exercises)
-            case .notEnoughEquipment(let message):
-                phase = .notEnoughEquipment(message)
+            } else {
+                phase = .notEnoughEquipment(BuildForMeOutcome.message(for: choices, exercises: snapshot, pinned: pinned))
             }
         }
     }
@@ -210,6 +232,38 @@ struct BuildForMeView: View {
         buildTask?.cancel()
         buildTask = nil
         phase = .choosing
+    }
+}
+
+/// "Anything else?": a sentence or two the model reads, with a live word count.
+private struct NoteField: View {
+    static let id = "note"
+
+    @Binding var text: String
+    var isFocused: FocusState<Bool>.Binding
+
+    private var words: Int { TemplatePrompts.wordCount(text) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: LayoutMetrics.compactSpacing) {
+            HStack(alignment: .firstTextBaseline) {
+                FormFieldLabel(systemImage: "text.bubble", title: "Anything Else?", detail: "Optional, a sentence or two")
+                Text("\(words)/\(TemplatePrompts.maximumNoteWords)")
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(words > TemplatePrompts.maximumNoteWords ? .orange : .secondary)
+                    .accessibilityLabel("\(words) of \(TemplatePrompts.maximumNoteWords) words")
+            }
+            TextField("Like \"Bringing up my upper chest. No overhead pressing.\"", text: $text, axis: .vertical)
+                .lineLimit(3...6)
+                .textInputAutocapitalization(.sentences)
+                .accessibilityLabel("Anything else")
+                .focused(isFocused)
+        }
+        .padding(LayoutMetrics.sectionSpacing)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .powerJackGlassCard(interactive: true)
+        .id(Self.id)
     }
 }
 
