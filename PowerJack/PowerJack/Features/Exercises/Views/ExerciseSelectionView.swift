@@ -155,9 +155,8 @@ struct ExerciseSelectionView: View {
         } else {
             ExerciseSelectionRow(exercise: exercise) { selectOrEdit(exercise) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    Button("Edit", systemImage: "pencil") { edit(exercise) }
+                    Button(swipeAction: "Edit", systemImage: "pencil") { edit(exercise) }
                         .tint(.blue)
-                        .labelStyle(.iconOnly)
                 }
         }
     }

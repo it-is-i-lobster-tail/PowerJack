@@ -304,11 +304,9 @@ struct TemplateWorkoutBuilder: View {
                 .buttonStyle(.plain)
                 .swipeActions(edge: .leading, allowsFullSwipe: false) {
                     unstackButton(block)
-                        .labelStyle(.iconOnly)
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     unstackButton(block)
-                        .labelStyle(.iconOnly)
                 }
         } else {
             let templateExerciseDraft = block.exercises[0]
@@ -348,16 +346,13 @@ struct TemplateWorkoutBuilder: View {
             case .trash: trashButton(templateExerciseDraft)
             }
         }
-        // On a tall row a titled button only answers on its circle, never the word under it.
-        // Icons alone fill the row's height, so the whole button takes the tap.
-        .labelStyle(.iconOnly)
     }
 
     private func supersetButton(_ block: TemplateExerciseBlock) -> some View {
         Button {
             superset(block)
         } label: {
-            Label("Superset", systemImage: "link")
+            SwipeActionLabel("Superset", systemImage: "link")
         }
         .tint(.indigo)
     }
@@ -366,7 +361,7 @@ struct TemplateWorkoutBuilder: View {
         Button {
             handleEdit(templateExerciseDraft.exercise)
         } label: {
-            Label("Edit", systemImage: "pencil")
+            SwipeActionLabel("Edit", systemImage: "pencil")
         }
         .tint(.blue)
     }
@@ -375,7 +370,7 @@ struct TemplateWorkoutBuilder: View {
         Button {
             exerciseToChange = templateExerciseDraft
         } label: {
-            Label("Change", systemImage: "slider.horizontal.3")
+            SwipeActionLabel("Change", systemImage: "slider.horizontal.3")
         }
         .tint(.orange)
     }
@@ -388,7 +383,7 @@ struct TemplateWorkoutBuilder: View {
                 templateWorkoutDraft.removeTemplateExercises(at: IndexSet(integer: templateExerciseDraft.order))
             }
         } label: {
-            Label("Trash", systemImage: "trash")
+            SwipeActionLabel("Trash", systemImage: "trash")
         }
         .tint(.red)
     }
@@ -423,7 +418,7 @@ extension TemplateWorkoutBuilder {
         Button {
             templateWorkoutDraft.unstack(block)
         } label: {
-            Label("Unstack", systemImage: "square.split.1x2")
+            SwipeActionLabel("Unstack", systemImage: "square.split.1x2")
         }
         .tint(.gray)
     }

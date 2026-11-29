@@ -235,12 +235,10 @@ struct FitNotesImportView: View {
     }
 
     private func skipAction(_ name: String) -> some View {
-        Button(skipped[name] != nil ? "Include again" : "Skip",
+        Button(swipeAction: skipped[name] != nil ? "Include again" : "Skip",
                systemImage: skipped[name] != nil ? "arrow.uturn.backward" : "hand.raised.fill") {
             toggleSkip(name)
-        }
-        .tint(.orange)
-        .labelStyle(.iconOnly)
+        }.tint(.orange)
     }
 
     private func load(_ url: URL) async {

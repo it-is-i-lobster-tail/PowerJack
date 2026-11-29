@@ -43,11 +43,10 @@ struct WorkoutReviewView: View {
                 .listRowBackground(Color.clear)
                 .swipeActions(edge: .trailing) {
                     if !workoutExercise.allSetsDone() {
-                        Button("Skip", systemImage: "forward") {
+                        Button(swipeAction: "Skip", systemImage: "forward") {
                             onSkipRemainingSets(workoutExercise)
                         }
                         .tint(.orange)
-                        .labelStyle(.iconOnly)
                     }
                 }
             }

@@ -45,19 +45,17 @@ struct SupersetEditor: View {
                             Button {
                                 templateWorkoutDraft.removeFromSuperset(templateExerciseDraft.id)
                             } label: {
-                                Label("Remove", systemImage: "minus.circle")
+                                SwipeActionLabel("Remove", systemImage: "minus.circle")
                             }
                             .tint(.blue)
-                            .labelStyle(.iconOnly)
 
                             if !loggedExercises.contains(templateExerciseDraft.id) {
                                 Button {
                                     exerciseToChange = templateExerciseDraft
                                 } label: {
-                                    Label("Change", systemImage: "slider.horizontal.3")
+                                    SwipeActionLabel("Change", systemImage: "slider.horizontal.3")
                                 }
                                 .tint(.orange)
-                                .labelStyle(.iconOnly)
                             }
                         }
                     }
