@@ -38,7 +38,7 @@ A release PR into staging waits while it's a draft, so merges to main don't keep
 
 `UpgradeFixtureWriter.swift` has to compile against every version back to 1.0, so it only uses APIs that 1.0 already had.
 
-A version that no longer builds with CI's Xcode gets the smallest fix that makes it build in `patches/<version>.patch`. A patch must never change how data is saved. 1.0 was built with a newer Xcode than CI's, so `patches/1.0.patch` adds the TipKit defaults and the widget bundle ID that 0.1.0 has.
+A version that no longer builds with CI's Xcode gets the smallest fix that makes it build in `patches/<version>.patch`. A patch must never change how data is saved. 1.0 was built with a newer Xcode than CI's, so `patches/1.0.patch` adds the TipKit defaults and the widget bundle ID that 0.1.0 has. 1.0.114 never built (#319 and #328 landed together), so `patches/1.0.114.patch` applies the one-line fix that 1.0.115 shipped.
 
 ## Adding a fixture
 

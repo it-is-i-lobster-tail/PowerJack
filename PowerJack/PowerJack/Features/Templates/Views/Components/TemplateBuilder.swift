@@ -38,7 +38,8 @@ struct TemplateBuilder: View {
         lockedDays: [Int: LockedDay] = [:],
         dayNotes: [Int: String] = [:],
         loggedExercises: Set<UUID> = [],
-        keepsOneExercisePerDay: Bool = false
+        keepsOneExercisePerDay: Bool = false,
+        firstDay: Int = 0
     ) {
         let dayCount = draft.wrappedValue.workoutsPerWeek ?? 3
         let initialOptions = (1...dayCount).map { day in
@@ -55,7 +56,8 @@ struct TemplateBuilder: View {
         self.loggedExercises = loggedExercises
         self.keepsOneExercisePerDay = keepsOneExercisePerDay
         _options = State(initialValue: initialOptions)
-        _selection = State(initialValue: initialOptions[0])
+        // The day it opens on, like the first one Fill the Rest built.
+        _selection = State(initialValue: initialOptions.indices.contains(firstDay) ? initialOptions[firstDay] : initialOptions[0])
     }
     
     private var selectedIndex: Int? {
@@ -262,7 +264,8 @@ struct TemplateWorkoutBuilder: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .animation(.default, value: templateWorkoutDraft.templateExerciseDrafts)
-        .powerJackGlassCard(interactive: true)
+        // Not interactive: interactive glass under a List takes the taps meant for revealed swipe buttons.
+        .powerJackGlassCard()
         .alert("A Day Needs an Exercise", isPresented: $isExplainingLastExercise) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -388,7 +391,7 @@ struct TemplateWorkoutBuilder: View {
         Button {
             superset(block)
         } label: {
-            Label("Superset", systemImage: "link")
+            SwipeActionLabel("Superset", systemImage: "link")
         }
         .tint(.indigo)
     }
@@ -397,7 +400,7 @@ struct TemplateWorkoutBuilder: View {
         Button {
             handleEdit(templateExerciseDraft.exercise)
         } label: {
-            Label("Edit", systemImage: "pencil")
+            SwipeActionLabel("Edit", systemImage: "pencil")
         }
         .tint(.blue)
     }
@@ -406,7 +409,7 @@ struct TemplateWorkoutBuilder: View {
         Button {
             exerciseToChange = templateExerciseDraft
         } label: {
-            Label("Change", systemImage: "slider.horizontal.3")
+            SwipeActionLabel("Change", systemImage: "slider.horizontal.3")
         }
         .tint(.orange)
     }
@@ -419,7 +422,7 @@ struct TemplateWorkoutBuilder: View {
                 templateWorkoutDraft.removeTemplateExercises(at: IndexSet(integer: templateExerciseDraft.order))
             }
         } label: {
-            Label("Trash", systemImage: "trash")
+            SwipeActionLabel("Trash", systemImage: "trash")
         }
         .tint(.red)
     }
@@ -454,7 +457,7 @@ extension TemplateWorkoutBuilder {
         Button {
             templateWorkoutDraft.unstack(block)
         } label: {
-            Label("Unstack", systemImage: "square.split.1x2")
+            SwipeActionLabel("Unstack", systemImage: "square.split.1x2")
         }
         .tint(.gray)
     }

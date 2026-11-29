@@ -199,7 +199,7 @@ struct WatchExerciseView: View {
     }
 
     @ViewBuilder private func values(_ entry: SetEntry) -> some View {
-        if repsOnly {
+        if repsOnly && !entry.usesBands {
             valueButton(.reps, entry: entry)
         } else {
             ViewThatFits(in: .horizontal) {
@@ -253,7 +253,7 @@ struct WatchExerciseView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(field.title)
+        .accessibilityLabel(field.title(in: entry))
         .accessibilityValue(field.value(in: entry))
         .accessibilityHint("Opens the Digital Crown editor")
     }
@@ -316,13 +316,13 @@ private struct FieldMotion {
 private enum SetField: Hashable {
     case weight, reps
 
-    var title: LocalizedStringKey {
-        self == .weight ? "Weight" : "Reps"
+    func title(in entry: SetEntry) -> LocalizedStringKey {
+        self == .reps ? "Reps" : entry.usesBands ? "Band" : "Weight"
     }
 
     func value(in entry: SetEntry) -> String {
         switch self {
-        case .weight: entry.isBodyweight ? "BW" : "\(entry.weightText) \(entry.unit.symbol)"
+        case .weight: entry.isBodyweight || entry.usesBands ? entry.weightText : "\(entry.weightText) \(entry.unit.symbol)"
         case .reps: "\(entry.reps.map(String.init) ?? "—") reps"
         }
     }
@@ -349,7 +349,7 @@ private struct SetValueEditor: View {
         if field == .reps { return (entry.reps == nil ? 0 : 1)...Double(WorkoutSet.maxReps) }
         // Zero is valid for added bodyweight. For other equipment it means "no entry"
         // and cannot replace a previously entered weight on the paired phone.
-        let minimum = min(entry.addsToBodyweight ? 0 : 1, entry.weightSteps)
+        let minimum = min(entry.addsToBodyweight ? 0 : 1, max(entry.weightSteps, entry.usesBands ? 1 : entry.weightSteps))
         return minimum...entry.maxWeightSteps
     }
 
@@ -367,7 +367,7 @@ private struct SetValueEditor: View {
                 .padding(.bottom, 12)
         }
         .ignoresSafeArea(.container, edges: .bottom)
-        .navigationTitle(field.title)
+        .navigationTitle(field.title(in: entry))
         .onAppear { crownFocused = true }
     }
 
@@ -383,7 +383,7 @@ private struct SetValueEditor: View {
                 .digitalCrownRotation(steps, from: bounds.lowerBound, through: bounds.upperBound, by: 1,
                                       sensitivity: field == .weight ? .medium : .low, isContinuous: false,
                                       isHapticFeedbackEnabled: true)
-                .accessibilityLabel(field.title)
+                .accessibilityLabel(field.title(in: entry))
                 .accessibilityValue(field.value(in: entry))
                 .accessibilityHint("Turn the Digital Crown to adjust")
                 .accessibilityAdjustableAction { direction in

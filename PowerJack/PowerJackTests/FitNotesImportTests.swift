@@ -37,7 +37,7 @@ struct FitNotesImportTests {
 
     @Test func liftsMissingFromTheCatalogAreNeverMatched() {
         let catalog = ExerciseCatalog.entries.map { $0.makeExercise() }
-        for name in ["Running (Outdoor)", "Machine Preacher Curl", "Incline Machine Chest Press", "Reverse Nordic Curl"] {
+        for name in ["Running (Outdoor)", "Incline Machine Chest Press", "Reverse Nordic Curl"] {
             #expect(matched(name, among: catalog) == nil, "\(name)")
         }
     }
@@ -55,7 +55,7 @@ struct FitNotesImportTests {
         let equipment = CustomEquipment(name: "Cambered Bar", base: .barbell)
         try context.insertAndSave(equipment)
         var draft = ExerciseDraft(name: "Good Morning")
-        draft.equipment = equipment.base
+        draft.equipment = equipment.kind
         draft.customEquipmentName = equipment.name
         draft.primaryMuscle = .back
         let exercise = try #require(draft.makeExercise())

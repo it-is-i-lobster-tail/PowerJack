@@ -12,6 +12,7 @@ import Foundation
 struct TemplateViolation: Hashable, Sendable, CustomStringConvertible {
     enum Rule: Int, Hashable, Sendable {
         case g1 = 1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11
+        case g13 = 13
     }
 
     let rule: Rule
@@ -49,9 +50,64 @@ struct TemplateRules: Sendable {
 
     let request: TemplateRequest
     let candidates: BuilderCandidates
+    /// The days the builder may change, by index. Fill the Rest pins the lifter's own days: their
+    /// exercises count toward the weekly totals, but a rule never reports a problem on them, nor a
+    /// weekly one the built days have no room left to fix.
+    let editable: [Bool]
+    /// The pinned days' exercises, which needn't be candidates.
+    let pinnedExercises: [String: BuilderExercise]
+    /// Days planned as full body, by index, which G13 holds to the main muscles.
+    let fullBodyDays: Set<Int>
+
+    /// - Parameter fullBodyDays: Days planned as full body. Nil for the standard split's.
+    init(request: TemplateRequest, candidates: BuilderCandidates, editable: [Bool]? = nil,
+         pinnedExercises: [String: BuilderExercise] = [:], fullBodyDays: Set<Int>? = nil) {
+        self.request = request
+        self.candidates = candidates
+        self.editable = editable ?? Array(repeating: true, count: request.workoutsPerWeek)
+        self.pinnedExercises = pinnedExercises
+        self.fullBodyDays = fullBodyDays ?? Self.fullBodyDays(in: TemplateSplit.days(for: request.workoutsPerWeek).map { $0.slots.map(\.muscle) })
+    }
+
+    /// The session length's cap on a day's exercises: 5 at 45 minutes, up to 8 at 90.
+    static func maximumExercises(forMinutes minutes: Int) -> Int {
+        min(maximumExercises, max(minimumExercises, minutes / 15 + 2))
+    }
+
+    /// Most exercises a day may hold for this session length.
+    var maximumPerDay: Int { Self.maximumExercises(forMinutes: request.sessionMinutes) }
+
+    /// What a full-body day trains at least: chest, back, quads, and hamstrings or glutes.
+    static let fullBodyGroups: [[Muscle]] = [[.chest], [.back], [.quads], [.hamstrings, .glutes]]
+
+    /// The days whose muscles cover every full-body group.
+    static func fullBodyDays(in split: [[Muscle]]) -> Set<Int> {
+        Set(split.indices.filter { day in fullBodyGroups.allSatisfy { !Set($0).isDisjoint(with: split[day]) } })
+    }
+
+    /// A lift a trim or swap never takes from its day: a Strength day's opener or the squat, bench
+    /// press or deadlift, which the engine makes priority lifts, or a PowerJack pattern's main lift:
+    /// the week's first of it, or the day's first without the week. (A PowerJack day reopens with
+    /// another main-lift pattern when its opener goes.)
+    func isMainLift(_ exercise: BuilderExercise, in day: [BuilderExercise], week: Week? = nil) -> Bool {
+        switch request.type {
+        case .hypertrophy: false
+        case .strength: day.first?.id == exercise.id || Self.bigThree.contains(exercise.id)
+        case .powerJack:
+            exercise.powerJackMainPattern.map { pattern in
+                (week.map { mainLift(for: pattern, in: $0) } ?? day.first { $0.powerJackMainPattern == pattern })?.id == exercise.id
+            } == true
+        }
+    }
+
+    /// True when some days are the lifter's own.
+    var isFilling: Bool { editable.contains(false) }
+
+    func isEditable(_ day: Int) -> Bool { !editable.indices.contains(day) || editable[day] }
 
     /// The plan's exercises, counted once for the rules that read the whole week.
     struct Week {
+        let plan: TemplatePlan
         let days: [[BuilderExercise]]
         /// 1 for each exercise a muscle leads, half for each it assists.
         let exposures: [Muscle: Double]
@@ -59,7 +115,9 @@ struct TemplateRules: Sendable {
         let direct: [Muscle: Int]
         let placement: Placement
 
-        init(_ days: [[BuilderExercise]], rules: TemplateRules) {
+        init(_ plan: TemplatePlan, rules: TemplateRules) {
+            self.plan = plan
+            let days = plan.days.map { rules.resolve($0) }
             self.days = days
             var exposures: [Muscle: Double] = [:]
             var direct: [Muscle: Int] = [:]
@@ -77,14 +135,14 @@ struct TemplateRules: Sendable {
     func violations(_ plan: TemplatePlan) -> [TemplateViolation] {
         let week = resolve(plan)
         return g1(plan) + g2(plan) + g3(plan) + g4(plan, week) + g5(week) + g6(plan, week)
-            + g7(week) + g8(week) + g9(plan) + g10(week) + g11(week)
+            + g7(week) + g8(week) + g9(plan) + g10(week) + g11(week) + g13(week)
     }
 
     // MARK: - What can be picked
 
     /// G1. Only candidates.
     func g1(_ plan: TemplatePlan) -> [TemplateViolation] {
-        plan.days.enumerated().flatMap { index, day in
+        plan.days.enumerated().filter { isEditable($0.offset) }.flatMap { index, day in
             day.exerciseIDs.filter { !candidates.contains($0) }.map {
                 TemplateViolation(rule: .g1, day: index, exerciseID: $0, detail: "\($0) isn't a candidate", tooMuch: true)
             }
@@ -96,13 +154,14 @@ struct TemplateRules: Sendable {
         var found: [TemplateViolation] = []
         for (index, day) in plan.days.enumerated() {
             var seen = Set<String>()
-            for id in day.exerciseIDs where !seen.insert(id).inserted {
+            for id in day.exerciseIDs where !seen.insert(id).inserted && isEditable(index) {
                 found.append(TemplateViolation(rule: .g2, day: index, exerciseID: id, detail: "\(id) twice in one day", tooMuch: true))
             }
-            guard index > 0 else { continue }
+            // Back-to-back is on the day the builder can change, and two pinned days are the lifter's.
+            guard index > 0, let editableDay = [index, index - 1].first(where: isEditable) else { continue }
             let yesterday = Set(plan.days[index - 1].exerciseIDs)
-            for id in Set(day.exerciseIDs).intersection(yesterday).sorted() where !(candidates.byID[id].map(canRepeatDaily) ?? false) {
-                found.append(TemplateViolation(rule: .g2, day: index, exerciseID: id, detail: "\(id) on back-to-back days", tooMuch: true))
+            for id in Set(day.exerciseIDs).intersection(yesterday).sorted() where !(lookup(id).map(canRepeatDaily) ?? false) {
+                found.append(TemplateViolation(rule: .g2, day: editableDay, exerciseID: id, detail: "\(id) on back-to-back days", tooMuch: true))
             }
         }
         return found
@@ -114,27 +173,29 @@ struct TemplateRules: Sendable {
     func g3(_ plan: TemplatePlan) -> [TemplateViolation] {
         plan.days.enumerated().compactMap { index, day in
             let over = seconds(day) - request.sessionSeconds
-            guard over > 0, day.exerciseIDs.count > Self.minimumExercises else { return nil }
+            guard isEditable(index), over > 0, day.exerciseIDs.count > Self.minimumExercises else { return nil }
             return TemplateViolation(rule: .g3, day: index, detail: "\(over / 60 + 1) min over", amount: Double(over) / 60, tooMuch: true)
         }
     }
 
-    /// G4. One day per workout, 3 to 8 exercises each, at most 2 High fatigue.
+    /// G4. One day per workout, 3 exercises each up to the session length's cap (5 at 45 minutes,
+    /// 8 at 90), at most 2 High fatigue.
     func g4(_ plan: TemplatePlan, _ week: Week) -> [TemplateViolation] {
         var found: [TemplateViolation] = []
         if plan.days.count != request.workoutsPerWeek {
             found.append(TemplateViolation(rule: .g4, detail: "\(plan.days.count) days for \(request.workoutsPerWeek) workouts",
                                            amount: Double(abs(plan.days.count - request.workoutsPerWeek))))
         }
-        for (index, day) in plan.days.enumerated() {
+        for (index, day) in plan.days.enumerated() where isEditable(index) {
             let count = day.exerciseIDs.count
-            if count < Self.minimumExercises || count > Self.maximumExercises {
-                let few = count < Self.minimumExercises
+            // With pinned days, a short day counts only while something more still fits on it.
+            let tooFew = count < Self.minimumExercises && canStillAdd({ _ in true }, onDays: [index], in: week)
+            if tooFew || count > maximumPerDay {
                 found.append(TemplateViolation(
                     rule: .g4, day: index,
-                    detail: few ? "\(count) exercises, at least \(Self.minimumExercises)" : "\(count) exercises, at most \(Self.maximumExercises)",
-                    amount: Double(few ? Self.minimumExercises - count : count - Self.maximumExercises),
-                    tooMuch: !few
+                    detail: tooFew ? "\(count) exercises, at least \(Self.minimumExercises)" : "\(count) exercises, at most \(maximumPerDay)",
+                    amount: Double(tooFew ? Self.minimumExercises - count : count - maximumPerDay),
+                    tooMuch: !tooFew
                 ))
             }
             let high = week.placement.high[index]
@@ -149,16 +210,21 @@ struct TemplateRules: Sendable {
     // MARK: - Weekly balance
 
     /// G5. Chest, back, shoulders, quads, hamstrings and glutes twice a week with 3+ days, once with 2.
-    /// A muscle with no candidate can't be trained, so it's left out.
+    /// A muscle with no candidate can't be trained, so it's left out, and so is one with no room left
+    /// for it on any day under the session's cap.
     func g5(_ week: Week) -> [TemplateViolation] {
-        let needed: Double = request.workoutsPerWeek >= 3 ? 2 : 1
         return Self.majorMuscles.compactMap { muscle in
             let exposure = exposure(of: muscle, in: week)
-            guard exposure < needed, hasCandidate(for: muscle) else { return nil }
+            guard exposure < weeklyExposureNeeded, hasCandidate(for: muscle),
+                  fits({ $0.primary == muscle }, in: week) else { return nil }
+            let needed = weeklyExposureNeeded
             return TemplateViolation(rule: .g5, muscle: muscle, detail: "\(muscle.rawValue) under \(Int(needed))x a week",
                                      amount: needed - exposure)
         }
     }
+
+    /// G5's exposures for each big muscle.
+    var weeklyExposureNeeded: Double { request.workoutsPerWeek >= 3 ? 2 : 1 }
 
     /// G6. Each focus muscle gets at least one more exercise a week than the average non-focus muscle,
     /// unless no more of it can go anywhere, and isn't last on its day while its tier has other work.
@@ -172,11 +238,17 @@ struct TemplateRules: Sendable {
         let needed = request.sessionMinutes > Self.shortSessionMinutes ? average + 1 : average.rounded(.down)
         var found: [TemplateViolation] = request.focus.compactMap { muscle in
             let count = Double(week.direct[muscle, default: 0])
-            guard count < needed, hasCandidate(for: muscle), !isSaturated(muscle, in: week) else { return nil }
+            // Focus work asks while a day has room for it under the session's cap, or a spare
+            // accessory to give up for it. With pinned days, a focus push also waits while pulls
+            // can't keep up, as G8 outweighs it.
+            guard count < needed, hasCandidate(for: muscle), !isSaturated(muscle, in: week),
+                  fits({ $0.primary == muscle }, in: week) || canSwapIn(muscle, in: week),
+                  canStillAdd({ $0.primary == muscle && ($0.direction != .push || pulls(in: week) > pushes(in: week)) }, in: week)
+            else { return nil }
             return TemplateViolation(rule: .g6, muscle: muscle, detail: "focus \(muscle.rawValue) not above the rest",
                                      amount: needed - count)
         }
-        for (index, day) in plan.days.enumerated() {
+        for (index, day) in plan.days.enumerated() where isEditable(index) {
             let blocks = orderedBlocks(day)
             guard let last = blocks.last, isFocus(last) else { continue }
             let tier = tier(of: last)
@@ -187,27 +259,27 @@ struct TemplateRules: Sendable {
         return found
     }
 
-    /// G7. At most 6 direct exercises per muscle a week.
+    /// G7. At most 6 direct exercises per muscle a week, or none added to pinned days already past it.
     func g7(_ week: Week) -> [TemplateViolation] {
-        Muscle.allCases.compactMap { muscle in
+        let pinned = week.days.indices.filter { !isEditable($0) }.flatMap { week.days[$0] }
+        return Muscle.allCases.compactMap { muscle in
             let count = week.direct[muscle, default: 0]
-            guard count > Self.maximumWeeklyDirect else { return nil }
+            let limit = max(Self.maximumWeeklyDirect, pinned.count { $0.primary == muscle })
+            guard count > limit else { return nil }
             return TemplateViolation(rule: .g7, muscle: muscle, detail: "\(count) \(muscle.rawValue) exercises",
-                                     amount: Double(count - Self.maximumWeeklyDirect), tooMuch: true)
+                                     amount: Double(count - limit), tooMuch: true)
         }
     }
 
     /// G8. At least as much pulling as pushing each week, unless no more pulling fits anywhere, as with
-    /// a barbell and bench alone, where rows are the only pull.
+    /// a barbell and bench alone, where rows are the only pull, or under the session's cap.
     func g8(_ week: Week) -> [TemplateViolation] {
-        let exercises = week.days.joined()
-        let pushes = exercises.filter { $0.direction == .push }.count
-        let pulls = exercises.filter { $0.direction == .pull }.count
+        let pushes = pushes(in: week), pulls = pulls(in: week)
         guard pulls < pushes else { return [] }
         let canPullMore = candidates.ranked.contains { exercise in
-            exercise.direction == .pull && week.days.indices.contains { week.placement.allows(exercise, onDay: $0) }
+            exercise.direction == .pull && week.days.indices.contains { isEditable($0) && week.placement.allows(exercise, onDay: $0) }
         }
-        guard canPullMore else { return [] }
+        guard canPullMore, fits({ $0.direction == .pull }, in: week) else { return [] }
         return [TemplateViolation(rule: .g8, detail: "\(pushes) pushes, \(pulls) pulls", amount: Double(pushes - pulls))]
     }
 
@@ -218,7 +290,7 @@ struct TemplateRules: Sendable {
     /// accessories on different muscles, within the day's cap.
     func g9(_ plan: TemplatePlan) -> [TemplateViolation] {
         var found: [TemplateViolation] = []
-        for (index, day) in plan.days.enumerated() {
+        for (index, day) in plan.days.enumerated() where isEditable(index) {
             let keys = orderedBlocks(day).map(orderKey)
             if zip(keys, keys.dropFirst()).contains(where: { $0 > $1 }) {
                 found.append(TemplateViolation(rule: .g9, day: index, detail: "out of order", tooMuch: true))
@@ -247,12 +319,14 @@ struct TemplateRules: Sendable {
     func g10(_ week: Week) -> [TemplateViolation] {
         guard request.type == .strength else { return [] }
         var found = week.days.enumerated().compactMap { index, day in
-            day.first?.isStrengthMainLift == true ? nil
-                : TemplateViolation(rule: .g10, day: index, detail: "doesn't open with a loaded compound")
+            !isEditable(index) || day.first?.isStrengthMainLift == true || !canOpen(day: index, with: \.isStrengthMainLift, in: week) ? nil
+                : TemplateViolation(rule: .g10, day: index, exerciseID: opener(forDay: index, with: \.isStrengthMainLift, in: week),
+                                    detail: "doesn't open with a loaded compound")
         }
         if request.equipment.contains(.barbell), request.setups.contains(.bench) {
             let used = Set(week.days.joined().map(\.id))
-            for id in Self.bigThree.sorted() where candidates.contains(id) && !used.contains(id) {
+            for id in Self.bigThree.sorted() where candidates.contains(id) && !used.contains(id)
+                && canStillAdd({ $0.id == id }, in: week) {
                 found.append(TemplateViolation(rule: .g10, exerciseID: id, detail: "no \(id)"))
             }
         }
@@ -264,14 +338,17 @@ struct TemplateRules: Sendable {
     func g11(_ week: Week) -> [TemplateViolation] {
         guard request.type == .powerJack else { return [] }
         var found = week.days.enumerated().compactMap { index, day in
-            day.first?.powerJackMainPattern != nil ? nil
-                : TemplateViolation(rule: .g11, day: index, detail: "doesn't open with a main lift")
+            !isEditable(index) || day.first?.powerJackMainPattern != nil
+                || !canOpen(day: index, with: { $0.powerJackMainPattern != nil }, in: week) ? nil
+                : TemplateViolation(rule: .g11, day: index, exerciseID: opener(forDay: index, with: { $0.powerJackMainPattern != nil }, in: week),
+                                    detail: "doesn't open with a main lift")
         }
         guard request.workoutsPerWeek >= 4 else { return found }
         for pattern in Self.powerJackPatterns where candidates.ranked.contains(where: { $0.powerJackMainPattern == pattern }) {
             let main = mainLift(for: pattern, in: week)
             let days = main.map { main in week.days.filter { $0.contains { $0.id == main.id } }.count } ?? 0
-            if days < 2 {
+            let canAdd = canStillAdd({ exercise in main.map { exercise.id == $0.id } ?? (exercise.powerJackMainPattern == pattern) }, in: week)
+            if days < 2 && canAdd {
                 found.append(TemplateViolation(rule: .g11, exerciseID: main?.id, pattern: pattern,
                                                detail: "a main lift on \(days) days", amount: Double(2 - days)))
             }
@@ -279,16 +356,92 @@ struct TemplateRules: Sendable {
         return found
     }
 
+    func pushes(in week: Week) -> Int { week.days.joined().count { $0.direction == .push } }
+    func pulls(in week: Week) -> Int { week.days.joined().count { $0.direction == .pull } }
+
     // G12. Hypertrophy has nothing beyond G1-G9.
+
+    /// G13. A full-body day trains chest, back, quads, and hamstrings or glutes, each led by one of
+    /// its exercises, where a candidate can.
+    func g13(_ week: Week) -> [TemplateViolation] {
+        fullBodyDays.sorted().filter(isEditable).flatMap { index -> [TemplateViolation] in
+            let trained = Set(week.days.indices.contains(index) ? week.days[index].map(\.primary) : [])
+            return Self.fullBodyGroups.compactMap { group in
+                guard trained.isDisjoint(with: group), group.contains(where: hasCandidate),
+                      canStillReach(group, onDay: index, in: week) else { return nil }
+                return TemplateViolation(rule: .g13, day: index, muscle: group.first { hasCandidate(for: $0) },
+                                         detail: "full body without \(group.map(\.rawValue).joined(separator: " or "))", amount: 1)
+            }
+        }
+    }
+
+    /// Whether a focus lift can take a spare accessory's place (`isSpareForFocus`) on a built day,
+    /// keeping the push and pull balance and the session's time.
+    func canSwapIn(_ muscle: Muscle, in week: Week) -> Bool {
+        let focus = candidates.ranked.filter { $0.primary == muscle }
+        let pulls = pulls(in: week), pushes = pushes(in: week)
+        // Pulls minus pushes after the swap, which mustn't fall below zero, or below where it was.
+        func balance(adding added: BuilderExercise, removing removed: BuilderExercise) -> Int {
+            func lean(_ lift: BuilderExercise) -> Int { lift.direction == .pull ? 1 : lift.direction == .push ? -1 : 0 }
+            return pulls - pushes + lean(added) - lean(removed)
+        }
+        return week.days.indices.contains { index in
+            guard isEditable(index) else { return false }
+            let spares = week.days[index].filter { isSpareForFocus($0, onDay: index, in: week) }
+            return focus.contains { exercise in
+                spares.contains { spare in
+                    guard week.placement.allows(exercise, onDay: index, removing: spare),
+                          balance(adding: exercise, removing: spare) >= min(0, pulls - pushes) else { return false }
+                    var swapped = week.plan.days[index]
+                    swapped.exerciseIDs.removeAll { $0 == spare.id }
+                    swapped.supersets.removeAll { $0.contains(spare.id) }
+                    swapped.exerciseIDs.append(exercise.id)
+                    return seconds(swapped) <= request.sessionSeconds
+                }
+            }
+        }
+    }
+
+    /// A lift a focus lift may take the place of: a non-focus accessory, or a non-focus lift whose
+    /// muscle the day trains with another lift too, that isn't a main lift, the day's only lift for a
+    /// full-body muscle, nor one a big muscle needs to stay trained as often as G5 asks.
+    func isSpareForFocus(_ lift: BuilderExercise, onDay index: Int, in week: Week) -> Bool {
+        let day = week.days[index]
+        let doubled = day.count { $0.primary == lift.primary } > 1
+        return (lift.isAccessory || doubled) && !request.focus.contains(lift.primary) && !isMainLift(lift, in: day, week: week)
+            && !(fullBodyDays.contains(index) && Self.fullBodyGroups.contains { group in
+                group.contains(lift.primary) && day.count { group.contains($0.primary) } == 1
+            })
+            && !(Self.majorMuscles.contains(lift.primary) && exposure(of: lift.primary, in: week) - 1 < weeklyExposureNeeded)
+    }
+
+    /// Whether a lift for the group can still go on the day: added under the session's cap, or
+    /// swapped for a lift that isn't a main lift nor the day's only one for another full-body group.
+    private func canStillReach(_ group: [Muscle], onDay index: Int, in week: Week) -> Bool {
+        let day = week.days[index]
+        let spare = day.filter { lift in
+            !isMainLift(lift, in: day, week: week) && !Self.fullBodyGroups.contains { other in other.contains(lift.primary) && day.count { other.contains($0.primary) } == 1 }
+        }
+        return candidates.ranked.contains { exercise in
+            group.contains(exercise.primary)
+                && ((day.count < maximumPerDay && week.placement.allows(exercise, onDay: index))
+                    || spare.contains { week.placement.allows(exercise, onDay: index, removing: $0) })
+        }
+    }
 
     // MARK: - Shared readings
 
     func resolve(_ plan: TemplatePlan) -> Week {
-        Week(plan.days.map { resolve($0) }, rules: self)
+        Week(plan, rules: self)
     }
 
     func resolve(_ day: TemplatePlan.Day) -> [BuilderExercise] {
-        day.exerciseIDs.compactMap { candidates.byID[$0] }
+        day.exerciseIDs.compactMap(lookup)
+    }
+
+    /// A candidate, or one of the lifter's pinned exercises.
+    func lookup(_ id: String) -> BuilderExercise? {
+        candidates.byID[id] ?? pinnedExercises[id]
     }
 
     func exposure(of muscle: Muscle, in week: Week) -> Double {
@@ -313,10 +466,45 @@ struct TemplateRules: Sendable {
         week.placement.allows(exercise, onDay: index)
     }
 
-    /// True when no more exercises for `muscle` can go on any day.
+    /// True when no more exercises for `muscle` can go on any day the builder can change.
     func isSaturated(_ muscle: Muscle, in week: Week) -> Bool {
         !candidates.ranked.contains { exercise in
-            exercise.primary == muscle && week.days.indices.contains { week.placement.allows(exercise, onDay: $0) }
+            exercise.primary == muscle && week.days.indices.contains { isEditable($0) && week.placement.allows(exercise, onDay: $0) }
+        }
+    }
+
+    /// Whether a day could open with a lift `opens` allows. Always, without pinned days. With them,
+    /// only while one may still go on the day, as the pinned days may hold all the week allows of it.
+    func canOpen(day index: Int, with opens: (BuilderExercise) -> Bool, in week: Week) -> Bool {
+        guard isFilling else { return true }
+        return candidates.ranked.contains { opens($0) && (week.days[index].contains($0) || week.placement.allows($0, onDay: index)) }
+    }
+
+    /// With pinned days, the best ranked lift that can still open the day, so a repair tries it even
+    /// when the pinned days rule out the usual ones. Nil without pinned days.
+    func opener(forDay index: Int, with opens: (BuilderExercise) -> Bool, in week: Week) -> String? {
+        guard isFilling else { return nil }
+        return candidates.ranked.first { opens($0) && week.placement.allows($0, onDay: index) }?.id
+    }
+
+    /// Whether a weekly shortfall is still the builder's to fix. Always, without pinned days. With
+    /// them, only while a candidate that would help still fits on a built day: allowed there, with
+    /// room in the day's exercises and time.
+    func canStillAdd(_ helps: (BuilderExercise) -> Bool, onDays days: [Int]? = nil, in week: Week) -> Bool {
+        !isFilling || fits(helps, onDays: days, in: week)
+    }
+
+    /// Whether a candidate that would help fits on a day the builder can change: allowed there,
+    /// with room in the day's count and time.
+    func fits(_ helps: (BuilderExercise) -> Bool, onDays days: [Int]? = nil, in week: Week) -> Bool {
+        let plan = week.plan
+        let open = (days ?? Array(plan.days.indices)).filter { isEditable($0) && plan.days[$0].exerciseIDs.count < maximumPerDay }
+        return candidates.ranked.contains { exercise in
+            helps(exercise) && open.contains { index in
+                var day = plan.days[index]
+                day.exerciseIDs.append(exercise.id)
+                return week.placement.allows(exercise, onDay: index) && seconds(day) <= request.sessionSeconds
+            }
         }
     }
 
@@ -357,11 +545,10 @@ struct TemplateRules: Sendable {
     /// two share one rest. A day with a big lift adds its warmups.
     func seconds(_ day: TemplatePlan.Day) -> Int {
         let exercises = resolve(day)
-        let byID = candidates.byID
         var paired = Set<String>()
         var total = 0
         for superset in day.supersets {
-            guard let first = byID[superset.first], let second = byID[superset.second],
+            guard let first = lookup(superset.first), let second = lookup(superset.second),
                   !paired.contains(first.id), !paired.contains(second.id) else { continue }
             paired.formUnion([first.id, second.id])
             total += Self.estimateSets * (2 * Self.workSeconds + max(first.restSeconds, second.restSeconds)) + 2 * Self.setupSeconds
