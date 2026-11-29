@@ -5,7 +5,7 @@ enum ExecutionStyle: String, Codable {
     case controlled, explosive, isometric
 }
 
-enum MovementPattern: String, Codable {
+enum MovementPattern: String, Codable, CaseIterable {
     case horizontalPress, overheadPress, dip, chestFly, verticalPull, horizontalPull
     case lateralRaise, reverseFly, facePull, elbowFlexion, elbowExtension
     case squat, splitSquatLunge, legPress, hipHinge, hipThrustBridge
