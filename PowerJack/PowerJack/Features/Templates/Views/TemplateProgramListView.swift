@@ -82,14 +82,14 @@ struct TemplateProgramListView: View {
                         Button {
                             templatePendingDelete = template
                         } label: {
-                            Label("Delete", systemImage: "trash")
+                            SwipeActionLabel("Delete", systemImage: "trash")
                         }
                         .tint(.red)
 
                         Button {
                             select(template)
                         } label: {
-                            Label("Edit", systemImage: "pencil")
+                            SwipeActionLabel("Edit", systemImage: "pencil")
                         }
                         .tint(.blue)
                     }

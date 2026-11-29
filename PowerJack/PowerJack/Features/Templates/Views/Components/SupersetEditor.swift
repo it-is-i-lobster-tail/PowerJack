@@ -45,7 +45,7 @@ struct SupersetEditor: View {
                             Button {
                                 templateWorkoutDraft.removeFromSuperset(templateExerciseDraft.id)
                             } label: {
-                                Label("Remove", systemImage: "minus.circle")
+                                SwipeActionLabel("Remove", systemImage: "minus.circle")
                             }
                             .tint(.blue)
 
@@ -53,7 +53,7 @@ struct SupersetEditor: View {
                                 Button {
                                     exerciseToChange = templateExerciseDraft
                                 } label: {
-                                    Label("Change", systemImage: "slider.horizontal.3")
+                                    SwipeActionLabel("Change", systemImage: "slider.horizontal.3")
                                 }
                                 .tint(.orange)
                             }
