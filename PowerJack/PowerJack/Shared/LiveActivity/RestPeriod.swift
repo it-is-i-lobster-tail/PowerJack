@@ -26,6 +26,8 @@ nonisolated struct RestPeriod: Codable, Hashable {
     var weightTenthsPounds: Int?
     /// Shows the weight in kilograms. Weights are always stored in tenths of a pound.
     var usesKilograms: Bool?
+    /// A band set's band name. Optional, so rests saved by older versions still read.
+    var bandName: String? = nil
 
     /// How long "Start set" stays up after the rest runs out.
     static let readyWindow: TimeInterval = 10 * 60
@@ -53,10 +55,12 @@ nonisolated struct RestPeriod: Codable, Hashable {
         WorkoutActivityState.setText(number: setNumber, count: setCount, isWarmup: isWarmup)
     }
 
-    /// e.g. "8 reps × 225 lb", "3 reps left × 135 lb", "5 reps × 102.5 kg", "8 reps × BW" or "12 reps".
+    /// e.g. "8 reps × 225 lb", "3 reps left × 135 lb", "5 reps × 102.5 kg", "8 reps × BW", "12 reps",
+    /// or "Red band, 12 reps".
     var prescriptionText: String {
         let repsText = reps.map { $0 == 1 ? "1 rep" : "\($0) reps" }
             ?? repsLeft.map { $0 == 1 ? "1 rep left" : "\($0) reps left" }
+        if let bandName { return repsText.map { "\(bandName) band, \($0)" } ?? "\(bandName) band" }
         guard let weightTenthsPounds else { return repsText ?? "" }
         let weight = ActivitySet.weight(tenthsPounds: weightTenthsPounds, inKilograms: usesKilograms == true)
         let load = weightTenthsPounds == 0 ? weight : "\(weight) \(usesKilograms == true ? "kg" : "lb")"

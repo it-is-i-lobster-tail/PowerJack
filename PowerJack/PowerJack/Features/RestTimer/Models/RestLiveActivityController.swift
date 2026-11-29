@@ -10,20 +10,45 @@ import Foundation
 import OSLog
 
 enum RestLiveActivityController {
-    /// Starts, updates, or ends the Live Activity so it shows `state`.
-    /// iOS only lets an app start one while it is in the foreground.
+    private struct Request {
+        let state: WorkoutActivityState?
+        let workoutTitle: String?
+        let isEnabled: Bool
+    }
+
+    /// The newest request still waiting. A newer one replaces it, since only the latest state matters.
+    private static var pending: Request?
+    /// Applies the pending requests one at a time, so two syncs never start or end activities at once.
+    private static var worker: Task<Void, Never>?
+
+    /// Starts, updates, or ends the Live Activity so it shows `state`, once any sync already
+    /// underway finishes. iOS only lets an app start one while it is in the foreground.
     static func sync(state: WorkoutActivityState?, workoutTitle: String?, isEnabled: Bool) async {
         // Previews render seed data and should never start a real activity.
         guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
 
+        pending = Request(state: state, workoutTitle: workoutTitle, isEnabled: isEnabled)
+        if worker == nil {
+            worker = Task {
+                while let request = pending {
+                    pending = nil
+                    await apply(request)
+                }
+                worker = nil
+            }
+        }
+        await worker?.value
+    }
+
+    private static func apply(_ request: Request) async {
         let running = Activity<RestActivityAttributes>.activities.filter {
             $0.activityState == .active || $0.activityState == .stale
         }
 
-        guard isEnabled,
+        guard request.isEnabled,
               ActivityAuthorizationInfo().areActivitiesEnabled,
-              let state,
-              let workoutTitle
+              let state = request.state,
+              let workoutTitle = request.workoutTitle
         else {
             if !running.isEmpty { TraceLog.record(.timer, "Live Activity ended (\(running.count))") }
             await end(running)
@@ -31,12 +56,11 @@ enum RestLiveActivityController {
         }
 
         let attributes = RestActivityAttributes(workoutTitle: workoutTitle)
-        // Past the stale date the widget swaps the countdown for "Start set".
-        let content = ActivityContent(state: state, staleDate: state.rest?.upperBound)
 
         if let activity = running.first(where: { $0.attributes == attributes }) {
             await end(running.filter { $0.id != activity.id })
-            if activity.content.state != state {
+            let content = contentWithCurrentHeartRate(state)
+            if activity.content.state != content.state {
                 TraceLog.record(.timer, "Live Activity updated: \(state.setText), resting \(state.rest != nil)")
                 await activity.update(content)
             }
@@ -45,12 +69,29 @@ enum RestLiveActivityController {
 
         await end(running)
         do {
-            _ = try Activity.request(attributes: attributes, content: content)
+            _ = try Activity.request(attributes: attributes, content: contentWithCurrentHeartRate(state))
             TraceLog.record(.timer, "Live Activity started: \(state.setText)")
         } catch {
             Logger.restTimer.error("Could not start the workout Live Activity: \(error.localizedDescription)")
             TraceLog.record(.timer, "Could not start the Live Activity: \(TraceLog.describe(error))")
         }
+    }
+
+    /// Updates an existing activity when HealthKit delivers a sample while the app is backgrounded.
+    static func refreshHeartRate() async {
+        for activity in Activity<RestActivityAttributes>.activities
+        where activity.activityState == .active || activity.activityState == .stale {
+            let content = contentWithCurrentHeartRate(activity.content.state)
+            if content.state != activity.content.state {
+                await activity.update(content)
+            }
+        }
+    }
+
+    private static func contentWithCurrentHeartRate(_ state: WorkoutActivityState) -> ActivityContent<WorkoutActivityState> {
+        var state = state
+        state.heartRateBPM = WorkoutHeartRate.shared.bpm
+        return ActivityContent(state: state, staleDate: state.rest?.upperBound)
     }
 
     /// Brings the activity in line with `program`'s current workout, for changes made while

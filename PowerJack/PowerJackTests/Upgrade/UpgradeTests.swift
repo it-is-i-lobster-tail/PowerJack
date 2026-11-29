@@ -66,7 +66,7 @@ struct UpgradeFixture: CustomTestStringConvertible, Sendable {
 
 @MainActor
 enum UpgradeStore {
-    /// Upgraded stores stay open for the whole run, like `HostedView.makeStore()`.
+    /// Upgraded stores stay open for the whole run, like `PowerJackSeed.makeInMemoryContainer()`.
     private static var open: [ModelContainer] = []
 
     /// Opens a copy, so the fixture never changes, seeds it like the app's launch, and checks it.
@@ -79,8 +79,10 @@ enum UpgradeStore {
         let configuration = ModelConfiguration(schema: PowerJackSchema.schema, url: url, cloudKitDatabase: .none)
         let container = try ModelContainer(for: PowerJackSchema.schema, configurations: [configuration])
         open.append(container)
+        try ExerciseCatalog.adoptSameNameCopies(in: container.mainContext, defaults: UserDefaults(suiteName: UUID().uuidString)!)
         try ExerciseCatalog.seed(in: container.mainContext)
         try TemplateCatalog.seed(in: container.mainContext)
+        BandList.seed(in: container.mainContext, oncePerDevice: nil)
 
         let saved = try JSONDecoder().decode(UpgradeManifest.self, from: Data(contentsOf: fixture.manifest))
         try UpgradeCheck.verify(container, against: saved, from: fixture.version)

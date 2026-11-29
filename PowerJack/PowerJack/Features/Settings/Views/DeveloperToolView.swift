@@ -2,7 +2,8 @@
 //  DeveloperToolView.swift
 //  PowerJack
 //
-//  Turns the trace on and off, and lists, opens, deletes and shares its files (see `TraceLog`).
+//  Sends the next workout's reminder on demand, and turns the trace on and off, and lists, opens,
+//  deletes and shares its files (see `TraceLog`).
 //
 
 import CoreTransferable
@@ -13,10 +14,13 @@ import UniformTypeIdentifiers
 struct DeveloperToolView: View {
     private let traceLog: TraceLog
 
+    @AppStorage(AppSettings.Key.developerTools) private var developerToolsEnabled = AppSettings.Default.developerTools
     @State private var isTracing: Bool
     @State private var files: [TraceLog.File] = []
     @State private var isConfirmingOn = false
     @State private var isConfirmingOff = false
+    @State private var isSendingReminder = false
+    @State private var reminderProblem: String?
 
     init(traceLog: TraceLog = .shared) {
         self.traceLog = traceLog
@@ -31,34 +35,16 @@ struct DeveloperToolView: View {
     private var content: some View {
         Form {
             Section {
-                Toggle("Trace Logging", isOn: tracing)
+                Toggle("Enable Developer Tools", isOn: $developerToolsEnabled)
             } footer: {
-                Text("Records every tap, screen, save and change to your training, rest timers and syncing, in files that stay on this iPhone until you share them. Names and anything you type are left out. Turning it off deletes the files.")
+                Text("Unlock additional settings and menu options for development work and testing.")
             }
 
-            if isTracing || !files.isEmpty {
-                Section("Files") {
-                    if files.isEmpty {
-                        Text("No files yet")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(files) { file in
-                        NavigationLink {
-                            TraceFileView(file: file, traceLog: traceLog)
-                        } label: {
-                            TraceFileRow(file: file)
-                        }
-                    }
-                    .onDelete(perform: delete)
-                }
-
-                Section {
-                    ShareLink(item: TraceArchive(traceLog: traceLog), preview: SharePreview("PowerJack Trace")) {
-                        Label("Export All as Zip", systemImage: "square.and.arrow.up")
-                    }
-                    .disabled(files.isEmpty)
-                }
+            Group {
+                reminderSection
+                traceSections
             }
+            .disabled(!developerToolsEnabled)
         }
         .navigationTitle("Developer Tools")
         .navigationBarTitleDisplayMode(.inline)
@@ -75,6 +61,84 @@ struct DeveloperToolView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Every trace file on this iPhone will be deleted.")
+        }
+        .alert("Reminder Not Sent", isPresented: isShowingReminderProblem) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(reminderProblem ?? "")
+        }
+    }
+
+    private var reminderSection: some View {
+        Section {
+            Button(action: sendReminder) {
+                HStack {
+                    Text("Send Workout Reminder Now")
+                    Spacer()
+                    if isSendingReminder {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(isSendingReminder)
+        } footer: {
+            Text("Sends the reminder for your next workout in a moment, written the way the scheduled one would be.")
+        }
+    }
+
+    private var isShowingReminderProblem: Binding<Bool> {
+        Binding(get: { reminderProblem != nil }, set: { if !$0 { reminderProblem = nil } })
+    }
+
+    private func sendReminder() {
+        isSendingReminder = true
+        Task {
+            let result = await WorkoutReminders.shared.sendNow()
+            isSendingReminder = false
+            switch result {
+            case .sent: break
+            case .noWorkout: reminderProblem = "Needs a planned or paused workout with sets left."
+            case .notAllowed: reminderProblem = "Allow notifications for PowerJack in Settings."
+            case .failed: reminderProblem = "Something went wrong. Try again."
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var traceSections: some View {
+        Section {
+            Toggle(isOn: tracing) {
+                Text("Trace Logging")
+                    .foregroundStyle(developerToolsEnabled ? .primary : .secondary)
+            }
+        } footer: {
+            Text("Records every tap, screen, save and change to your training, rest timers and syncing, in files that stay on this iPhone until you share them. Names and anything you type are left out. Turning it off deletes the files.")
+        }
+
+        if isTracing || !files.isEmpty {
+            Section("Files") {
+                if files.isEmpty {
+                    Text("No files yet")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(files) { file in
+                    NavigationLink {
+                        TraceFileView(file: file, traceLog: traceLog)
+                    } label: {
+                        TraceFileRow(file: file)
+                            .foregroundStyle(developerToolsEnabled ? .primary : .secondary)
+                    }
+                    .deleteDisabled(!developerToolsEnabled)
+                }
+                .onDelete(perform: delete)
+            }
+
+            Section {
+                ShareLink(item: TraceArchive(traceLog: traceLog), preview: SharePreview("PowerJack Trace")) {
+                    Label("Export All as Zip", systemImage: "square.and.arrow.up")
+                }
+                .disabled(files.isEmpty)
+            }
         }
     }
 
@@ -133,7 +197,8 @@ private struct TraceFileRow: View {
 }
 
 /// Every trace file in one zip, made only when it's shared.
-private nonisolated struct TraceArchive: Transferable {
+/// Every trace file in one zip, made when it's shared.
+nonisolated struct TraceArchive: Transferable {
     let traceLog: TraceLog
 
     static var transferRepresentation: some TransferRepresentation {

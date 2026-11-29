@@ -22,6 +22,9 @@ struct ProgramSnapshot: Codable, Equatable {
     var strengthLog: StrengthLogState?
     /// The last change from each watch install that the iPhone applied (see `WatchChange.id`).
     var applied: [String: Int]
+    /// Every band, so a watch that never synced through iCloud shows and dials band sets.
+    /// Optional, so a watch on an older version still reads the rest.
+    var bands: [BandState]? = nil
 }
 
 //
@@ -50,7 +53,8 @@ extension ProgramSnapshot {
             notRunning: programs.compactMap(\.syncID).filter { $0 != running?.syncID },
             exercises: exercises.values.sorted { $0.key < $1.key },
             strengthLog: try StrengthLog.latest(in: context)?.syncState,
-            applied: applied
+            applied: applied,
+            bands: try context.fetch(FetchDescriptor<Band>()).map(\.syncState)
         )
     }
 }
@@ -62,6 +66,7 @@ extension ProgramSnapshot {
     /// Makes the watch's copy of the running program match the iPhone's, then saves.
     /// Rows the iPhone no longer has go, unless they hold a logged set.
     func apply(to context: ModelContext) throws {
+        applyBands(in: context)
         let exercises = try applyExercises(in: context)
         let programs = try context.fetch(FetchDescriptor<Program>())
 
@@ -83,8 +88,15 @@ extension ProgramSnapshot {
             }
         }
 
+        try removeUnusedOwnCopies(in: context)
+
         if let strengthLog, try (StrengthLog.latest(in: context)?.date ?? .distantPast) < strengthLog.date {
             context.insert(StrengthLog(snapshot: strengthLog))
+            do {
+                try StrengthLog.rotate(in: context)
+            } catch {
+                Logger.sync.error("Could not rotate the strength log: \(error.localizedDescription)")
+            }
         }
         try context.save()
         Logger.sync.debug("Applied the iPhone's program")
@@ -97,6 +109,19 @@ extension ProgramSnapshot {
         if let program = same.first(where: { !$0.isFromSnapshot }) ?? same.first { return program }
         let unnumbered = programs.filter { $0.syncID == nil && $0.status == .active }
         return unnumbered.count == 1 ? unnumbered[0] : nil
+    }
+
+    /// The iPhone's bands, by ID. A copy iCloud brings later has the same ID and merges (see `BandList.removeDuplicates`).
+    private func applyBands(in context: ModelContext) {
+        for state in bands ?? [] {
+            if let band = BandList.band(state.id, context: context) {
+                band.apply(state)
+            } else {
+                let band = Band(id: state.id, name: state.name, color: .gray, order: state.order, category: state.category)
+                band.apply(state)
+                context.insert(band)
+            }
+        }
     }
 
     private func applyExercises(in context: ModelContext) throws -> [String: Exercise] {
@@ -120,6 +145,20 @@ extension ProgramSnapshot {
         }
         if !received.isEmpty { try MovementCatalog.reconcile(received, in: context) }
         return byKey
+    }
+
+    /// The watch's copy of the lifter's own exercise goes once nothing on the watch uses it and the
+    /// iPhone stopped sending it, such as after the iPhone merged or deleted it. Otherwise iCloud
+    /// would bring it back to the iPhone. A copy has no history of its own, so nothing is lost.
+    private func removeUnusedOwnCopies(in context: ModelContext) throws {
+        let sent = Set(exercises.map(\.key))
+        let copies = try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.fromSnapshotValue && $0.catalogID == nil }))
+        for copy in copies where !(copy.syncKey.map(sent.contains) ?? false)
+            && (copy.templateExercisesValue ?? []).isEmpty
+            && (copy.workoutExercisesValue ?? []).isEmpty
+            && (copy.substitutedWorkoutExercisesValue ?? []).isEmpty {
+            context.delete(copy)
+        }
     }
 
     private func applyWeeks(_ states: [WeekState], to program: Program, exercises: [String: Exercise], in context: ModelContext) {

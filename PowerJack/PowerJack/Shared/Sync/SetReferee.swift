@@ -17,12 +17,14 @@ struct SetLog: Codable, Equatable {
     var completedAt: Date
     /// The set was already logged when this log was made, so it fixes the weight or reps.
     var isCorrection = false
+    /// The band of a band exercise's set. Optional for older versions.
+    var bandID: UUID? = nil
 
     /// Logs this close together count as made at the same time.
     static let sameMoment: TimeInterval = 2
 
     func holdsSameValues(as other: SetLog) -> Bool {
-        weightTenthsPounds == other.weightTenthsPounds && reps == other.reps
+        weightTenthsPounds == other.weightTenthsPounds && reps == other.reps && bandID == other.bandID
     }
 }
 

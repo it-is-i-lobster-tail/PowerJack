@@ -36,7 +36,8 @@ struct TemplateBuilder: View {
         lockedDays: [Int: LockedDay] = [:],
         dayNotes: [Int: String] = [:],
         loggedExercises: Set<UUID> = [],
-        keepsOneExercisePerDay: Bool = false
+        keepsOneExercisePerDay: Bool = false,
+        firstDay: Int = 0
     ) {
         let dayCount = draft.wrappedValue.workoutsPerWeek ?? 3
         let initialOptions = (1...dayCount).map { day in
@@ -53,7 +54,8 @@ struct TemplateBuilder: View {
         self.loggedExercises = loggedExercises
         self.keepsOneExercisePerDay = keepsOneExercisePerDay
         _options = State(initialValue: initialOptions)
-        _selection = State(initialValue: initialOptions[0])
+        // The day it opens on, like the first one Fill the Rest built.
+        _selection = State(initialValue: initialOptions.indices.contains(firstDay) ? initialOptions[firstDay] : initialOptions[0])
     }
     
     private var selectedIndex: Int? {
@@ -141,10 +143,11 @@ struct TemplateBuilder: View {
                 .presentationDragIndicator(.visible)
             }
         }
-        .sheet(item: $exerciseToEdit) {exercise in
-            ExerciseDetailView(
-                exercise: exercise,
-            )
+        .sheet(item: $exerciseToEdit) { exercise in
+            // Its own stack, so the form's rows (Moves Like, Advanced Data) can push.
+            NavigationStack {
+                ExerciseDetailView(exercise: exercise)
+            }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -454,7 +457,7 @@ struct ChangeExercisePicker: View {
     var body: some View {
         ExerciseSelectionView(
             navigationTitle: "Change Exercise",
-            isExerciseEnabled: { $0 !== current },
+            mode: .change(current),
             onSelect: onSelect
         )
         .presentationDetents([.large])
@@ -522,7 +525,7 @@ struct TemplateExerciseLabel: View {
                 .foregroundStyle(.blue)
 
             HStack {
-                Text(exercise.equipment.displayName)
+                Text(exercise.equipmentDisplayName)
                     .font(.caption)
                     .foregroundStyle(.blue)
                     .foregroundStyle(.secondary)

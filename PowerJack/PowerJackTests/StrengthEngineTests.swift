@@ -56,7 +56,7 @@ struct StrengthEngineTests {
         #expect(StrengthLoadSteps.defaultStep(for: .machine, in: .pounds) == 10)
         #expect(StrengthLoadSteps.defaultStep(for: .kettlebell, in: .kilograms) == 4)
         #expect(StrengthLoadSteps.defaultStep(for: .bodyweight, in: .kilograms) == nil)
-        for equipment in Equipment.allCases where equipment != .bodyweight {
+        for equipment in Equipment.allCases where equipment != .bodyweight && equipment != .bands {
             for unit in WeightUnit.allCases {
                 let step = StrengthLoadSteps.defaultStep(for: equipment, in: unit)
                 #expect(step.map { StrengthLoadSteps.options(for: equipment, in: unit).contains($0) } == true)

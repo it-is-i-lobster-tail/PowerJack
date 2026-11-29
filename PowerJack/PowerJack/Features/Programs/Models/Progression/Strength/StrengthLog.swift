@@ -5,6 +5,7 @@
 //  One row per finished strength week holding the engine's state after it, like `WorkoutLog`
 //  it has no relationship to a program, so lift records outlive the programs that made them.
 //  Rows are only ever added, so iCloud copies from two devices never conflict: the newest wins.
+//  Only the newest is read, so older rows are rotated out once there are more than `keptLogs`.
 //
 
 import Foundation
@@ -13,6 +14,11 @@ import SwiftData
 
 @Model
 final class StrengthLog {
+    // Speeds up fetches that filter or sort by these. Local store only: iCloud records carry no indexes.
+    // Indexes alone don't change the model's hash, so the hash modifier below makes existing stores migrate and build them.
+    #Index<StrengthLog>([\.dateValue], [\.sessionIDValue])
+
+    @Attribute(hashModifier: "indexes-1")
     private var dateValue: Date = Date.now
     private var versionValue: String = ""
     private var stateValue: Data = Data()
@@ -51,9 +57,21 @@ extension StrengthLog {
         return try context.fetch(descriptor).first
     }
 
-    /// Logs that name the week they came from. Older logs don't, and are never merged.
-    static func withSession(in context: ModelContext) throws -> [StrengthLog] {
-        try context.fetch(FetchDescriptor<StrengthLog>(predicate: #Predicate { $0.sessionIDValue != nil }))
+    /// How many logs to keep. Only the newest is read; a few more cover a sync that lands out of order.
+    static let keptLogs = 8
+
+    /// Deletes all but the newest `keptLogs` logs. Sorted here rather than with a fetch offset, so logs
+    /// inserted but not saved yet count too.
+    static func rotate(in context: ModelContext) throws {
+        let logs = try context.fetch(FetchDescriptor<StrengthLog>()).sorted { $0.dateValue > $1.dateValue }
+        for log in logs.dropFirst(keptLogs) {
+            context.delete(log)
+        }
+    }
+
+    /// Logs written since `date` that name the week they came from. Older logs don't, and are never merged.
+    static func withSession(since date: Date = .distantPast, in context: ModelContext) throws -> [StrengthLog] {
+        try context.fetch(FetchDescriptor<StrengthLog>(predicate: #Predicate { $0.sessionIDValue != nil && $0.dateValue >= date }))
     }
 
     @MainActor

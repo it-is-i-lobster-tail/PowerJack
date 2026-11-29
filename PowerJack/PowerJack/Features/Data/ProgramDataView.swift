@@ -2,300 +2,762 @@ import SwiftData
 import SwiftUI
 
 struct ProgramDataView: View {
-    private enum Mode: String, CaseIterable {
-        case volume = "Volume"
-        case targets = "Targets"
-        case oneRepMax = "One Rep Max"
-    }
-
-    private enum Filter: String, Identifiable {
-        case muscles = "Muscle groups"
-        case programTypes = "Program type"
-
-        var id: Self { self }
-    }
-
-    @Query private var programs: [Program]
-    @Query private var logs: [WorkoutLog]
-    @State private var searchText = ""
-    @State private var searchIndex: ExerciseChartSearch.Index?
+    @Environment(\.modelContext) private var context
     @AppStorage(AppSettings.Key.weightUnit) private var unit = WeightUnit.current
-    @Environment(\.verticalSizeClass) private var verticalSize
-    @State private var mode = Mode.volume
-    @State private var isLandscape = false
 
-    @State private var selectedRange = VolumeRange.currentProgram
-    @State private var selectedMuscles: Set<Muscle> = []
-    @State private var selectedProgramTypes: Set<TemplateType> = []
-    @State private var openFilter: Filter?
+    @State private var onScreen = false
 
-    private var currentProgram: Program? { programs.active }
-    private var range: VolumeRange {
-        selectedRange == .currentProgram && currentProgram == nil ? .days30 : selectedRange
+    var body: some View {
+        // Off screen, keep showing the last history, so logging sets elsewhere doesn't rebuild it.
+        let history = onScreen ? nil : StudyHistory.latest
+        StudyGallery(history: history ?? StudyHistory.current(in: context, unit: unit))
+            .onAppear { onScreen = true }
+            .onDisappear { onScreen = false }
     }
-    private var matchingPrograms: [Program] {
-        programs.filter { matchesProgramType($0) }
+}
+
+private struct StudyGallery: View {
+    let history: StudyHistory
+    @AppStorage(SavedStudyViews.storageKey) private var storedOptions = Data()
+    @AppStorage(FavoriteCharts.storageKey) private var storedFavorites = Data()
+    @AppStorage(ChartInterest.storageKey) private var storedInterest = Data()
+
+    private let journal = GallerySearchJournal.shared
+    private let model = ChartSearchModel.shared
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
+    /// True from tapping the search field until Close, so a tap that hides the keyboard keeps the start screen.
+    @State private var searchPresented = false
+    @State private var recent: [String] = []
+    @State private var lastRecorded = ""
+    @State private var appliedQuery = ""
+    @State private var plan: ChartSearchPlan?
+    @State private var results = ChartSearchResults()
+    /// The spelling fix the results are for, when the search as typed found nothing.
+    @State private var correction: String?
+    @State private var cache = ChartResultCache()
+    @State private var path: [GalleryCardID] = []
+    @State private var searchEdits: [GalleryCardID: StudyOptions] = [:]
+
+    private func save(_ options: StudyOptions, for id: TrainingStudy) {
+        if let data = try? SavedStudyViews(data: storedOptions).saving(options, for: id) {
+            storedOptions = data
+        }
+        noteInterest(options)
     }
 
-    private func matchesProgramType(_ program: Program) -> Bool {
-        selectedProgramTypes.isEmpty || selectedProgramTypes.contains(program.templateType)
+    /// Remembers what the lifter looks at, so charts they never set up open on it.
+    private func noteInterest(_ options: StudyOptions) {
+        let interest = ChartInterest(data: storedInterest)
+        let updated = interest.noting(options)
+        if updated != interest { storedInterest = updated.encoded }
+    }
+    @Namespace private var zoom
+    private let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .top), count: 2)
+
+    /// Everything the results depend on. Search runs when one of these changes, not on every redraw.
+    private struct SearchInput: Equatable {
+        let text: String
+        let plan: ChartSearchPlan?
+        let saved: Data
+        let interest: Data
+        let revision: Int
+    }
+
+    private var searchInput: SearchInput {
+        SearchInput(text: appliedQuery, plan: plan, saved: storedOptions, interest: storedInterest,
+                    revision: history.revision)
+    }
+
+    /// A search shows its best charts first. The rest wait behind a row.
+    private static let shownCharts = 6
+    @State private var showsAllCharts = false
+
+    private var favorites: [GalleryCard] {
+        FavoriteCharts(data: storedFavorites).cards { cache.result(for: $0, options: $1, in: history) }
     }
 
     var body: some View {
-        let query = DataSearchQuery(searchText)
-        let search = searchIndex?.results(for: query.exerciseText)
-        let isSearching = query.dateFilter != nil || search != nil
-        NavigationStack {
-            VStack(spacing: 0) {
-                HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                    TextField("Search by muscle, date, exercise, or intent", text: $searchText)
-                        .font(.subheadline)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.search)
-                        .accessibilityIdentifier("dataExerciseSearch")
-                    if !searchText.isEmpty {
-                        Button("Clear search", systemImage: "xmark.circle.fill") { searchText = "" }
-                            .labelStyle(.iconOnly)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.quaternary, in: .capsule)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
-                Picker("Data view", selection: $mode) {
-                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: verticalSize == .compact ? 480 : .infinity)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
-
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 24) {
-                        if searchIndex == nil && !query.exerciseText.isEmpty {
-                            ProgressView("Preparing search")
-                        } else {
-                            switch mode {
-                            case .volume:
-                                let matchingLogs = WeeklyVolume.logs(logs, matching: selectedProgramTypes, programs: programs)
-                                let excludesCurrent = query.dateFilter == nil && range == .currentProgram
-                                    && currentProgram.map { !matchesProgramType($0) } == true
-                                if let search, search.muscles.isEmpty || (!selectedMuscles.isEmpty && selectedMuscles.isDisjoint(with: search.muscles)) {
-                                    searchEmpty
-                                } else {
-                                    VolumeView(logs: excludesCurrent ? [] : matchingLogs,
-                                           currentProgram: currentProgram, range: range, dateFilter: query.dateFilter,
-                                           selectedMuscles: selectedMuscles,
-                                           searchMuscles: search?.muscles, isLandscape: isLandscape)
-                                }
-                            case .targets:
-                                Text("Target vs. Actual").font(.title2.bold())
-                                if query.dateFilter == nil, range == .currentProgram,
-                                   let program = currentProgram, matchesProgramType(program) {
-                                    Text(program.templateName).foregroundStyle(.secondary)
-                                }
-                                let histories = ProgramExerciseHistory.exercises(
-                                    in: matchingPrograms, range: range, dateFilter: query.dateFilter,
-                                    primaryMuscles: selectedMuscles, search: search
-                                ).filter { history in
-                                    !isSearching || history.sets.contains { set in
-                                        (set.targetReps != nil && set.reps != nil) || (set.targetLoad != nil && set.load != nil)
-                                    }
-                                }
-                                if histories.isEmpty {
-                                    if isSearching { searchEmpty } else {
-                                        Text("No working sets logged in this range.").foregroundStyle(.secondary)
-                                    }
-                                } else {
-                                    ForEach(histories) { exercise in
-                                        if exercise.sets.isEmpty {
-                                            VStack(alignment: .leading) {
-                                                Text(exercise.name).font(.headline)
-                                                Text("No working sets logged yet.").foregroundStyle(.secondary)
-                                            }
-                                        } else {
-                                            ExerciseHistoryChart(exercise: exercise, unit: unit)
-                                        }
-                                        Divider()
-                                    }
-                                }
-                            case .oneRepMax:
-                                Text("1 Rep Max (estimated)")
-                                    .font(.title2.bold())
-                                    .accessibilityAddTraits(.isHeader)
-                                let now = Date.now
-                                let visible = ProgramExerciseHistory.exercises(
-                                    in: matchingPrograms, range: range, dateFilter: query.dateFilter,
-                                    primaryMuscles: selectedMuscles, search: search, now: now
-                                ).filter { $0.personalBest != nil }
-                                if isSearching && visible.isEmpty { searchEmpty }
-                                let allHistory = ProgramExerciseHistory.exercises(
-                                    in: matchingPrograms, range: nil, primaryMuscles: selectedMuscles, search: search, now: now
-                                )
-                                let bests = Dictionary(uniqueKeysWithValues: allHistory.compactMap { exercise in
-                                    exercise.personalBest.map { (exercise.id, $0) }
-                                })
-                                ForEach(visible) { exercise in
-                                    if let chart = OneRepMaxChart(exercise: exercise, personalBest: bests[exercise.id], unit: unit) {
-                                        chart
-                                        Divider()
-                                    }
-                                }
+        let searching = !appliedQuery.isEmpty
+        let starting = query.isEmpty && searchPresented
+        let favorites = searching ? [] : favorites
+        let layout = GalleryLayout(results: results, searching: searching, showsAll: showsAllCharts, limit: Self.shownCharts)
+        let shown = layout.shown
+        let empty = layout.empty
+        return NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    if starting {
+                        DataSearchStart(recent: recent, ideas: SearchIdeas.make(from: history),
+                                        chips: SearchIdeas.chips(from: history), run: run, remove: { text in
+                            journal.removeRecent(text)
+                            recent.removeAll { $0 == text }
+                            lastRecorded = ""
+                        }) {
+                            journal.clearRecent()
+                            recent = []
+                            lastRecorded = ""
+                        }
+                    } else {
+                        if searching { reading }
+                        if !favorites.isEmpty {
+                            Text("Favorites").font(.title3.bold())
+                            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                                ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
                             }
+                            Text("All charts").font(.title3.bold()).padding(.top, 8)
+                        }
+                        if let answer = results.answer {
+                            tile(answer, expanded: true, fixedName: false)
+                        }
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
+                        }
+                        if shown.count < layout.filledCount {
+                            Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .accessibilityIdentifier("data.search.all")
+                        }
+                        if !empty.isEmpty {
+                            DisclosureGroup("\(empty.count) \(empty.count == 1 ? "chart has" : "charts have") no data for this search") {
+                                LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                                    ForEach(empty) { tile($0, expanded: false, fixedName: false) }
+                                }
+                                .padding(.top, 12)
+                            }
+                            .font(.subheadline).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("data.search.empty")
                         }
                     }
-                    .padding()
-                    .padding(.bottom, 20)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .id(mode)
-                .scrollDismissesKeyboard(.interactively)
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
             }
-            .background { DataSearchIndexLoader(index: $searchIndex) }
-            .onGeometryChange(for: Bool.self) { geometry in
-                geometry.size.width > geometry.size.height
-            } action: { isLandscape = $0 }
+            .scrollDismissesKeyboard(.interactively)
+            .overlay {
+                if !starting, searching, results.isEmpty, results.note == nil, results.suggestion == nil, results.scope.isEmpty {
+                    ContentUnavailableView.search(text: appliedQuery)
+                } else if !starting, !searching, shown.isEmpty, favorites.isEmpty {
+                    ContentUnavailableView("No Charts Yet", systemImage: "chart.xyaxis.line",
+                                           description: Text("Log a workout or import your history to see charts here."))
+                }
+            }
+            .searchable(text: $query, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lift, muscle, date, or chart")
+            .searchAutocorrects()
+            .searchFocused($searchFocused)
+            .textInputAutocapitalization(.never)
+            .onSubmit(of: .search) { run(query) }
+            .onChange(of: searchFocused) { _, focused in
+                if focused {
+                    recent = journal.suggestions(for: "", limit: DataSearchStart.recentLimit)
+                    model.prewarm()
+                } else {
+                    record()
+                }
+            }
+            .task(id: query) {
+                // Search once typing pauses, not on every keystroke. Record a search the lifter stayed on,
+                // since a live search can be read without pressing Search.
+                guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+                apply(query)
+                guard searchFocused, (try? await Task.sleep(for: .milliseconds(1250))) != nil else { return }
+                record()
+            }
+            .onDisappear { record() }
+            .onChange(of: searchInput, initial: true) {
+                let saved = SavedStudyViews(data: storedOptions)
+                (results, correction) = SpellingCorrection.results(
+                    for: appliedQuery, vocabulary: { Array(Set(history.sessions.map(\.name))) },
+                    isEmpty: { $0.isEmpty && $0.suggestion == nil }
+                ) { text in
+                    ChartSearch.results(for: ChartQuery(text, history: history), plan: plan,
+                                        history: history, saved: saved,
+                                        interest: ChartInterest(data: storedInterest), cache: cache)
+                }
+            }
+            .task {
+                // Load the embedding model off the main thread, so the first search doesn't wait for it.
+                await Task.detached(priority: .utility) { _ = ExerciseTextEncoder.bundled }.value
+                _ = ChartIndex.shared
+            }
+            .task(id: appliedQuery) { await askModel(appliedQuery) }
             .navigationTitle("Data")
-            .navigationBarTitleDisplayMode(verticalSize == .compact ? .inline : .large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    dateRangeMenu(for: query)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    muscleGroupsAction
-                }
-                .visibilityPriority(.low)
-                ToolbarOverflowMenu {
-                    programTypesAction
+            .navigationDestination(for: GalleryCardID.self) { id in
+                if let card = ([results.answer].compactMap { $0 } + favorites + results.cards).first(where: { $0.id == id }) {
+                    let options = searchEdits[id] ?? card.options
+                    let source = searchEdits[id] == nil ? card.result : history.result(for: id.study, options: options)
+                    let study = source.presented(as: options.presentation, transpose: options.transpose)
+                    let keepsEdits = searching || id.favorite != nil
+                    let saved = FavoriteCharts(data: storedFavorites)
+                    StudyDetail(study: study, source: source, history: history, options: options,
+                                saveSearchView: searching && study.question == nil ? { save(options, for: id.study) } : nil,
+                                isFavorite: saved.favorite(id.study, options: options) != nil,
+                                toggleFavorite: { toggleFavorite(id.study, options: options, name: study.displayTitle) },
+                                graphFavorites: GraphFavorites(
+                                    starred: saved.starredGraphs(id.study, options: options, keys: study.graphKeys),
+                                    toggle: { key, title in
+                                        toggleFavorite(id.study, options: options.narrowed(to: key), name: title)
+                                    })) { updated in
+                        if keepsEdits { searchEdits[id] = updated } else { save(updated, for: id.study) }
+                    }
+                    .navigationTransition(.zoom(sourceID: id, in: zoom))
+                    .onAppear { noteInterest(options) }
                 }
             }
         }
-        .sheet(item: $openFilter) { filter in
-            NavigationStack {
-                List {
-                    switch filter {
-                    case .muscles:
-                        filterOptions("All muscles", choices: Muscle.allCases.sorted { $0.rawValue < $1.rawValue },
-                                      selected: $selectedMuscles, title: { $0.rawValue.capitalized })
-                    case .programTypes:
-                        filterOptions("All program types", choices: TemplateType.allCases,
-                                      selected: $selectedProgramTypes, title: \.name)
+    }
+
+    /// Shows the charts for the text once typing pauses.
+    private func apply(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text != appliedQuery else { return }
+        searchEdits.removeAll()
+        plan = nil
+        showsAllCharts = false
+        appliedQuery = text
+    }
+
+    /// Runs a search chosen from a row, a chip or "Did you mean", and keeps it in the recent searches.
+    private func run(_ text: String) {
+        query = text
+        apply(text)
+        record()
+        searchFocused = false
+    }
+
+    private func record() {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text != lastRecorded else { return }
+        journal.record(text)
+        lastRecorded = text
+        let read = ChartQuery(text, history: history)
+        noteInterest(StudyOptions(muscles: read.muscles, exerciseKeys: read.exerciseKeys))
+    }
+
+    private func toggleFavorite(_ study: TrainingStudy, options: StudyOptions, name: String) {
+        if let data = try? FavoriteCharts(data: storedFavorites).toggling(study, options: options, name: name) {
+            storedFavorites = data
+        }
+        noteInterest(options)
+    }
+
+    /// Local results are already on screen. A question can add the model's chart picks a moment later.
+    private func askModel(_ input: String) async {
+        guard model.isAvailable, ChartSearch.asksModel(ChartQuery(input, history: history)) else { return }
+        // A saved plan applies at once. A new one waits for a longer pause, so half-typed questions don't use the model.
+        if journal.cachedPlan(input) == nil {
+            guard (try? await Task.sleep(for: .milliseconds(350))) != nil else { return }
+        }
+        let suggestions = results.cards.prefix(4).map(\.id.study)
+        let resolved = await journal.resolve(input) {
+            try await model.plan(for: input, suggestions: suggestions)
+        }
+        // Don't reorder charts under someone who has opened or edited one.
+        guard !Task.isCancelled, path.isEmpty, searchEdits.isEmpty else { return }
+        plan = resolved
+    }
+
+    private var scopeName: String {
+        results.scope.isEmpty ? "this search" : results.scope.map(\.label).joined(separator: " · ")
+    }
+
+    /// What the search read, why nothing matched, and what to try instead.
+    @ViewBuilder private var reading: some View {
+        if let correction {
+            SpellingCorrectionNote(correction: correction)
+        }
+        if !results.scope.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(results.scope) { chip in
+                        Menu {
+                            ForEach(chip.alternatives, id: \.self) { choice in
+                                Button(choice.name) { run(choice.text) }
+                            }
+                            if !chip.alternatives.isEmpty { Divider() }
+                            Button("Remove", systemImage: "xmark", role: .destructive) { run(chip.removed) }
+                        } label: {
+                            Text(chip.label).font(.subheadline).lineLimit(1)
+                        }
+                        .buttonStyle(.glass)
+                        .accessibilityLabel("Search reads \(chip.label)")
+                        .accessibilityHint(chip.isLift ? "Choose another lift or remove it from the search." : "Remove it from the search.")
                     }
                 }
-                .navigationTitle(filter.rawValue)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { openFilter = nil }
-                    }
+                .padding(.vertical, 2)
+            }
+            .scrollIndicators(.hidden)
+            .accessibilityIdentifier("data.search.scope")
+        }
+        if let note = results.note {
+            Label(note, systemImage: "info.circle")
+                .font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("data.search.note")
+        }
+        if let suggestion = results.suggestion {
+            Button { run(suggestion.text) } label: {
+                Label("Did you mean \(suggestion.name)?", systemImage: "arrow.up.left")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.tint)
+            .accessibilityHint("Searches for \(suggestion.text).")
+            .accessibilityIdentifier("data.search.suggestion")
+        }
+    }
+
+    /// A tile in the gallery shows the chart's fixed name. Searches and favorites name what they show.
+    private func tile(_ card: GalleryCard, expanded: Bool, fixedName: Bool) -> some View {
+        let options = searchEdits[card.id] ?? card.options
+        let study = searchEdits[card.id] == nil ? card.result : history.result(for: card.id.study, options: options)
+        let display = study.presented(as: options.presentation, transpose: options.transpose)
+        return NavigationLink(value: card.id) {
+            VStack(alignment: .leading, spacing: 7) {
+                if study.figure != nil {
+                    StudyThumbnail(study: display)
+                        .aspectRatio(expanded ? 2.2 : 1.65, contentMode: .fit)
+                        .powerJackGlassCard()
+                        .matchedTransitionSource(id: card.id, in: zoom)
+                }
+                Text(study.galleryName(fixed: fixedName))
+                    .font(expanded ? .headline : .subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 3)
+                if study.figure == nil && !expanded {
+                    Text(study.emptyReason).font(.footnote).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 3)
+                }
+                if expanded {
+                    Text(study.summary).font(.subheadline).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 3)
                 }
             }
-        }
-    }
-
-    private var searchEmpty: some View {
-        Text("No matching charts for these filters.").foregroundStyle(.secondary)
-    }
-
-    private func dateRangeMenu(for query: DataSearchQuery) -> some View {
-        Menu("Date range", systemImage: "calendar") {
-            Picker("Date range", selection: Binding<VolumeRange?>(get: {
-                query.dateFilter == nil ? range : nil
-            }, set: { option in
-                guard let option else { return }
-                selectedRange = option
-                if query.dateFilter != nil { searchText = query.exerciseText }
-            })) {
-                if let dateFilter = query.dateFilter {
-                    Text(dateFilter.name).tag(Optional<VolumeRange>.none).disabled(true)
-                }
-                ForEach(VolumeRange.allCases.filter { $0 != .currentProgram || currentProgram != nil }) { option in
-                    Text(option.name).tag(Optional(option))
-                }
-            }
-            .pickerStyle(.inline)
-        }
-        .accessibilityValue(query.dateFilter?.name ?? range.name)
-    }
-
-    private var muscleGroupsAction: some View {
-        Button("Muscle groups", systemImage: "line.3.horizontal.decrease") {
-            openFilter = .muscles
-        }
-        .accessibilityValue(selectedMuscles.isEmpty ? "All muscles" : "\(selectedMuscles.count) selected")
-    }
-
-    private var programTypesAction: some View {
-        Button("Program type", systemImage: "list.bullet.rectangle") {
-            openFilter = .programTypes
-        }
-        .accessibilityValue(selectedProgramTypes.isEmpty ? "All program types" : "\(selectedProgramTypes.count) selected")
-    }
-
-    @ViewBuilder
-    private func filterOptions<Option: Identifiable & Hashable>(
-        _ allTitle: String, choices: [Option], selected: Binding<Set<Option>>, title: @escaping (Option) -> String
-    ) -> some View {
-        Section {
-            filterOption(allTitle, isSelected: selected.wrappedValue.isEmpty) {
-                selected.wrappedValue.removeAll()
-            }
-        }
-        Section {
-            ForEach(choices) { option in
-                filterOption(title(option), isSelected: selected.wrappedValue.contains(option)) {
-                    if selected.wrappedValue.remove(option) == nil { selected.wrappedValue.insert(option) }
-                }
-            }
-        }
-    }
-
-    private func filterOption(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(title)
-                Spacer()
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Color.accentColor)
-                        .accessibilityHidden(true)
-                }
-            }
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .contextMenu {
+            if let favorite = card.id.favorite {
+                Button("Remove from Favorites", systemImage: "star.slash", role: .destructive) {
+                    if let data = try? FavoriteCharts(data: storedFavorites).removing(favorite) { storedFavorites = data }
+                }
+            }
+        }
+        .accessibilityLabel(study.galleryAccessibilityName(fixed: fixedName) + (expanded ? ". " + study.summary : ""))
+        .accessibilityHint(study.figure == nil ? "No matching history. Opens chart details." : "Opens full-size chart.")
+        .accessibilityIdentifier(card.id.favorite != nil ? "data.favorite.\(study.id.rawValue)"
+                                 : expanded ? "data.answer" : "data.study.\(study.id.rawValue)")
     }
 }
 
-/// Watches catalog edits independently of the text field. All inference and
-/// document preparation happen once per catalog revision, off the UI thread.
-private struct DataSearchIndexLoader: View {
-    @Query private var exercises: [Exercise]
-    @Binding var index: ExerciseChartSearch.Index?
+/// What an empty search offers, laid out like Maps: quick chips, the lifter's recent searches and a few to try.
+struct DataSearchStart: View {
+    let recent: [String]
+    let ideas: [SearchIdea]
+    let chips: [SearchIdea]
+    let run: (String) -> Void
+    let remove: (String) -> Void
+    let clear: () -> Void
+
+    /// Recents kept on hand, and how many show before the lifter opens the rest.
+    static let recentLimit = 12
+    private static let shownRecents = 4
+    @State private var showsAllRecents = false
 
     var body: some View {
-        let documents = exercises.map(ExerciseChartSearch.Document.init)
-        Color.clear.task(id: documents) {
-            let build = Task.detached(priority: .userInitiated) { ExerciseChartSearch.Index(documents) }
-            let updated = await build.value
-            if !Task.isCancelled { index = updated }
+        VStack(alignment: .leading, spacing: 24) {
+            chipRow
+            if !recent.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        recentsTitle
+                        Spacer()
+                        Button("Clear", action: clear).font(.subheadline)
+                    }
+                    .padding(.horizontal, 4)
+                    card(rows: showsAllRecents ? recent : Array(recent.prefix(Self.shownRecents))) { text in
+                        recentRow(text)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Suggested").font(.title3.bold()).padding(.horizontal, 4)
+                    .accessibilityAddTraits(.isHeader)
+                card(rows: ideas) { idea in
+                    row(idea.text, detail: idea.detail, symbol: idea.symbol)
+                }
+            }
         }
+    }
+
+    /// "Recents", with a chevron that opens the rest when there are more than fit.
+    @ViewBuilder private var recentsTitle: some View {
+        if recent.count > Self.shownRecents {
+            Button {
+                withAnimation(.snappy) { showsAllRecents.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Text("Recents")
+                    Image(systemName: "chevron.right")
+                        .font(.headline).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(showsAllRecents ? 90 : 0))
+                }
+                .font(.title3.bold())
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Recents")
+            .accessibilityValue(showsAllRecents ? "All shown" : "\(Self.shownRecents) of \(recent.count) shown")
+            .accessibilityHint(showsAllRecents ? "Shows fewer recent searches." : "Shows all recent searches.")
+            .accessibilityAddTraits(.isHeader)
+        } else {
+            Text("Recents").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private var chipRow: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(chips, id: \.self) { chip in
+                    Button { run(chip.text) } label: {
+                        Label(chip.text, systemImage: chip.symbol).font(.subheadline).lineLimit(1)
+                    }
+                    .buttonStyle(.glass)
+                    .accessibilityHint("Searches \(chip.detail.lowercased()).")
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .padding(.horizontal, -16)
+        .scrollIndicators(.hidden)
+        .accessibilityIdentifier("data.search.chips")
+    }
+
+    /// Rows in one rounded card, with separators that start at the text.
+    private func card<Row: Hashable>(rows: [Row], @ViewBuilder content: @escaping (Row) -> some View) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element) { index, row in
+                if index > 0 { Divider().padding(.leading, 58) }
+                content(row)
+            }
+        }
+        .powerJackGroupedCard()
+    }
+
+    /// A recent search: a plain magnifying glass, and a trailing ••• menu (also on long-press) to remove it.
+    private func recentRow(_ text: String) -> some View {
+        HStack(spacing: 0) {
+            row(text, symbol: "magnifyingglass", circled: false)
+            Menu {
+                removeButton(text)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .tint(.secondary)
+            .padding(.trailing, 4)
+            .accessibilityLabel("More for \(text)")
+        }
+        .contextMenu { removeButton(text) }
+    }
+
+    private func removeButton(_ text: String) -> some View {
+        Button("Remove from Recents", systemImage: "trash", role: .destructive) { remove(text) }
+    }
+
+    /// A row that runs its search. Suggested rows set their symbol in a small circle; recents keep it plain.
+    private func row(_ text: String, detail: String? = nil, symbol: String, circled: Bool = true) -> some View {
+        Button { run(text) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(circled ? .subheadline.weight(.semibold) : .body)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 32, height: 32)
+                    .background(circled ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .circle)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(text).foregroundStyle(.primary).lineLimit(1)
+                    if let detail {
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: detail == nil ? 50 : 58)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Searches for it.")
     }
 }
 
-#if DEBUG
-#Preview("Data · Physique") {
-    ProgramDataView()
-        .modelContainer(PowerJackSeed.trainingHistory())
+/// Rasterize only the visible tiles, at the device scale and in its current appearance.
+private struct StudyThumbnail: View {
+    let study: StudyResult
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var scale
+    @State private var image: Image?
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            Group {
+                if let image { image.resizable() } else { StudyFigureView(study: study, compact: true).padding(10) }
+            }
+            .frame(width: size.width, height: size.height)
+            .onChange(of: ThumbnailInput(size: size, scheme: scheme, scale: scale, study: study), initial: true) {
+                guard size.width > 0, size.height > 0 else { return }
+                let content = StudyFigureView(study: study, compact: true)
+                    .padding(10).frame(width: size.width, height: size.height)
+                    .environment(\.colorScheme, scheme)
+                let renderer = ImageRenderer(content: content)
+                renderer.scale = scale
+                image = renderer.cgImage.map { Image(decorative: $0, scale: scale) }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private struct ThumbnailInput: Equatable {
+        var size: CGSize
+        var scheme: ColorScheme
+        var scale: CGFloat
+        var study: StudyResult
+    }
 }
 
-#Preview("Data · Physique Landscape", traits: .landscapeLeft) {
-    ProgramDataView()
-        .modelContainer(PowerJackSeed.trainingHistory())
+private struct StudyDetail: View {
+    let study: StudyResult
+    let source: StudyResult
+    let history: StudyHistory
+    let options: StudyOptions
+    let saveSearchView: (() -> Void)?
+    let isFavorite: Bool
+    let toggleFavorite: () -> Void
+    let graphFavorites: GraphFavorites
+    let apply: (StudyOptions) -> Void
+    @State private var customizing = false
+    @State private var expanded: ExpandedGraph?
+    @State private var editingReps = false
+    @State private var editingDates = false
+    @Environment(\.colorScheme) private var scheme
+    /// Charts grow with the reader's text size so axis labels never crowd.
+    @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 290
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(study.displayTitle).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
+                Text(study.scope).font(.subheadline).foregroundStyle(.secondary)
+                if !study.summary.isEmpty { Text(study.summary).font(.body) }
+                if study.question == nil { quickControls }
+                if study.question == nil || study.figure != nil { chart }
+                if let data = underlyingValues {
+                    DisclosureGroup("Values (\(data.rows.count))") {
+                        StudyTableView(table: data).padding(.top, 8)
+                    }
+                }
+                StudyReadingGuide(study: study)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+        }
+        .navigationTitle("Chart").navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button(isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                       systemImage: isFavorite ? "star.fill" : "star", action: toggleFavorite)
+                    .accessibilityIdentifier("data.detail.favorite")
+                if let saveSearchView {
+                    Menu {
+                        Button("Save as default chart view", action: saveSearchView)
+                    } label: { Label("Chart actions", systemImage: "ellipsis.circle") }
+                }
+                if study.question == nil {
+                    Button("Customize chart", systemImage: "slider.horizontal.3") { customizing = true }
+                }
+            }
+        }
+        .sheet(isPresented: $customizing) {
+            StudyCustomizationView(id: study.id, history: history, apply: apply, draft: options)
+        }
+        .fullScreenCover(item: $expanded) { graph in
+            // A lift opened from a page of several graphs keeps its own star in the header.
+            StudyFullscreenView(study: graph.study, title: graph.title,
+                                graphFavorites: study.graphKeys.count > 1 ? graphFavorites : nil)
+        }
+        .accessibilityIdentifier("data.detail.\(study.id.rawValue)")
+    }
+
+    private var quickControls: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { controlItems }
+            VStack(alignment: .leading) { controlItems }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .sheet(isPresented: $editingReps) {
+            NavigationStack {
+                StudyRepsEditor(title: StudyParameter.reps.label(for: study.id), defaultValue: defaultReps,
+                                value: Binding(
+                                    get: { options.parameters[.reps] },
+                                    set: { var updated = options; updated.parameters[.reps] = $0; apply(updated) }))
+            }
+            .presentationDetents([.medium])
+        }
+        .popover(isPresented: $editingDates) {
+            VStack(alignment: .leading) {
+                StudyPeriodPicker(period: Binding(
+                    get: { options.period },
+                    set: { var updated = options; updated.period = $0; apply(updated) }),
+                    defaultLabel: study.id.defaultRangeLabel, calendar: history.calendar,
+                    today: history.today, earliest: history.firstDate)
+            }
+            .padding()
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private var defaultReps: Int? {
+        study.id.parameters.first(where: { $0.0 == .reps })?.1
+    }
+
+    @ViewBuilder private var controlItems: some View {
+        Button(options.period == .original ? "Dates" : options.period.label, systemImage: "calendar") {
+            editingDates = true
+        }
+        if study.id.parameters.contains(where: { $0.0 == .reps }) {
+            let target = options.parameters[.reps] ?? defaultReps
+            Button(target.map { "\($0) reps" } ?? "Rep target") { editingReps = true }
+        }
+        if source.availablePresentations.count > 1 {
+            Menu {
+                Picker("Chart view", selection: Binding(
+                    get: { study.presentation },
+                    set: { var updated = options; updated.presentation = $0; apply(updated) })
+                ) {
+                    ForEach(source.availablePresentations, id: \.self) { type in
+                        Text(type.label).tag(type)
+                    }
+                }
+            } label: {
+                Label(study.presentation == .original ? "View" : study.presentation.label, systemImage: "chart.xyaxis.line")
+            }
+            .accessibilityLabel("Chart view")
+        }
+    }
+
+    @ViewBuilder private var chart: some View {
+        let view = StudyFigureView(study: study, compact: false) { panel, title in
+            expanded = ExpandedGraph(study: panel, title: title)
+        }
+        .environment(\.graphFavorites, graphFavorites)
+        if hasSingleFigure {
+            HStack {
+                Spacer()
+                ExpandChartButton(title: study.displayTitle) {
+                    expanded = ExpandedGraph(study: study, title: study.displayTitle)
+                }
+            }
+            .padding(.bottom, -18)
+        }
+        switch study.figure {
+        case .traces(let series, _):
+            view.frame(height: chartHeight)
+            legend(series.map(\.name))
+        case .bandSets(let chart):
+            // Each band gets a row, so a long list still reads.
+            view.frame(height: max(chartHeight, CGFloat(chart.bands.count) * 34))
+        case .bars(let bars):
+            if study.horizontalCategories {
+                // Every row keeps its height. Past twelve the chart scrolls inside the card.
+                let rows = bars.map(\.label).studyUnique
+                let row = StudyCategoryPlot.rowHeight(labels: rows)
+                if rows.count > StudyCategoryPlot.visibleRows {
+                    ScrollView { view.frame(height: StudyCategoryPlot.height(labels: rows)) }
+                        .frame(height: CGFloat(StudyCategoryPlot.visibleRows) * row + 44)
+                } else {
+                    view.frame(height: StudyCategoryPlot.height(labels: rows))
+                }
+            } else {
+                view.frame(height: chartHeight - 20)
+            }
+            let labels = bars.reduce(into: [String]()) {
+                if !$1.group.isEmpty && !$0.contains($1.group) { $0.append($1.group) }
+            }
+            if !labels.isEmpty { legend(labels) }
+        case .comparison(let points, _):
+            view.frame(height: max(160, CGFloat(Set(points.map(\.category)).count) * 54))
+            legend(points.map(\.series).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } })
+        case .matrix:
+            view
+        case .liftPanels, .attempts, .table, nil: view
+        }
+    }
+
+    private func legend(_ labels: [String]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), alignment: .leading)], alignment: .leading, spacing: 6) {
+            ForEach(Array(labels.enumerated()), id: \.offset) { i, label in
+                HStack(spacing: 6) {
+                    Circle().fill(WorkoutChartPalette.color(at: i, scheme: scheme)).frame(width: 8, height: 8)
+                    Text(label).font(.caption)
+                }
+            }
+        }
+    }
+
+    /// Each graph opens on its own: one lift panel, or the study's single figure.
+    private struct ExpandedGraph: Identifiable {
+        let study: StudyResult
+        let title: String
+        var id: String { title }
+    }
+
+    /// Lift panels carry an expand control per lift. Every other figure has one for the whole graph.
+    private var hasSingleFigure: Bool {
+        switch study.figure {
+        case .liftPanels, nil: false
+        default: true
+        }
+    }
+
+    private var underlyingValues: StudyTable? {
+        if case .table = study.figure { return nil }
+        return study.detail ?? study.plottedValues
+    }
+}
+
+#if DEBUG && targetEnvironment(simulator)
+#Preview("Data Gallery · Sample Training History") {
+    let store = PowerJackStore(inMemory: true)
+    let container = store.container!
+    let seeded = Result { try SimulatorTrainingHistory.populate(in: container.mainContext) }
+
+    switch seeded {
+    case .success:
+        ProgramDataView()
+            .modelContainer(container)
+    case .failure(let error):
+        ContentUnavailableView {
+            Label("Sample history unavailable", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(error.localizedDescription)
+        }
+    }
 }
 #endif

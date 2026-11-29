@@ -142,6 +142,9 @@ struct WorkoutSetView: View {
         return Text(plannedReps, format: .number)
     }
 
+    /// Band exercises show a band box in the weight box's place.
+    private var usesBands: Bool { workoutSet.workoutExerciseValue?.shownExercise?.usesBands == true }
+
     private var plannedWeightPrompt: Text {
         guard let plannedWeight = workoutSet.weightTenthsPlannedPounds else {
             return Text("")
@@ -159,14 +162,18 @@ struct WorkoutSetView: View {
                     .foregroundStyle(workoutSet.isWarmup ? .secondary : .primary)
 
                 if showsFieldCaptions {
-                    Text("Weight")
+                    Text(usesBands ? "Band" : "Weight")
                         .frame(width: weightLabelWidth, alignment: .trailing)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 Group {
-                    if repsOnly {
+                    if usesBands {
+                        BandBox(workoutSet: workoutSet, isEditable: isEditable, isCorrecting: isCorrecting, width: fieldWidth, height: fieldHeight) {
+                            isCorrecting ? saveCorrection() : saveEntry()
+                        }
+                    } else if repsOnly {
                         // Bodyweight sets log reps only, so the weight box just says so.
                         Text("BW")
                             .foregroundStyle(.secondary)
@@ -202,7 +209,7 @@ struct WorkoutSetView: View {
                     .regular.tint(fieldTint(isFocused: weightIsFocused, isInvalid: false)),
                     in: .rect(cornerRadius: 26)
                 )
-                .accessibilityLabel("\(accessibilityName) weight")
+                .accessibilityLabel("\(accessibilityName) \(usesBands ? "band" : "weight")")
 
                 if showsFieldCaptions {
                     Text("Reps")
@@ -475,5 +482,69 @@ struct WorkoutSetView: View {
 
     private static func text(forWeight tenthsPounds: Int?, in unit: WeightUnit) -> String {
         tenthsPounds.map(unit.format(tenthsPounds:)) ?? ""
+    }
+}
+
+/// A band set's band, in the weight box's place and size: a color dot and the band's name, the planned band
+/// until one is picked. A tap opens the bands, lightest first. There's no number pad, so nothing new sits by the keyboard.
+private struct BandBox: View {
+    @Environment(\.modelContext) private var modelContext
+    @Bindable var workoutSet: WorkoutSet
+    let isEditable: Bool
+    let isCorrecting: Bool
+    let width: Double
+    let height: Double
+    let saved: () -> Void
+
+    private var shown: Band? { BandList.band(workoutSet.upcomingBandID, context: modelContext) }
+    private var isPlannedOnly: Bool { workoutSet.bandID == nil && workoutSet.bandPlannedID != nil }
+
+    var body: some View {
+        Menu {
+            Picker("Band", selection: selection) {
+                ForEach(workoutSet.workoutExerciseValue?.bandChoices(for: workoutSet) ?? []) { band in
+                    Label { Text(band.name) } icon: { Image(systemName: "circle.fill") }
+                        .tint(band.color.color)
+                        .tag(band.storedID)
+                }
+            }
+        } label: {
+            label
+                .frame(width: width, height: height)
+                .contentShape(.rect)
+        }
+        // The band reads like a typed weight, not like a link.
+        .tint(.primary)
+        .disabled(!isEditable)
+        .accessibilityValue(shown.map { isPlannedOnly ? "\($0.name), planned" : $0.name } ?? "None")
+    }
+
+    @ViewBuilder private var label: some View {
+        if let shown {
+            HStack(spacing: 5) {
+                BandDot(color: shown.color, size: 10)
+                Text(shown.name)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .padding(.horizontal, 6)
+            .foregroundStyle(isPlannedOnly ? .secondary : .primary)
+        } else {
+            Text("—").foregroundStyle(.secondary)
+        }
+    }
+
+    private var selection: Binding<UUID?> {
+        Binding {
+            workoutSet.upcomingBandID
+        } set: { id in
+            guard let id, let workoutExercise = workoutSet.workoutExerciseValue else { return }
+            if isCorrecting {
+                if workoutSet.correctBand(id) { saved() }
+            } else {
+                workoutExercise.enterBand(id, on: workoutSet)
+                saved()
+            }
+        }
     }
 }
