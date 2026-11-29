@@ -38,6 +38,16 @@ struct TemplatePrompts {
         return lines.joined(separator: "\n")
     }
 
+    // MARK: - What the note rules out
+
+    /// The note and the lifts it may name, numbered.
+    func avoid(lifts: [BuilderExercise]) -> String {
+        var lines = noteLines
+        lines.append("Lifts the note may name:")
+        lines += lifts.enumerated().map { "\($0.offset + 1). \($0.element.name)" }
+        return lines.joined(separator: "\n")
+    }
+
     // MARK: - Day picks
 
     /// One day's numbered list. `usedEarlier` maps a lift to the first day it's on.

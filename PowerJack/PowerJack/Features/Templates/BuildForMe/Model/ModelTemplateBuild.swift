@@ -28,6 +28,10 @@ struct ModelTemplateBuild {
         var beforeRepair: TemplatePlan
         var builder: PlanBuilder
         var calls: [Call]
+        /// What the note ruled out and the build kept out. Nil when it ruled out nothing.
+        var avoid: TemplateAvoid? = nil
+        /// True when the note ruled out so much that the build left its limits out.
+        var avoidDropped = false
     }
 
     /// A context this big plans the whole week's picks in one call, with longer lists.
@@ -51,14 +55,40 @@ struct ModelTemplateBuild {
         }
         var calls: [Call] = []
 
-        // The week's muscles, checked against the weekly rules, else the standard split.
+        // The week's muscles.
         let prompts = TemplatePrompts(request: request, note: note, pinned: pinned, ownLifts: Set(standard.style?.lifts.map(\.id) ?? []))
         let pinnedMuscles = pinned.mapValues { day in day.exerciseIDs.compactMap { standard.rules.lookup($0)?.primary }.uniqued() }
         let week = await call("week plan", into: &calls) { try await model.planWeek(prompts.week(pinnedMuscles: pinnedMuscles)) }
-        let split = week.flatMap { checkedSplit($0, pinnedMuscles: pinnedMuscles, rules: standard.rules) }
-        let builder = split.map { PlanBuilder(request: request, exercises: exercises, pinned: pinned, split: $0) } ?? standard
+
+        // The note's limits become a hard filter on the candidates, so no pick, fill or repair
+        // adds an avoided lift back. Limits that leave too little to build a week that passes every
+        // rule are dropped.
+        var request = request
+        var avoid: TemplateAvoid?
+        var avoidDropped = false
+        if TemplateAvoid.mightRuleOut(note) {
+            let listed = standard.candidates.ranked
+            let prompt = prompts.avoid(lifts: listed)
+            let items = await call("note limits", into: &calls, prompt: prompt, answerTokens: 300) { try await model.readAvoid(prompt) }
+            avoid = items.map { TemplateAvoid($0, note: note, listed: listed) }.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        if let reading = avoid {
+            let narrowed = request.excluding(Set(exercises.filter(reading.excludes).map(\.id)))
+            let check = PlanBuilder(request: narrowed, exercises: exercises, pinned: pinned)
+            if case .plan(let plan) = check.build(), check.rules.violations(plan).isEmpty {
+                request = narrowed
+            } else {
+                avoid = nil
+                avoidDropped = true
+            }
+        }
+        let base = PlanBuilder(request: request, exercises: exercises, pinned: pinned)
+
+        // The week's muscles, checked against the weekly rules, else the standard split.
+        let split = week.flatMap { checkedSplit($0, pinnedMuscles: pinnedMuscles, rules: base.rules) }
+        let builder = split.map { PlanBuilder(request: request, exercises: exercises, pinned: pinned, split: $0) } ?? base
         guard case .plan(let fallback) = builder.build() else {
-            return Built(plan: codePlan, beforeRepair: codePlan, builder: standard, calls: calls)
+            return Built(plan: codePlan, beforeRepair: codePlan, builder: standard, calls: calls, avoidDropped: avoid != nil)
         }
         let muscles = split ?? TemplateSplit.days(for: request.workoutsPerWeek).map { $0.slots.map(\.muscle).uniqued() }
 
@@ -103,7 +133,7 @@ struct ModelTemplateBuild {
 
         var repaired = builder.repair(plan)
         repaired.name = plan.name
-        return Built(plan: repaired, beforeRepair: plan, builder: builder, calls: calls)
+        return Built(plan: repaired, beforeRepair: plan, builder: builder, calls: calls, avoid: avoid, avoidDropped: avoidDropped)
     }
 
     // MARK: - Calls

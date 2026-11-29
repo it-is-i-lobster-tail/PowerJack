@@ -233,6 +233,85 @@ struct ModelTemplateBuildTests {
         #expect(model.prompts.isEmpty)
     }
 
+    // MARK: - The note's limits
+
+    @Test("Only a note with words that rule something out is read for limits")
+    func limitWords() async throws {
+        #expect(TemplateAvoid.mightRuleOut("No lunges, ever."))
+        #expect(TemplateAvoid.mightRuleOut("My left shoulder hates overhead pressing"))
+        #expect(!TemplateAvoid.mightRuleOut("Bringing up my upper chest. Like heavy legs early in the week."))
+        let model = sensibleModel()
+        _ = try await build(TemplateRequest(workoutsPerWeek: 4), model, note: "More upper chest please")
+        #expect(!model.prompts.contains { $0.kind == "note limits" })
+    }
+
+    @Test("A note's limits keep every avoided lift off every built day, across the grid")
+    func avoidAcrossGrid() async throws {
+        let note = "No overhead pressing, no lunges, no machines, my shoulder hurts on raises, and no bench at home."
+        let readings: [[ModelAvoidItem]] = [
+            [ModelAvoidItem(words: "overhead pressing", value: "move.overheadPress")],
+            [ModelAvoidItem(words: "lunges", value: "move.splitSquatLunge"), ModelAvoidItem(words: "no lunges", value: "lift", lift: 1),
+             ModelAvoidItem(words: "lunges", value: "lift", lift: 2)],
+            [ModelAvoidItem(words: "machines", value: "equipment.machine"), ModelAvoidItem(words: "shoulder hurts", value: "joint.shoulder.flexion")],
+            [ModelAvoidItem(words: "no bench", value: "setup.bench"), ModelAvoidItem(words: "lunges", value: "move.hipHinge"),
+             ModelAvoidItem(words: "lunges", value: "lift", lift: 999)],
+        ]
+        var failures: [String] = []
+        var kept = 0
+        for (offset, request) in PlanBuilderGridTests.requests().enumerated() where offset % 17 == 0 {
+            for (index, reading) in readings.enumerated() {
+                let model = junkModel(Junk.allCases[(offset + index) % Junk.allCases.count], seed: UInt64(offset + index), contextSize: 4_096)
+                model.avoid = { _ in reading }
+                guard let result = try await build(request, model, note: note) else { continue }
+                let violations = result.builder.rules.violations(result.plan)
+                if !violations.isEmpty { failures.append("\(PlanBuilderGridTests.label(request)): \(violations)") }
+                guard let avoid = result.avoid else {
+                    if !result.avoidDropped { failures.append("\(PlanBuilderGridTests.label(request)): reading \(index) lost") }
+                    continue
+                }
+                kept += 1
+                let avoided = result.plan.days.flatMap(\.exerciseIDs).compactMap { Self.byID[$0] }.filter(avoid.excludes)
+                if !avoided.isEmpty { failures.append("\(PlanBuilderGridTests.label(request)) reading \(index): \(avoided.map(\.id))") }
+            }
+        }
+        #expect(kept > 100)
+        #expect(failures.isEmpty, "\(failures.count): \(failures.prefix(8).joined(separator: "\n"))")
+    }
+
+    @Test("Limits that leave too little to fill the days are dropped, and the build goes on as before")
+    func overTightAvoid() async throws {
+        let model = sensibleModel()
+        let note = "No " + Equipment.allCases.map(\.displayName).joined(separator: ", no ")
+        model.avoid = { _ in Equipment.allCases.map { ModelAvoidItem(words: $0.displayName, value: "equipment.\($0.rawValue)") } }
+        let result = try #require(try await build(TemplateRequest(workoutsPerWeek: 4), model, note: note))
+        #expect(result.avoidDropped)
+        #expect(result.avoid == nil)
+        #expect(result.builder.rules.violations(result.plan).isEmpty)
+        #expect(result.plan.days.allSatisfy { $0.exerciseIDs.count >= TemplateRules.minimumExercises })
+    }
+
+    @Test("A reading keeps only items quoting the note and the app's values, and reads back plainly")
+    func avoidReading() {
+        let listed = Array(Self.catalog.prefix(3))
+        let note = "No bodyweight stuff, no bench, overhead pressing hurts, shoulder raises too, and skip \(listed[1].name)."
+        let avoid = TemplateAvoid([
+            ModelAvoidItem(words: "bodyweight", value: "equipment.bodyweight"), ModelAvoidItem(words: "hoverboard", value: "equipment.machine"),
+            ModelAvoidItem(words: "no bench", value: "setup.bench"), ModelAvoidItem(words: "Overhead pressing.", value: "move.overheadPress"),
+            ModelAvoidItem(words: "jumping", value: "move.squat"), ModelAvoidItem(words: "shoulder raises", value: "joint.shoulder.flexion"),
+            ModelAvoidItem(words: "raises", value: "joint.made.up"), ModelAvoidItem(words: listed[1].name, value: "lift", lift: 2),
+            ModelAvoidItem(words: "skip", value: "lift", lift: 40), ModelAvoidItem(words: "no", value: "move.hipHinge"),
+        ], note: note, listed: listed)
+        #expect(avoid.equipment == [.bodyweight, .loadableBodyweight])
+        #expect(avoid.setups == [.bench])
+        #expect(avoid.patterns == [.overheadPress])
+        #expect(avoid.movements == ["shoulder.flexion"])
+        #expect(avoid.lifts.keys.sorted() == [listed[1].id])
+        #expect(avoid.summary.hasPrefix("no overhead press, "), "\(avoid.summary)")
+        let press = Self.catalog.first { $0.pattern == .overheadPress }!
+        #expect(avoid.excludes(press))
+        #expect(TemplateAvoid().isEmpty)
+    }
+
     // MARK: - Bands
 
     @Test("A band exercise is reps-only: never a main lift, offered with Bands on and left out with them off")

@@ -17,6 +17,7 @@ final class StandInTemplateModel: TemplateModel {
     var week: (String) async throws -> ModelWeekPlan = { _ in ModelWeekPlan(name: "", days: []) }
     var day: (String) async throws -> [Int] = { _ in [] }
     var weekPicks: (String) async throws -> [[Int]] = { _ in [] }
+    var avoid: (String) async throws -> [ModelAvoidItem] = { _ in [] }
 
     private(set) var prompts: [(kind: String, prompt: String)] = []
     private(set) var prewarmed = false
@@ -28,6 +29,11 @@ final class StandInTemplateModel: TemplateModel {
     func planWeek(_ prompt: String) async throws -> ModelWeekPlan {
         prompts.append(("week", prompt))
         return try await week(prompt)
+    }
+
+    func readAvoid(_ prompt: String) async throws -> [ModelAvoidItem] {
+        prompts.append(("note limits", prompt))
+        return try await avoid(prompt)
     }
 
     func pickDay(_ prompt: String) async throws -> [Int] {
@@ -58,6 +64,7 @@ final class MissingTemplateModel: TemplateModel {
     func prewarm() {}
     func tokenCount(_ prompt: String) async -> Int? { nil }
     func planWeek(_ prompt: String) async throws -> ModelWeekPlan { throw CancellationError() }
+    func readAvoid(_ prompt: String) async throws -> [ModelAvoidItem] { throw CancellationError() }
     func pickDay(_ prompt: String) async throws -> [Int] { throw CancellationError() }
     func pickWeek(_ prompt: String) async throws -> [[Int]] { throw CancellationError() }
 }
