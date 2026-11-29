@@ -10,7 +10,7 @@ import Foundation
 
 nonisolated enum SharedLink {
     /// The domain the Cloudflare page is served from. Nil turns links off: Share then sends a file only.
-    /// Changing it also needs `applinks:<host>` in PowerJack.entitlements and the page files in web/share-links.
+    /// Changing it also needs `applinks:<host>` in PowerJack.entitlements and the powerjack-web site.
     static let host: String? = "powerjack.app"
     static let path = "/i"
     /// Opens the app straight from the "Open in PowerJack" button on the web page.
