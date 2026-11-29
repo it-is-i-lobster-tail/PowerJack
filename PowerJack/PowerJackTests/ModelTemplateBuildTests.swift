@@ -215,7 +215,8 @@ struct ModelTemplateBuildTests {
         }
         let result = try #require(try await build(TemplateRequest(workoutsPerWeek: 4), model))
         #expect(result.beforeRepair.days[0].exerciseIDs.count == 3)
-        #expect(Set(result.beforeRepair.days[0].exerciseIDs).isSubset(of: Set(result.plan.days[0].exerciseIDs)))
+        // Repair may swap one for a rule, but keeps the finished day.
+        #expect(Set(result.beforeRepair.days[0].exerciseIDs).intersection(result.plan.days[0].exerciseIDs).count >= 2)
         #expect(result.builder.rules.violations(result.plan).isEmpty)
     }
 
@@ -231,6 +232,73 @@ struct ModelTemplateBuildTests {
         }
         #expect(result.plan == code)
         #expect(model.prompts.isEmpty)
+    }
+
+    // MARK: - Session caps and full-body days
+
+    @Test("Picks past the session's cap are trimmed, keeping each day's main lift, across types, days and lengths")
+    func sessionCap() async throws {
+        var failures: [String] = []
+        for type in TemplateType.allCases {
+            for days in 2...6 {
+                for minutes in TemplateRequest.sessionLengths {
+                    let request = TemplateRequest(type: type, workoutsPerWeek: days, sessionMinutes: minutes)
+                    let model = sensibleModel()
+                    model.week = { _ in ModelWeekPlan(name: "", days: []) }
+                    // Every line, far past any cap.
+                    model.day = { prompt in Array(1...StandInTemplateModel.listMuscles(prompt).count) }
+                    guard let result = try await build(request, model) else { continue }
+                    let cap = TemplateRules.maximumExercises(forMinutes: minutes)
+                    for (index, day) in result.plan.days.enumerated() where day.exerciseIDs.count > cap {
+                        failures.append("\(type) \(days)x \(minutes)min day \(index + 1): \(day.exerciseIDs.count) over \(cap)")
+                    }
+                    let violations = result.builder.rules.violations(result.plan)
+                    if !violations.isEmpty { failures.append("\(type) \(days)x \(minutes)min: \(violations)") }
+                }
+            }
+        }
+        #expect(TemplateRules.maximumExercises(forMinutes: 45) == 5 && TemplateRules.maximumExercises(forMinutes: 90) == 8)
+        #expect(failures.isEmpty, "\(failures.prefix(8).joined(separator: "\n"))")
+    }
+
+    @Test("Full-body days get chest, back, quads and hamstrings or glutes, whatever the model picks")
+    func fullBodyDays() async throws {
+        var failures: [String] = []
+        for type in TemplateType.allCases {
+            for days in 2...3 {
+                for minutes in TemplateRequest.sessionLengths {
+                    let request = TemplateRequest(type: type, workoutsPerWeek: days, sessionMinutes: minutes)
+                    let model = sensibleModel()
+                    model.week = { _ in ModelWeekPlan(name: "", days: []) }
+                    // Only arms and calves, nothing a full-body day needs.
+                    model.day = { prompt in
+                        let muscles = StandInTemplateModel.listMuscles(prompt)
+                        return muscles.indices.filter { ["biceps", "triceps", "calves"].contains(muscles[$0]) }.map { $0 + 1 }
+                    }
+                    guard let result = try await build(request, model) else { continue }
+                    for (index, day) in result.plan.days.enumerated() {
+                        let trained = Set(day.exerciseIDs.compactMap { Self.byID[$0]?.primary })
+                        let missing = TemplateRules.fullBodyGroups.filter { trained.isDisjoint(with: $0) }
+                        if !missing.isEmpty {
+                            failures.append("\(type) \(days)x \(minutes)min day \(index + 1): no \(missing) in \(day.exerciseIDs)")
+                        }
+                    }
+                    let violations = result.builder.rules.violations(result.plan)
+                    if !violations.isEmpty { failures.append("\(type) \(days)x \(minutes)min: \(violations)") }
+                }
+            }
+        }
+        #expect(failures.isEmpty, "\(failures.prefix(8).joined(separator: "\n"))")
+    }
+
+    @Test("A two-day week plan that isn't full body falls back to the standard full-body split")
+    func twoDaysAreFullBody() async throws {
+        let model = sensibleModel()
+        model.week = { _ in ModelWeekPlan(name: "", days: [["chest", "back", "shoulders", "triceps", "biceps"],
+                                                          ["quads", "hamstrings", "glutes", "calves"]]) }
+        let result = try #require(try await build(TemplateRequest(workoutsPerWeek: 2), model))
+        #expect(result.builder.split == nil)
+        #expect(result.builder.rules.fullBodyDays == [0, 1])
     }
 
     // MARK: - The note's limits

@@ -195,6 +195,11 @@ struct ModelTemplateBuild {
             pinnedMuscles[index] ?? names.compactMap(Muscle.init(rawValue:)).uniqued()
         }
         guard days.allSatisfy({ !$0.isEmpty }) else { return nil }
+        // Two days a week are both full body, as the standard split has them.
+        let fullBody = TemplateRules.fullBodyDays(in: days)
+        if request.workoutsPerWeek <= 2, days.indices.contains(where: { pinnedMuscles[$0] == nil && !fullBody.contains($0) }) {
+            return nil
+        }
         let needed = Int(rules.weeklyExposureNeeded)
         let covered = TemplateRules.majorMuscles.allSatisfy { muscle in
             !rules.hasCandidate(for: muscle) || days.count { $0.contains(muscle) } >= needed
