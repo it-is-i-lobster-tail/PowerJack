@@ -162,6 +162,29 @@ enum PowerJackRunBridge {
         Task { await RestLiveActivityController.follow(program) }
     }
 
+    // MARK: iCloud
+
+    /// With iCloud Backup on, iCloud gets the entries as they are here, so a run finished on another device,
+    /// such as the watch with the iPhone left behind, comes back. With it off, nothing goes to iCloud.
+    @MainActor
+    static func shareWithICloud(store: PowerJackRunStore? = .shared, cloud: PowerJackRunCloud = .shared, defaults: UserDefaults = .standard) {
+        let backsUp = defaults.object(forKey: AppSettings.Key.iCloudBackup) as? Bool ?? AppSettings.Default.iCloudBackup
+        guard let store else { return }
+        let entries = store.entries()
+        // Started only once there's a cardio step to share, so lifters who don't run never touch it.
+        cloud.setEnabled(backsUp && (cloud.isRunning || !entries.isEmpty))
+        cloud.push(entries, deletingMissing: true)
+    }
+
+    /// Entries that came from iCloud, merged into the App Group files. `sync` then takes in any result.
+    @MainActor
+    static func takeFromICloud(_ entries: [PowerJackRun], deleted: [UUID], store: PowerJackRunStore? = .shared) {
+        guard let store else { return }
+        for entry in entries { store.save(entry) }
+        for id in deleted where store.entry(id) != nil { store.remove(id) }
+        TraceLog.record(.workout, "PowerJack Runs from iCloud: \(entries.count) changed, \(deleted.count) deleted")
+    }
+
     /// Whether `url` is a `powerjack://powerjack-run` link back from Wind Run.
     static func isReturnLink(_ url: URL) -> Bool {
         url.scheme == PowerJackRun.powerJackScheme && url.host() == PowerJackRun.linkHost
