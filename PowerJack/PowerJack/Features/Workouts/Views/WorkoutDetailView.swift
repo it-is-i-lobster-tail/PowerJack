@@ -56,6 +56,7 @@ struct WorkoutDetailView: View {
     @Environment(\.workoutUnlocks) private var unlocks
     @Environment(IdleControls.self) private var idleControls: IdleControls?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.safetyDisclaimer) private var safetyDisclaimer
 
     @Bindable var workout: Workout
     let onWorkoutFinished: () -> Void
@@ -74,6 +75,8 @@ struct WorkoutDetailView: View {
     @State private var finishesAfterFeedback = false
     /// Where the pages are scrolled to. The strip and the header follow it.
     @State private var pageScroll = ExercisePageScroll()
+    /// "Before You Lift", asked once over the first live workout. Other sheets wait until it's acknowledged.
+    @State private var isShowingSafetyDisclaimer = false
 
     /// Lets a set's check draw in before scrolling to the next superset member.
     private static let supersetSlideDelay = 0.35
@@ -262,9 +265,19 @@ struct WorkoutDetailView: View {
                     .presentationDragIndicator(.hidden)
                 }
             }
+            .sheet(isPresented: $isShowingSafetyDisclaimer, onDismiss: presentSheetIfNeeded) {
+                SafetyDisclaimerSheet {
+                    safetyDisclaimer.acknowledge()
+                    isShowingSafetyDisclaimer = false
+                }
+            }
             .onAppear {
                 showRequestedExercise()
+                showSafetyDisclaimerIfNeeded()
                 presentSheetIfNeeded()
+            }
+            .onChange(of: workout.status) {
+                showSafetyDisclaimerIfNeeded()
             }
             .onChange(of: selectedExerciseIndex) {
                 presentSheetIfNeeded()
@@ -438,7 +451,7 @@ struct WorkoutDetailView: View {
     /// Shows feedback or a manual check-in when the selected exercise is waiting on one.
     /// Runs on appear too, so a relaunch mid-feedback resumes where the user left off.
     private func presentSheetIfNeeded() {
-        guard !isReadOnly, presentedSheet == nil, let selectedWorkoutExercise else { return }
+        guard !isReadOnly, !isShowingSafetyDisclaimer, presentedSheet == nil, let selectedWorkoutExercise else { return }
 
         if selectedWorkoutExercise.needsFeedback {
             focusedSetField = nil
@@ -447,6 +460,13 @@ struct WorkoutDetailView: View {
             focusedSetField = nil
             presentedSheet = .checkIn(selectedWorkoutExercise)
         }
+    }
+
+    /// Covers the workout until the lifter acknowledges it. The workout keeps running underneath.
+    private func showSafetyDisclaimerIfNeeded() {
+        guard presentedSheet == nil, safetyDisclaimer.shouldShow(for: workout, isReadOnly: isReadOnly) else { return }
+        focusedSetField = nil
+        isShowingSafetyDisclaimer = true
     }
 
     private func handleSetsDone(_ workoutExercise: WorkoutExercise) {
