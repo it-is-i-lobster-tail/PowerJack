@@ -114,14 +114,14 @@ nonisolated struct ExerciseQuery: Hashable, Sendable {
 
     static let equipmentWords: [String: Equipment] = [
         "barbell": .barbell, "dumbbell": .dumbbell, "kettlebell": .kettlebell,
-        "cable": .cable, "machine": .machine, "bodyweight": .bodyweight,
+        "cable": .cable, "machine": .machine, "bodyweight": .bodyweight, "band": .bands,
     ]
 
     static let muscleWords: [String: Muscle] = [
         "chest": .chest, "pec": .chest, "shoulder": .shoulders, "delt": .shoulders, "back": .back, "lat": .back,
         "biceps": .biceps, "bicep": .biceps, "triceps": .triceps, "tricep": .triceps, "ab": .abs,
         "oblique": .obliques, "forearm": .forearms, "quad": .quads, "glute": .glutes, "calf": .calves,
-        "hamstring": .hamstrings, "ham": .hamstrings,
+        "hamstring": .hamstrings, "ham": .hamstrings, "adductor": .adductors,
     ]
 
     /// Lifter phrases of up to 3 words that name joint movements (`JointAnatomy.movements(forTerm:)`).

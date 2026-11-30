@@ -424,7 +424,7 @@ private extension PowerJackSimDriver {
     }
 
     func replacement(for exercise: Exercise) -> Exercise? {
-        let sameMuscle = exercises.filter { $0 !== exercise && $0.primaryMuscleFocus == exercise.primaryMuscleFocus }
+        let sameMuscle = exercises.filter { $0 !== exercise && $0.primaryMuscle == exercise.primaryMuscle }
         let others = exercises.filter { $0 !== exercise }
         return sameMuscle.isEmpty ? (others.isEmpty ? nil : lifter.rng.pick(others)) : lifter.rng.pick(sameMuscle)
     }

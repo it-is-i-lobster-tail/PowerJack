@@ -367,7 +367,7 @@ private struct FitNotesChoice: View {
         Button { choose(exercise) } label: {
             VStack(alignment: .leading) {
                 Text(exercise.exerciseName)
-                Text("\(exercise.equipmentDisplayName) · \(exercise.primaryMuscleFocus.rawValue.capitalized)")
+                Text("\(exercise.equipmentDisplayName) · \(exercise.primaryMuscle.rawValue.capitalized)")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

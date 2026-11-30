@@ -87,7 +87,7 @@ struct SharingTests {
 
         #expect(fly.userCreated)
         #expect(fly.equipment == .cable)
-        #expect(fly.primaryMuscleFocus == .chest)
+        #expect(fly.primaryMuscle == .chest)
         #expect(fly.secondaryMuscles == [.shoulders])
         #expect(fly.repRange == 8...12)
         #expect(fly.syncIDValue != nil && fly.syncIDValue != senderFly.syncIDValue)

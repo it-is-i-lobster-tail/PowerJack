@@ -69,7 +69,7 @@ struct TravelPlanBuilder {
     var focus: [Muscle] {
         var sets: [Muscle: Int] = [:]
         for row in rows {
-            if let muscle = row.exercise?.primaryMuscleFocus { sets[muscle, default: 0] += row.completedWorkingSets }
+            if let muscle = row.exercise?.primaryMuscle { sets[muscle, default: 0] += row.completedWorkingSets }
         }
         let trained = Muscle.allCases.filter { sets[$0, default: 0] > 0 }.sorted { sets[$0, default: 0] > sets[$1, default: 0] }
         return Array((program.templateMuscleFocus + trained).uniqued().prefix(TemplateProgramDraft.maximumFocusMuscles))
@@ -114,7 +114,7 @@ struct TravelPlanBuilder {
             let standIns = index.rank(ExerciseQuery(""), context: .replacing(source: exercise.searchKey, sameEquipment: false))
                 .compactMap { byKey[$0.key] }
                 .filter { standIn in
-                    standIn.primaryMuscleFocus == exercise.primaryMuscleFocus
+                    standIn.primaryMuscle == exercise.primaryMuscle
                         && Self.samePattern(standIn.movementPattern, exercise.movementPattern)
                         && request.allows(BuilderExercise(standIn))
                         && !mirror.contains { $0 === standIn }

@@ -9,6 +9,12 @@ import SwiftUI
 // A ScrollView rather than a List: a List cell jumps to its new height and re-centers
 // the question, so the question can't stay put while the answer opens.
 struct FAQView: View {
+    @State private var query = ""
+    @State private var result: (query: String, questions: Set<String>)?
+    @State private var expandedQuestion: String?
+
+    private var searchText: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var body: some View {
         content.traceScreen("FAQ")
     }
@@ -17,13 +23,32 @@ struct FAQView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LayoutMetrics.sectionSpacing) {
-                ForEach(FAQ.topics, id: \.self) { topic in
-                    FAQSection(topic: topic)
+                if !searchText.isEmpty && result?.query != searchText {
+                    ProgressView("Searching FAQ…").frame(maxWidth: .infinity)
+                } else if !searchText.isEmpty && result?.questions.isEmpty == true {
+                    ContentUnavailableView.search(text: searchText)
+                } else {
+                    ForEach(FAQ.topics, id: \.title) { topic in
+                        let entries = topic.entries.filter { searchText.isEmpty || result?.questions.contains($0.question) == true }
+                        if !entries.isEmpty {
+                            FAQSection(topic: topic, entries: entries, expandedQuestion: $expandedQuestion)
+                        }
+                    }
                 }
             }
             .padding()
         }
         .background(Color(.systemGroupedBackground))
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search FAQ")
+        .onChange(of: query) { expandedQuestion = nil }
+        .task(id: searchText) {
+            let text = searchText
+            guard !text.isEmpty else { result = nil; return }
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+            let questions = await FAQSearch.shared.questions(for: text)
+            guard !Task.isCancelled else { return }
+            result = (text, questions)
+        }
         .navigationTitle("FAQ")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -31,6 +56,8 @@ struct FAQView: View {
 
 private struct FAQSection: View {
     let topic: FAQ.Topic
+    let entries: [FAQ.Entry]
+    @Binding var expandedQuestion: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: LayoutMetrics.compactSpacing) {
@@ -41,11 +68,11 @@ private struct FAQSection: View {
                 .accessibilityAddTraits(.isHeader)
 
             VStack(spacing: 0) {
-                ForEach(topic.entries, id: \.self) { entry in
-                    if entry != topic.entries.first {
+                ForEach(entries, id: \.question) { entry in
+                    if entry != entries.first {
                         Divider().padding(.leading)
                     }
-                    FAQRow(entry: entry)
+                    FAQRow(entry: entry, expandedQuestion: $expandedQuestion)
                 }
             }
             .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: LayoutMetrics.curvedCornerRaius))
@@ -56,13 +83,14 @@ private struct FAQSection: View {
 private struct FAQRow: View {
     let entry: FAQ.Entry
 
-    @State private var isExpanded = false
+    @Binding var expandedQuestion: String?
+    private var isExpanded: Bool { expandedQuestion == entry.question }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 withAnimation(.timingCurve(0.65, 0, 0.35, 1, duration: 0.45)) {
-                    isExpanded.toggle()
+                    expandedQuestion = isExpanded ? nil : entry.question
                 }
             } label: {
                 HStack {
@@ -80,14 +108,10 @@ private struct FAQRow: View {
             .buttonStyle(.plain)
             .accessibilityHint(isExpanded ? "Hides the answer" : "Shows the answer")
 
-            // Always laid out and pinned to the top, so the open animates its height
-            // down from the question instead of popping in.
-            FAQAnswer(entry: entry)
-                .padding([.horizontal, .bottom])
-                .frame(height: isExpanded ? nil : 0, alignment: .top)
-                .clipped()
-                .opacity(isExpanded ? 1 : 0)
-                .accessibilityHidden(!isExpanded)
+            if isExpanded {
+                FAQAnswer(entry: entry)
+                    .padding([.horizontal, .bottom])
+            }
         }
     }
 }

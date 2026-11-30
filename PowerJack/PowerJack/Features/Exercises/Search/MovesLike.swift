@@ -121,8 +121,8 @@ enum MovesLike {
 
     private static let signatures: [(key: String, signature: Signature, equipment: Equipment)] = ExerciseCatalog.entries.map { entry in
         let profile = entry.profile
-        let actions = Set(profile.storedMovements.map { "\(profile.role.rawValue) \($0)" })
-        return ("catalog:\(entry.id)", Signature(pattern: profile.pattern, style: profile.style, actions: actions), entry.equipment)
+        let actions = Set(entry.storedActions.map { "\($0.role.rawValue) \($0.movement)" })
+        return ("catalog:\(entry.id)", Signature(pattern: profile.storedPattern, style: profile.style, actions: actions), entry.equipment)
     }
 
     /// The built-ins whose stored movement an own exercise carries, in pick order. Each pick's
@@ -172,22 +172,21 @@ enum MovesLike {
         for action in exercise.jointActions ?? [] { context.delete(action) }
         exercise.jointActions = []
         let picks = keys.uniqued().compactMap(entry).prefix(maxPicks)
-        exercise.movementPattern = picks.first?.profile.pattern
+        exercise.movementPattern = picks.first?.profile.storedPattern
         exercise.executionStyle = picks.first?.profile.style
         guard !picks.isEmpty else { return }
         exercise.assignSyncID()
         guard let owner = exercise.syncKey else { return }
-        let wanted = Set(picks.flatMap(\.profile.storedMovements))
+        let wanted = Set(picks.flatMap(\.storedActions).map(\.movement))
         let movements = Dictionary(
             ((try? context.fetch(FetchDescriptor<JointMovement>())) ?? []).filter { wanted.contains($0.key) }.map { ($0.key, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         for (index, pick) in picks.enumerated() {
-            let profile = pick.profile
             let prefix = index == 0 ? "\(owner):\(pick.id)" : "\(owner):\(pick.id):\(index)"
-            for movementKey in profile.storedMovements {
-                guard let movement = movements[movementKey] else { continue }
-                let action = ExerciseJointAction(key: "\(prefix):\(profile.role.rawValue):\(movementKey)", role: profile.role)
+            for stored in pick.storedActions {
+                guard let movement = movements[stored.movement] else { continue }
+                let action = ExerciseJointAction(key: "\(prefix):\(stored.role.rawValue):\(stored.movement)", role: stored.role)
                 context.insert(action)
                 action.exercise = exercise
                 action.movement = movement
@@ -215,7 +214,7 @@ enum MovesLike {
         var filled: [String] = []
         for exercise in unset {
             guard let key = clearMatch(name: exercise.exerciseName, equipment: exercise.equipment,
-                                       primary: exercise.primaryMuscleFocus, strict: true) else { continue }
+                                       primary: exercise.primaryMuscle, strict: true) else { continue }
             copy([key], to: exercise, in: context)
             filled.append(exercise.exerciseName)
         }

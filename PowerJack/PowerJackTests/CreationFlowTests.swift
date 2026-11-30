@@ -40,7 +40,7 @@ struct CreationFlowTests {
         let didApply = draft.apply(to: exercise)
         #expect(didApply)
         #expect(exercise.exerciseName == "Pulldown")
-        #expect(exercise.primaryMuscleFocus == .shoulders)
+        #expect(exercise.primaryMuscle == .shoulders)
         #expect(exercise.fatigueLevel == .low)
         #expect(exercise.restDuration == .seconds(45))
     }

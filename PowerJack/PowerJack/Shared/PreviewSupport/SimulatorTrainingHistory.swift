@@ -72,11 +72,6 @@ enum SimulatorTrainingHistory {
         context.insert(reverseLunge)
         exercises[lunge] = reverseLunge
         BandList.seed(in: context, oncePerDevice: nil)
-        let bandPullApart = Exercise(exerciseName: "Band Pull-Apart", exerciseEquipment: .bands, primaryMuscleFocus: .shoulders,
-                                     secondaryMuscles: [.back], userCreated: true, minReps: 10, maxReps: 15, fatigueLevel: .low)
-        bandPullApart.assignSyncID()
-        context.insert(bandPullApart)
-        exercises[pullApart] = bandPullApart
 
         // All completed days precede this local Monday. A three-week gap separates the second and third programs.
         var calendar = Calendar(identifier: .gregorian)

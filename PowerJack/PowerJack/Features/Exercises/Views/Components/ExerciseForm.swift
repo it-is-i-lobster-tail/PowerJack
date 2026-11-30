@@ -37,7 +37,7 @@ struct ExerciseForm: View {
                 ValidatedNameField(
                     title: "Name",
                     prompt: "Exercise name",
-                    maximumLength: maxExerciseNameLengthInput,
+                    maximumLength: draft.isBuiltIn ? nil : maxExerciseNameLengthInput,
                     height: boxHeight,
                     text: $draft.name,
                     isFocused: $nameIsFocused

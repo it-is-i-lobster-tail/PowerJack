@@ -119,7 +119,7 @@ enum ProgressionPlanner {
                 let completed = Double(workoutExercise.completedWorkingSets)
                 guard completed > 0, let exercise = workoutExercise.exercise else { continue }
                 let perSet = ProgressionEngine.setCredits(
-                    primary: exercise.primaryMuscleFocus,
+                    primary: exercise.primaryMuscle,
                     secondary: exercise.secondaryMuscles
                 )
                 for (muscle, credit) in perSet {
@@ -155,7 +155,7 @@ enum ProgressionPlanner {
         ProgressionExerciseInfo(
             minReps: exercise.repRange.lowerBound,
             maxReps: exercise.repRange.upperBound,
-            primaryMuscle: exercise.primaryMuscleFocus,
+            primaryMuscle: exercise.primaryMuscle,
             secondaryMuscles: exercise.secondaryMuscles,
             // A band exercise plans its bands as loads (see `BandList.rung`).
             repsOnly: exercise.repsOnly && !exercise.usesBands,
