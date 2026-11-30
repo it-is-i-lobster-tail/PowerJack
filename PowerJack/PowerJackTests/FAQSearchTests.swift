@@ -17,7 +17,7 @@ struct FAQSearchTests {
 
     @Test("A half-typed last word finds the words it starts, from 2 letters")
     func lastWordIsCompleted() {
-        #expect(rank("str") == ["Strength", "Rest"])
+        #expect(rank("str") == ["Strength"])
         #expect(rank("pr") == ["Strength", "Press"])
         #expect(rank("s").isEmpty)
     }
@@ -28,18 +28,28 @@ struct FAQSearchTests {
         #expect(rank("pre rest") == ["Press"])
     }
 
-    @Test("A word in the question ranks above one only in the answer, and whole words above partial ones")
-    func questionWordsRankFirst() {
-        #expect(rank("strength") == ["Strength", "Rest"])
-        #expect(rank("rest") == ["Rest", "Strength", "Press"])
-        #expect(rank("res").first == "Rest")
+    @Test("A word only in an answer drops out when another question has it in the question itself")
+    func onlyCloseMatchesAreShown() {
+        #expect(rank("strength") == ["Strength"])
+        #expect(rank("rest") == ["Rest"])
+        #expect(rank("res") == ["Rest"])
+        #expect(rank("set") == ["Rest"])
+    }
+
+    @Test("Whole words rank above partial ones")
+    func wholeWordsRankFirst() {
+        let documents = [
+            FAQSearch.Document(question: "Program", title: ["program"], answer: []),
+            FAQSearch.Document(question: "Pro", title: ["pro"], answer: []),
+        ]
+        #expect(FAQSearch.rank([FAQSearch.Word(forms: ["pro"])], in: documents, allowingTypos: false) == ["Pro", "Program"])
     }
 
     @Test("A typo counts only when allowed and only in words of 5 or more letters")
     func typosAreAFallback() {
         #expect(rank("stregth").isEmpty)
-        #expect(rank("stregth", typos: true) == ["Strength", "Rest"])
-        #expect(rank("resst", typos: true).first == "Rest")
+        #expect(rank("stregth", typos: true) == ["Strength"])
+        #expect(rank("resst", typos: true) == ["Rest"])
         #expect(rank("rast", typos: true).isEmpty)
     }
 

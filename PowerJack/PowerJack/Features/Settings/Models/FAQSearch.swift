@@ -78,8 +78,12 @@ actor FAQSearch {
     nonisolated static let typoCredit = 0.6
     /// A word found only in the answer counts half as much as one in the question.
     nonisolated static let answerWeight = 0.5
+    /// Like the exercise search, show only questions close to the best one: a word only in an
+    /// answer drops out when other questions have it in the question itself.
+    nonisolated static let minimumShareOfBest = 0.6
 
-    /// Questions that have every typed word, best first; ties keep the FAQ's order.
+    /// Questions that have every typed word and score close to the best, best first;
+    /// ties keep the FAQ's order.
     nonisolated static func rank(_ typed: [Word], in documents: [Document], allowingTypos: Bool) -> [String] {
         let scored = documents.enumerated().compactMap { position, document -> (question: String, score: Double, position: Int)? in
             var score = 0.0
@@ -92,7 +96,10 @@ actor FAQSearch {
             }
             return (document.question, score, position)
         }
-        return scored.sorted { ($0.score, -$0.position) > ($1.score, -$1.position) }.map(\.question)
+        let cutoff = (scored.map(\.score).max() ?? 0) * minimumShareOfBest
+        return scored.filter { $0.score >= cutoff }
+            .sorted { ($0.score, -$0.position) > ($1.score, -$1.position) }
+            .map(\.question)
     }
 
     /// How well `word` is found among `terms`: whole, as the start of one (3 letters, or 2 for the
