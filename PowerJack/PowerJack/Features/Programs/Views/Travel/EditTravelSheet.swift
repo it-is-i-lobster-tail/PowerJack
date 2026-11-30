@@ -2,7 +2,8 @@
 //  EditTravelSheet.swift
 //  PowerJack
 //
-//  Changes the current trip's end day, or ends it now so the program picks up today.
+//  Changes the current trip's end day, opens a training trip's travel plan in Edit Days, or ends the
+//  trip now so the program picks up today.
 //
 
 import SwiftData
@@ -11,6 +12,8 @@ import SwiftUI
 struct EditTravelSheet: View {
     let program: Program
     let trip: Trip
+    /// Opens the travel plan in Edit Days.
+    let editExercises: (Program) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -19,9 +22,10 @@ struct EditTravelSheet: View {
     @State private var isConfirmingEnd = false
     @State private var saveErrorMessage: String?
 
-    init(program: Program, trip: Trip) {
+    init(program: Program, trip: Trip, editExercises: @escaping (Program) -> Void = { _ in }) {
         self.program = program
         self.trip = trip
+        self.editExercises = editExercises
         _endDay = State(initialValue: trip.end)
         _skipRestOfWeek = State(initialValue: trip.skipsRestOfWeek)
     }
@@ -44,6 +48,13 @@ struct EditTravelSheet: View {
                         TravelResumeChoice(program: program, skipRestOfWeek: $skipRestOfWeek)
                     }
 
+                    if let travel = trip.travelProgram, travel.status == .active {
+                        TravelChoiceRow(title: "Edit Exercises", note: "Swap, add or remove travel exercises", opens: true) {
+                            editExercises(travel)
+                        }
+                        .powerJackGroupedCard()
+                    }
+
                     Button("End Travel Now", role: .destructive) { isConfirmingEnd = true }
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .powerJackGroupedCard()
@@ -60,7 +71,11 @@ struct EditTravelSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark", role: .confirm) {
-                        save { trip.change(end: Calendar.current.startOfDay(for: endDay), skipRestOfWeek: skipRestOfWeek) }
+                        save {
+                            trip.change(end: Calendar.current.startOfDay(for: endDay), skipRestOfWeek: skipRestOfWeek)
+                            // A later end day adds travel weeks; an earlier one trims weeks not started yet.
+                            program.fitTravelPlan(of: trip)
+                        }
                     }
                     .disabled(!hasChanges)
                 }

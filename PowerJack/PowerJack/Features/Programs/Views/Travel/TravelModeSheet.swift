@@ -2,8 +2,9 @@
 //  TravelModeSheet.swift
 //  PowerJack
 //
-//  Turns on Travel Mode, one question per page. Phase 1 has break trips only: the program waits where
-//  it is until the day the lifter picks.
+//  Turns on Travel Mode, one question per page. A break pauses the program until the day the lifter
+//  picks. A travel plan also asks for the equipment, time and days, then shows the days built for them
+//  to review before turning it on.
 //
 
 import SwiftData
@@ -14,22 +15,37 @@ struct TravelModeSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Query private var exercises: [Exercise]
+    @AppStorage(EquipmentChoice.storageKey) private var storedGym = ""
     @State private var page = Page.intro
     @State private var endDay = Calendar.current.date(byAdding: .weekOfYear, value: 1, to: Calendar.current.startOfDay(for: .now)) ?? .now
     @State private var skipRestOfWeek = false
+    @State private var trains = false
+    /// Nil until the lifter picks, so no row shows a checkmark before they do.
+    @State private var equipment: TravelEquipment?
+    @State private var minutes = 30
+    @State private var daysPerWeek = 3
+    /// The built days, nil when the equipment can't fill one.
+    @State private var plan: TravelPlan?
+    /// How many times Rebuild was tapped.
+    @State private var turn = 0
     @State private var saveErrorMessage: String?
 
     enum Page {
-        case intro, endDay, comingBack, training, summary
+        case intro, endDay, comingBack, training, equipment, schedule, review, summary
     }
 
-    /// "When you're back" is only asked partway through a week.
+    static let dayOptions = [1, 2, 3, 4]
+
+    /// "When you're back" is only asked partway through a week. A travel plan asks three more pages.
     private var pages: [Page] {
-        program.canSkipRestOfPausedWeek
-            ? [.intro, .endDay, .comingBack, .training, .summary]
-            : [.intro, .endDay, .training, .summary]
+        let start: [Page] = program.canSkipRestOfPausedWeek ? [.intro, .endDay, .comingBack, .training] : [.intro, .endDay, .training]
+        return start + (trains ? [.equipment, .schedule, .review] : [.summary])
     }
     private var index: Int { pages.firstIndex(of: page) ?? 0 }
+
+    /// Tapping a row answers these pages, so they have no Continue.
+    private var answersByTap: Bool { page == .training || page == .equipment }
 
     var body: some View {
         NavigationStack {
@@ -45,13 +61,14 @@ struct TravelModeSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                if page != .training {
+                if !answersByTap {
                     Button(action: next) {
-                        Text(page == .summary ? "Turn On" : "Continue")
+                        Text(page == .summary || page == .review ? "Turn On" : "Continue")
                             .font(.title3)
                             .frame(maxWidth: .infinity, minHeight: 48)
                     }
                     .buttonStyle(.glassProminent)
+                    .disabled(page == .review && plan == nil)
                     .padding(LayoutMetrics.sectionSpacing)
                 }
             }
@@ -90,15 +107,86 @@ struct TravelModeSheet: View {
             TravelResumeChoice(program: program, skipRestOfWeek: $skipRestOfWeek)
         case .training:
             heading("Will you train while you're away?")
-            TravelChoiceRow(title: "Yes, use a short travel plan", note: "Coming soon") {}
-                .disabled(true)
-                .powerJackGroupedCard()
-            TravelChoiceRow(title: "No, I'll take a break") { page = .summary }
-                .powerJackGroupedCard()
+            TravelChoiceRow(title: "Yes, use a short travel plan") {
+                trains = true
+                page = .equipment
+            }
+            .powerJackGroupedCard()
+            TravelChoiceRow(title: "No, I'll take a break") {
+                trains = false
+                page = .summary
+            }
+            .powerJackGroupedCard()
+        case .equipment:
+            heading("What equipment will you have?")
+            VStack(spacing: 0) {
+                ForEach(TravelEquipment.allCases) { option in
+                    if option != TravelEquipment.allCases.first {
+                        Divider()
+                            .padding(.leading)
+                    }
+                    TravelChoiceRow(title: option.title, note: option.hint, isSelected: option == equipment) {
+                        equipment = option
+                        page = .schedule
+                    }
+                }
+            }
+            .powerJackGroupedCard()
+        case .schedule:
+            heading("How long can you train?")
+            Picker("How long can you train?", selection: $minutes) {
+                ForEach(TemplateRequest.travelSessionLengths, id: \.self) { Text("\($0) min").tag($0) }
+            }
+            .pickerStyle(.segmented)
+            heading("Days per week?")
+                .padding(.top, LayoutMetrics.compactSpacing)
+            Picker("Days per week?", selection: $daysPerWeek) {
+                ForEach(Self.dayOptions, id: \.self) { Text("\($0)").tag($0) }
+            }
+            .pickerStyle(.segmented)
+        case .review:
+            review
         case .summary:
             heading("Program paused until \(endDay.travelDay).")
             Text("We'll remind you the day before.")
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The built days, like Build for Me's: each day's exercises and sets, with Rebuild.
+    @ViewBuilder
+    private var review: some View {
+        let weeks = Trip.weeks(from: .now, to: endDay)
+        heading("Your travel plan")
+        Text("\(weeks == 1 ? "1 week" : "\(weeks) weeks") · \(daysPerWeek == 1 ? "1 day" : "\(daysPerWeek) days") a week · \(minutes) min")
+            .foregroundStyle(.secondary)
+        if let plan {
+            ForEach(Array(plan.days.enumerated()), id: \.offset) { index, day in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Day \(index + 1)")
+                        .font(.headline)
+                    ForEach(day) { exercise in
+                        HStack {
+                            Text(exercise.exerciseName)
+                            Spacer()
+                            Text("\(WorkoutExercise.initialSets) sets")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        .font(.subheadline)
+                    }
+                }
+                .padding(LayoutMetrics.sectionSpacing)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .powerJackGroupedCard()
+            }
+            Button("Rebuild", systemImage: "arrow.clockwise", action: rebuild)
+                .buttonStyle(.bordered)
+                .frame(maxWidth: .infinity)
+        } else {
+            Label("There isn't enough to fill a day with this equipment. Go back and pick more.", systemImage: "exclamationmark.triangle")
+                .font(.footnote)
+                .foregroundStyle(.orange)
         }
     }
 
@@ -109,16 +197,37 @@ struct TravelModeSheet: View {
             .accessibilityAddTraits(.isHeader)
     }
 
+    private var builder: TravelPlanBuilder {
+        TravelPlanBuilder(program: program, equipment: equipment ?? .hotel, minutes: minutes, daysPerWeek: daysPerWeek,
+                          exercises: exercises, gym: EquipmentChoice(stored: storedGym))
+    }
+
     private func next() {
         guard index + 1 < pages.count else {
             turnOn()
             return
         }
+        if page == .schedule {
+            turn = 0
+            plan = builder.build()
+        }
         page = pages[index + 1]
     }
 
+    /// The next stand-ins and new extras, keeping the lifter's own lifts.
+    private func rebuild() {
+        turn += 1
+        withAnimation { plan = builder.build(turn: turn, after: plan) }
+    }
+
     private func turnOn() {
-        guard program.startTrip(until: endDay, skipRestOfWeek: skipRestOfWeek) != nil else {
+        let started: Trip? = if trains, let plan, let equipment {
+            program.startTrainingTrip(until: endDay, skipRestOfWeek: skipRestOfWeek, plan: plan,
+                                      equipment: equipment, minutes: minutes)
+        } else {
+            program.startTrip(until: endDay, skipRestOfWeek: skipRestOfWeek)
+        }
+        guard started != nil else {
             dismiss()
             return
         }
@@ -129,7 +238,7 @@ struct TravelModeSheet: View {
             saveErrorMessage = "Travel Mode couldn't be turned on. Please try again."
             return
         }
-        // The day-before and welcome-back notices need permission.
+        // The two travel notices need permission, and so do reminders for travel workouts.
         Task {
             await WorkoutReminders.shared.requestAuthorization()
             WorkoutReminders.shared.refresh()

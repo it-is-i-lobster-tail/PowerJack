@@ -15,8 +15,10 @@ struct WatchRootView: View {
 
     var body: some View {
         NavigationStack {
-            if let program = programs.active {
+            // On a training trip the iPhone sends the travel plan too, and the watch trains on it.
+            if let program = programs.training {
                 ProgramHomeView(program: program)
+                    .id(program.persistentModelID)
             } else if sync.heardFromIPhone {
                 ContentUnavailableView(
                     "No program running",

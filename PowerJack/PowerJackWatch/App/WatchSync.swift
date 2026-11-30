@@ -54,7 +54,7 @@ final class WatchSync {
     }
 
     private func currentWorkout(in context: ModelContext) throws -> Workout? {
-        try context.fetch(FetchDescriptor<Program>()).active?.nextWorkout
+        try context.fetch(FetchDescriptor<Program>()).training?.nextWorkout
     }
 
     private func receive(snapshot data: Data) {

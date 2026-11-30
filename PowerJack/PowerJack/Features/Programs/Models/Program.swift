@@ -37,6 +37,10 @@ final class Program {
     var tripsValue: [Trip]? = []
     // Only the watch's copy sets this, from the iPhone's snapshot: when its current trip ends.
     var travelPausedUntilValue: Date?
+    // A trip's travel plan, which runs while its program is paused. Kept out of program lists.
+    var isTravelValue: Bool = false
+    // The trip this travel plan is for (inverse of `Trip.travelProgramValue`).
+    var travelTripValue: Trip?
 
     private static let programWeekValueMax = 12
 
@@ -119,7 +123,10 @@ extension Program {
     var templateProgram: TemplateProgram? { templateProgramValue }
 }
 
-extension Program: StatusProviding {}
+extension Program: StatusProviding {
+    /// A travel plan runs beside its paused program, which stays the one active program.
+    var countsAsActive: Bool { status == .active && !isTravel }
+}
 
 //
 // Derived Values
@@ -148,7 +155,8 @@ extension Program {
     /// Programs from before template types are Hypertrophy, the only kind there was.
     var templateType: TemplateType { templateTypeValue ?? .hypertrophy }
 
-    var nextWorkout: Workout? {
+    /// The next workout in this program's own weeks. `nextWorkout` hands over to a travel plan.
+    var ownNextWorkout: Workout? {
         guard status == .active else { return nil }
         let workouts = allWorkouts
         return workouts.first { $0.status == .active }
@@ -160,12 +168,17 @@ extension Program {
         allWorkouts.count { $0.status == .complete || $0.status == .skipped }
     }
 
-    /// 1-based week number of the week holding `workout`.
+    /// 1-based week number of the week holding `workout`. Nil for a travel plan's workout.
     func weekNumber(containing workout: Workout) -> Int? {
-        programWeek(containing: workout).map { $0.order + 1 }
+        ownWeek(containing: workout).map { $0.order + 1 }
     }
 
+    /// The week holding `workout`, in this program or its travel plan.
     func programWeek(containing workout: Workout) -> ProgramWeek? {
+        ownWeek(containing: workout) ?? travelProgram(holding: workout)?.ownWeek(containing: workout)
+    }
+
+    private func ownWeek(containing workout: Workout) -> ProgramWeek? {
         programWeeks.first { week in week.workouts.contains { $0 === workout } }
     }
 
@@ -202,10 +215,12 @@ extension Program {
         }
         // What was trained in the week left partway through still counts toward its planner's records.
         if status == .active,
-           let week = nextWorkout.flatMap(programWeek(containing:)),
+           let week = ownNextWorkout.flatMap(ownWeek(containing:)),
            week.workouts.contains(where: { $0.completedWorkingSets > 0 }) {
             templateType.weekPlanner.close(week, in: self)
         }
+        // Stopping the program ends its trip and drops its travel plan.
+        if status == .active { endTrips() }
         statusValue = Status.stopped
         lockedValue = true
         Logger.program.debug("Stopped Program")
@@ -226,6 +241,7 @@ extension Program {
     }
     /// Lets the program's planner adjust `workout` right before it starts, such as after a long break.
     func prepareToStart(_ workout: Workout, at date: Date = .now) {
+        if let travel = travelProgram(holding: workout) { return travel.prepareToStart(workout, at: date) }
         guard status == .active, workout.status == .planned else { return }
         templateType.weekPlanner.prepareToStart(workout, in: self, at: date)
     }
@@ -233,6 +249,11 @@ extension Program {
     /// - Returns: The next workout, already started, or `nil` when the program is finished.
     @discardableResult
     func finishWorkout(_ workout: Workout) -> Workout? {
+        if let travel = travelProgram(holding: workout) {
+            travel.finishWorkout(workout)
+            endFinishedTrips()
+            return nextWorkout
+        }
         guard status == .active else {
             Logger.program.warning("Cannot finish a Workout of a non-active Program.")
             return nil
@@ -255,6 +276,11 @@ extension Program {
     /// Completed sets stay completed and count toward history; only unfinished sets are skipped.
     @discardableResult
     func skipWorkout(_ workout: Workout) -> Workout? {
+        if let travel = travelProgram(holding: workout) {
+            travel.skipWorkout(workout)
+            endFinishedTrips()
+            return nextWorkout
+        }
         guard status == .active else {
             Logger.program.warning("Cannot skip a Workout of a non-active Program.")
             return nil
@@ -272,13 +298,15 @@ extension Program {
     /// A skipped workout can come back while its week is still underway and no other workout is.
     /// Skipping a week's last workout builds the next week from it, so that skip stays.
     func canRestoreWorkout(_ workout: Workout) -> Bool {
-        status == .active
+        if let travel = travelProgram(holding: workout) { return travel.canRestoreWorkout(workout) }
+        return status == .active
             && workout.status == .skipped
             && programWeek(containing: workout)?.status == .active
             && !allWorkouts.contains { $0.status == .active }
     }
     /// Undoes Skip Workout, taking back the history the skip wrote for its finished sets.
     func restoreWorkout(_ workout: Workout) {
+        if let travel = travelProgram(holding: workout) { return travel.restoreWorkout(workout) }
         guard canRestoreWorkout(workout) else {
             Logger.program.warning("Cannot restore this Workout.")
             return
@@ -308,7 +336,7 @@ extension Program {
             }
         }
 
-        guard let next = nextWorkout else {
+        guard let next = ownNextWorkout else {
             complete()
             completeAndCascade()
             Logger.program.info("Program finished")
@@ -407,6 +435,7 @@ extension Program {
             templateType: templateType,
             weeks: programWeeks.compactMap(\.syncState),
             pausedUntil: currentTrip()?.end,
+            isTravel: isTravelValue ? true : nil,
             focusMuscleNames: templateMuscleFocusValue.resolvingGroups(focusMuscleNamesValue).detailedGroupNames
         )
     }
@@ -423,6 +452,7 @@ extension Program {
         focusMuscleNamesValue = state.focusMuscleNames
         templateTypeValue = state.templateType
         travelPausedUntilValue = state.pausedUntil
+        isTravelValue = state.isTravel ?? false
     }
 
     func attach(_ programWeek: ProgramWeek) {
@@ -476,8 +506,9 @@ extension Program {
     }
 
     /// The iPhone's own programs, without the watch's copies that iCloud can bring before the tidy-up
-    /// folds them (see `SyncTidyUp`). For the iPhone's lists only: the watch shows its copies.
-    static let ownRows = #Predicate<Program> { !$0.fromSnapshotValue }
+    /// folds them (see `SyncTidyUp`), and without travel plans, which show inside their program.
+    /// For the iPhone's lists only: the watch shows its copies.
+    static let ownRows = #Predicate<Program> { !$0.fromSnapshotValue && !$0.isTravelValue }
 
     static func fromSnapshot(in context: ModelContext) throws -> [Program] {
         try context.fetch(FetchDescriptor<Program>(predicate: #Predicate { $0.fromSnapshotValue }))
