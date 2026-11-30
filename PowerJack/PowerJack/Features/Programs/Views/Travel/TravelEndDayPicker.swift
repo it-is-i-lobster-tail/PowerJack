@@ -64,6 +64,8 @@ struct TravelChoiceRow: View {
     let title: String
     var note: String? = nil
     var isSelected = false
+    /// Shows a chevron, for a row that opens another screen.
+    var opens = false
     let action: () -> Void
 
     var body: some View {
@@ -83,6 +85,11 @@ struct TravelChoiceRow: View {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.tint)
+                }
+                if opens {
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
                 }
             }
             .padding(.horizontal)

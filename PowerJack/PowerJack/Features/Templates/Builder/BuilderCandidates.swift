@@ -17,15 +17,23 @@ struct BuilderCandidates: Sendable {
     /// Muscles some candidate trains as its main one.
     let primaries: Set<Muscle>
 
-    /// - Parameter style: The lifter's own days, when Fill the Rest builds around them. Their lifts,
-    ///   then close variants, then lifts like theirs in kind and fatigue rank up.
-    init(_ exercises: [BuilderExercise], for request: TemplateRequest, style: BuilderStyle? = nil, perMuscle: Int = Self.perMuscle) {
+    /// - Parameters:
+    ///   - style: The lifter's own days, when Fill the Rest builds around them. Their lifts, then close
+    ///     variants, then lifts like theirs in kind and fatigue rank up.
+    ///   - preferred: Lifts that rank above every other, in this order, like a travel plan's mirror list.
+    init(_ exercises: [BuilderExercise], for request: TemplateRequest, style: BuilderStyle? = nil, preferred: [String] = [],
+         perMuscle: Int = Self.perMuscle) {
         var seen = Set<String>()
         let usable = exercises.filter { request.allows($0) && seen.insert($0.id).inserted }
+        let rank = Dictionary(preferred.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        // Well above any other score, earlier ones higher.
+        func boost(_ exercise: BuilderExercise) -> Double {
+            rank[exercise.id].map { 100 + Double(preferred.count - $0) } ?? 0
+        }
         // Ties keep the order they came in, so the result never changes from run to run.
         let sorted = usable.enumerated().sorted { first, second in
-            let firstScore = Self.score(first.element, for: request) + (style?.score(first.element) ?? 0)
-            let secondScore = Self.score(second.element, for: request) + (style?.score(second.element) ?? 0)
+            let firstScore = Self.score(first.element, for: request) + (style?.score(first.element) ?? 0) + boost(first.element)
+            let secondScore = Self.score(second.element, for: request) + (style?.score(second.element) ?? 0) + boost(second.element)
             return firstScore != secondScore ? firstScore > secondScore : first.offset < second.offset
         }
         let limit = perMuscle

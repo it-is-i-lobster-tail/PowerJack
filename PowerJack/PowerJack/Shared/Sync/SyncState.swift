@@ -37,6 +37,8 @@ struct ProgramState: Codable, Equatable {
     /// The end day of the program's current trip, so the watch doesn't offer the paused workout.
     /// Optional, so either side on an older version still reads the rest.
     var pausedUntil: Date? = nil
+    /// True for a trip's travel plan, which runs beside its paused program. Nil reads as false.
+    var isTravel: Bool? = nil
     var focusMuscleNames: [String]? = nil
 }
 

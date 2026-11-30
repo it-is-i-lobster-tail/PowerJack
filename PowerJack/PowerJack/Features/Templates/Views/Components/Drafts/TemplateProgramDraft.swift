@@ -212,8 +212,9 @@ extension TemplateProgramDraft {
                 return
             }
 
+            // A travel plan's Edit Days can have one day; the forms offer two or more.
             guard (
-                Self.minimumWorkoutsPerWeek...Self.maximumWorkoutsPerWeek
+                TemplateRequest.minimumWorkoutsPerWeek...Self.maximumWorkoutsPerWeek
             ).contains(value) else {
                 return
             }
