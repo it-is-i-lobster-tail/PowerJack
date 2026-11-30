@@ -27,8 +27,8 @@ nonisolated enum ExerciseSearch {
         @MainActor init(_ exercise: Exercise) {
             let entry = exercise.catalogID.flatMap { Self.catalog[$0] }
             key = exercise.searchKey
-            names = [exercise.exerciseName, entry?.name].compactMap { $0 }
-            primary = exercise.primaryMuscleFocus
+            names = ([exercise.exerciseName, entry?.name].compactMap { $0 } + (entry?.aliases ?? [])).uniqued()
+            primary = exercise.primaryMuscle
             secondary = exercise.secondaryMuscles
             equipment = exercise.equipment
             style = exercise.executionStyle?.rawValue ?? entry?.profile.style.rawValue ?? ""
@@ -57,12 +57,12 @@ nonisolated enum ExerciseSearch {
         /// A built-in lift, also known by any other names it was logged under.
         @MainActor init(_ entry: ExerciseCatalog.Entry, otherNames: [String] = []) {
             key = "catalog:\(entry.id)"
-            names = (otherNames + [entry.name]).uniqued()
+            names = (otherNames + [entry.name] + entry.aliases).uniqued()
             primary = entry.primaryMuscle
             secondary = entry.secondaryMuscles
             equipment = entry.equipment
             style = entry.profile.style.rawValue
-            actions = entry.profile.storedMovements.map { entry.profile.role.rawValue + " " + $0 }.sorted()
+            actions = entry.storedActions.map { $0.role.rawValue + " " + $0.movement }.sorted()
             pattern = entry.profile.family?.rawValue
             structure = ExerciseStructure(actions: entry.profile.actions, pattern: pattern)
         }

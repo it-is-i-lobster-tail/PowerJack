@@ -56,7 +56,7 @@ struct WorkoutPreview: Equatable {
                 && !exercise.repsOnly && !exercise.addsToBodyweight ? StrengthLifts.curve(for: exercise) : nil
             name = exercise.exerciseName
             catalogID = exercise.catalogID
-            muscle = exercise.primaryMuscleFocus
+            muscle = exercise.primaryMuscle
             allowsPR = entry.checkIn != .pending
             var groups: [SetGroup] = []
             // Sets still to do: planned, or active once the workout has started.

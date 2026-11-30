@@ -180,7 +180,7 @@ extension SharedImport {
         let scored = library.compactMap { exercise -> (exercise: Exercise, share: Double)? in
             guard exercise.equipment.rawValue == shared.equipment,
                   exercise.customEquipmentName == shared.customEquipmentName,
-                  exercise.primaryMuscleFocus.rawValue == shared.primaryMuscle
+                  exercise.primaryMuscle.rawValue == shared.primaryMuscle
             else { return nil }
             let theirs = lookAlikeWords(exercise.exerciseName)
             let forward = ExerciseSearch.share(of: words, in: theirs)

@@ -235,8 +235,8 @@ struct BuildForMeTests {
         // Adds an exercise to day 1.
         #expect(await screen.tap("Add", settleFor: .milliseconds(800)), "\(screen.labels)")
         // The picker's rows read "Name, Equipment, |, Muscle", unlike the day's own rows.
-        let squat = try #require(screen.label(startingWith: "Barbell Box Squat,"), "\(screen.labels)")
-        await screen.tap(squat, settleFor: .milliseconds(800))
+        let curl = try #require(screen.label(startingWith: "Band Curl,"), "\(screen.labels)")
+        await screen.tap(curl, settleFor: .milliseconds(800))
         #expect(await screen.waitUntil { !screen.contains("Close") }, "\(screen.labels)")
 
         #expect(await screen.tap("Back", settleFor: .milliseconds(800)), "\(screen.labels)")

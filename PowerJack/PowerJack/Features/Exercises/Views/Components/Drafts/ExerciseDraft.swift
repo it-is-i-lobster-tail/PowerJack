@@ -56,8 +56,8 @@ struct ExerciseDraft {
         name = exercise.exerciseName
         equipment = exercise.equipment
         customEquipmentName = exercise.customEquipmentName
-        primaryMuscle = exercise.primaryMuscleFocus
-        secondaryMuscles = exercise.secondaryMusclesValue
+        primaryMuscle = exercise.primaryMuscle
+        secondaryMuscles = exercise.secondaryMusclesInOrder
         minReps = exercise.minReps
         maxReps = exercise.maxReps
         fatigueLevel = exercise.fatigueLevel
@@ -202,7 +202,7 @@ struct ExerciseDraft {
             exercise.exerciseName = trimmedName
             exercise.equipment = equipment
             exercise.customEquipmentName = customEquipmentName
-            exercise.primaryMuscleFocus = primaryMuscle
+            exercise.primaryMuscle = primaryMuscle
             exercise.secondaryMuscles = secondaryMuscles
         }
         exercise.minReps = minReps

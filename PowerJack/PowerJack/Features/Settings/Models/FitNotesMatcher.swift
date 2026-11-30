@@ -48,6 +48,7 @@ enum FitNotesMatcher {
     /// FitNotes names the search still reads as another lift.
     private static let aliases = Dictionary(uniqueKeysWithValues: [
         "machine bench press": "machine-chest-press",
+        "chest press machine": "machine-chest-press",
         "flat machine press": "machine-chest-press",
         "lever chest press": "machine-chest-press",
         "leverage chest press": "machine-chest-press",
@@ -69,6 +70,7 @@ enum FitNotesMatcher {
         "cable overhead triceps extension": "cable-overhead-extension",
         "dumbbell overhead triceps extension": "dumbbell-triceps-extension",
         "flat barbell bench press": "barbell-bench-press",
+        "close grip barbell bench press": "close-grip-bench-press",
         "flat dumbbell bench press": "dumbbell-bench-press",
         "pull ups reverse grip": "chin-up",
         "pull ups forward grip": "pull-up",
@@ -86,6 +88,7 @@ enum FitNotesMatcher {
             // FitNotes groups several PowerJack muscles under Legs.
             let words = Set(ExerciseQuery.words(name))
             if words.contains("calf") { return .calves }
+            if words.contains("adductor") || words.isSuperset(of: ["hip", "adduction"]) { return .adductors }
             if !words.isDisjoint(with: ["romanian", "hamstring", "nordic"]) || words.isSuperset(of: ["leg", "curl"]) { return .hamstrings }
             if words.contains("glute") || words.isSuperset(of: ["hip", "thrust"]) { return .glutes }
             if !words.isDisjoint(with: ["squat", "lunge"]) || words.isSuperset(of: ["leg", "extension"]) { return .quads }

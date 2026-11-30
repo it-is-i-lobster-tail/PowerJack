@@ -16,6 +16,7 @@ final class TemplateProgram {
     @Relationship(deleteRule: .cascade, inverse: \TemplateWorkout.templateProgramValue)
     var templateWorkoutsValue: [TemplateWorkout]? = []
     var templateMuscleFocusValue: [Muscle] = []
+    private var focusMuscleNamesValue: [String]? = nil
     // Programs started from this template. Kept so CloudKit has both sides of the link.
     var programsValue: [Program]? = []
     // Rows stored before this field existed read as the oldest, so catalog dedupe keeps them.
@@ -37,7 +38,8 @@ final class TemplateProgram {
         self.templateTypeValue = templateType
         self.workoutsPerWeek = max(0, workoutsPerWeek)
         self.templateWorkoutsValue = []
-        self.templateMuscleFocusValue = templateMuscleFocus
+        self.templateMuscleFocusValue = templateMuscleFocus.legacyGroups
+        self.focusMuscleNamesValue = templateMuscleFocus.detailedGroupNames
         self.createdAtValue = .now
     }
 }
@@ -56,13 +58,14 @@ extension TemplateProgram {
     // Template Muscle Focus
     var templateMuscleFocus: [Muscle] {
         get {
-            templateMuscleFocusValue.sorted {
+            templateMuscleFocusValue.resolvingGroups(focusMuscleNamesValue).sorted {
                 $0.rawValue.localizedCaseInsensitiveCompare($1.rawValue) == .orderedAscending
             }
         }
         set {
             if newValue.count <= 4 {
-                templateMuscleFocusValue = newValue
+                templateMuscleFocusValue = newValue.legacyGroups
+                focusMuscleNamesValue = newValue.detailedGroupNames
             }
         }
     }

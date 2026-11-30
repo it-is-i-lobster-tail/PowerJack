@@ -6,6 +6,7 @@
 //  progression rules: each one simplifies what all three kinds of programs do.
 //
 
+import Charts
 import SwiftUI
 
 struct FAQFigure: View {
@@ -13,6 +14,20 @@ struct FAQFigure: View {
 
     var body: some View {
         switch figure {
+        case .repSteps:
+            ExampleBars(title: "Working reps at 100 lb", unit: "reps", rows: [
+                ("Week 1 · set 1", 8), ("Week 1 · set 2", 9),
+                ("Week 2 · set 1", 9), ("Week 2 · set 2", 10),
+                ("Week 3 · set 1", 10), ("Week 3 · set 2", 11),
+            ])
+        case .backOffWeights:
+            ExampleBars(title: "Back-off load before equipment rounding", unit: "lb", rows: [
+                ("1 rep left", 172.8), ("2 reps left", 180), ("3 reps left", 184.5),
+            ])
+        case .deloadSets:
+            ExampleBars(title: "Working sets for one exercise", unit: "sets", rows: [
+                ("Build week", 4), ("Lighter week", 2),
+            ])
         case .weeklyLoop:
             WeeklyLoopChart()
         case .block:
@@ -29,6 +44,33 @@ struct FAQFigure: View {
             PainChart()
         case .breaks:
             BreaksChart()
+        }
+    }
+}
+
+private struct ExampleBars: View {
+    let title: String
+    let unit: String
+    let rows: [(label: String, value: Double)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.subheadline.weight(.semibold))
+            ForEach(rows, id: \.label) { row in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(row.label) · \(row.value.formatted()) \(unit)")
+                        .font(.caption)
+                    Chart {
+                        BarMark(x: .value(unit, row.value))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .chartXScale(domain: 0...(rows.map(\.value).max() ?? 1))
+                    .chartXAxis(.hidden)
+                    .chartYAxis(.hidden)
+                    .frame(height: 8)
+                    .accessibilityHidden(true)
+                }
+            }
         }
     }
 }
@@ -203,7 +245,7 @@ private struct HypertrophyChart: View {
             FlowQuestion(title: "2 or more reps left two weeks running?", detail: "One week is enough for muscles you're focusing on.")
             FlowOutcome(tone: .stepUp, when: "Yes", title: "Add a set", detail: "At the same weight, 3 reps lower, on top of the step below. Up to 25 sets a week for each muscle.")
             FlowArrow(label: "Either way")
-            FlowQuestion(title: "Ready for more weight?", detail: "Any set near the top of the range, or every set past its middle. From 200 lb, every set past its middle.")
+            FlowQuestion(title: "Ready for more weight?", detail: "Any set near the top of the range, or every set at or above its middle. From 200 lb, every set at or above its middle.")
             FlowOutcome(tone: .stepUp, when: "Yes", title: "Add weight", detail: "The next weight you can load, at least 5\u{00A0}lb more. Same reps, or fewer after a big jump.")
             FlowOutcome(tone: .stepUp, when: "Not yet", title: "Add a rep", detail: "One more on every set, never past the top of the range. From 200 lb, one more on the set with the fewest reps.")
             FlowOutcome(tone: .stepUp, when: "Bodyweight", title: "Add reps", detail: "Half the reps you had left, saved up until they make a whole rep.", isLast: true)

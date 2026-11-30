@@ -141,7 +141,7 @@ enum ExerciseRemoval {
         for set in try importedSets(of: oldKeys, in: context) {
             set.exerciseKey = newKey
             set.exerciseName = target.exerciseName
-            set.muscle = target.primaryMuscleFocus.rawValue
+            set.muscle = target.primaryMuscle.rawValue
         }
         let saved = SavedExercise(target, key: newKey)
         for slot in try context.fetch(FetchDescriptor<HistoryExercise>(predicate: #Predicate { oldKeys.contains($0.exerciseKeyValue) })) {
@@ -208,7 +208,7 @@ enum ExerciseRemoval {
             name = exercise.exerciseName
             source = exercise.userCreated ? "Custom" : "Built-in"
             equipment = exercise.equipment.displayName
-            primaryMuscle = exercise.primaryMuscleFocus.rawValue.capitalized
+            primaryMuscle = exercise.primaryMuscle.rawValue.capitalized
         }
     }
 }

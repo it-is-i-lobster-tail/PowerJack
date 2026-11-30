@@ -26,6 +26,8 @@ final class WorkoutLog {
     private var obliquesValue: Double = 0
     private var forearmsValue: Double = 0
     private var quadsValue: Double = 0
+    // The original quads total includes adductors for older readers. New readers split it here.
+    var adductorsValue: Double?
     private var glutesValue: Double = 0
     private var calvesValue: Double = 0
     private var hamstringsValue: Double = 0
@@ -37,9 +39,11 @@ final class WorkoutLog {
         self.dateValue = date
         self.sessionIDValue = sessionID
         self.programTypeValue = programType?.rawValue
+        self.adductorsValue = 0
         for (muscle, sets) in setsByMuscle {
             setSets(sets, for: muscle)
         }
+        quadsValue += adductorsValue ?? 0
     }
 }
 
@@ -93,11 +97,34 @@ extension WorkoutLog {
         case .abs: absValue
         case .obliques: obliquesValue
         case .forearms: forearmsValue
-        case .quads: quadsValue
+        case .quads: quadsValue - (adductorsValue ?? 0)
+        case .adductors: adductorsValue ?? 0
         case .glutes: glutesValue
         case .calves: calvesValue
         case .hamstrings: hamstringsValue
         }
+    }
+
+    /// Older logs only have the combined thigh total. Split a log only when its original
+    /// workout still exists and the completed sets account for that total exactly.
+    static func splitLegacyAdductorSets(in workouts: Set<Workout>, context: ModelContext) throws -> Bool {
+        guard !workouts.isEmpty else { return false }
+        let byID = Dictionary(grouping: workouts.compactMap { workout in workout.syncID.map { ($0, workout) } }, by: \.0)
+        let ids: [UUID?] = byID.keys.map { $0 }
+        let logs = try context.fetch(FetchDescriptor<WorkoutLog>(predicate: #Predicate {
+            $0.adductorsValue == nil && $0.quadsValue > 0 && ids.contains($0.sessionIDValue)
+        }))
+        var changed = false
+        for log in logs {
+            guard let id = log.sessionID, let matches = byID[id], matches.count == 1 else { continue }
+            let sets = matches[0].1.loggedSetsByMuscle
+            let adductors = sets[.adductors, default: 0]
+            if adductors > 0, log.quadsValue == sets[.quads, default: 0] + adductors {
+                log.adductorsValue = adductors
+                changed = true
+            }
+        }
+        return changed
     }
 
     private func setSets(_ sets: Double, for muscle: Muscle) {
@@ -111,6 +138,7 @@ extension WorkoutLog {
         case .obliques: obliquesValue = sets
         case .forearms: forearmsValue = sets
         case .quads: quadsValue = sets
+        case .adductors: adductorsValue = sets
         case .glutes: glutesValue = sets
         case .calves: calvesValue = sets
         case .hamstrings: hamstringsValue = sets
@@ -128,8 +156,8 @@ extension Workout {
             let sets = Double(workoutExercise.completedWorkingSets)
             guard sets > 0 else { continue }
 
-            setsByMuscle[exercise.primaryMuscleFocus, default: 0] += sets
-            for muscle in exercise.secondaryMuscles where muscle != exercise.primaryMuscleFocus {
+            setsByMuscle[exercise.primaryMuscle, default: 0] += sets
+            for muscle in exercise.secondaryMuscles where muscle != exercise.primaryMuscle {
                 setsByMuscle[muscle, default: 0] += sets / 2
             }
         }

@@ -115,7 +115,7 @@ extension HistoryParts {
 
     static func print(of exercise: Exercise) -> String {
         let assisting = exercise.secondaryMuscles.map(\.rawValue).joined(separator: ",")
-        return [exercise.syncKey ?? "", exercise.searchKey, exercise.exerciseName, exercise.primaryMuscleFocus.rawValue,
+        return [exercise.syncKey ?? "", exercise.searchKey, exercise.exerciseName, exercise.primaryMuscle.rawValue,
                 assisting, "\(exercise.repsOnly)", "\(exercise.addsToBodyweight)", "\(exercise.usesBands)"].joined(separator: "|")
     }
 
@@ -178,7 +178,7 @@ extension HistoryParts {
                     slot: slot.order, superset: slot.supersetID != nil,
                     key: exercise.syncKey ?? exercise.exerciseName,
                     name: exercise.exerciseName, planned: slot.exercise.map { $0.syncKey ?? $0.exerciseName },
-                    primary: exercise.primaryMuscleFocus, assisting: exercise.secondaryMuscles,
+                    primary: exercise.primaryMuscle, assisting: exercise.secondaryMuscles,
                     loaded: !exercise.repsOnly && !exercise.addsToBodyweight,
                     repsOnly: exercise.repsOnly, usesBands: exercise.usesBands, targetRIR: slot.rirTarget,
                     sets: sets, warmups: slot.warmupSets.map { set in
@@ -230,7 +230,7 @@ extension HistoryParts {
                 seconds: first.workoutSeconds, finished: first.workoutStatus == "Complete",
                 slot: first.exerciseNumber - 1, superset: !first.superset.isEmpty,
                 key: first.exerciseKey.isEmpty ? first.exerciseName : first.exerciseKey, name: first.exerciseName,
-                primary: Muscle(rawValue: first.primaryMuscle.lowercased()),
+                primary: Muscle(rawValue: first.trackedPrimaryMuscle.lowercased()),
                 loaded: ![Equipment.bodyweight.displayName, Equipment.loadableBodyweight.displayName, Equipment.bands.displayName, ""]
                     .contains(first.equipment),
                 repsOnly: [Equipment.bodyweight.displayName, Equipment.bands.displayName].contains(first.equipment),
@@ -288,7 +288,7 @@ extension HistoryParts {
                     date: date, workout: "imported/\(day)", routine: "Imported", seconds: nil, finished: true,
                     slot: slot, superset: false, key: first.exerciseKey.isEmpty ? first.exerciseName : first.exerciseKey,
                     name: exercise?.exerciseName ?? first.exerciseName,
-                    primary: exercise?.primaryMuscleFocus ?? Muscle(rawValue: first.muscle),
+                    primary: exercise?.primaryMuscle ?? Muscle(rawValue: first.muscle),
                     assisting: exercise?.secondaryMuscles, loaded: loaded, repsOnly: exercise?.repsOnly ?? !loaded,
                     usesBands: exercise?.usesBands ?? false,
                     sets: rows.map { row in

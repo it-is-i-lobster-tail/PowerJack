@@ -10,6 +10,8 @@ enum MovementPattern: String, Codable, CaseIterable {
     case lateralRaise, reverseFly, facePull, elbowFlexion, elbowExtension
     case squat, splitSquatLunge, legPress, hipHinge, hipThrustBridge
     case kneeExtension, kneeFlexion, hipExtension, hipAbduction, calfRaise
+    /// Used for matching. Older stores use hipAbduction for both directions.
+    case hipAdduction
     case trunkFlexion, hipFlexion, trunkRotation, resistLateralFlexion
     case wristFlexion, wristExtension, scapularElevation, resistExtension
 }
