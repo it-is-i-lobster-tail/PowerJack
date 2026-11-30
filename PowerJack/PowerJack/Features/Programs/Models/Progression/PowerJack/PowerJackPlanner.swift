@@ -181,7 +181,7 @@ enum PowerJackPlanner: WeekPlanner {
     static func exercise(_ exercise: Exercise) -> PowerJackExercise {
         let traits = PowerJackExercise.traits(
             catalogID: exercise.catalogID,
-            primary: exercise.primaryMuscleFocus,
+            primary: exercise.primaryMuscle,
             fatigue: exercise.fatigueLevel
         )
         return PowerJackExercise(
@@ -194,7 +194,7 @@ enum PowerJackPlanner: WeekPlanner {
             usesBands: exercise.usesBands,
             isBarbell: exercise.equipment == .barbell,
             fatigue: exercise.fatigueLevel,
-            primary: exercise.primaryMuscleFocus,
+            primary: exercise.primaryMuscle,
             secondaries: exercise.secondaryMuscles
         )
     }

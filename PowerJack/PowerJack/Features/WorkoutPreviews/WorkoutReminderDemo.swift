@@ -76,7 +76,7 @@ struct WorkoutReminderDemo {
             target = upcoming.workoutExercises.first {
                 guard let ex = $0.shownExercise else { return false }
                 if !starter { return true }
-                if accessory { return ex.equipment == .dumbbell && [.shoulders, .biceps].contains(ex.primaryMuscleFocus) }
+                if accessory { return ex.equipment == .dumbbell && [.shoulders, .biceps].contains(ex.primaryMuscle) }
                 return ex.equipment == .barbell || ex.equipment == .legPress
             }
             if target != nil { break }
@@ -173,7 +173,7 @@ struct WorkoutReminderDemo {
         guard let ex = try context.fetch(FetchDescriptor<Exercise>()).first(where: { $0.catalogID == id })
         else { throw FixtureError.missingFixture }
         let template = TemplateProgram(templateName: "\(ex.exerciseName) demo", workoutsPerWeek: 1,
-                                       templateMuscleFocus: [ex.primaryMuscleFocus], templateType: type)
+                                       templateMuscleFocus: [ex.primaryMuscle], templateType: type)
         template.addTemplateWorkout().addTemplateExercise(exercise: ex)
         context.insert(template)
         return template

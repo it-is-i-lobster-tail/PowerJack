@@ -100,7 +100,7 @@ nonisolated enum FitNotesImport {
                 set.sourceCategory = row.category
                 set.exerciseKey = exercise.syncKey!
                 set.exerciseName = exercise.exerciseName
-                set.muscle = exercise.primaryMuscleFocus.rawValue
+                set.muscle = exercise.primaryMuscle.rawValue
                 set.weightTenthsPounds = row.weight
                 set.reps = row.reps
                 set.distance = row.distance

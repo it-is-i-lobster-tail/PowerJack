@@ -24,6 +24,7 @@ final class Program {
     var workoutsPerWeekValue: Int = 0
     var templateNameValue: String = ""
     var templateMuscleFocusValue: [Muscle] = []
+    private var focusMuscleNamesValue: [String]? = nil
     // Optional only in storage: rows from before template types (1.0.13 and earlier, also when
     // iCloud brings them in later) have no value, and upgrading leaves it empty. Read `templateType`.
     private var templateTypeValue: TemplateType? = TemplateType.hypertrophy
@@ -48,7 +49,8 @@ final class Program {
         self.templateProgramValue = templateProgram
         self.workoutsPerWeekValue = templateProgram.workoutsPerWeek
         self.templateNameValue = templateProgram.templateName
-        self.templateMuscleFocusValue = templateProgram.templateMuscleFocus
+        self.templateMuscleFocusValue = templateProgram.templateMuscleFocus.legacyGroups
+        self.focusMuscleNamesValue = templateProgram.templateMuscleFocus.detailedGroupNames
         self.templateTypeValue = templateProgram.templateType
         self.programWeeksValue = []
         self.lockedValue = false
@@ -139,7 +141,7 @@ extension Program {
         return templateProgram?.workoutsPerWeek ?? 0
     }
     var templateMuscleFocus: [Muscle] {
-        if !templateMuscleFocusValue.isEmpty { return templateMuscleFocusValue }
+        if !templateMuscleFocusValue.isEmpty { return templateMuscleFocusValue.resolvingGroups(focusMuscleNamesValue) }
         return templateProgram?.templateMuscleFocus ?? []
     }
     /// Picks the progression rules, so it's copied like the rest and never follows template edits.
@@ -404,7 +406,8 @@ extension Program {
             templateMuscleFocus: templateMuscleFocusValue,
             templateType: templateType,
             weeks: programWeeks.compactMap(\.syncState),
-            pausedUntil: currentTrip()?.end
+            pausedUntil: currentTrip()?.end,
+            focusMuscleNames: templateMuscleFocusValue.resolvingGroups(focusMuscleNamesValue).detailedGroupNames
         )
     }
 
@@ -417,6 +420,7 @@ extension Program {
         workoutsPerWeekValue = state.workoutsPerWeek
         templateNameValue = state.templateName
         templateMuscleFocusValue = state.templateMuscleFocus
+        focusMuscleNamesValue = state.focusMuscleNames
         templateTypeValue = state.templateType
         travelPausedUntilValue = state.pausedUntil
     }

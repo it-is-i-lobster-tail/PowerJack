@@ -59,12 +59,12 @@ struct MovementCatalogTests {
         for entry in ExerciseCatalog.entries {
             let exercise = try #require(exercises.first { $0.catalogID == entry.id })
             let actions = exercise.jointActions ?? []
-            #expect(exercise.movementPattern == entry.profile.pattern && exercise.executionStyle == entry.profile.style)
-            #expect(!actions.isEmpty && actions.count == entry.profile.storedMovements.count)
-            #expect(Set(actions.compactMap { $0.movement?.key }) == Set(entry.profile.storedMovements))
+            #expect(exercise.movementPattern == entry.profile.storedPattern && exercise.executionStyle == entry.profile.style)
+            #expect(!actions.isEmpty && actions.count == entry.storedActions.count)
             for action in actions {
-                #expect(action.role == entry.profile.role && action.exercise === exercise)
+                #expect(action.exercise === exercise)
                 let movement = try #require(action.movement)
+                #expect(entry.storedActions.contains { $0.movement == movement.key && $0.role == action.role })
                 let joint = try #require(movement.joint)
                 #expect(movement.key.hasPrefix(joint.key + "."))
             }
