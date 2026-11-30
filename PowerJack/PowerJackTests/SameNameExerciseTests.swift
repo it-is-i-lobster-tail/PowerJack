@@ -137,7 +137,7 @@ struct SameNameExerciseTests {
         let squats = try catalog("smith-machine-squat", in: context)
         #expect(squats.count == 1 && squats.first?.persistentModelID == id)
         #expect(mine.exerciseName == "Smith Machine Squat" && !mine.userCreated && mine.equipment == .machine)
-        #expect(mine.customEquipmentName == "Smith Machine" && mine.primaryMuscleFocus == .quads)
+        #expect(mine.customEquipmentName == "Smith Machine" && mine.primaryMuscle == .quads)
         #expect(mine.repRange == 7...11 && mine.fatigueLevel == .low && mine.customRestTime == 95)
         #expect(template.exercise === mine)
         #expect(sets.allSatisfy { $0.workoutExerciseValue?.exercise === mine && $0.status == .complete })
@@ -193,6 +193,32 @@ struct SameNameExerciseTests {
         #expect(rows.count == 1 && rows.first === mine)
         #expect(mine.customEquipmentName == "Smith Machine" && mine.equipment == .machine && mine.repRange == 7...11)
         #expect(sets.allSatisfy { $0.workoutExerciseValue?.exercise === mine && $0.status == .complete })
+    }
+
+    @Test("The variations upgrade keeps band histories on their original load scale")
+    func bandAndGripUpgrade() throws {
+        let context = memoryContext()
+        let defaults = try freshDefaults()
+        defaults.set(3, forKey: ExerciseCatalog.sameNameRevisionKey)
+        let rope = own("Rope Pushdown", in: context)
+        rope.equipment = .cable
+        let sets = try logSets(2, of: rope, in: context)
+        let band = own("Band Curl", in: context)
+        band.equipment = .bands
+        let named = own("Band Row", in: context)
+        named.equipment = .bands
+        named.customEquipmentName = "Travel bands"
+        let weighted = own("Band Chest Press", in: context)
+        let previous = own("Pec Deck", in: context)
+
+        #expect(Set(try ExerciseCatalog.adoptSameNameCopies(in: context, defaults: defaults)) == ["Rope Pushdown", "Band Curl"])
+        try ExerciseCatalog.seed(in: context)
+        #expect(rope.catalogID == "rope-pushdown" && sets.allSatisfy { $0.workoutExerciseValue?.exercise === rope })
+        #expect(band.catalogID == "band-curl" && band.usesBands && band.bandCategory.isEmpty)
+        #expect(named.catalogID == nil && named.bandCategory == "Travel bands")
+        #expect(weighted.catalogID == nil && weighted.equipment == .barbell)
+        #expect(previous.catalogID == nil)
+        #expect(try ExerciseCatalog.adoptSameNameCopies(in: context, defaults: defaults).isEmpty)
     }
 
     @Test("Searching smith bench finds the Smith bench press first")
@@ -330,8 +356,8 @@ struct SameNameExerciseTests {
         try ExerciseCatalog.seed(in: context)
 
         #expect(try catalog("lateral-lunge", in: context).count == 1)
-        // The sample history's band exercise is the only own lift left.
-        #expect(try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.userCreatedValue })).map(\.exerciseName) == ["Band Pull-Apart"])
+        #expect(try context.fetchCount(FetchDescriptor<Exercise>(predicate: #Predicate { $0.userCreatedValue })) == 0)
+        #expect(try catalog("band-pull-apart", in: context).count == 1)
         #expect(try context.fetch(FetchDescriptor<WorkoutExercise>()).allSatisfy { $0.exercise != nil })
         #expect(imported.exerciseKey == newKey && imported.exerciseName == "Lateral Lunge")
         let saved = try HistoryArchive.records(in: context)

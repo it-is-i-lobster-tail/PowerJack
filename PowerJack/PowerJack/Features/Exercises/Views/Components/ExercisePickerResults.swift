@@ -53,12 +53,12 @@ struct ExercisePickerResults {
         let source = mode.source
         // Archived exercises keep their history but are never offered again.
         let eligible = exercises.filter { exercise in
-            exercise !== source && !exercise.isArchived && !exercise.isCardio && (muscles.isEmpty || muscles.contains(exercise.primaryMuscleFocus)
+            exercise !== source && !exercise.isArchived && !exercise.isCardio && (muscles.isEmpty || muscles.contains(exercise.primaryMuscle)
                 || !muscles.isDisjoint(with: exercise.secondaryMuscles))
         }
         // The muscle filter lists lifts that work a chosen muscle most before those that assist.
         func assists(_ exercise: Exercise) -> Bool {
-            !muscles.isEmpty && !muscles.contains(exercise.primaryMuscleFocus)
+            !muscles.isEmpty && !muscles.contains(exercise.primaryMuscle)
         }
         let byName = eligible.sorted { left, right in
             if assists(left) != assists(right) { return !assists(left) }
