@@ -93,6 +93,7 @@ struct PreviewWorkoutView: View {
     }
 
     private var subtitle: String {
+        if let travel = program.travelTitle(for: workout) { return travel }
         guard let week = program.weekNumber(containing: workout) else { return program.templateType.name }
         return "\(program.templateType.name) · Week \(week) · Day \(workout.order + 1)"
     }

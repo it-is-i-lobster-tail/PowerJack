@@ -14,6 +14,10 @@ struct TemplateRequest: Hashable, Sendable {
     }
 
     static let sessionLengths = [45, 60, 75, 90]
+    /// A travel plan's shorter sessions, which the form doesn't offer.
+    static let travelSessionLengths = [20, 30, 45, 60]
+    /// A travel plan can have one day a week; the form offers two or more.
+    static let minimumWorkoutsPerWeek = 1
     /// Every kind the form offers. Loadable bodyweight comes with bodyweight (`Equipment.covers`).
     static let allEquipment = Set(Equipment.allCases.filter { $0 != .loadableBodyweight })
     static let allSetups = Set(ExerciseFilters.Setup.allCases)
@@ -47,7 +51,7 @@ struct TemplateRequest: Hashable, Sendable {
     ) {
         self.type = type
         self.workoutsPerWeek = min(
-            max(workoutsPerWeek, TemplateProgramDraft.minimumWorkoutsPerWeek),
+            max(workoutsPerWeek, Self.minimumWorkoutsPerWeek),
             TemplateProgramDraft.maximumWorkoutsPerWeek
         )
         var seen = Set<Muscle>()
@@ -55,14 +59,18 @@ struct TemplateRequest: Hashable, Sendable {
         self.equipment = equipment
         self.missingEquipmentNames = missingEquipmentNames
         self.setups = setups
-        // The nearest length the form offers.
-        self.sessionMinutes = Self.sessionLengths.min { abs($0 - sessionMinutes) < abs($1 - sessionMinutes) } ?? 60
+        // The nearest length the form or a travel plan offers.
+        let lengths = Set(Self.travelSessionLengths + Self.sessionLengths).sorted()
+        self.sessionMinutes = lengths.min { abs($0 - sessionMinutes) < abs($1 - sessionMinutes) } ?? 60
         self.lean = lean
         self.supersets = supersets
         self.excludedIDs = excludedIDs
     }
 
-    var sessionSeconds: Int { sessionMinutes * 60 }
+    /// The time estimate's limit. A travel plan's 20 and 30 minute sessions are held to their exercise
+    /// cap (3 and 4) instead, since the estimate's 3 sets with full rests would leave only quick
+    /// single-joint lifts, so they're timed like 45 minutes.
+    var sessionSeconds: Int { max(sessionMinutes, Self.travelSessionLengths[2]) * 60 }
 
     /// The same request with these lifts ruled out too.
     func excluding(_ ids: Set<String>) -> TemplateRequest {

@@ -110,8 +110,9 @@ extension WorkoutSet {
 }
 
 extension Program {
-    /// e.g. "Day 2 · Week 1".
+    /// e.g. "Day 2 · Week 1", or "Travel Week 1 · Day 2" on a trip.
     func activityTitle(for workout: Workout) -> String {
+        if let travel = travelTitle(for: workout) { return travel }
         let day = "Day \(workout.order + 1)"
         guard let week = weekNumber(containing: workout) else { return day }
         return "\(day) · Week \(week)"
