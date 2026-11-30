@@ -34,6 +34,9 @@ struct ProgramState: Codable, Equatable {
     var templateMuscleFocus: [Muscle]
     var templateType: TemplateType
     var weeks: [WeekState]
+    /// The end day of the program's current trip, so the watch doesn't offer the paused workout.
+    /// Optional, so either side on an older version still reads the rest.
+    var pausedUntil: Date? = nil
 }
 
 struct WeekState: Codable, Equatable {

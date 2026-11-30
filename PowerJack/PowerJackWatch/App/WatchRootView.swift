@@ -68,7 +68,14 @@ private struct ProgramHomeView: View {
 
     var body: some View {
         Group {
-            if let workout = program.nextWorkout {
+            // A trip pauses the program on the iPhone, so there's nothing to start here until it ends.
+            if let pausedUntil = program.pausedUntil() {
+                ContentUnavailableView(
+                    "On a break",
+                    systemImage: "airplane",
+                    description: Text("Until \(pausedUntil.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
+                )
+            } else if let workout = program.nextWorkout {
                 VStack(spacing: 4) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {

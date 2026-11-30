@@ -34,6 +34,8 @@ final class WorkoutReminders {
     }
 
     private(set) var previewRequest: PreviewRequest?
+    /// A travel notice was tapped: the root opens the program page and sets this back.
+    var opensProgramPage = false
     @ObservationIgnored private weak var store: PowerJackStore?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var needsRefresh = false
@@ -156,8 +158,14 @@ final class WorkoutReminders {
             defaults.removeObject(forKey: Self.scheduledKey)
         }
 
+        // Travel notices go out whether or not workout reminders are on: Travel Mode promises them.
+        let allowed = [.authorized, .provisional, .ephemeral].contains(authorization)
+        if let store, !store.isReplacingContainer, let context = store.container?.mainContext {
+            await reconcileTravelNotices(in: context, allowed: allowed, now: now)
+        }
+
         guard defaults.bool(forKey: AppSettings.Key.workoutReminders),
-              [.authorized, .provisional, .ephemeral].contains(authorization),
+              allowed,
               let store, !store.isReplacingContainer, let context = store.container?.mainContext else {
             cancel()
             return
@@ -165,7 +173,8 @@ final class WorkoutReminders {
 
         do {
             let programs = try context.fetch(FetchDescriptor<Program>())
-            guard let id = programs.active?.nextWorkout?.syncID, !sentIDs.contains(id.uuidString) else {
+            // A trip pauses the program, so it gets no workout reminders until it's over.
+            guard let id = programs.active?.workoutToStart(at: now)?.syncID, !sentIDs.contains(id.uuidString) else {
                 cancel()
                 return
             }
@@ -241,6 +250,40 @@ final class WorkoutReminders {
         defaults.removeObject(forKey: Self.scheduledKey)
     }
 
+    /// Schedules the running program's travel notices, replacing any from an earlier end day, and removes
+    /// them once there's no trip, such as after End Travel Now.
+    private func reconcileTravelNotices(in context: ModelContext, allowed: Bool, now: Date) async {
+        let program = (try? context.fetch(FetchDescriptor<Program>(predicate: Program.ownRows)))?.active
+        let notices = allowed ? program.map { TravelNotices.make(for: $0, eveningMinute: eveningMinute, at: now) } ?? [] : []
+        let pending = await center.pendingNotificationRequests().filter { TravelNotices.ids.contains($0.identifier) }
+        let calendar = Calendar.current
+
+        let stale = pending.filter { request in
+            !notices.contains { notice in
+                notice.id == request.identifier && request.content.body == notice.body
+                    && (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() == notice.date
+            }
+        }
+        center.removePendingNotificationRequests(withIdentifiers: stale.map(\.identifier))
+        let kept = Set(pending.map(\.identifier)).subtracting(stale.map(\.identifier))
+
+        for notice in notices where !kept.contains(notice.id) {
+            let content = UNMutableNotificationContent()
+            content.title = notice.title
+            content.body = notice.body
+            content.sound = .default
+            content.categoryIdentifier = TravelNotices.category
+            var components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: notice.date)
+            components.timeZone = calendar.timeZone
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+            do {
+                try await center.add(UNNotificationRequest(identifier: notice.id, content: content, trigger: trigger))
+            } catch {
+                Logger.ui.error("Could not schedule a travel notice: \(error.localizedDescription)")
+            }
+        }
+    }
+
     // MARK: - Shared content
 
     /// The next workout's reminder, built the same way whether it is scheduled or sent now.
@@ -257,7 +300,7 @@ final class WorkoutReminders {
         timing: WorkoutReminderTiming.Prediction, calendar: Calendar
     ) throws -> Reminder? {
         guard let program = programs.active,
-              let workout = program.nextWorkout, workout.status == .planned || workout.isPaused,
+              let workout = program.workoutToStart(), workout.status == .planned || workout.isPaused,
               let id = workout.syncID else { return nil }
         let preview = WorkoutPreview(program: program, workout: workout)
         guard !preview.lifts.isEmpty else { return nil }
