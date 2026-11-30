@@ -24,15 +24,14 @@ enum ImportedData {
         return Dictionary(grouping: sets, by: \.exerciseKey).map { key, sets in
             let otherNames = sets.flatMap { [$0.exerciseName, $0.sourceExercise] }.filter { !$0.isEmpty }
             guard let exercise = byKey[key] else {
+                if let entry = MovesLike.entry(key) { return ExerciseSearch.Document(entry, otherNames: otherNames) }
                 return ExerciseSearch.Document(key: key, names: otherNames.uniqued(),
                                                primary: Muscle(rawValue: sets[0].muscle) ?? .chest, secondary: [],
                                                equipment: .bodyweight)
             }
-            let document = ExerciseSearch.Document(exercise)
-            return ExerciseSearch.Document(key: key, names: (document.names + otherNames).uniqued(),
-                                           primary: document.primary, secondary: document.secondary,
-                                           equipment: document.equipment, pattern: document.pattern,
-                                           structure: document.structure)
+            var document = ExerciseSearch.Document(exercise)
+            document.names = (document.names + otherNames).uniqued()
+            return document
         }
     }
 
