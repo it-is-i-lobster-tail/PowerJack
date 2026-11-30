@@ -49,10 +49,11 @@ struct ProgramDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: LayoutMetrics.sectionSpacing) {
-                if let trip = program.currentTrip() {
-                    TravelBreakCard(trip: trip)
-                } else if let nextWorkout = program.nextWorkout {
+                // On a training trip, Up Next is the travel plan's workout.
+                if let nextWorkout = program.workoutToStart() {
                     ProgramUpNext(program: program, workout: nextWorkout, startHint: startWorkoutHint)
+                } else if let trip = program.currentTrip() {
+                    TravelBreakCard(trip: trip)
                 } else {
                     EmptyStateView(
                         title: program.status == .complete ? "Program complete" : "No upcoming workouts",
@@ -113,7 +114,10 @@ struct ProgramDetailView: View {
             TravelModeSheet(program: program)
         }
         .sheet(item: $editedTrip) { trip in
-            EditTravelSheet(program: program, trip: trip)
+            EditTravelSheet(program: program, trip: trip) { travel in
+                editedTrip = nil
+                router.showEditDays(travel)
+            }
         }
         // A trip whose end day came picks the program up, skipping the rest of its week if asked.
         .onAppear(perform: endFinishedTrips)

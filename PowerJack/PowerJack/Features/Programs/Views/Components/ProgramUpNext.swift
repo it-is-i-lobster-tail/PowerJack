@@ -16,10 +16,12 @@ struct ProgramUpNext: View {
 
     private var isInProgress: Bool { workout.status == .active }
 
-    /// e.g. "Week 3 · Day 1", with "(paused)" after it while the workout is paused.
+    /// e.g. "Week 3 · Day 1", or "Travel Week 1 · Day 2" on a trip, with "(paused)" after it while the
+    /// workout is paused.
     private var title: String {
         let day = workout.order + 1
-        let title = program.weekNumber(containing: workout).map { "Week \($0) · Day \(day)" } ?? "Day \(day)"
+        let title = program.travelTitle(for: workout)
+            ?? program.weekNumber(containing: workout).map { "Week \($0) · Day \(day)" } ?? "Day \(day)"
         return workout.isPaused ? "\(title) (paused)" : title
     }
 
