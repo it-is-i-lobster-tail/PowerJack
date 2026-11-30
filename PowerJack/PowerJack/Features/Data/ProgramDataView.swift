@@ -5,12 +5,15 @@ struct ProgramDataView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(AppSettings.Key.weightUnit) private var unit = WeightUnit.current
 
+    @Query private var programs: [Program]
+
     @State private var onScreen = false
 
     var body: some View {
         // Off screen, keep showing the last history, so logging sets elsewhere doesn't rebuild it.
         let history = onScreen ? nil : StudyHistory.latest
-        StudyGallery(history: history ?? StudyHistory.current(in: context, unit: unit))
+        StudyGallery(history: history ?? StudyHistory.current(in: context, unit: unit),
+                     plannedPerWeek: programs.active?.workoutsPerWeek)
             .onAppear { onScreen = true }
             .onDisappear { onScreen = false }
     }
@@ -18,6 +21,8 @@ struct ProgramDataView: View {
 
 private struct StudyGallery: View {
     let history: StudyHistory
+    /// The active program's workouts per week, for the home's week card.
+    let plannedPerWeek: Int?
     @AppStorage(SavedStudyViews.storageKey) private var storedOptions = Data()
     @AppStorage(FavoriteCharts.storageKey) private var storedFavorites = Data()
     @AppStorage(ChartInterest.storageKey) private var storedInterest = Data()
@@ -36,7 +41,7 @@ private struct StudyGallery: View {
     /// The spelling fix the results are for, when the search as typed found nothing.
     @State private var correction: String?
     @State private var cache = ChartResultCache()
-    @State private var path: [GalleryCardID] = []
+    @State private var path = NavigationPath()
     @State private var searchEdits: [GalleryCardID: StudyOptions] = [:]
 
     private func save(_ options: StudyOptions, for id: TrainingStudy) {
@@ -83,7 +88,8 @@ private struct StudyGallery: View {
         let favorites = searching ? [] : favorites
         let layout = GalleryLayout(results: results, searching: searching, showsAll: showsAllCharts, limit: Self.shownCharts)
         let shown = layout.shown
-        let empty = layout.empty
+        let summary = DataSummary.current(for: history, plannedPerWeek: plannedPerWeek)
+        let home = !searching && !summary.isEmpty
         return NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -98,37 +104,10 @@ private struct StudyGallery: View {
                             recent = []
                             lastRecorded = ""
                         }
+                    } else if home {
+                        DataHome(summary: summary, unit: history.unit)
                     } else {
-                        if searching { reading }
-                        if !favorites.isEmpty {
-                            Text("Favorites").font(.title3.bold())
-                            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                                ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
-                            }
-                            Text("All charts").font(.title3.bold()).padding(.top, 8)
-                        }
-                        if let answer = results.answer {
-                            tile(answer, expanded: true, fixedName: false)
-                        }
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
-                        }
-                        if shown.count < layout.filledCount {
-                            Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .accessibilityIdentifier("data.search.all")
-                        }
-                        if !empty.isEmpty {
-                            DisclosureGroup("\(empty.count) \(empty.count == 1 ? "chart has" : "charts have") no data for this search") {
-                                LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                                    ForEach(empty) { tile($0, expanded: false, fixedName: false) }
-                                }
-                                .padding(.top, 12)
-                            }
-                            .font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("data.search.empty")
-                        }
+                        charts(layout, favorites: favorites, searching: searching)
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
@@ -137,7 +116,7 @@ private struct StudyGallery: View {
             .overlay {
                 if !starting, searching, results.isEmpty, results.note == nil, results.suggestion == nil, results.scope.isEmpty {
                     ContentUnavailableView.search(text: appliedQuery)
-                } else if !starting, !searching, shown.isEmpty, favorites.isEmpty {
+                } else if !starting, !searching, !home, shown.isEmpty, favorites.isEmpty {
                     ContentUnavailableView("No Charts Yet", systemImage: "chart.xyaxis.line",
                                            description: Text("Log a workout or import your history to see charts here."))
                 }
@@ -182,6 +161,26 @@ private struct StudyGallery: View {
             }
             .task(id: appliedQuery) { await askModel(appliedQuery) }
             .navigationTitle("Data")
+            .navigationDestination(for: DataRoute.self) { route in
+                switch route {
+                case .lift(let key):
+                    LiftPage(lift: LiftSummary(key: key, sessions: history.sessions, today: history.today,
+                                               calendar: history.calendar), unit: history.unit)
+                case .muscle(let muscle):
+                    MusclePage(muscle: muscle, sessions: history.sessions, today: history.today, calendar: history.calendar)
+                case .records:
+                    RecordsPage(records: summary.records, unit: history.unit, today: history.today, calendar: history.calendar)
+                case .charts:
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 20) {
+                            charts(layout, favorites: favorites, searching: false)
+                        }
+                        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
+                    }
+                    .navigationTitle("Charts")
+                    .accessibilityIdentifier("data.charts")
+                }
+            }
             .navigationDestination(for: GalleryCardID.self) { id in
                 if let card = ([results.answer].compactMap { $0 } + favorites + results.cards).first(where: { $0.id == id }) {
                     let options = searchEdits[id] ?? card.options
@@ -255,6 +254,42 @@ private struct StudyGallery: View {
         // Don't reorder charts under someone who has opened or edited one.
         guard !Task.isCancelled, path.isEmpty, searchEdits.isEmpty else { return }
         plan = resolved
+    }
+
+    /// The chart gallery: favorites, then every chart, or a search's charts.
+    @ViewBuilder private func charts(_ layout: GalleryLayout, favorites: [GalleryCard], searching: Bool) -> some View {
+        let shown = layout.shown
+        let empty = layout.empty
+        if searching { reading }
+        if !favorites.isEmpty {
+            Text("Favorites").font(.title3.bold())
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
+            }
+            Text("All charts").font(.title3.bold()).padding(.top, 8)
+        }
+        if let answer = results.answer {
+            tile(answer, expanded: true, fixedName: false)
+        }
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
+        }
+        if shown.count < layout.filledCount {
+            Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .accessibilityIdentifier("data.search.all")
+        }
+        if !empty.isEmpty {
+            DisclosureGroup("\(empty.count) \(empty.count == 1 ? "chart has" : "charts have") no data for this search") {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                    ForEach(empty) { tile($0, expanded: false, fixedName: false) }
+                }
+                .padding(.top, 12)
+            }
+            .font(.subheadline).foregroundStyle(.secondary)
+            .accessibilityIdentifier("data.search.empty")
+        }
     }
 
     private var scopeName: String {
