@@ -280,7 +280,7 @@ struct AppScreenTests {
         #expect(screen.contains(left))
     }
 
-    @Test("Going back from a chart brings back the tab bar")
+    @Test("The tab bar stays on screen on a chart and after going back")
     func tabBarReturnsAfterChart() async throws {
         let suite = "PowerJackChartTabBarTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -303,7 +303,7 @@ struct AppScreenTests {
         for animated in [false, true] {
             try #require(await screen.tap(chart))
             #expect(await screen.waitUntil { screen.contains("How to Read") })
-            #expect(await screen.waitUntil { !screen.showsTabBar }, "The chart page uses the whole screen")
+            #expect(screen.showsTabBar, "The chart page keeps the tab bar")
             try #require(await screen.goBack(animated: animated, settleFor: .milliseconds(900)))
             #expect(await screen.waitUntil { screen.contains(chart) })
             #expect(await screen.waitUntil { screen.showsTabBar }, "Back on the gallery, the tab bar returns")
