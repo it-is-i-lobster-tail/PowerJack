@@ -274,7 +274,7 @@ final class HostedView {
 
     /// Goes back one page in the front-most navigation stack, like the back button.
     @discardableResult
-    func goBack(settleFor duration: Duration = .milliseconds(600)) async -> Bool {
+    func goBack(animated: Bool = false, settleFor duration: Duration = .milliseconds(600)) async -> Bool {
         func stack(in controller: UIViewController) -> UINavigationController? {
             if let navigation = controller as? UINavigationController, navigation.viewControllers.count > 1 {
                 return navigation
@@ -284,9 +284,24 @@ final class HostedView {
         var front = window.rootViewController
         while let presented = front?.presentedViewController { front = presented }
         guard let front, let navigation = stack(in: front) else { return false }
-        navigation.popViewController(animated: false)
+        navigation.popViewController(animated: animated)
         await settle(duration)
         return true
+    }
+
+    /// True when the app's tab bar is on screen, so the lifter can switch tabs.
+    var showsTabBar: Bool {
+        func findBar(in view: UIView) -> UITabBar? {
+            if let bar = view as? UITabBar { return bar }
+            return view.subviews.lazy.compactMap(findBar).first
+        }
+        guard let bar = findBar(in: window), !bar.isHidden, bar.alpha > 0.01 else { return false }
+        var ancestor = bar.superview
+        while let view = ancestor {
+            if view.isHidden || view.alpha < 0.01 { return false }
+            ancestor = view.superview
+        }
+        return bar.convert(bar.bounds, to: window).intersects(window.bounds)
     }
 
     /// Ends editing, like tapping outside the keyboard.
