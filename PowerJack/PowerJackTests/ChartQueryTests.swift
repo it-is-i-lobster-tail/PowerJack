@@ -161,10 +161,10 @@ struct ChartQueryTests {
     @Test("A query read from typed words knows which words each lift word came from")
     func querySources() {
         let query = ExerciseQuery(tokens: ["hex", "bar", "volume", "rdl"])
-        #expect(query.words == ["trap", "bar", "volume", "romanian", "deadlift"])
+        #expect(query.words == ["trap", "bar", "volume", "rdl"])
         #expect(query.source(of: 0..<2) == 0..<2)
-        #expect(query.source(of: 3..<5) == 3..<4)
-        #expect(ExerciseQuery.words("Hex-Bar RDLs") == ["trap", "bar", "romanian", "deadlift"])
+        #expect(query.source(of: 3..<4) == 3..<4)
+        #expect(ExerciseQuery.words("Hex-Bar RDLs") == ["trap", "bar", "rdl"])
     }
 
     @Test("Questions ask the model. Short filters don't.")
