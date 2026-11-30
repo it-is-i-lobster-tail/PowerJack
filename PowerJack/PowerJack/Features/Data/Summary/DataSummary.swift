@@ -30,18 +30,29 @@ struct DataSummary {
         let weeks: [Int]
     }
 
+    struct Lifted {
+        /// This month so far, in tenths of a pound × reps.
+        let month: Int
+        /// The same days of last month.
+        let lastMonth: Int
+        /// The last 6 calendar months, oldest first, this month last.
+        let months: [Int]
+        var change: Int? { TotalLifted.percentChange(month, from: lastMonth) }
+    }
+
     /// Top lift first. The home shows the first in full and the next two in a row.
     let lifts: [Lift]
     let muscles: [MuscleWeek]
     let workouts: Workouts?
     /// Records from the last 30 days, newest first.
     let records: [LiftRecord]
+    let lifted: Lifted?
 
     static let trendWeeks = 12
     static let maxMuscles = 6
     static let recordDays = 30
 
-    var isEmpty: Bool { lifts.isEmpty && muscles.isEmpty && workouts == nil && records.isEmpty }
+    var isEmpty: Bool { lifts.isEmpty && muscles.isEmpty && workouts == nil && records.isEmpty && lifted == nil }
 
     init(sessions: [StudySession], today: Date, calendar: Calendar, plannedPerWeek: Int? = nil) {
         let weeks = TrainingWeeks(calendar: calendar)
@@ -71,6 +82,24 @@ struct DataSummary {
 
         let recordStart = calendar.date(byAdding: .day, value: -Self.recordDays, to: today) ?? today
         records = LiftRecord.all(in: trained).filter { $0.date >= recordStart }.reversed()
+        lifted = Self.lifted(trained, today: today, calendar: calendar)
+    }
+
+    /// This month's total lifted against the same days of last month, and the last 6 months.
+    static func lifted(_ trained: [StudySession], today: Date, calendar: Calendar) -> Lifted? {
+        guard let month = calendar.dateInterval(of: .month, for: today),
+              let lastMonth = calendar.date(byAdding: .month, value: -1, to: month.start) else { return nil }
+        let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: today)) ?? today
+        let elapsed = calendar.dateComponents([.day], from: month.start, to: end).day ?? 0
+        let lastMonthEnd = min(month.start, calendar.date(byAdding: .day, value: elapsed, to: lastMonth) ?? month.start)
+        let months = (0..<6).reversed().map { back -> Int in
+            guard let start = calendar.date(byAdding: .month, value: -back, to: month.start),
+                  let next = calendar.date(byAdding: .month, value: 1, to: start) else { return 0 }
+            return TotalLifted.tenths(trained, from: start, to: min(next, end))
+        }
+        guard months.contains(where: { $0 > 0 }) else { return nil }
+        return Lifted(month: TotalLifted.tenths(trained, from: month.start, to: end),
+                      lastMonth: TotalLifted.tenths(trained, from: lastMonth, to: lastMonthEnd), months: months)
     }
 
     /// Loaded lifts by sessions in the last 12 weeks, each with this month's best estimate against
