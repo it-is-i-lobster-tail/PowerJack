@@ -58,7 +58,7 @@ extension TemplatePlan {
     private func mostTrained(_ exercisesByID: [String: Exercise]) -> [Muscle] {
         var counts: [Muscle: Int] = [:]
         for id in days.flatMap(\.exerciseIDs) {
-            if let muscle = exercisesByID[id]?.primaryMuscleFocus { counts[muscle, default: 0] += 1 }
+            if let muscle = exercisesByID[id]?.primaryMuscle { counts[muscle, default: 0] += 1 }
         }
         let ranked = Muscle.allCases.filter { counts[$0] != nil }.sorted { counts[$0, default: 0] > counts[$1, default: 0] }
         return Array(ranked.prefix(TemplateProgramDraft.maximumFocusMuscles))

@@ -315,7 +315,10 @@ struct BandsTests {
         let context = container.mainContext
         #expect(BandList.all(in: "", context: context).map(\.name) == ["Yellow", "Red", "Blue", "Black"])
         let exercises = try context.fetch(FetchDescriptor<Exercise>())
-        #expect(!exercises.isEmpty && exercises.allSatisfy { !$0.usesBands })
+        let bandIDs = Set(ExerciseCatalog.entries.filter { $0.equipment == .bands }.map(\.id))
+        #expect(Set(exercises.filter(\.usesBands).compactMap(\.catalogID)) == bandIDs)
+        #expect(exercises.contains { !$0.usesBands })
+        #expect(exercises.allSatisfy { $0.usesBands == ($0.catalogID.map(bandIDs.contains) ?? false) })
         let sets = try context.fetch(FetchDescriptor<WorkoutSet>())
         #expect(sets.allSatisfy { $0.bandID == nil && $0.bandPlannedID == nil })
     }

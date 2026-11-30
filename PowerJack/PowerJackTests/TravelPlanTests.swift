@@ -43,8 +43,8 @@ struct TravelPlanTests {
         #expect(!mirror.contains("barbell-bench-press") && !mirror.contains("leg-press"))
         let exercises = try context.fetch(FetchDescriptor<Exercise>())
         let standIns = exercises.filter { mirror.contains($0.catalogID ?? "") }
-        #expect(standIns.contains { $0.primaryMuscleFocus == .chest && $0.movementPattern == .horizontalPress && $0.equipment == .dumbbell })
-        #expect(standIns.contains { $0.primaryMuscleFocus == .quads && [.squat, .splitSquatLunge].contains($0.movementPattern) })
+        #expect(standIns.contains { $0.primaryMuscle == .chest && $0.movementPattern == .horizontalPress && $0.equipment == .dumbbell })
+        #expect(standIns.contains { $0.primaryMuscle == .quads && [.squat, .splitSquatLunge].contains($0.movementPattern) })
         #expect(standIns.allSatisfy { builder.request().allows(BuilderExercise($0)) })
     }
 
@@ -61,7 +61,7 @@ struct TravelPlanTests {
 
         let mirror = builder.mirrorList(for: builder.request())
         // Bodyweight only has no lateral raise of any kind.
-        #expect(!mirror.contains { $0.primaryMuscleFocus == .shoulders && $0.movementPattern == .lateralRaise })
+        #expect(!mirror.contains { $0.primaryMuscle == .shoulders && $0.movementPattern == .lateralRaise })
         #expect(mirror.allSatisfy { $0.equipment == .bodyweight || $0.equipment == .loadableBodyweight })
     }
 
@@ -99,7 +99,7 @@ struct TravelPlanTests {
 
         // A full gym's single 60-minute day trains the full body.
         let full = try #require(try builder(for: program, equipment: .fullGym, minutes: 60, days: 1).build())
-        let muscles = Set(full.days[0].map(\.primaryMuscleFocus))
+        let muscles = Set(full.days[0].map(\.primaryMuscle))
         #expect(full.days[0].count <= 6)
         #expect(muscles.contains(.chest) && muscles.contains(.back) && muscles.contains(.quads))
         #expect(!muscles.isDisjoint(with: [.hamstrings, .glutes]))

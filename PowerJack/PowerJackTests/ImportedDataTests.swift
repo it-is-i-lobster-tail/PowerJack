@@ -13,7 +13,7 @@ struct ImportedDataTests {
         set.sourceExercise = source
         set.exerciseKey = exercise.syncKey!
         set.exerciseName = exercise.exerciseName
-        set.muscle = exercise.primaryMuscleFocus.rawValue
+        set.muscle = exercise.primaryMuscle.rawValue
         set.weightTenthsPounds = weight
         set.reps = reps
         set.sourceOrder = order

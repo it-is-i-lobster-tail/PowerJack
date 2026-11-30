@@ -253,6 +253,49 @@ struct JointModelTests {
         "t-bar-row": "horizontalPull produces elbow.flexion scapula.retraction shoulder.extension",
         "dumbbell-hip-thrust": "hipThrustBridge produces hip.extension",
         "barbell-glute-bridge": "hipThrustBridge produces hip.extension",
+        "close-grip-push-up": "horizontalPress produces resists elbow.extension scapula.protraction shoulder.horizontalAdduction trunk.extension",
+        "wide-grip-push-up": "horizontalPress produces resists elbow.extension scapula.protraction shoulder.horizontalAdduction trunk.extension",
+        "diamond-push-up": "horizontalPress produces resists elbow.extension scapula.protraction shoulder.horizontalAdduction trunk.extension",
+        "cable-chest-press": "horizontalPress produces resists elbow.extension scapula.protraction shoulder.horizontalAdduction trunk.extension",
+        "band-chest-press": "horizontalPress produces resists elbow.extension scapula.protraction shoulder.horizontalAdduction trunk.extension",
+        "close-grip-pull-up": "verticalPull produces resists elbow.flexion scapula.depression scapula.downwardRotation scapula.retraction shoulder.adduction shoulder.extension trunk.extension",
+        "neutral-grip-pull-up": "verticalPull produces resists elbow.flexion scapula.depression scapula.downwardRotation scapula.retraction shoulder.adduction shoulder.extension trunk.extension",
+        "wide-grip-pull-up": "verticalPull produces resists elbow.flexion scapula.depression scapula.downwardRotation scapula.retraction shoulder.adduction trunk.extension",
+        "wide-grip-bench-press": "horizontalPress produces elbow.extension shoulder.horizontalAdduction",
+        "wide-grip-smith-machine-bench-press": "horizontalPress produces elbow.extension shoulder.horizontalAdduction",
+        "close-grip-incline-bench-press": "horizontalPress produces elbow.extension shoulder.flexion shoulder.horizontalAdduction",
+        "neutral-grip-dumbbell-bench-press": "horizontalPress produces elbow.extension shoulder.flexion shoulder.horizontalAdduction",
+        "neutral-grip-incline-dumbbell-press": "horizontalPress produces elbow.extension shoulder.flexion shoulder.horizontalAdduction",
+        "neutral-grip-machine-chest-press": "horizontalPress produces elbow.extension shoulder.flexion shoulder.horizontalAdduction",
+        "neutral-grip-dumbbell-shoulder-press": "overheadPress produces resists elbow.extension scapula.upwardRotation shoulder.abduction shoulder.flexion trunk.extension",
+        "single-arm-cable-chest-press": "horizontalPress produces resists elbow.extension scapula.protraction shoulder.horizontalAdduction trunk.extension trunk.rotation",
+        "low-to-high-cable-fly": "chestFly produces shoulder.flexion shoulder.horizontalAdduction",
+        "high-to-low-cable-fly": "chestFly produces shoulder.adduction shoulder.horizontalAdduction",
+        "close-grip-lat-pulldown": "verticalPull produces elbow.flexion scapula.depression scapula.downwardRotation scapula.retraction shoulder.adduction shoulder.extension",
+        "underhand-lat-pulldown": "verticalPull produces elbow.flexion scapula.depression scapula.downwardRotation scapula.retraction shoulder.adduction shoulder.extension",
+        "single-arm-lat-pulldown": "verticalPull produces elbow.flexion scapula.depression scapula.downwardRotation scapula.retraction shoulder.adduction shoulder.extension",
+        "wide-grip-lat-pulldown": "verticalPull produces elbow.flexion scapula.depression scapula.downwardRotation scapula.retraction shoulder.adduction",
+        "close-grip-cable-row": "horizontalPull produces elbow.flexion scapula.retraction shoulder.extension",
+        "band-row": "horizontalPull produces elbow.flexion scapula.retraction shoulder.extension",
+        "wide-grip-cable-row": "horizontalPull produces elbow.flexion scapula.retraction shoulder.extension shoulder.horizontalAbduction",
+        "rope-pushdown": "elbowExtension produces elbow.extension",
+        "straight-bar-pushdown": "elbowExtension produces elbow.extension",
+        "v-bar-pushdown": "elbowExtension produces elbow.extension",
+        "single-arm-pushdown": "elbowExtension produces elbow.extension",
+        "overhead-rope-extension": "elbowExtension produces elbow.extension",
+        "band-triceps-pushdown": "elbowExtension produces elbow.extension",
+        "single-arm-cable-curl": "elbowFlexion produces elbow.flexion",
+        "reverse-cable-curl": "elbowFlexion produces elbow.flexion",
+        "cable-preacher-curl": "elbowFlexion produces elbow.flexion",
+        "band-curl": "elbowFlexion produces elbow.flexion",
+        "cable-front-raise": "lateralRaise produces scapula.upwardRotation shoulder.flexion",
+        "cable-upright-row": "lateralRaise produces elbow.flexion scapula.elevation scapula.upwardRotation shoulder.abduction",
+        "cable-hip-adduction": "hipAbduction produces hip.adduction",
+        "standing-cable-leg-curl": "kneeFlexion produces knee.flexion",
+        "band-pull-apart": "reverseFly produces scapula.retraction shoulder.horizontalAbduction",
+        "band-face-pull": "facePull produces elbow.flexion scapula.retraction shoulder.externalRotation shoulder.horizontalAbduction",
+        "band-pallof-press": "trunkRotation resists trunk.rotation",
+        "lateral-band-walk": "hipAbduction produces resists hip.abduction hip.adduction",
     ]
 
     @Test("Stored joint actions and patterns stay as earlier versions seeded them")
@@ -304,9 +347,9 @@ struct JointModelTests {
     func jointWords() throws {
         let (container, exercises, index) = try seeded()
         defer { _ = container }
-        // Reverse flies lead: dumbbell, cable and the reverse pec deck all train only the rear delts.
+        // Rear-delt fly and pull-apart variations lead this search.
         #expect(Set(ranked("rear delts", in: exercises, index).prefix(2))
-            .isSubset(of: ["dumbbell-reverse-fly", "cable-reverse-fly", "reverse-pec-deck", "cable-face-pull"]))
+            .isSubset(of: ["dumbbell-reverse-fly", "cable-reverse-fly", "reverse-pec-deck", "cable-face-pull", "band-face-pull", "band-pull-apart"]))
         #expect(Set(ranked("side delts", in: exercises, index).prefix(2)) == ["dumbbell-lateral-raise", "cable-lateral-raise"])
         #expect(!ranked("front squat", in: exercises, index).contains("burpee"))
         #expect(!ranked("squats", in: exercises, index).contains("burpee"))

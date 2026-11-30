@@ -33,7 +33,7 @@ struct ExercisePickerTests {
         let top = suggestions.matches.prefix(3).compactMap(\.catalogID)
         // Flat presses on other equipment move exactly like it. An incline also raises the arms forward.
         #expect(Set(top) == ["dumbbell-bench-press", "dumbbell-floor-press", "machine-chest-press"])
-        let barbellVariants: Set<String> = ["decline-barbell-bench-press", "incline-barbell-bench-press"]
+        let barbellVariants: Set<String> = ["decline-barbell-bench-press", "incline-barbell-bench-press", "wide-grip-bench-press"]
         #expect(barbellVariants.isDisjoint(with: top))
         let changes = results("", .change(bench)).matches.prefix(3).compactMap(\.catalogID)
         #expect(!barbellVariants.isDisjoint(with: changes))
@@ -51,7 +51,8 @@ struct ExercisePickerTests {
         #expect(squat.others.isEmpty)
         #expect(squat.matches.prefix(3).allSatisfy { $0.exerciseName.lowercased().contains("squat") })
         let barbell = results("barbell bench", mode)
-        #expect(Set(barbell.matches.prefix(2).compactMap(\.catalogID)) == barbellVariants)
+        #expect(Set(barbell.matches.prefix(2).compactMap(\.catalogID)).isSubset(of: barbellVariants))
+        #expect(Set(barbell.matches.compactMap(\.catalogID)).isSuperset(of: barbellVariants))
         // Named equipment ranks first but no longer hides the rest.
         #expect(barbell.matches.contains { $0.catalogID == "dumbbell-bench-press" })
     }
@@ -79,20 +80,20 @@ struct ExercisePickerTests {
         #expect(all.matches.count == exercises.count)
         let pecs = results("pecs")
         #expect(pecs.matches.count >= 3)
-        #expect(pecs.matches.prefix(3).allSatisfy { $0.primaryMuscleFocus == .chest })
+        #expect(pecs.matches.prefix(3).allSatisfy { $0.primaryMuscle == .chest })
         #expect(results("Friday pec squeeze").matches.first?.exerciseName == "Friday pec squeeze")
         #expect(results("peanut butter").isEmpty)
 
         let muscles: Set<Muscle> = [.triceps, .quads]
         let filtered = results("", muscles: muscles).matches
-        let primary = filtered.prefix { muscles.contains($0.primaryMuscleFocus) }
+        let primary = filtered.prefix { muscles.contains($0.primaryMuscle) }
         let secondary = filtered.dropFirst(primary.count)
-        #expect(Set(primary.map(\.primaryMuscleFocus)) == muscles)
+        #expect(Set(primary.map(\.primaryMuscle)) == muscles)
         #expect(secondary.contains { $0 === bench })
-        #expect(secondary.allSatisfy { !muscles.contains($0.primaryMuscleFocus) && !muscles.isDisjoint(with: $0.secondaryMuscles) })
+        #expect(secondary.allSatisfy { !muscles.contains($0.primaryMuscle) && !muscles.isDisjoint(with: $0.secondaryMuscles) })
         let presses = results("bench press", muscles: [.triceps]).matches
-        #expect(presses.first?.primaryMuscleFocus == .triceps)
-        #expect(presses.dropFirst().contains { $0.primaryMuscleFocus == .chest })
+        #expect(presses.first?.primaryMuscle == .triceps)
+        #expect(presses.dropFirst().contains { $0.primaryMuscle == .chest })
     }
 
     @Test func familiarLiftsListFirst() throws {

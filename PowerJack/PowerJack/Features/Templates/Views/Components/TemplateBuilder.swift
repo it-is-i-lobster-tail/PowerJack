@@ -604,7 +604,7 @@ struct TemplateExerciseLabel: View {
                     .font(.caption)
                     .foregroundStyle(.blue)
                     .foregroundStyle(.secondary)
-                Text(exercise.primaryMuscleFocus.rawValue.localizedCapitalized)
+                Text(exercise.primaryMuscle.rawValue.localizedCapitalized)
                     .font(.caption)
                     .foregroundStyle(.blue)
                     .foregroundStyle(.secondary)
