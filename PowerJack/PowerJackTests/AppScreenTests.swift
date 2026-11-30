@@ -375,7 +375,7 @@ struct AppScreenTests {
         )
         defer { screen.close() }
 
-        let curl = try #require(screen.label(startingWith: "Barbell Curl"), "\(screen.labels)")
+        let curl = try #require(screen.label(startingWith: "Band Curl"), "\(screen.labels)")
         await screen.tap(curl, settleFor: .milliseconds(800))
         #expect(screen.contains("Built-in exercises keep their name, equipment and muscles."), "\(screen.labels)")
     }

@@ -7,6 +7,7 @@
   ],
   "muscles": [
     {"muscle":"quads","regions":["lowerBody"],"description":"Quadriceps on the front of the thigh"},
+    {"muscle":"adductors","regions":["lowerBody"],"description":"Inner thigh muscles that pull the thigh toward the midline"},
     {"muscle":"hamstrings","regions":["lowerBody"],"description":"Hamstrings at the back of the thigh"},
     {"muscle":"glutes","regions":["lowerBody"],"description":"Gluteal muscles at the hips and buttocks"},
     {"muscle":"calves","regions":["lowerBody"],"description":"Calf muscles in the lower leg"},

@@ -55,8 +55,7 @@ struct ChartSearchReadingTests {
         Reading(text: "legs", lifts: [], muscles: StudyHistory.legs),
         Reading(text: "back day", lifts: [], muscles: [.back]),
         Reading(text: "push ups", lifts: ["Push Up"]),
-        Reading(text: "rear delts", lifts: [], muscles: [.shoulders],
-                note: "No logged lifts work the rear delt, so these charts show all shoulder work."),
+        Reading(text: "rear delts", lifts: ["Band Pull-Apart"], muscles: []),
         Reading(text: "squat records", lifts: ["Barbell Back Squat", "Goblet Squat"],
                 answer: .says(["Barbell Back Squat: ", "Goblet Squat: "])),
         // Dates as people say them.
