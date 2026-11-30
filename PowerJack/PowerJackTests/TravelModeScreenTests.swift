@@ -60,6 +60,67 @@ struct TravelModeScreenTests {
         #expect(band < (labels.firstIndex(of: "Wk 1") ?? 0), "\(labels)")
     }
 
+    @Test("A travel plan asks for equipment, time and days, shows the built days, and Turn On starts it")
+    func sheetTurnsOnATravelPlan() async throws {
+        let store = PowerJackStore(inMemory: true)
+        let program = try makeStartedProgram(in: store)
+        let container = try #require(store.container)
+
+        let screen = try await HostedView(TravelModeSheet(program: program).modelContainer(container))
+        defer { screen.close() }
+
+        #expect(await screen.tap("Continue"), "\(screen.labels)")
+        #expect(await screen.tap("Continue"), "\(screen.labels)")
+        #expect(await screen.tap("Yes, use a short travel plan"), "\(screen.labels)")
+        #expect(screen.contains("What equipment will you have?"), "\(screen.labels)")
+        for option in TravelEquipment.allCases {
+            #expect(screen.label(startingWith: option.title) != nil, "\(screen.labels)")
+        }
+        let hotel = try #require(screen.label(startingWith: "Hotel gym"), "\(screen.labels)")
+        #expect(await screen.tap(hotel), "\(screen.labels)")
+        #expect(screen.contains("How long can you train?") && screen.contains("Days per week?"), "\(screen.labels)")
+        #expect(screen.contains("20 min") && screen.contains("60 min"), "\(screen.labels)")
+        #expect(await screen.tap("Continue", settleFor: .milliseconds(600)), "\(screen.labels)")
+
+        #expect(screen.contains("Your travel plan"), "\(screen.labels)")
+        #expect(screen.contains("Day 1") && screen.contains("Day 3") && screen.contains("Rebuild"), "\(screen.labels)")
+        #expect(screen.contains("\(WorkoutExercise.initialSets) sets"), "\(screen.labels)")
+        #expect(await screen.tap("Rebuild"), "\(screen.labels)")
+        #expect(await screen.tap("Turn On", settleFor: .milliseconds(600)), "\(screen.labels)")
+
+        let trip = try #require(program.currentTrip())
+        let travel = try #require(trip.travelProgram)
+        #expect(trip.trains && trip.equipment == .hotel && trip.minutes == 30 && trip.daysPerWeek == 3)
+        #expect(travel.workoutsPerWeek == 3 && program.workoutToStart() === travel.ownNextWorkout)
+    }
+
+    @Test("On a training trip the program page shows the travel workout and the trip's weeks in the grid")
+    func trainingTripPage() async throws {
+        let store = PowerJackStore(inMemory: true)
+        let program = try makeStartedProgram(in: store)
+        let context = try #require(store.container?.mainContext)
+        let end = Calendar.current.date(byAdding: .day, value: 10, to: .now)!
+        let builder = TravelPlanBuilder(program: program, equipment: .dumbbells, minutes: 20, daysPerWeek: 2,
+                                        exercises: try context.fetch(FetchDescriptor<Exercise>()))
+        let plan = try #require(builder.build())
+        let trip = try #require(program.startTrainingTrip(until: end, skipRestOfWeek: false, plan: plan, equipment: .dumbbells, minutes: 20))
+        try context.save()
+
+        let screen = try await HostedView(programPage(program, in: store))
+        defer { screen.close() }
+        let labels = screen.labels
+        #expect(screen.contains("Travel Week 1 · Day 1"), "\(labels)")
+        #expect(screen.contains("Start Workout"), "\(labels)")
+        #expect(screen.contains("Travel until \(trip.end.travelShortDay)"), "\(labels)")
+        // The band's header, then a row per travel week with its days, before week 1.
+        let band = try #require(labels.firstIndex(of: "Travel, \(trip.start.travelShortDay) to \(trip.end.travelShortDay)"), "\(labels)")
+        let weekOne = try #require(labels.firstIndex(of: "Travel week 1"), "\(labels)")
+        let weekTwo = try #require(labels.firstIndex(of: "Travel week 2"), "\(labels)")
+        #expect(band < weekOne && weekOne < weekTwo && weekTwo < (labels.firstIndex(of: "Wk 1") ?? 0), "\(labels)")
+        #expect(labels.contains("Travel week 1, Day 1, up next") && labels.contains("Travel week 1, Day 2, planned"), "\(labels)")
+        #expect(!labels.contains("Travel week 1, Day 3, planned"), "\(labels)")
+    }
+
     private func programPage(_ program: Program, in store: PowerJackStore) -> some View {
         NavigationPreviewHost(modelContainer: store.container!) {
             ProgramDetailView(program: program)
@@ -68,6 +129,8 @@ struct TravelModeScreenTests {
 
     private func makeStartedProgram(in store: PowerJackStore) throws -> Program {
         let context = try #require(store.container?.mainContext)
+        // Travel plans build from the built-in exercises.
+        try ExerciseCatalog.seed(in: context)
         let exercise = Exercise(exerciseName: "Bench", exerciseEquipment: .barbell, primaryMuscleFocus: .chest)
         context.insert(exercise)
         let template = TemplateProgram(templateName: "Travel Test", workoutsPerWeek: 2, templateMuscleFocus: [.chest])

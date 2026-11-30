@@ -25,6 +25,9 @@ struct ProgramSnapshot: Codable, Equatable {
     /// Every band, so a watch that never synced through iCloud shows and dials band sets.
     /// Optional, so a watch on an older version still reads the rest.
     var bands: [BandState]? = nil
+    /// The travel plan the lifter trains on while `program` is paused for a trip. A watch on an older
+    /// version leaves it out and shows the break.
+    var travel: ProgramState? = nil
 }
 
 //
@@ -35,11 +38,13 @@ extension ProgramSnapshot {
     static func make(in context: ModelContext, applied: [String: Int]) throws -> ProgramSnapshot {
         let programs = try context.fetch(FetchDescriptor<Program>())
         let running = programs.active
+        let travel = running?.activeTravelProgram()
         running?.assignSyncIDs()
+        travel?.assignSyncIDs()
         if context.hasChanges { try context.save() }
 
         var exercises: [String: ExerciseState] = [:]
-        for workout in running?.programWeeks.flatMap(\.workouts) ?? [] {
+        for workout in [running, travel].compactMap({ $0 }).flatMap(\.programWeeks).flatMap(\.workouts) {
             let used = workout.workoutExercises.compactMap(\.exercise)
                 + workout.workoutExercises.compactMap(\.substitute)
                 + (workout.nextWeekLayout ?? []).compactMap(\.exercise)
@@ -50,11 +55,12 @@ extension ProgramSnapshot {
 
         return ProgramSnapshot(
             program: running?.syncState,
-            notRunning: programs.compactMap(\.syncID).filter { $0 != running?.syncID },
+            notRunning: programs.compactMap(\.syncID).filter { $0 != running?.syncID && $0 != travel?.syncID },
             exercises: exercises.values.sorted { $0.key < $1.key },
             strengthLog: try StrengthLog.latest(in: context)?.syncState,
             applied: applied,
-            bands: try context.fetch(FetchDescriptor<Band>()).map(\.syncState)
+            bands: try context.fetch(FetchDescriptor<Band>()).map(\.syncState),
+            travel: travel?.syncState
         )
     }
 }
@@ -82,10 +88,19 @@ extension ProgramSnapshot {
             }()
             local.apply(state)
             applyWeeks(state.weeks, to: local, exercises: exercises, in: context)
-            // The iPhone referees, so its program is the one running.
-            for other in programs where other !== local && other.syncID != state.syncID {
+            // The iPhone referees, so its program, and the travel plan it trains on, are the ones running.
+            for other in programs where other !== local && other.syncID != state.syncID && other.syncID != travel?.syncID {
                 other.stopForReferee()
             }
+        }
+        if let travel {
+            let local = Self.match(travel, among: programs) ?? {
+                let copy = Program(snapshot: travel)
+                context.insert(copy)
+                return copy
+            }()
+            local.apply(travel)
+            applyWeeks(travel.weeks, to: local, exercises: exercises, in: context)
         }
 
         try removeUnusedOwnCopies(in: context)

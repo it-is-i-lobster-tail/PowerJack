@@ -203,7 +203,8 @@ enum SyncTidyUp {
     /// (the latest logged when both have) and stops the other, never deleting it. Only the iPhone
     /// decides, so the two devices never stop one each: the watch follows the one the iPhone said.
     private static func keepOneRunningProgram(in context: ModelContext, running: UUID?) throws -> Bool {
-        let active = try context.fetch(FetchDescriptor<Program>()).filter { $0.status == .active }
+        // A travel plan runs beside its paused program.
+        let active = try context.fetch(FetchDescriptor<Program>()).filter(\.countsAsActive)
         guard active.count > 1 else { return false }
         let keep: Program?
         if SyncDevice.current == SyncDevice.iPhone {
