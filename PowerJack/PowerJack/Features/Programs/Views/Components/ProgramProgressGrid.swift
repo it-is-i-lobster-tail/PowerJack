@@ -45,6 +45,8 @@ struct ProgramProgressGrid: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
+                travelBands(after: -1, columns: days + 1)
+
                 ForEach(program.programWeeks) { programWeek in
                     let week = programWeek.order + 1
                     // Later weeks have no workouts until the program gets there, so they show as planned.
@@ -70,6 +72,8 @@ struct ProgramProgressGrid: View {
                             )
                         }
                     }
+
+                    travelBands(after: programWeek.order, columns: days + 1)
                 }
             }
             .background {
@@ -84,6 +88,16 @@ struct ProgramProgressGrid: View {
         .powerJackGlassPanel()
         .onAppear { slideHighlight(to: currentWeek, animated: highlightedWeek != nil) }
         .onChange(of: currentWeek) { _, week in slideHighlight(to: week, animated: true) }
+    }
+
+    /// Each trip shows as a band across the grid right after the week it follows, and stays once it's over.
+    private func travelBands(after weekOrder: Int, columns: Int) -> some View {
+        ForEach(program.shownTrips.filter { $0.afterWeek == weekOrder }) { trip in
+            GridRow {
+                TravelBand(trip: trip)
+                    .gridCellColumns(columns)
+            }
+        }
     }
 
     private func restore(_ workout: Workout) {
@@ -182,6 +196,31 @@ private struct ProgramProgressDot: View {
         .frame(width: isNext ? Self.nextSize : Self.size, height: isNext ? Self.nextSize : Self.size)
         .frame(maxWidth: .infinity, minHeight: Self.nextSize)
         .contentShape(.rect)
+    }
+}
+
+/// A trip between weeks: "Travel · Dec 3 – Dec 16 · Break" on a light teal band, apart from the green
+/// current-week pill and the blue done circles.
+private struct TravelBand: View {
+    let trip: Trip
+
+    var body: some View {
+        Label {
+            Text("Travel · \(trip.start.travelShortDay) – \(trip.end.travelShortDay) · Break")
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        } icon: {
+            Image(systemName: "airplane")
+                .foregroundStyle(.teal)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.teal.opacity(VisualOpacity.subtle), in: .rect(cornerRadius: LayoutMetrics.compactCornerRadius))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Travel, \(trip.start.travelShortDay) to \(trip.end.travelShortDay), break")
     }
 }
 
