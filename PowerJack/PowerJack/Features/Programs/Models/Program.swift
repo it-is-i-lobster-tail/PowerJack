@@ -31,6 +31,11 @@ final class Program {
     var syncIDValue: UUID?
     // True when the watch made this row from the iPhone's snapshot.
     var fromSnapshotValue: Bool = false
+    // Time away from the gym (see `Program+Travel`).
+    @Relationship(deleteRule: .cascade, inverse: \Trip.programValue)
+    var tripsValue: [Trip]? = []
+    // Only the watch's copy sets this, from the iPhone's snapshot: when its current trip ends.
+    var travelPausedUntilValue: Date?
 
     private static let programWeekValueMax = 12
 
@@ -398,7 +403,8 @@ extension Program {
             templateName: templateNameValue,
             templateMuscleFocus: templateMuscleFocusValue,
             templateType: templateType,
-            weeks: programWeeks.compactMap(\.syncState)
+            weeks: programWeeks.compactMap(\.syncState),
+            pausedUntil: currentTrip()?.end
         )
     }
 
@@ -412,6 +418,7 @@ extension Program {
         templateNameValue = state.templateName
         templateMuscleFocusValue = state.templateMuscleFocus
         templateTypeValue = state.templateType
+        travelPausedUntilValue = state.pausedUntil
     }
 
     func attach(_ programWeek: ProgramWeek) {
@@ -435,6 +442,11 @@ extension Program {
             merge: { $0.merge($1) },
             move: { other.detach($0); self.attach($0) }
         )
+        // Only the iPhone makes trips, so they never come in two copies: any on the other row move over.
+        for trip in other.trips where !trips.contains(where: { $0.syncIDValue == trip.syncIDValue }) {
+            other.tripsValue?.removeAll { $0 === trip }
+            tripsValue = (tripsValue ?? []) + [trip]
+        }
     }
 
     /// Stops this program because the iPhone, which referees, says another one is running.
