@@ -280,6 +280,38 @@ struct AppScreenTests {
         #expect(screen.contains(left))
     }
 
+    @Test("Going back from a chart brings back the tab bar")
+    func tabBarReturnsAfterChart() async throws {
+        let suite = "PowerJackChartTabBarTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let screen = try await HostedView(
+            PowerJackRootView()
+                .defaultAppStorage(defaults)
+                .modelContainer(container)
+                .environment(PowerJackStore(inMemory: true))
+        )
+        defer { screen.close() }
+
+        try SimulatorTrainingHistory.populate(in: container.mainContext)
+        await screen.selectTab("Data")
+        let chart = TrainingStudy.armReps.genericName
+        try #require(await screen.waitUntil { screen.contains(chart) })
+        #expect(screen.showsTabBar)
+
+        // Open a chart and go back, quickly and then with the usual animation.
+        for animated in [false, true] {
+            try #require(await screen.tap(chart))
+            #expect(await screen.waitUntil { screen.contains("How to Read") })
+            #expect(await screen.waitUntil { !screen.showsTabBar }, "The chart page uses the whole screen")
+            try #require(await screen.goBack(animated: animated, settleFor: .milliseconds(900)))
+            #expect(await screen.waitUntil { screen.contains(chart) })
+            #expect(await screen.waitUntil { screen.showsTabBar }, "Back on the gallery, the tab bar returns")
+        }
+        await screen.selectTab("Programs", settleFor: .milliseconds(800))
+        #expect(screen.contains("My Programs"), "\(screen.labels)")
+    }
+
     @Test("A fresh gallery opens each card with its own saved view")
     func rememberedChartViews() async throws {
         let suite = "PowerJackSavedChartTests-\(UUID().uuidString)"
