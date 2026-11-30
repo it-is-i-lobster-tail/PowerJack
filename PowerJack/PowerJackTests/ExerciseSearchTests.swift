@@ -50,7 +50,7 @@ struct ExerciseSearchTests {
 
         let primary = entries { $0.primaryMuscle == .hamstrings }
         let hamstrings = entries { $0.primaryMuscle == .hamstrings || $0.secondaryMuscles.contains(.hamstrings) }
-        #expect(hamstrings.count == 37)
+        #expect(hamstrings.count == 38)
         let hamstring = shown("hamstring")
         #expect(Set(hamstring).isSuperset(of: hamstrings))
         #expect(Set(hamstring.prefix(primary.count)) == primary)
@@ -144,7 +144,7 @@ struct ExerciseSearchTests {
         try context.save()
         let all = try exercises()
         let index = index(all)
-        let legs: Set<Muscle> = [.quads, .glutes, .hamstrings, .calves]
+        let legs: Set<Muscle> = [.quads, .glutes, .hamstrings, .calves, .adductors]
         func primaries(_ ids: [String]) -> [Muscle] {
             ids.map { id in ExerciseCatalog.entries.first { $0.id == id }?.primaryMuscle ?? .quads }
         }
@@ -156,12 +156,15 @@ struct ExerciseSearchTests {
             #expect(primaries(Array(ids.prefix(5))).allSatisfy(legs.contains), "\(query)")
         }
         #expect(primaries(Array(ranked("pecs", in: index, all).prefix(5))).allSatisfy { $0 == .chest })
+        for query in ["adductors", "inner thighs"] {
+            #expect(Set(ranked(query, in: index, all).prefix(2)) == ["machine-hip-adduction", "cable-hip-adduction"])
+        }
         #expect(primaries(Array(ranked("core training", in: index, all).prefix(5))).allSatisfy { [.abs, .obliques].contains($0) })
         #expect(primaries(Array(ranked("arm day", in: index, all).prefix(5))).allSatisfy { [.biceps, .triceps].contains($0) })
         #expect(ranked("peanut butter", in: index, all).isEmpty)
         // Leg Press Calf Raise holds both words, after the leg press itself.
         #expect(ranked("leg press", in: index, all) == ["leg-press", "leg-press-calf-raise"])
-        #expect(Set(ranked("leg curls", in: index, all)) == ["seated-leg-curl", "lying-leg-curl", "sliding-leg-curl", "nordic-hamstring-curl"])
+        #expect(Set(ranked("leg curls", in: index, all)) == ["seated-leg-curl", "lying-leg-curl", "sliding-leg-curl", "nordic-hamstring-curl", "standing-cable-leg-curl"])
         // Equipment ranks first but no longer hides the rest.
         let presses = ranked("dumbbell bench press", in: index, all)
         let dumbbellBench = entries { $0.equipment == .dumbbell && $0.name.contains("Bench Press") }
@@ -179,7 +182,7 @@ struct ExerciseSearchTests {
         try context.save()
         let all = try exercises()
         let index = index(all)
-        let direct = all.filter { [.biceps, .triceps].contains($0.primaryMuscleFocus) }.map { $0.catalogID ?? $0.exerciseName }
+        let direct = all.filter { [.biceps, .triceps].contains($0.primaryMuscle) }.map { $0.catalogID ?? $0.exerciseName }
         for query in ["arms", "ARM", "arm day", "pulling with my arms"] {
             let result = ranked(query, in: index, all)
             let directRanks = try direct.map { id in try #require(result.firstIndex(of: id), "\(query) \(id)") }
@@ -195,6 +198,22 @@ struct ExerciseSearchTests {
         let dumbbells = ranked("dumbbell arms", in: index, all)
         #expect(dumbbells.contains("one-arm-dumbbell-row"))
         #expect(dumbbells.first.map { catalog($0).equipment } == .dumbbell)
+    }
+
+    @Test("Every grip, cable and band variation can be picked by name, and gym aliases point to one history")
+    func gripCableAndBandSearch() throws {
+        let all = try exercises()
+        let index = index(all)
+        for entry in ExerciseCatalog.gripCableAndBandEntries {
+            #expect(ranked(entry.name, in: index, all).first == entry.id, "\(entry.name)")
+        }
+        for (name, id) in [("V-bar row", "close-grip-cable-row"), ("underhand pullups", "chin-up"),
+                           ("pushdown", "cable-triceps-pushdown"), ("band Pallof press", "band-pallof-press")] {
+            #expect(ranked(name, in: index, all).first == id, "\(name)")
+        }
+        let bandIDs = entries { $0.equipment == .bands }
+        #expect(bandIDs.count == 8)
+        #expect(Set(ranked("bands", in: index, all).prefix(8)) == bandIDs)
     }
 
     @Test("Warm searches complete within an interactive latency budget")

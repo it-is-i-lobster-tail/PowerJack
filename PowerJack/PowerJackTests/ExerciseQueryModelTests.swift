@@ -33,9 +33,9 @@ struct ExerciseQueryModelTests {
         let filters = try #require(await reader.filters(for: "something for rear delts that doesn't need a bench"))
         let shown = try results("something for rear delts that doesn't need a bench", filters: filters).matches
 
-        // Reverse flies lead: dumbbell, cable and the reverse pec deck all train only the rear delts.
+        // The shoulder's horizontal abductors work in reverse flies, pull-aparts and face pulls.
         #expect(Set(shown.prefix(2).compactMap(\.catalogID))
-            .isSubset(of: ["dumbbell-reverse-fly", "cable-reverse-fly", "reverse-pec-deck", "cable-face-pull"]))
+            .isSubset(of: ["dumbbell-reverse-fly", "cable-reverse-fly", "reverse-pec-deck", "cable-face-pull", "band-face-pull", "band-pull-apart"]))
         #expect(!shown.contains { ExerciseFilters.Setup.bench.isUsed(by: ExerciseQuery.words($0.exerciseName)) })
         #expect(filters.summary == "shoulders, rear delt, no bench")
     }

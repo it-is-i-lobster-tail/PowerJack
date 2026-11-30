@@ -8,7 +8,7 @@ struct ExerciseCatalogTests {
     @Test("Catalog entries have unique stable IDs and valid exercise fields")
     func catalogValidity() {
         let entries = ExerciseCatalog.entries
-        #expect(entries.count == 155)
+        #expect(entries.count == 198)
         #expect(Set(entries.map(\.id)).count == entries.count)
         let ids = Set(entries.map(\.id))
         for id in ["dumbbell-goblet-squat", "sliding-leg-curl", "smith-machine-squat", "smith-machine-hip-thrust", "cable-hip-abduction",
@@ -74,7 +74,7 @@ struct ExerciseCatalogTests {
         #expect(fatigueByID["cable-hip-abduction"] == .low)
 
         let counts = Dictionary(grouping: ExerciseCatalog.entries, by: \.fatigueLevel).mapValues(\.count)
-        #expect(counts == [.high: 21, .moderate: 60, .low: 74])
+        #expect(counts == [.high: 21, .moderate: 84, .low: 93])
     }
 
     @Test("Seeding saves the complete catalog and is idempotent")
@@ -121,7 +121,7 @@ struct ExerciseCatalogTests {
         #expect(existing.persistentModelID == existingID)
         #expect(custom.userCreated && custom.catalogID == nil)
         #expect(custom.exerciseName == ExerciseCatalog.entries[1].name)
-        #expect(custom.equipment == .bodyweight && custom.primaryMuscleFocus == .abs)
+        #expect(custom.equipment == .bodyweight && custom.primaryMuscle == .abs)
         #expect(legacy.catalogID == nil && legacy.exerciseName == "Legacy Exercise")
     }
 
@@ -145,7 +145,7 @@ struct ExerciseCatalogTests {
             #expect(draft.apply(to: exercise))
             #expect(exercise.exerciseName == originalName)
             #expect(exercise.equipment == .barbell)
-            #expect(exercise.primaryMuscleFocus == .chest)
+            #expect(exercise.primaryMuscle == .chest)
             #expect(exercise.secondaryMuscles == originalSecondary)
             #expect(exercise.repRange == 6...7)
             #expect(exercise.fatigueLevel == .low)
@@ -193,7 +193,7 @@ struct ExerciseCatalogTests {
 
         try ExerciseCatalog.seed(in: context)
 
-        #expect(tuned.primaryMuscleFocus == entry.primaryMuscle)
+        #expect(tuned.primaryMuscle == entry.primaryMuscle)
         #expect(Set(tuned.secondaryMuscles) == Set(entry.secondaryMuscles))
         #expect(tuned.exerciseName == "Renamed Bench")
         #expect(tuned.repRange == 8...12)

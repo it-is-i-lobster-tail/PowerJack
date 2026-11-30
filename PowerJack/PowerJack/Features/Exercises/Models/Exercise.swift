@@ -26,8 +26,11 @@ final class Exercise {
     // them can't read: those exercises store `.bodyweight` with `addsToBodyweightValue` or `usesBandsValue`,
     // so older ones see bodyweight.
     private var exerciseEquipment: Equipment = Equipment.barbell
-    var primaryMuscleFocus: Muscle = Muscle.chest
-    var secondaryMusclesValue: [Muscle] = []
+    // Keep these original fields readable by earlier versions. See `primaryMuscle`.
+    private var primaryMuscleFocus: Muscle = Muscle.chest
+    private var primaryIsAdductorsValue: Bool = false
+    private var secondaryMusclesValue: [Muscle] = []
+    private var secondaryMuscleNamesValue: [String]? = nil
     var userCreatedValue: Bool = false
     // Older stores can contain user-created versions of the two lifts the catalog adopted.
     // A custom lift created today keeps its own identity even if its name matches either one.
@@ -84,8 +87,10 @@ final class Exercise {
         self.exerciseEquipment = exerciseEquipment.stored
         self.addsToBodyweightValue = exerciseEquipment == .loadableBodyweight
         self.usesBandsValue = exerciseEquipment == .bands
-        self.primaryMuscleFocus = primaryMuscleFocus
-        self.secondaryMusclesValue = secondaryMuscles
+        self.primaryMuscleFocus = primaryMuscleFocus.legacyGroup
+        self.primaryIsAdductorsValue = primaryMuscleFocus == .adductors
+        self.secondaryMusclesValue = secondaryMuscles.legacyGroups
+        self.secondaryMuscleNamesValue = secondaryMuscles.detailedGroupNames
         self.userCreatedValue = userCreated
         self.keepsCustomIdentity = userCreated
         self.minRepsValue = minReps
@@ -110,10 +115,19 @@ extension Exercise {
             usesBandsValue = newValue == .bands
         }
     }
-    var secondaryMuscles: [Muscle] {
-        get { secondaryMusclesValue.sorted { $0.rawValue < $1.rawValue } }
+    var primaryMuscle: Muscle {
+        get { primaryIsAdductorsValue && primaryMuscleFocus == .quads ? .adductors : primaryMuscleFocus }
         set {
-            secondaryMusclesValue = newValue
+            primaryMuscleFocus = newValue.legacyGroup
+            primaryIsAdductorsValue = newValue == .adductors
+        }
+    }
+    var secondaryMusclesInOrder: [Muscle] { secondaryMusclesValue.resolvingGroups(secondaryMuscleNamesValue) }
+    var secondaryMuscles: [Muscle] {
+        get { secondaryMusclesInOrder.sorted { $0.rawValue < $1.rawValue } }
+        set {
+            secondaryMusclesValue = newValue.legacyGroups
+            secondaryMuscleNamesValue = newValue.detailedGroupNames
         }
     }
     var userCreated: Bool { userCreatedValue }
@@ -183,7 +197,9 @@ extension Exercise {
             maxReps: maxRepsValue,
             fatigueLevel: fatigueLevelValue,
             customRestTime: customRestTimeValue,
-            keepsCustomIdentity: keepsCustomIdentity ? true : nil
+            keepsCustomIdentity: keepsCustomIdentity ? true : nil,
+            primaryIsAdductors: primaryMuscle == .adductors ? true : nil,
+            secondaryMuscleNames: secondaryMusclesInOrder.detailedGroupNames
         )
     }
 
@@ -204,7 +220,10 @@ extension Exercise {
         addsToBodyweightValue = state.addsToBodyweight == true || state.equipment == .loadableBodyweight
         usesBandsValue = state.usesBands == true || state.equipment == .bands
         primaryMuscleFocus = state.primaryMuscle
+        primaryIsAdductorsValue = state.primaryIsAdductors == true ||
+            state.catalogID.flatMap { ExerciseCatalog.entriesByID[$0]?.primaryMuscle } == .adductors
         secondaryMusclesValue = state.secondaryMuscles
+        secondaryMuscleNamesValue = state.secondaryMuscleNames
         userCreatedValue = state.userCreated
         if state.keepsCustomIdentity == true { keepsCustomIdentity = true }
         createdAtValue = state.createdAt.addingTimeInterval(1)
