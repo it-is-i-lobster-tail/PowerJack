@@ -260,6 +260,9 @@ struct AppScreenTests {
         // The gallery shows only charts with data, so give it some.
         try SimulatorTrainingHistory.populate(in: container.mainContext)
         await screen.selectTab("Data")
+        // The Data tab opens on its summary. Every chart is one row away.
+        try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.contains("More charts") }, "\(screen.labels)")
+        try #require(await screen.tap("More charts", settleFor: .milliseconds(800)))
         let left = TrainingStudy.legWork.genericName
         let right = TrainingStudy.armReps.genericName
         try #require(await screen.waitUntil { screen.contains(left) && screen.contains(right) })
@@ -295,6 +298,8 @@ struct AppScreenTests {
 
         try SimulatorTrainingHistory.populate(in: container.mainContext)
         await screen.selectTab("Data")
+        try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.contains("More charts") }, "\(screen.labels)")
+        try #require(await screen.tap("More charts", settleFor: .milliseconds(800)))
         let chart = TrainingStudy.armReps.genericName
         try #require(await screen.waitUntil { screen.contains(chart) })
         #expect(screen.showsTabBar)
@@ -328,7 +333,10 @@ struct AppScreenTests {
         let repsTitle = history.result(for: .armReps, options: reps).displayTitle
         let creditsTitle = history.result(for: .legWork, options: credits).displayTitle
         func gallery() async throws -> HostedView {
-            try await HostedView(ProgramDataView().defaultAppStorage(defaults).modelContainer(container))
+            let screen = try await HostedView(ProgramDataView().defaultAppStorage(defaults).modelContainer(container))
+            _ = await screen.waitUntil(timeout: .seconds(10)) { screen.contains("More charts") }
+            await screen.tap("More charts", settleFor: .milliseconds(800))
+            return screen
         }
 
         do {
