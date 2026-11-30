@@ -68,6 +68,46 @@ struct ExerciseSearchTests {
         #expect(shown("peanut butter").isEmpty)
     }
 
+    @Test("Every catalog alias finds its exercise")
+    func catalogAliases() {
+        let index = ExerciseSearch.Index(ExerciseCatalog.entries.map { ExerciseSearch.Document($0) }, encoder: nil)
+        for entry in ExerciseCatalog.entries {
+            let name = ExerciseCatalog.matchingName(entry.name)
+            #expect(entry.aliases.contains { !ExerciseQuery.words($0).isEmpty && ExerciseCatalog.matchingName($0) != name }, "\(entry.id)")
+            for alias in entry.aliases {
+                let hits = index.rank(ExerciseQuery(alias))
+                #expect(hits.contains { $0.key == "catalog:\(entry.id)" }, "\(alias) → \(entry.name)")
+            }
+        }
+    }
+
+    @Test("Aliases distinguish grips and equipment and survive a rename")
+    func specificAliases() throws {
+        let all = try exercises()
+        let press = try #require(all.first { $0.catalogID == "barbell-overhead-press" })
+        press.exerciseName = "My standing press"
+        let index = index(all)
+        for (query, id) in [("DB RDL", "dumbbell-romanian-deadlift"), ("supinated pullup", "chin-up"),
+                            ("pronated grip pull-up", "pull-up"), ("OHP", "barbell-overhead-press"),
+                            ("pull ups reverse grip", "chin-up"), ("pull ups forward grip", "pull-up"),
+                            ("rope triceps pressdown", "rope-pushdown"), ("low pulley crossover", "low-to-high-cable-fly"),
+                            ("reverse grip lat pulldown", "underhand-lat-pulldown"), ("banded side steps", "lateral-band-walk"),
+                            ("My standing press", "barbell-overhead-press")] {
+            let matches = ranked(query, in: index, all)
+            #expect(matches.first == id, "\(query)")
+            #expect(matches.filter { $0 == id }.count == 1)
+        }
+        for (query, ids) in [
+            ("RFESS", ["dumbbell-bulgarian-split-squat", "smith-machine-bulgarian-split-squat"]),
+            ("back fly", ["dumbbell-reverse-fly", "cable-reverse-fly", "reverse-pec-deck"]),
+            ("Scott curl", ["ez-bar-preacher-curl", "dumbbell-preacher-curl", "machine-preacher-curl", "cable-preacher-curl"]),
+        ] {
+            #expect(Set(ranked(query, in: index, all).prefix(ids.count)) == Set(ids), "\(query)")
+        }
+        let variants = entries { $0.id.contains("romanian-deadlift") }
+        #expect(variants.isSubset(of: Set(ranked("RDL", in: index, all))))
+    }
+
     // MARK: - Familiarity
 
     @Test("A lift logged in the last 3 sessions beats an equal match")
@@ -246,9 +286,9 @@ struct ExerciseSearchTests {
 struct ExerciseQueryTests {
     @Test("Names and queries read joined, hyphenated, plural and shorthand forms alike", arguments: [
         ("Pull-Ups", ["pull", "up"]), ("pullups", ["pullup"]), ("pull ups", ["pull", "up"]),
-        ("DB press", ["dumbbell", "press"]), ("ohp", ["overhead", "press"]), ("military press", ["overhead", "press"]),
-        ("RDLs", ["romanian", "deadlift"]), ("hex bar", ["trap", "bar"]), ("pec deck", ["chest", "fly"]),
-        ("skullcrushers", ["skull", "crusher"]), ("chins", ["chin", "up"]), ("EZ-Bar curls", ["ez", "bar", "curl"]),
+        ("DB press", ["dumbbell", "press"]), ("ohp", ["ohp"]), ("military press", ["military", "press"]),
+        ("RDLs", ["rdl"]), ("hex bar", ["trap", "bar"]), ("pec deck", ["pec", "deck"]),
+        ("skullcrushers", ["skullcrusher"]), ("chins", ["chin"]), ("EZ-Bar curls", ["ez", "bar", "curl"]),
         ("ez curl", ["ez", "bar", "curl"]), ("Crème squats", ["creme", "squat"]), ("LegPress", ["leg", "press"]),
         ("calves for my legs", ["calf", "leg"]),
     ])
