@@ -92,7 +92,7 @@ struct StudyHistory {
     let unit: WeightUnit
     /// Every band, for band sets' names, colors and places (see `HistoryParts.bands`).
     var bands: [StudyBand] = []
-    static let legs: [Muscle] = [.quads, .glutes, .hamstrings, .calves]
+    static let legs: [Muscle] = [.quads, .glutes, .hamstrings, .calves, .adductors]
     static let arms: [Muscle] = [.biceps, .triceps, .forearms]
     static let squat = "catalog:barbell-back-squat"
     static let bench = "catalog:barbell-bench-press"

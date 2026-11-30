@@ -51,6 +51,13 @@ struct HistoryRow: Equatable {
     var exerciseSource = ""
     var equipment = ""
     var primaryMuscle = ""
+    /// A stable catalog key can identify inner-thigh work even in a pre-Adductors archive.
+    var trackedPrimaryMuscle: String {
+        guard primaryMuscle.lowercased() == Muscle.quads.rawValue,
+              exerciseKey == "catalog:machine-hip-adduction" || exerciseKey == "catalog:cable-hip-adduction"
+        else { return primaryMuscle }
+        return Muscle.adductors.rawValue.capitalized
+    }
     var superset = ""
     var exerciseStatus = ""
     var effort = ""

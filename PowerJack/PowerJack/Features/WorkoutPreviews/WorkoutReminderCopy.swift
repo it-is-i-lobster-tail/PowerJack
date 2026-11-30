@@ -221,6 +221,7 @@ enum WorkoutReminderCopy {
         "chest": "chest|pecs?|pectorals?", "back": "back|lats?|traps?", "shoulders": "shoulders?|delts?|deltoids?",
         "biceps": "biceps?|arms?", "triceps": "triceps?|arms?", "quads": "quads?|quadriceps|legs?",
         "glutes": "glutes?|hips?|legs?", "hamstrings": "hamstrings?|legs?", "calves": "calf|calves|legs?",
+        "adductors": "adductors?|inner thighs?|legs?",
         "abs": "abs|abdominals?|core", "obliques": "obliques?|core", "forearms": "forearms?|grip"
     ]
 

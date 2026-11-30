@@ -5,8 +5,12 @@ import SwiftData
 enum ExerciseCatalog {
     struct Entry {
         let profile: MovementCatalog.Profile
+        /// Joint rows seeded on both devices. New entries store produced and resisted actions together.
+        fileprivate(set) var storedActions: [JointAction]
         let id: String
         let name: String
+        /// Other gym names that should find this same lift and its history.
+        let aliases: [String]
         let equipment: Equipment
         let equipmentName: String?
         let primaryMuscle: Muscle
@@ -28,11 +32,14 @@ enum ExerciseCatalog {
             _ secondaryMuscles: [Muscle] = [],
             equipmentName: String? = nil,
             was previousFatigueLevel: FatigueLevel? = nil,
-            movesLike: [String] = []
+            movesLike: [String] = [],
+            aliases: [String] = []
         ) {
             self.profile = profile
+            self.storedActions = profile.actions
             self.id = id
             self.name = name
+            self.aliases = aliases
             self.equipment = equipment
             self.equipmentName = equipmentName
             self.primaryMuscle = primaryMuscle
@@ -63,10 +70,10 @@ enum ExerciseCatalog {
         /// Display fields are left alone so renamed rows stay renamed, and rep range
         /// and fatigue are left alone because the user can edit them.
         func backfill(_ exercise: Exercise) -> Bool {
-            guard exercise.secondaryMusclesValue != secondaryMuscles || exercise.primaryMuscleFocus != primaryMuscle else {
+            guard exercise.secondaryMusclesInOrder != secondaryMuscles || exercise.primaryMuscle != primaryMuscle else {
                 return false
             }
-            exercise.primaryMuscleFocus = primaryMuscle
+            exercise.primaryMuscle = primaryMuscle
             exercise.secondaryMuscles = secondaryMuscles
             return true
         }
@@ -104,7 +111,7 @@ enum ExerciseCatalog {
         Entry("pull-up", "Pull Up", .bodyweight, .back, .moderate, .pullUp.braced, [.biceps, .forearms, .abs],
               movesLike: ["weighted-pull-up", "lat-pulldown", "chin-up"]),
         Entry("chin-up", "Chin Up", .bodyweight, .back, .moderate, .chinUp, [.biceps, .forearms, .abs],
-              movesLike: ["pull-up", "lat-pulldown", "weighted-pull-up"]),
+              movesLike: ["pull-up", "lat-pulldown", "weighted-pull-up"], aliases: ["Underhand Pull-Up"]),
         Entry("lat-pulldown", "Lat Pulldown", .cable, .back, .moderate, .pullUp, [.biceps, .forearms],
               movesLike: ["neutral-grip-lat-pulldown", "pull-up", "weighted-pull-up"]),
         Entry("seated-cable-row", "Seated Cable Row", .cable, .back, .moderate, .row, [.biceps, .forearms],
@@ -136,7 +143,7 @@ enum ExerciseCatalog {
         Entry("cable-curl", "Cable Curl", .cable, .biceps, .low, .curl, [.forearms],
               movesLike: ["barbell-curl", "dumbbell-curl", "ez-bar-preacher-curl"]),
         Entry("cable-triceps-pushdown", "Cable Triceps Pushdown", .cable, .triceps, .low, .triceps,
-              movesLike: ["cable-overhead-extension", "barbell-skull-crusher", "dumbbell-triceps-extension"]),
+              movesLike: ["cable-overhead-extension", "barbell-skull-crusher", "dumbbell-triceps-extension"], aliases: ["Pushdown"]),
         Entry("cable-overhead-extension", "Cable Overhead Extension", .cable, .triceps, .low, .triceps, [.shoulders],
               movesLike: ["dumbbell-triceps-extension", "barbell-skull-crusher", "cable-triceps-pushdown"]),
         Entry("dumbbell-triceps-extension", "Dumbbell Triceps Extension", .dumbbell, .triceps, .low, .triceps, [.shoulders],
@@ -399,8 +406,8 @@ enum ExerciseCatalog {
               movesLike: ["leg-press", "hack-squat", "barbell-back-squat"]),
         Entry("safety-squat-bar-squat", "Safety Squat Bar Squat", .barbell, .quads, .high, .squat, [.glutes, .abs], equipmentName: "Safety Squat Bar",
               movesLike: ["barbell-back-squat", "barbell-front-squat", "barbell-box-squat"]),
-        Entry("machine-hip-adduction", "Machine Hip Adduction", .machine, .quads, .low, .hipAdduction, equipmentName: "Hip Adduction",
-              movesLike: ["machine-hip-abduction"]),
+        Entry("machine-hip-adduction", "Machine Hip Adduction", .machine, .adductors, .low, .hipAdduction, equipmentName: "Hip Adduction",
+              movesLike: ["cable-hip-adduction"]),
         Entry("back-extension", "Back Extension", .loadableBodyweight, .glutes, .low, .backExtension, [.hamstrings, .back], equipmentName: "Back Extension",
               movesLike: ["barbell-good-morning", "barbell-romanian-deadlift", "cable-pull-through"]),
         Entry("glute-ham-raise", "Glute Ham Raise", .loadableBodyweight, .hamstrings, .moderate, .gluteHamRaise, [.glutes], equipmentName: "GHD",
@@ -416,12 +423,17 @@ enum ExerciseCatalog {
 
         // Core.
         Entry("pallof-press", "Pallof Press", .cable, .obliques, .low, .pallofPress, [.abs],
-              movesLike: ["cable-woodchop", "side-plank", "russian-twist"]),
+              movesLike: ["cable-woodchop", "side-plank", "russian-twist"], aliases: ["Pallof"]),
         Entry("dead-bug", "Dead Bug", .bodyweight, .abs, .low, .deadBug, [.obliques],
               movesLike: ["ab-wheel-rollout", "reverse-crunch", "lying-leg-raise"]),
         Entry("decline-sit-up", "Decline Sit-Up", .loadableBodyweight, .abs, .low, .crunch, [.obliques],
               movesLike: ["sit-up", "crunch", "cable-crunch"]),
-    ]
+    ].map { (entry: Entry) in
+        // These entries have shipped. Keep exactly the rows older devices reconcile.
+        var legacy = entry
+        legacy.storedActions = entry.profile.storedMovements.map { .main($0, entry.profile.role) }
+        return legacy
+    } + gripCableAndBandEntries
 
     /// Named equipment uses its base type for loading and its existing label for storage and sync.
     struct EquipmentOption: Hashable {
@@ -541,6 +553,19 @@ enum ExerciseCatalog {
             TraceLog.record(.data, "Catalog dedupe: kept the oldest \(survivor.catalogID ?? "?"), deleted \(oldestFirst.count - 1) copies")
             changed = true
         }
+        // An older device can sync a hip adduction exercise or workout after seeding.
+        var adductorWorkouts = Set<Workout>()
+        for exercise in catalogExercises where !exercise.isDeleted && exercise.catalogID.flatMap({ entriesByID[$0]?.primaryMuscle }) == .adductors {
+            if exercise.primaryMuscle != .adductors {
+                exercise.primaryMuscle = .adductors
+                changed = true
+            }
+            let slots = (exercise.workoutExercisesValue ?? []) + (exercise.substitutedWorkoutExercisesValue ?? [])
+            for slot in slots where slot.shownExercise === exercise {
+                if let workout = slot.workoutValue { adductorWorkouts.insert(workout) }
+            }
+        }
+        changed = try WorkoutLog.splitLegacyAdductorSets(in: adductorWorkouts, context: context) || changed
         // Only the iPhone fills names, so an older iPhone's snapshot never fights a newer watch over them.
         if SyncDevice.current == SyncDevice.iPhone {
             changed = try fillEquipmentNames(in: context) || changed
@@ -607,7 +632,7 @@ enum ExerciseCatalog {
             exercise.userCreatedValue = false
             exercise.exerciseName = entry.name
             exercise.equipment = entry.equipment
-            exercise.primaryMuscleFocus = entry.primaryMuscle
+            exercise.primaryMuscle = entry.primaryMuscle
             exercise.secondaryMuscles = entry.secondaryMuscles
             Logger.sync.info("Moved an own exercise to the built-in \(entry.id, privacy: .public)")
             changed = true

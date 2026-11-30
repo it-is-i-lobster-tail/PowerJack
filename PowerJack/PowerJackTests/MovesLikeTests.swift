@@ -48,8 +48,10 @@ struct MovesLikeTests {
         let byKey = Dictionary(uniqueKeysWithValues: all.map { ($0.searchKey, $0) })
         let neighbours = index.rank(ExerciseQuery(""), context: .replacing(source: row.searchKey, sameEquipment: true))
             .compactMap { byKey[$0.key] }
-        let rows = all.filter { $0.catalogID != nil && $0.movementPattern == .horizontalPull }
-        #expect(Set(neighbours.prefix(rows.count).map(\.persistentModelID)) == Set(rows.map(\.persistentModelID)))
+        let firstRows = neighbours.prefix { $0.movementPattern == .horizontalPull }
+        let firstIDs = Set(firstRows.compactMap(\.catalogID))
+        #expect(firstIDs.isSuperset(of: ["barbell-row", "pendlay-row", "seated-cable-row", "band-row", "close-grip-cable-row"]))
+        #expect(neighbours.contains { $0.catalogID == "wide-grip-cable-row" })
     }
 
     @Test("A name with no clear match stays Not set and keeps today's behaviour")

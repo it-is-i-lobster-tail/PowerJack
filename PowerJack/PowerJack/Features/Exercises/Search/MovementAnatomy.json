@@ -158,23 +158,23 @@
     },
     "hip.extension": {
       "prime": { "gluteus maximus": "glutes", "hamstrings": "hamstrings" },
-      "synergist": { "adductor magnus": "glutes" }
+      "synergist": { "adductor magnus": "adductors" }
     },
     "hip.abduction": {
       "prime": { "gluteus medius": "glutes", "gluteus minimus": "glutes" },
       "synergist": { "tensor fasciae latae": "glutes" }
     },
     "hip.adduction": {
-      "prime": { "adductor longus": "quads", "adductor brevis": "quads" },
-      "synergist": { "gracilis": "hamstrings", "pectineus": "quads" }
+      "prime": { "adductor longus": "adductors", "adductor brevis": "adductors", "adductor magnus": "adductors" },
+      "synergist": { "gracilis": "adductors", "pectineus": "adductors" }
     },
     "hip.horizontalAbduction": {
       "prime": { "gluteus medius": "glutes", "piriformis": "glutes" },
       "synergist": { "gluteus maximus": "glutes" }
     },
     "hip.horizontalAdduction": {
-      "prime": { "adductor longus": "quads", "pectineus": "quads" },
-      "synergist": { "gracilis": "hamstrings" }
+      "prime": { "adductor longus": "adductors", "pectineus": "adductors" },
+      "synergist": { "gracilis": "adductors" }
     },
     "hip.internalRotation": {
       "prime": { "gluteus medius": "glutes", "gluteus minimus": "glutes" },
@@ -202,6 +202,8 @@
     }
   },
   "terms": {
+    "inner thigh": ["hip.adduction"],
+    "adductor": ["hip.adduction"],
     "rear delt": ["shoulder.horizontalAbduction"],
     "side delt": ["shoulder.abduction"],
     "front delt": ["shoulder.flexion"],

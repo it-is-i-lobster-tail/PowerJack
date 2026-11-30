@@ -144,7 +144,7 @@ extension SharedExercise {
         name = exercise.exerciseName
         equipment = exercise.equipment.rawValue
         customEquipmentName = exercise.customEquipmentName
-        primaryMuscle = exercise.primaryMuscleFocus.rawValue
+        primaryMuscle = exercise.primaryMuscle.rawValue
         secondaryMuscles = exercise.secondaryMuscles.map(\.rawValue)
         minReps = exercise.minReps
         maxReps = exercise.maxReps
