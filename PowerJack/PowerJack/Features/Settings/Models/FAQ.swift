@@ -30,6 +30,7 @@ struct FAQ {
 
     /// The diagrams that explain how training progresses, drawn by `FAQFigure`.
     enum Figure: Hashable, CaseIterable {
+        case repSteps, backOffWeights, deloadSets
         case weeklyLoop
         case block
         case programLengths
@@ -302,7 +303,7 @@ extension FAQ {
                 ]
             ),
         ]),
-        Topic(title: "How Progress Works", entries: [
+        Topic(title: "How Progression Works", entries: [
             Entry(
                 question: "How does PowerJack plan my next week?",
                 answer: [
@@ -322,7 +323,7 @@ extension FAQ {
             Entry(
                 question: "Why do some weeks feel harder than others?",
                 answer: [
-                    "Your weeks are grouped into blocks. Each block has a few hard weeks that ask a little more of you each time, then a lighter week to recover. Here's a block from a 10-week program:",
+                    "Strength and PowerJack programs group weeks into blocks. Each block has a few hard weeks that ask a little more of you each time, then a lighter week to recover. Here's a block from a 10-week program:",
                     .figure(.block),
                     "The lighter week has about half the sets, at about 90% of the weight, with at least 3 reps left on every set. It's when your body catches up on the work, so it's worth doing.",
                     "If training feels harder than planned two weeks running, the lighter week can come early. The next block starts a little easier again, from the weights you finished on.",
@@ -331,7 +332,7 @@ extension FAQ {
             Entry(
                 question: "How long is a block?",
                 answer: [
-                    "It depends on how long your program is. PowerJack fits the blocks to it, so every program of 4 weeks or more ends on a lighter week.",
+                    "It depends on how long your program is. PowerJack fits the blocks to it, so every Strength or PowerJack program of 4 weeks or more ends on a lighter week.",
                     .figure(.programLengths),
                 ]
             ),
@@ -368,6 +369,31 @@ extension FAQ {
                     "Heavy top set, then volume. Your main lifts are trained for strength, and everything else builds muscle.",
                     .figure(.powerJack),
                     "Focus muscles start with a couple of extra sets and have more room to grow.",
+                ]
+            ),
+            Entry(
+                question: "When will my Hypertrophy lift gain weight instead of reps?",
+                answer: [
+                    "Suppose your range is 8–12, you have two working sets at 100 lb, and you finish each workout with one good rep left and no pain. Here is one possible sequence if your equipment goes up in 5 lb steps.",
+                    .figure(.repSteps),
+                    "At 8 and 9 reps, both sets are below 10, the middle of the range. Each gains one rep. A week later, 9 and 10 becomes 10 and 11. If you complete those targets, both sets have reached the middle, so next time you get 105 lb with the same reps.",
+                    "Below 200 lb, even one set reaching 85% of the top of the range can trigger the weight increase. At 200 lb or above, all sets must reach the middle. Until then, only the set with the fewest reps gains one. If the next available weight would take you below the range, you build reps until every set reaches the top.",
+                ]
+            ),
+            Entry(
+                question: "How does my Strength top set change today's back-off weight?",
+                answer: [
+                    "Suppose you complete the planned reps at 200 lb, your aim is two reps left, and today's back-offs start at 90% of your top set. That gives you a starting back-off weight of 180 lb. Your rating tells PowerJack whether to adjust it before you take the next set.",
+                    .figure(.backOffWeights),
+                    "One rep harder than the aim takes 4% off the back-off weight. One rep easier adds 2.5%. Those adjustments stop at 12% down or 5% up, and the final weight rounds to what your equipment can load. Missing the target reps triggers a reduction even if you rate the set easy.",
+                ]
+            ),
+            Entry(
+                question: "What changes in a PowerJack lighter week?",
+                answer: [
+                    "PowerJack looks up the last build week for each exercise. It keeps the first half of the sets, rounding a half set up, with at least one set. For a weighted lift it tries about 90% of the working weight, rounded down to a loadable step.",
+                    .figure(.deloadSets),
+                    "For example, four sets of eight at 100 lb become two sets of eight at 90 lb when that weight is available. If the next lighter step would cut more than 20%, you keep the old weight and do about 60% of the reps instead. Reps-only and assisted exercises also use the shorter rep target.",
                 ]
             ),
             Entry(
