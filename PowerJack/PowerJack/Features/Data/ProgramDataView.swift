@@ -576,8 +576,8 @@ private struct StudyDetail: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
         }
+        // The tab bar stays: hiding it here could leave it hidden after going back to the gallery.
         .navigationTitle("Chart").navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button(isFavorite ? "Remove from Favorites" : "Add to Favorites",
