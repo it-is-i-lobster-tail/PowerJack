@@ -37,6 +37,7 @@ struct ProgramState: Codable, Equatable {
     /// The end day of the program's current trip, so the watch doesn't offer the paused workout.
     /// Optional, so either side on an older version still reads the rest.
     var pausedUntil: Date? = nil
+    var focusMuscleNames: [String]? = nil
 }
 
 struct WeekState: Codable, Equatable {
@@ -154,6 +155,8 @@ struct ExerciseState: Codable, Equatable {
     var fatigueLevel: FatigueLevel
     var customRestTime: Int?
     var keepsCustomIdentity: Bool? = nil
+    var primaryIsAdductors: Bool? = nil
+    var secondaryMuscleNames: [String]? = nil
 }
 
 struct StrengthLogState: Codable, Equatable {

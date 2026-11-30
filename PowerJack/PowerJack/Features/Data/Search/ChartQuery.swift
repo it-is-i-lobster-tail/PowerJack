@@ -617,6 +617,7 @@ enum SearchWords {
     static let muscleAliases: [(phrase: String, name: String, muscles: [Muscle])] = [
         ("upper body", "upper body", [.chest, .shoulders, .back, .biceps, .triceps, .forearms]),
         ("lower body", "lower body", StudyHistory.legs), ("leg", "legs", StudyHistory.legs),
+        ("inner thigh", "adductors", [.adductors]),
         ("arm", "arms", [.biceps, .triceps]), ("core", "core", [.abs, .obliques]), ("pec", "chest", [.chest]),
         ("delt", "shoulders", [.shoulders]), ("lat", "back", [.back]), ("ab", "abs", [.abs]),
         ("bicep", "biceps", [.biceps]), ("tricep", "triceps", [.triceps]),

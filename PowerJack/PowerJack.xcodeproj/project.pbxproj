@@ -161,6 +161,7 @@
 				Shared/Models/WeekKind.swift,
 				Shared/Models/WeightUnit.swift,
 				Shared/Persistence/DeviceSchemaMark.swift,
+				"Shared/Persistence/ExerciseCatalog+Variations.swift",
 				Shared/Persistence/ExerciseCatalog.swift,
 				Shared/Persistence/MovementCatalog.swift,
 				Shared/Persistence/PowerJackSchema.swift,

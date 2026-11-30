@@ -67,7 +67,7 @@ struct ProgramExerciseHistory: Identifiable {
         for entry in workouts {
             for slot in entry.workout.workoutExercises {
                 guard let exercise = slot.shownExercise else { continue }
-                guard primaryMuscles.isEmpty || primaryMuscles.contains(exercise.primaryMuscleFocus) else { continue }
+                guard primaryMuscles.isEmpty || primaryMuscles.contains(exercise.primaryMuscle) else { continue }
                 let completed = slot.workingSets.filter { $0.status == .complete }
                 if completed.isEmpty && !isCurrentProgram { continue }
                 let feedback = slot.feedback
