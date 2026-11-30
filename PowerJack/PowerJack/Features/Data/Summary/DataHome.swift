@@ -17,6 +17,13 @@ struct DataHome: View {
                 MuscleWeekCard(muscles: summary.muscles)
             }
             halfCards
+            if let lifted = summary.lifted {
+                NavigationLink(value: GalleryCardID(study: .totalLifted, exerciseKeys: [])) {
+                    TotalLiftedCard(lifted: lifted, unit: unit)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("data.home.totalLifted")
+            }
             NavigationLink(value: DataRoute.charts) {
                 HStack {
                     Label("More charts", systemImage: "chart.xyaxis.line")
@@ -336,4 +343,50 @@ struct RecordsPage: View {
 extension String {
     /// "Yesterday" from "yesterday".
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
+/// This month's total weight moved, against the same days of last month.
+private struct TotalLiftedCard: View {
+    let lifted: DataSummary.Lifted
+    let unit: WeightUnit
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var changeText: Text? {
+        guard let change = lifted.change else { return nil }
+        if change == 0 { return Text("— flat vs last month").foregroundStyle(.secondary) }
+        return change > 0
+            ? Text("▲ \(change)% vs last month").foregroundStyle(.green)
+            : Text("▼ \(-change)% vs last month").foregroundStyle(.secondary)
+    }
+
+    var body: some View {
+        DataCard(caption: "Total lifted") {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    BigNumber(value: unit.value(fromTenthsPounds: lifted.month).formatted(.number.precision(.fractionLength(0))),
+                              unit: "\(unit.symbol) this month")
+                    changeText?.font(.subheadline.weight(.medium))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Chart(Array(lifted.months.enumerated()), id: \.offset) { index, tenths in
+                    BarMark(x: .value("Month", index), y: .value("Lifted", tenths))
+                        .foregroundStyle(index == lifted.months.count - 1 ? Color.green : Color.green.opacity(0.4))
+                        .cornerRadius(2)
+                }
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .frame(width: typeSize.isAccessibilitySize ? nil : 110, height: 52)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil)
+                .accessibilityHidden(true)
+            }
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Total lifted, \(TotalLifted.exact(lifted.month, unit)) this month"
+                            + (lifted.change.map { ", \($0 >= 0 ? "up" : "down") \(abs($0)) percent on last month" } ?? ""))
+        .accessibilityHint("Opens the Total Lifted chart.")
+    }
 }
