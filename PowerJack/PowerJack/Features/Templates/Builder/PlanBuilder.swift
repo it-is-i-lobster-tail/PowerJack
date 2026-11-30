@@ -35,8 +35,10 @@ struct PlanBuilder: Sendable {
     /// - Parameters:
     ///   - pinned: Days to keep as they are, by index. Their exercises come from `exercises`.
     ///   - split: Each day's muscles in order, in place of the standard split for the day count.
+    ///   - preferred: Lifts to rank above all others, in order, like a travel plan's mirror list.
+    ///     Ignored with pinned days, whose own lifts rank first.
     init(request: TemplateRequest, exercises: [BuilderExercise], pinned: [Int: TemplatePlan.Day] = [:],
-         split: [[Muscle]]? = nil) {
+         split: [[Muscle]]? = nil, preferred: [BuilderExercise] = []) {
         self.request = request
         let split = split.flatMap { $0.count == request.workoutsPerWeek && $0.allSatisfy { !$0.isEmpty } ? $0 : nil }
         self.split = split
@@ -45,7 +47,7 @@ struct PlanBuilder: Sendable {
         let pinnedIDs = Set(pinned.values.flatMap(\.exerciseIDs))
         let pinnedExercises = Dictionary(exercises.filter { pinnedIDs.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         style = BuilderStyle(days: Array(pinned.values), exercises: pinnedExercises)
-        candidates = BuilderCandidates(exercises, for: request, style: style)
+        candidates = BuilderCandidates(exercises, for: request, style: style, preferred: pinned.isEmpty ? preferred.map(\.id) : [])
         rules = TemplateRules(
             request: request, candidates: candidates,
             editable: (0..<request.workoutsPerWeek).map { pinned[$0] == nil },
