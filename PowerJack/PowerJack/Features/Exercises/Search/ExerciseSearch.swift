@@ -14,6 +14,8 @@ nonisolated enum ExerciseSearch {
         let key: String
         /// The Data tab adds the names a lift was logged under.
         var names: [String]
+        /// Catalog phrases are matched as lift names, keeping descriptive words out of anatomy scoring.
+        var searchAliases: [String]?
         let primary: Muscle
         let secondary: [Muscle]
         let equipment: Equipment
@@ -27,7 +29,8 @@ nonisolated enum ExerciseSearch {
         @MainActor init(_ exercise: Exercise) {
             let entry = exercise.catalogID.flatMap { Self.catalog[$0] }
             key = exercise.searchKey
-            names = ([exercise.exerciseName, entry?.name].compactMap { $0 } + (entry?.aliases ?? [])).uniqued()
+            names = [exercise.exerciseName, entry?.name].compactMap { $0 }.uniqued()
+            searchAliases = entry?.aliases
             primary = exercise.primaryMuscle
             secondary = exercise.secondaryMuscles
             equipment = exercise.equipment
@@ -57,7 +60,8 @@ nonisolated enum ExerciseSearch {
         /// A built-in lift, also known by any other names it was logged under.
         @MainActor init(_ entry: ExerciseCatalog.Entry, otherNames: [String] = []) {
             key = "catalog:\(entry.id)"
-            names = (otherNames + [entry.name] + entry.aliases).uniqued()
+            names = (otherNames + [entry.name]).uniqued()
+            searchAliases = entry.aliases
             primary = entry.primaryMuscle
             secondary = entry.secondaryMuscles
             equipment = entry.equipment
@@ -114,6 +118,7 @@ nonisolated enum ExerciseSearch {
             let document: Document
             let sortName: String
             let names: [[String]]
+            let aliases: Set<String>
             let fields: [[String]]
             let vector: [Float]
             let mechanics: [Float]
@@ -145,6 +150,7 @@ nonisolated enum ExerciseSearch {
                     .filter { seen.insert($0).inserted }.joined(separator: " ")
                 let mechanics = (pattern + style + actions.flatMap { $0 }).joined(separator: " ")
                 return Entry(document: document, sortName: document.names.first ?? "", names: names,
+                             aliases: Set((document.searchAliases ?? []).map { ExerciseQuery.words($0).joined() }),
                              fields: [pattern, style, equipment] + actions + girdleActions,
                              vector: encoder?.vector(for: description) ?? [], mechanics: encoder?.vector(for: mechanics) ?? [])
             }
@@ -241,9 +247,11 @@ nonisolated enum ExerciseSearch {
                 if let category { focus = AnatomyTopic.Focus(muscles: [category], emphasis: [category]) }
             }
 
+            let aliasKey = query.words.joined()
             let scored: [Scored] = evidence.map { entry, words in
                 let doc = entry.document
-                let meaningful = min(1, (similarity[doc.key] ?? 0) / ExerciseSearch.similarityCap)
+                // A declared alias establishes meaning even when the embedding lacks the abbreviation.
+                let meaningful = entry.aliases.contains(aliasKey) ? 1 : min(1, (similarity[doc.key] ?? 0) / ExerciseSearch.similarityCap)
                 let muscle = focus.map { ExerciseSearch.muscleEvidence(doc, $0) } ?? 0
                 var name = byMuscle ? 0 : words.share
                 if !byMuscle, let family, doc.pattern == family { name = max(name, ExerciseSearch.familyEvidence) }
@@ -275,10 +283,12 @@ nonisolated enum ExerciseSearch {
         private func nameEvidence(_ entry: Entry, _ query: ExerciseQuery) -> (share: Double, exact: Bool) {
             let words = query.nameWords
             let whole = query.words.joined()
-            if entry.names.contains(where: { $0.joined() == whole }) { return (1, true) }
+            if entry.aliases.contains(whole) || entry.names.contains(where: { $0.joined() == whole }) { return (1, true) }
             let share = entry.names.map { ExerciseSearch.share(of: words, in: $0) }.max() ?? 0
             let field = entry.fields.contains { ExerciseSearch.share(of: words, in: $0) == 1 } ? ExerciseSearch.fieldEvidence : 0
-            return (max(share, field), false)
+            // A lifter can start typing a nickname such as "military" before finishing the phrase.
+            let startsAlias = whole.count >= 3 && entry.aliases.contains { $0.hasPrefix(whole) }
+            return (max(share, field, startsAlias ? ExerciseSearch.fieldEvidence : 0), false)
         }
     }
 
@@ -459,7 +469,8 @@ nonisolated extension ExerciseSearch.Index {
         /// How many words of the lift's name, beside equipment, the window leaves out, or nil
         /// when a window word isn't in the name.
         func missing(_ window: ArraySlice<String>, _ entry: Entry) -> Int? {
-            entry.names.compactMap { name in Self.missing(Array(window), from: name, isTypo: isTypo) }.min()
+            if entry.aliases.contains(window.joined()) { return 0 }
+            return entry.names.compactMap { name in Self.missing(Array(window), from: name, isTypo: isTypo) }.min()
         }
         // A window names a lift only through a word that isn't equipment, a variant, a muscle or plain.
         func canName(_ window: ArraySlice<String>) -> Bool {

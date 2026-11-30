@@ -99,12 +99,9 @@ nonisolated struct ExerciseQuery: Hashable, Sendable {
 
     /// Shorthand lifters type, longest phrase first so "ez bar" isn't read as "ez".
     private static let shorthand: [(from: [String], to: [String])] = [
-        (["hex", "bar"], ["trap", "bar"]), (["pec", "deck"], ["chest", "fly"]), (["ez", "bar"], ["ez", "bar"]),
+        (["hex", "bar"], ["trap", "bar"]), (["ez", "bar"], ["ez", "bar"]),
         (["db"], ["dumbbell"]), (["bb"], ["barbell"]), (["kb"], ["kettlebell"]), (["ez"], ["ez", "bar"]),
-        (["rdl"], ["romanian", "deadlift"]), (["rdls"], ["romanian", "deadlift"]),
-        (["sldl"], ["stiff", "leg", "deadlift"]), (["ohp"], ["overhead", "press"]), (["military"], ["overhead"]),
-        (["skullcrusher"], ["skull", "crusher"]), (["skullcrushers"], ["skull", "crusher"]), (["chins"], ["chin", "up"]),
-        (["ssb"], ["safety", "squat", "bar"]), (["tbar"], ["t", "bar"]), (["ghr"], ["glute", "ham", "raise"]),
+        (["ssb"], ["safety", "squat", "bar"]), (["tbar"], ["t", "bar"]),
     ]
 
     private static let fillerWords: Set<String> = [

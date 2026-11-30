@@ -42,6 +42,18 @@ struct FitNotesMatchingTests {
         #expect(FitNotesNamesFixture.names.count == 85)
     }
 
+    @Test func catalogAliasesRespectVariationAndAmbiguity() {
+        #expect(FitNotesMatcher.direct("supinated pulldown", among: exercises)?.catalogID == "underhand-lat-pulldown")
+        #expect(FitNotesMatcher.direct("dumbbell row", among: exercises)?.catalogID == "one-arm-dumbbell-row")
+        #expect(FitNotesMatcher.direct("Scott curl", among: exercises) == nil)
+        let result = FitNotesMatcher.search("Scott curl", category: "Biceps", among: exercises, index: index, familiarity: .none)
+        guard case .choices = result.suggestion else {
+            Issue.record("A shared preacher curl alias should offer choices")
+            return
+        }
+        #expect(!result.askModel)
+    }
+
     @Test func namesMatchedBeforeStillMatchTheSameLift() throws {
         let expected = [
             "Ab-Wheel Rollout": "ab-wheel-rollout", "Arnold Dumbbell Press": "dumbbell-arnold-press",
