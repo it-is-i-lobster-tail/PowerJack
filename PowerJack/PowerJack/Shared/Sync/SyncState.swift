@@ -39,6 +39,7 @@ struct ProgramState: Codable, Equatable {
     var pausedUntil: Date? = nil
     /// True for a trip's travel plan, which runs beside its paused program. Nil reads as false.
     var isTravel: Bool? = nil
+    var focusMuscleNames: [String]? = nil
 }
 
 struct WeekState: Codable, Equatable {
@@ -156,6 +157,8 @@ struct ExerciseState: Codable, Equatable {
     var fatigueLevel: FatigueLevel
     var customRestTime: Int?
     var keepsCustomIdentity: Bool? = nil
+    var primaryIsAdductors: Bool? = nil
+    var secondaryMuscleNames: [String]? = nil
 }
 
 struct StrengthLogState: Codable, Equatable {
