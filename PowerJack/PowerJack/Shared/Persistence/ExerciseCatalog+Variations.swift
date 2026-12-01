@@ -144,6 +144,6 @@ extension ExerciseCatalog {
               aliases: ["band anti rotation press", "banded Pallof"]),
         Entry("lateral-band-walk", "Lateral Band Walk", .bands, .glutes, .low, .lateralBandWalk,
               movesLike: ["cable-hip-abduction", "machine-hip-abduction"],
-              aliases: ["banded side steps", "lateral mini band walk"]),
+              aliases: ["banded side steps", "lateral mini band walk", "monster walk", "crab walk"]),
     ]
 }

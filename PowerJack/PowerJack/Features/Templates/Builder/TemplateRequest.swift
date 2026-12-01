@@ -72,6 +72,11 @@ struct TemplateRequest: Hashable, Sendable {
     /// single-joint lifts, so they're timed like 45 minutes.
     var sessionSeconds: Int { max(sessionMinutes, Self.travelSessionLengths[2]) * 60 }
 
+    /// The standard split for these days and this focus.
+    var splitDays: [TemplateSplit.Day] { TemplateSplit.days(for: workoutsPerWeek, focus: focus) }
+    /// The standard split's plain name, such as "Upper Lower 4x".
+    var splitName: String { TemplateSplit.name(for: workoutsPerWeek, focus: focus) }
+
     /// The same request with these lifts ruled out too.
     func excluding(_ ids: Set<String>) -> TemplateRequest {
         TemplateRequest(type: type, workoutsPerWeek: workoutsPerWeek, focus: focus, equipment: equipment,
