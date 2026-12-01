@@ -69,51 +69,23 @@ final class ChartSearchModel {
 /// Chart names written for the language model. Each names what its chart measures.
 @Generable
 enum ChartMeasure: String, Codable, CaseIterable {
-    case weeklyMuscleSets, repTotals, exerciseContributions, weekdaySets, repRangeDistribution, repChanges
-    case estimatedMaxTrend, repRecords, repsAtFixedLoad, loadMilestones, prescriptionSuccess, yearAndLifetimeRecords
-    case skippedSets, reportedEffort, lastTwoSessions, repsAcrossSets, substitutions, exerciseOrder
-    case returnAfterBreak, gainsByBlock, workoutDuration, repGoal, daysSinceTrained, loadByRepRange
-    case twoLiftRelationship, recentStrengthRange, forecastErrors, successByLoad, estimateGaps
-    case bodyweightReps, volumeLoadChange, workoutLog, bandProgress
+    case estimatedMaxTrend, weeklyMuscleSets, repRecords, repRangeDistribution, workoutsPerWeek, totalWeightLifted
+    case repChanges, repTotals, bandProgress
 
     init(_ study: TrainingStudy) {
-        self = Self.allCases.first { $0.study == study } ?? .workoutLog
+        self = Self.allCases.first { $0.study == study } ?? .workoutsPerWeek
     }
 
     var study: TrainingStudy {
         switch self {
-        case .weeklyMuscleSets: .legWork
-        case .repTotals: .armReps
-        case .exerciseContributions: .gluteSources
-        case .weekdaySets: .frequency
-        case .repRangeDistribution: .repRanges
-        case .repChanges: .repChanges
-        case .estimatedMaxTrend: .legMax
+        case .estimatedMaxTrend: .strength
+        case .weeklyMuscleSets: .weeklySets
         case .repRecords: .records
-        case .repsAtFixedLoad: .fixedSquat
-        case .loadMilestones: .milestones
-        case .prescriptionSuccess: .repeatBench
-        case .yearAndLifetimeRecords: .yearlyRecords
-        case .skippedSets: .skipped
-        case .reportedEffort: .effort
-        case .lastTwoSessions: .lastCurl
-        case .repsAcrossSets: .benchSets
-        case .substitutions: .substitutions
-        case .exerciseOrder: .exerciseOrder
-        case .returnAfterBreak: .returnToSquat
-        case .gainsByBlock: .blocks
-        case .workoutDuration: .duration
-        case .repGoal: .goal
-        case .daysSinceTrained: .recency
-        case .loadByRepRange: .repMix
-        case .twoLiftRelationship: .relationship
-        case .recentStrengthRange: .typicalBench
-        case .forecastErrors: .forecast
-        case .successByLoad: .squatSuccess
-        case .estimateGaps: .missingEstimates
-        case .bodyweightReps: .pushups
-        case .volumeLoadChange: .tonnage
-        case .workoutLog: .sessionLedger
+        case .repRangeDistribution: .repRanges
+        case .workoutsPerWeek: .workouts
+        case .totalWeightLifted: .totalLifted
+        case .repChanges: .changes
+        case .repTotals: .repsOverTime
         case .bandProgress: .bands
         }
     }

@@ -118,6 +118,8 @@ enum MovementCatalog {
         static let lunge = Self(pattern: .splitSquatLunge, actions: [.main("knee.extension"), .main("hip.extension"), .assisting("hip.adduction", .resists)])
         /// Stepping out to the side and pushing back to the middle, the inner thigh pulls the leg in.
         static let lateralLunge = lunge.actions(.main("knee.extension"), .assisting("hip.extension"), .assisting("hip.adduction"))
+        /// A wide stance with the toes out, so the inner thigh helps drive up.
+        static let sumoSquat = squat.adding(.assisting("hip.adduction"))
         static let legPress = Self(pattern: .legPress, actions: [.main("knee.extension"), .main("hip.extension")])
         static let legExtension = Self(pattern: .kneeExtension, actions: [.main("knee.extension")])
         static let hinge = Self(pattern: .hipHinge, actions: [.main("hip.extension"), .assisting("trunk.flexion", .resists)])

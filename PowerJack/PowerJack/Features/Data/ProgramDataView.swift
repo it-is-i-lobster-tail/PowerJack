@@ -5,12 +5,15 @@ struct ProgramDataView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(AppSettings.Key.weightUnit) private var unit = WeightUnit.current
 
+    @Query private var programs: [Program]
+
     @State private var onScreen = false
 
     var body: some View {
         // Off screen, keep showing the last history, so logging sets elsewhere doesn't rebuild it.
         let history = onScreen ? nil : StudyHistory.latest
-        StudyGallery(history: history ?? StudyHistory.current(in: context, unit: unit))
+        StudyGallery(history: history ?? StudyHistory.current(in: context, unit: unit),
+                     plannedPerWeek: programs.active?.workoutsPerWeek)
             .onAppear { onScreen = true }
             .onDisappear { onScreen = false }
     }
@@ -18,6 +21,8 @@ struct ProgramDataView: View {
 
 private struct StudyGallery: View {
     let history: StudyHistory
+    /// The active program's workouts per week, for the home's week card.
+    let plannedPerWeek: Int?
     @AppStorage(SavedStudyViews.storageKey) private var storedOptions = Data()
     @AppStorage(FavoriteCharts.storageKey) private var storedFavorites = Data()
     @AppStorage(ChartInterest.storageKey) private var storedInterest = Data()
@@ -36,7 +41,7 @@ private struct StudyGallery: View {
     /// The spelling fix the results are for, when the search as typed found nothing.
     @State private var correction: String?
     @State private var cache = ChartResultCache()
-    @State private var path: [GalleryCardID] = []
+    @State private var path = NavigationPath()
     @State private var searchEdits: [GalleryCardID: StudyOptions] = [:]
 
     private func save(_ options: StudyOptions, for id: TrainingStudy) {
@@ -53,7 +58,12 @@ private struct StudyGallery: View {
         if updated != interest { storedInterest = updated.encoded }
     }
     @Namespace private var zoom
-    private let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .top), count: 2)
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Two tiles a row, or one at large text sizes so names never break mid-word.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .top),
+              count: typeSize.isAccessibilitySize ? 1 : 2)
+    }
 
     /// Everything the results depend on. Search runs when one of these changes, not on every redraw.
     private struct SearchInput: Equatable {
@@ -83,7 +93,8 @@ private struct StudyGallery: View {
         let favorites = searching ? [] : favorites
         let layout = GalleryLayout(results: results, searching: searching, showsAll: showsAllCharts, limit: Self.shownCharts)
         let shown = layout.shown
-        let empty = layout.empty
+        let summary = DataSummary.current(for: history, plannedPerWeek: plannedPerWeek)
+        let home = !searching && !summary.isEmpty
         return NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -98,37 +109,10 @@ private struct StudyGallery: View {
                             recent = []
                             lastRecorded = ""
                         }
+                    } else if home {
+                        DataHome(summary: summary, unit: history.unit)
                     } else {
-                        if searching { reading }
-                        if !favorites.isEmpty {
-                            Text("Favorites").font(.title3.bold())
-                            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                                ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
-                            }
-                            Text("All charts").font(.title3.bold()).padding(.top, 8)
-                        }
-                        if let answer = results.answer {
-                            tile(answer, expanded: true, fixedName: false)
-                        }
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
-                        }
-                        if shown.count < layout.filledCount {
-                            Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .accessibilityIdentifier("data.search.all")
-                        }
-                        if !empty.isEmpty {
-                            DisclosureGroup("\(empty.count) \(empty.count == 1 ? "chart has" : "charts have") no data for this search") {
-                                LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                                    ForEach(empty) { tile($0, expanded: false, fixedName: false) }
-                                }
-                                .padding(.top, 12)
-                            }
-                            .font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("data.search.empty")
-                        }
+                        charts(layout, favorites: favorites, searching: searching)
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
@@ -137,7 +121,7 @@ private struct StudyGallery: View {
             .overlay {
                 if !starting, searching, results.isEmpty, results.note == nil, results.suggestion == nil, results.scope.isEmpty {
                     ContentUnavailableView.search(text: appliedQuery)
-                } else if !starting, !searching, shown.isEmpty, favorites.isEmpty {
+                } else if !starting, !searching, !home, shown.isEmpty, favorites.isEmpty {
                     ContentUnavailableView("No Charts Yet", systemImage: "chart.xyaxis.line",
                                            description: Text("Log a workout or import your history to see charts here."))
                 }
@@ -182,6 +166,26 @@ private struct StudyGallery: View {
             }
             .task(id: appliedQuery) { await askModel(appliedQuery) }
             .navigationTitle("Data")
+            .navigationDestination(for: DataRoute.self) { route in
+                switch route {
+                case .lift(let key):
+                    LiftPage(lift: LiftSummary(key: key, sessions: history.sessions, today: history.today,
+                                               calendar: history.calendar), unit: history.unit)
+                case .muscle(let muscle):
+                    MusclePage(muscle: muscle, sessions: history.sessions, today: history.today, calendar: history.calendar)
+                case .records:
+                    RecordsPage(records: summary.records, unit: history.unit, today: history.today, calendar: history.calendar)
+                case .charts:
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 20) {
+                            charts(layout, favorites: favorites, searching: false)
+                        }
+                        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
+                    }
+                    .navigationTitle("Charts")
+                    .accessibilityIdentifier("data.charts")
+                }
+            }
             .navigationDestination(for: GalleryCardID.self) { id in
                 if let card = ([results.answer].compactMap { $0 } + favorites + results.cards).first(where: { $0.id == id }) {
                     let options = searchEdits[id] ?? card.options
@@ -257,6 +261,42 @@ private struct StudyGallery: View {
         plan = resolved
     }
 
+    /// The chart gallery: favorites, then every chart, or a search's charts.
+    @ViewBuilder private func charts(_ layout: GalleryLayout, favorites: [GalleryCard], searching: Bool) -> some View {
+        let shown = layout.shown
+        let empty = layout.empty
+        if searching { reading }
+        if !favorites.isEmpty {
+            Text("Favorites").font(.title3.bold())
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
+            }
+            Text("All charts").font(.title3.bold()).padding(.top, 8)
+        }
+        if let answer = results.answer {
+            tile(answer, expanded: true, fixedName: false)
+        }
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
+        }
+        if shown.count < layout.filledCount {
+            Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .accessibilityIdentifier("data.search.all")
+        }
+        if !empty.isEmpty {
+            DisclosureGroup("\(empty.count) \(empty.count == 1 ? "chart has" : "charts have") no data for this search") {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                    ForEach(empty) { tile($0, expanded: false, fixedName: false) }
+                }
+                .padding(.top, 12)
+            }
+            .font(.subheadline).foregroundStyle(.secondary)
+            .accessibilityIdentifier("data.search.empty")
+        }
+    }
+
     private var scopeName: String {
         results.scope.isEmpty ? "this search" : results.scope.map(\.label).joined(separator: " · ")
     }
@@ -315,33 +355,43 @@ private struct StudyGallery: View {
         let study = searchEdits[card.id] == nil ? card.result : history.result(for: card.id.study, options: options)
         let display = study.presented(as: options.presentation, transpose: options.transpose)
         return NavigationLink(value: card.id) {
-            VStack(alignment: .leading, spacing: 7) {
-                if study.figure != nil {
-                    StudyThumbnail(study: display)
-                        .aspectRatio(expanded ? 2.2 : 1.65, contentMode: .fit)
-                        .powerJackGlassCard()
-                        .matchedTransitionSource(id: card.id, in: zoom)
-                }
+            // Title, what it's about, one big number, then a clean mini chart.
+            VStack(alignment: .leading, spacing: 4) {
                 Text(study.galleryName(fixed: fixedName))
                     .font(expanded ? .headline : .subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 3)
-                if study.figure == nil && !expanded {
+                if let subject = study.subject, study.figure != nil {
+                    Text(subject).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if let headline = study.headline, study.figure != nil {
+                    Text(headline)
+                        .font(.system(.title3, design: .rounded).weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                if study.figure != nil {
+                    StudyThumbnail(study: display.miniChart)
+                        .aspectRatio(expanded ? 2.4 : 1.7, contentMode: .fit)
+                        .padding(.top, 4)
+                } else {
                     Text(study.emptyReason).font(.footnote).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 3)
                 }
                 if expanded {
                     Text(study.summary).font(.subheadline).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 3)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .powerJackGroupedCard()
+            .matchedTransitionSource(id: card.id, in: zoom)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -516,13 +566,13 @@ private struct StudyThumbnail: View {
         GeometryReader { proxy in
             let size = proxy.size
             Group {
-                if let image { image.resizable() } else { StudyFigureView(study: study, compact: true).padding(10) }
+                if let image { image.resizable() } else { StudyFigureView(study: study, compact: true) }
             }
             .frame(width: size.width, height: size.height)
             .onChange(of: ThumbnailInput(size: size, scheme: scheme, scale: scale, study: study), initial: true) {
                 guard size.width > 0, size.height > 0 else { return }
                 let content = StudyFigureView(study: study, compact: true)
-                    .padding(10).frame(width: size.width, height: size.height)
+                    .frame(width: size.width, height: size.height)
                     .environment(\.colorScheme, scheme)
                 let renderer = ImageRenderer(content: content)
                 renderer.scale = scale
@@ -563,7 +613,14 @@ private struct StudyDetail: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(study.displayTitle).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
                 Text(study.scope).font(.subheadline).foregroundStyle(.secondary)
-                if !study.summary.isEmpty { Text(study.summary).font(.body) }
+                if study.question == nil {
+                    Text(study.id.explanation).font(.body)
+                } else if !study.summary.isEmpty {
+                    Text(study.summary).font(.body)
+                }
+                if study.id == .totalLifted, study.question == nil {
+                    TotalLiftedHeader(totals: history.configured(for: options).liftedTotals(), unit: history.unit)
+                }
                 if study.question == nil { quickControls }
                 if study.question == nil || study.figure != nil { chart }
                 if let data = underlyingValues {
@@ -761,3 +818,61 @@ private struct StudyDetail: View {
     }
 }
 #endif
+
+extension StudyResult {
+    /// The gallery tile's chart: one lift's panel rather than a stack of them.
+    var miniChart: StudyResult {
+        var mini = self
+        if case .liftPanels(let series) = figure, let first = series.first { mini.figure = .liftPanels([first]) }
+        return mini
+    }
+}
+
+/// Total Lifted's exact total for the chosen dates, its change, and the lifts behind it.
+private struct TotalLiftedHeader: View {
+    let totals: StudyHistory.LiftedTotals
+    let unit: WeightUnit
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                BigNumber(value: unit.value(fromTenthsPounds: totals.total).formatted(.number.precision(.fractionLength(0))),
+                          unit: unit.symbol)
+                if let change = totals.change {
+                    Group {
+                        if change == 0 {
+                            Text("— flat vs the span before").foregroundStyle(.secondary)
+                        } else if change > 0 {
+                            Text("▲ \(change)% vs the span before").foregroundStyle(.green)
+                        } else {
+                            Text("▼ \(-change)% vs the span before").foregroundStyle(.secondary)
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                }
+            }
+            .accessibilityElement(children: .combine)
+            let top = totals.topLifts
+            if !top.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("TOP LIFTS").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .padding(.bottom, 6)
+                    ForEach(Array(top.enumerated()), id: \.offset) { index, lift in
+                        if index > 0 { Divider() }
+                        HStack {
+                            Text(lift.name).lineLimit(2)
+                            Spacer()
+                            Text(lift.share.formatted(.percent.precision(.fractionLength(0))))
+                                .foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        .font(.subheadline)
+                        .frame(minHeight: 36)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(16)
+                .powerJackGroupedCard()
+            }
+        }
+    }
+}

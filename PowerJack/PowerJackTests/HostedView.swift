@@ -195,6 +195,15 @@ final class HostedView {
         return false
     }
 
+    /// The exercise picker's row for `name`. The picker loads only the rows near the screen, and how far
+    /// down a lift sits depends on the catalog and on whether Wind Run's cardio row shows, so this
+    /// searches for it rather than counting on it being in the first rows.
+    func findExercise(_ name: String) async -> String? {
+        await type(name, into: "Search exercises")
+        _ = await waitUntil { label(startingWith: name) != nil }
+        return label(startingWith: name)
+    }
+
     /// Types into the text field with this accessibility label, replacing what it held.
     @discardableResult
     func type(_ text: String, into label: String) async -> Bool {
