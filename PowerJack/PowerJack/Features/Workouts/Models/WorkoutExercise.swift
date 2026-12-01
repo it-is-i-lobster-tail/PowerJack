@@ -131,6 +131,8 @@ extension WorkoutExercise {
     var checkInSourcePain: LevelOfPain? { checkInSourcePainValue }
     // Warmups
     var warmupsDisabled: Bool { warmupsDisabledValue }
+    /// The exercise done today counts time, 5 seconds a rep. See `HoldTime`.
+    var isTimed: Bool { shownExercise?.isTimed == true }
     // Superset. Only exercises next to each other with the same ID count as one (see `Workout.exerciseGroups`).
     var supersetID: UUID? { supersetIDValue }
     // Progression
@@ -222,7 +224,7 @@ extension WorkoutExercise {
     }
     /// Disabled warmups stay out of sight, even ones logged before they were turned off.
     var showsWarmups: Bool {
-        !warmupsDisabledValue && !warmupSets.isEmpty
+        !warmupsDisabledValue && !warmupSets.isEmpty && !isTimed
     }
     /// Every warmup is complete or skipped.
     var warmupsDone: Bool {
@@ -466,15 +468,15 @@ extension WorkoutExercise {
     }
     /// Adds the warmup sets every exercise starts with. Call before adding working sets.
     func addWarmupSets() {
-        for _ in 0..<Self.initialWarmupSets {
+        for _ in 0..<Self.initialWarmupSets where canAddSet(type: .warmup) {
             _ = addSet(type: .warmup)
         }
     }
-    /// Warmups are capped at `maxWarmupSets` and left out while they're disabled.
+    /// Warmups are capped at `maxWarmupSets` and left out while they're disabled. A timed hold has none.
     /// Working sets are capped at `maxSets`.
     func canAddSet(type: SetType) -> Bool {
         switch type {
-        case .warmup: warmupSets.count < Self.maxWarmupSets && !warmupsDisabledValue
+        case .warmup: warmupSets.count < Self.maxWarmupSets && !warmupsDisabledValue && !isTimed
         case .working: workingSets.count < Self.maxSets
         }
     }
@@ -626,8 +628,8 @@ extension WorkoutExercise {
         for warmup in warmupSets {
             deleteSet(warmup)
         }
-        // Disabled warmups stay off (see `canAddSet`).
-        for set in sets {
+        // Disabled warmups stay off, and a timed hold has none (see `canAddSet`).
+        for set in sets where canAddSet(type: .warmup) {
             addPlannedSet(type: .warmup, plannedReps: set.reps, plannedWeightTenthsPounds: set.weightTenthsPounds)
         }
     }

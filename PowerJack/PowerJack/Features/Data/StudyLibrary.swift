@@ -124,8 +124,9 @@ extension StudyHistory {
         let chosen = chosenMuscles
         let ranges: [(name: String, reps: ClosedRange<Int>)] = [("1–5", 1...5), ("6–10", 6...10), ("11–15", 11...15),
                                                                  ("16+", 16...Int.max)]
+        // A hold's reps are seconds, not a rep range.
         let matching = sessions.filter {
-            recentOrChosen($0.date, days: 91) && exerciseMatches($0) && !$0.done.isEmpty
+            !$0.timed && recentOrChosen($0.date, days: 91) && exerciseMatches($0) && !$0.done.isEmpty
                 && $0.primary.map(chosen.muscles.contains) == true
         }
         let byMuscle = Dictionary(grouping: matching) { $0.primary ?? .chest }
@@ -185,8 +186,9 @@ extension StudyHistory {
         guard windows.current.duration > 0 else { return StudyResult(id: id, scope: rangeLabel) }
         let chosen = chosenMuscles
         let grouped = Dictionary(
+            // A hold's reps are seconds, so holds stay out of rep counts.
             grouping: sessions.filter {
-                $0.date >= windows.previous.start && $0.date < windows.current.end && exerciseMatches($0)
+                !$0.timed && $0.date >= windows.previous.start && $0.date < windows.current.end && exerciseMatches($0)
                     && $0.primary.map(chosen.muscles.contains) == true && !$0.done.isEmpty
             }, by: \.name)
         var data: [StudyBar] = []
@@ -217,7 +219,7 @@ extension StudyHistory {
     fileprivate func repsOverTime(_ id: TrainingStudy) -> StudyResult {
         let muscles = self.muscles(Self.arms)
         let name = muscleLabel(Self.arms, "Arms")
-        let matches = sessions.filter { inYear($0.date) && exerciseMatches($0) && !$0.done.isEmpty }
+        let matches = sessions.filter { !$0.timed && inYear($0.date) && exerciseMatches($0) && !$0.done.isEmpty }
         let grain: Calendar.Component = options.period.usesDailyBuckets ? .day : .month
         let timeline = StudyTimeline(
             range: DateInterval(start: yearStart, end: max(yearStart, min(yearEnd, endOfToday))), unit: grain,

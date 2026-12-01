@@ -159,6 +159,8 @@ struct ExerciseState: Codable, Equatable {
     var keepsCustomIdentity: Bool? = nil
     var primaryIsAdductors: Bool? = nil
     var secondaryMuscleNames: [String]? = nil
+    /// `nil` from older versions, which had no timed sets.
+    var timed: Bool? = nil
 }
 
 struct StrengthLogState: Codable, Equatable {

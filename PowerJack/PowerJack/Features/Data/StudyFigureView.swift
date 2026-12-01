@@ -28,7 +28,8 @@ struct StudyFigureView: View {
                     Chart { traceMarks(series) { .value(study.xLabel, $0.x) } }
                 }
             }
-            .modifier(StudyAxes(compact: compact, x: study.xLabel, y: study.yLabel, values: values))
+            .modifier(StudyAxes(compact: compact, x: study.xLabel, y: study.yLabel, values: values,
+                                seconds: !series.isEmpty && series.allSatisfy(\.seconds)))
             .modifier(StudyXAxis(series: series, study: study, compact: compact, dates: dates))
         case .bandSets(let chart):
             StudyBandChartView(chart: chart, compact: compact)
@@ -50,7 +51,7 @@ struct StudyFigureView: View {
                             LineMark(x: .value("Date", date), y: .value(study.yLabel, point.y)).foregroundStyle(ink(index))
                         }
                     }
-                    .modifier(StudyValueAxis(compact: compact, values: values))
+                    .modifier(StudyValueAxis(compact: compact, values: values, seconds: trace.seconds))
                     .frame(height: compact || fillsScreen ? nil : panelHeight)
                     .frame(maxHeight: fillsScreen ? .infinity : nil)
                     .modifier(StudyXAxis(series: [trace], study: study, compact: compact, dates: true))
@@ -691,11 +692,12 @@ private struct StudyAxes: ViewModifier {
     let x: String
     let y: String
     let values: StudyAxisPlan.ValueAxis
+    var seconds = false
     func body(content: Content) -> some View {
         if compact {
             content.chartYScale(domain: values.domain).chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
         } else {
-            content.modifier(StudyValueAxis(compact: false, values: values))
+            content.modifier(StudyValueAxis(compact: false, values: values, seconds: seconds))
                 .chartXAxisLabel(x)
                 .chartYAxisLabel(y)
                 .chartLegend(.hidden)
@@ -706,6 +708,8 @@ private struct StudyAxes: ViewModifier {
 private struct StudyValueAxis: ViewModifier {
     let compact: Bool
     let values: StudyAxisPlan.ValueAxis
+    /// Ticks read as time, such as 0:45.
+    var seconds = false
     func body(content: Content) -> some View {
         content
             .chartYScale(domain: values.domain)
@@ -713,7 +717,11 @@ private struct StudyValueAxis: ViewModifier {
                 if !compact {
                     AxisMarks(position: .leading, values: values.ticks) { tick in
                         AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        AxisValueLabel { if let value = tick.as(Double.self) { Text(value.studyNumber) } }
+                        AxisValueLabel {
+                            if let value = tick.as(Double.self) {
+                                Text(seconds ? HoldTime.text(seconds: Int(value.rounded())) : value.studyNumber)
+                            }
+                        }
                     }
                 }
             }
