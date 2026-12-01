@@ -193,62 +193,55 @@ struct Sparkline: View {
     }
 }
 
+/// This week's sets per muscle, drawn like the workout summary: thick bars colored by volume tier, sized against
+/// this week's longest, with the count at each bar's end and the usual week beside it.
 private struct MuscleWeekCard: View {
+    /// Rust, for a muscle well behind on the week's last day.
+    private static let behind = Color(red: 0.74, green: 0.36, blue: 0.2)
+
     let muscles: [DataSummary.MuscleWeek]
 
     var body: some View {
         DataCard(caption: "Sets per muscle · this week", chevron: false) {
-            let scale = Swift.max(muscles.map { Swift.max(Double($0.sets), $0.usual) }.max() ?? 1, 1)
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(muscles) { row in
-                    NavigationLink(value: DataRoute.muscle(row.muscle)) {
-                        MuscleWeekBar(row: row, scale: scale)
-                    }
-                    .buttonStyle(.plain)
-                }
-                Text("Line = your usual week").font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 14) {
+                MuscleBarChart(
+                    bars: muscles.map(bar),
+                    spokenUnit: { $0 == 1 ? "set this week" : "sets this week" },
+                    link: { DataRoute.muscle($0) },
+                    stacksAtLargeText: true
+                )
+                TierLegend()
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .accessibilityIdentifier("data.home.muscles")
     }
+
+    private func bar(_ row: DataSummary.MuscleWeek) -> MuscleBar {
+        let usual = row.usual > 0 ? row.usual.studyNumber : nil
+        let spoken = [usual.map { "usual week \($0)" }, row.isBehind ? "behind" : nil].compactMap { $0 }
+        return MuscleBar(
+            muscle: row.muscle,
+            value: Double(row.sets),
+            color: VolumeTier(weeklySets: Double(row.sets)).color,
+            valueColor: row.isBehind ? Self.behind : nil,
+            note: usual.map { "usual \($0)" },
+            accessibilityNote: spoken.isEmpty ? nil : spoken.joined(separator: ", ")
+        )
+    }
 }
 
-private struct MuscleWeekBar: View {
-    let row: DataSummary.MuscleWeek
-    let scale: Double
-    /// Rust, for a muscle well behind on the week's last day.
-    private static let behind = Color(red: 0.74, green: 0.36, blue: 0.2)
-
+/// One line of tier dots with their weekly set ranges. It wraps at large text sizes.
+private struct TierLegend: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(DataFormat.muscle(row.muscle)).font(.subheadline)
-                Spacer()
-                Text("\(row.sets)").font(.subheadline.weight(.semibold)).monospacedDigit()
-                Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary)
-                    Capsule().fill(row.isBehind ? Self.behind : .green)
-                        .frame(width: row.sets == 0 ? 0 : Swift.max(8, width * Double(row.sets) / scale))
-                    if row.usual > 0 {
-                        Rectangle().fill(.primary)
-                            .frame(width: 2, height: 14)
-                            .offset(x: Swift.min(width - 2, width * row.usual / scale - 1))
-                    }
-                }
-                .frame(height: 8)
-                .frame(maxHeight: .infinity)
-            }
-            .frame(height: 14)
+        VolumeTier.allCases.reduce(Text(verbatim: "")) { line, tier in
+            let dot = Text(Image(systemName: "circle.fill")).font(.caption2).foregroundStyle(tier.color)
+            let gap = tier == VolumeTier.allCases.first ? "" : "   "
+            // A no-break space keeps each dot with its range when the line wraps.
+            return Text("\(line)\(gap)\(dot)\u{00A0}\(tier.setRange)")
         }
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(DataFormat.muscle(row.muscle)), \(row.sets) \(row.sets == 1 ? "set" : "sets") this week")
-        .accessibilityValue("Usual week \(row.usual.studyNumber)" + (row.isBehind ? ", behind" : ""))
-        .accessibilityHint("Opens the muscle.")
+        .accessibilityHidden(true)
     }
 }
 
