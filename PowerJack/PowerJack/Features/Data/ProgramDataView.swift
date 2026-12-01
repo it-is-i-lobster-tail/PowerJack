@@ -760,7 +760,7 @@ private struct StudyDetail: View {
             legend(points.map(\.series).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } })
         case .matrix:
             view
-        case .liftPanels, .attempts, .table, nil: view
+        case .liftPanels, .attempts, .table, .pies, nil: view
         }
     }
 
@@ -785,13 +785,16 @@ private struct StudyDetail: View {
     /// Lift panels carry an expand control per lift. Every other figure has one for the whole graph.
     private var hasSingleFigure: Bool {
         switch study.figure {
-        case .liftPanels, nil: false
+        case .liftPanels, .pies, nil: false
         default: true
         }
     }
 
     private var underlyingValues: StudyTable? {
-        if case .table = study.figure { return nil }
+        switch study.figure {
+        case .table, .pies: return nil
+        default: break
+        }
         return study.detail ?? study.plottedValues
     }
 }
