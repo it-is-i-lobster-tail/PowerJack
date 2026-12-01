@@ -50,13 +50,82 @@ struct TravelModeTests {
         #expect(program.workoutToStart(at: day(16)) === next)
     }
 
-    @Test("No trip can start while a workout is underway")
-    func noTripDuringAWorkout() throws {
+    @Test("A trip started during a running workout skips what's left of it and keeps the sets already logged")
+    func tripDuringARunningWorkout() throws {
         let program = try makeStartedProgram(weeks: 2, workouts: 2)
-        try #require(program.nextWorkout).startAndCascade()
+        let underway = try startWithOneSetLogged(in: program)
+        let logged = try #require(underway.workoutExercises.first?.workoutSets.first)
+        let dayTwo = try #require(program.programWeeks[0].workouts.first { $0.order == 1 })
+        #expect(program.workoutUnderway === underway)
+        #expect(program.canStartTrip(at: dec3))
+        #expect(program.resumeWorkout === dayTwo)
+
+        let trip = try #require(program.startTrip(until: day(10), skipRestOfWeek: false, at: dec3, calendar: calendar))
+
+        #expect(underway.status == .skipped)
+        #expect(logged.status == .complete && logged.reps == 10 && logged.weightTenthsPounds == 1000)
+        #expect(program.workoutUnderway == nil)
+        #expect(program.workoutToStart(at: dec3) == nil)
+        #expect(program.resumeTitle(after: trip) == "Week 1 · Day 2")
+        program.endFinishedTrips(at: day(10, hour: 9))
+        #expect(program.workoutToStart(at: day(10, hour: 9)) === dayTwo)
+        #expect(dayTwo.status == .planned)
+    }
+
+    @Test("A paused workout is skipped the same way, and the program picks up the day after it")
+    func tripDuringAPausedWorkout() throws {
+        let program = try makeStartedProgram(weeks: 2, workouts: 3)
+        let underway = try startWithOneSetLogged(in: program)
+        underway.pause()
+        #expect(underway.isPaused && underway.status == .active)
+        #expect(program.canStartTrip(at: dec3))
+
+        try #require(program.startTrip(until: day(10), skipRestOfWeek: false, at: dec3, calendar: calendar))
+
+        #expect(underway.status == .skipped)
+        program.endFinishedTrips(at: day(10, hour: 9))
+        let next = try #require(program.workoutToStart(at: day(10, hour: 9)))
+        #expect(program.weekNumber(containing: next) == 1 && next.order == 1)
+    }
+
+    @Test("Skip the rest of the week is offered during the week's first workout and skips only the days after it")
+    func skipRestOfWeekDuringAWorkout() throws {
+        let program = try makeStartedProgram(weeks: 2, workouts: 3)
+        let underway = try startWithOneSetLogged(in: program)
+        #expect(program.canSkipRestOfPausedWeek)
+
+        let trip = try #require(program.startTrip(until: day(10), skipRestOfWeek: true, at: dec3, calendar: calendar))
+        #expect(trip.skipsRestOfWeek)
+        #expect(program.resumeTitle(after: trip) == "Week 2 · Day 1")
+
+        program.endFinishedTrips(at: day(10, hour: 9))
+        #expect(underway.status == .skipped)
+        #expect(program.programWeeks[0].workouts.map(\.status) == [.skipped, .skipped, .skipped])
+        let next = try #require(program.workoutToStart(at: day(10, hour: 9)))
+        #expect(program.weekNumber(containing: next) == 2 && next.order == 0)
+    }
+
+    @Test("During a week's last workout the trip picks up at the next week, with nothing left to skip")
+    func tripDuringTheWeeksLastWorkout() throws {
+        let program = try makeStartedProgram(weeks: 2, workouts: 2)
+        try finishNext(in: program)
+        _ = try startWithOneSetLogged(in: program)
+        #expect(!program.canSkipRestOfPausedWeek)
+
+        let trip = try #require(program.startTrip(until: day(10), skipRestOfWeek: true, at: dec3, calendar: calendar))
+
+        #expect(!trip.skipsRestOfWeek)
+        #expect(program.programWeeks[0].status == .complete)
+        #expect(program.resumeTitle(after: trip) == "Week 2 · Day 1")
+    }
+
+    @Test("No trip can start during the program's very last workout, since no day follows it")
+    func noTripDuringTheLastWorkout() throws {
+        let program = try makeStartedProgram(weeks: 1, workouts: 1)
+        let underway = try startWithOneSetLogged(in: program)
         #expect(!program.canStartTrip(at: dec3))
         #expect(program.startTrip(until: day(10), skipRestOfWeek: false, at: dec3, calendar: calendar) == nil)
-        #expect(program.trips.isEmpty)
+        #expect(underway.status == .active && program.trips.isEmpty)
     }
 
     @Test("Coming back picks up exactly where the program left off")
@@ -259,6 +328,18 @@ struct TravelModeTests {
     }
 
     /// Does the next workout: every set logged and rated, then finished.
+    /// Starts the next workout and logs its first set, as a lifter partway through one.
+    @discardableResult
+    private func startWithOneSetLogged(in program: Program) throws -> Workout {
+        let workout = try #require(program.nextWorkout)
+        workout.startAndCascade()
+        let set = try #require(workout.workoutExercises.first?.workoutSets.first)
+        set.reps = 10
+        set.weightTenthsPounds = 1000
+        set.complete()
+        return workout
+    }
+
     private func finishNext(in program: Program) throws {
         let workout = try #require(program.nextWorkout)
         workout.startAndCascade()
