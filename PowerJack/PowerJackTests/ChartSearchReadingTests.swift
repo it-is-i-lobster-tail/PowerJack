@@ -40,9 +40,9 @@ struct ChartSearchReadingTests {
     static let sampleReadings: [Reading] = [
         // Typos, joined words and half-typed words.
         Reading(text: "burpies", lifts: [], unlogged: "Burpee"),
-        Reading(text: "benhc progress", lifts: ["Barbell Bench Press"], top: .legMax),
-        Reading(text: "stregth", top: .legMax),
-        Reading(text: "bench prog", lifts: ["Barbell Bench Press"], top: .legMax),
+        Reading(text: "benhc progress", lifts: ["Barbell Bench Press"], top: .strength),
+        Reading(text: "stregth", top: .strength),
+        Reading(text: "bench prog", lifts: ["Barbell Bench Press"], top: .strength),
         Reading(text: "pushups", lifts: ["Push Up"]),
         Reading(text: "pullups", lifts: [], unlogged: "Pull Up"),
         // Every word counts.
@@ -79,10 +79,9 @@ struct ChartSearchReadingTests {
         Reading(text: "when did i last squat", answer: .says(["days ago"])),
         Reading(text: "how often do i bench", answer: .says(["Barbell Bench Press: "])),
         // The chart that answers first.
-        Reading(text: "squat vs deadlift", top: .relationship),
-        Reading(text: "compare bench and squat", top: .relationship),
-        Reading(text: "last workout", top: .sessionLedger),
-        Reading(text: "bench 1rm", top: .legMax),
+        Reading(text: "bench tonnage", top: .totalLifted),
+        Reading(text: "workouts per week", top: .workouts),
+        Reading(text: "bench 1rm", top: .strength),
     ]
 
     /// Lifts logged in FitNotes under their own names.
@@ -214,7 +213,7 @@ struct ChartSearchReadingTests {
     @Test("A family lift on a one-lift chart is one card, on the most trained lift")
     func oneCardPerLift() throws {
         let squat = try #require(sample.sessions.first { $0.name == "Barbell Back Squat" }?.key)
-        let cards = search("squat").cards.filter { !$0.id.study.multipleExercises && $0.id.study != .relationship }
+        let cards = search("squat").cards.filter { !$0.id.study.multipleExercises }
         #expect(!cards.isEmpty)
         #expect(Dictionary(grouping: cards, by: \.id.study).values.allSatisfy { $0.count == 1 })
         #expect(cards.allSatisfy { $0.options.exerciseKeys == [squat] })
@@ -235,7 +234,7 @@ struct ChartSearchReadingTests {
 
     @Test("Two periods that follow each other compare on the rep change chart")
     func comparedPeriods() throws {
-        let card = try #require(search("rep changes october vs november").cards.first { $0.id.study == .repChanges })
+        let card = try #require(search("rep changes october vs november").cards.first { $0.id.study == .changes })
         #expect(card.options.period == .month(year: 2026, month: 11))
     }
 

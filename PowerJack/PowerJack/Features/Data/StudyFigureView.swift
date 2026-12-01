@@ -162,18 +162,10 @@ struct StudyFigureView: View {
                         .position(by: .value("Series", trace.name))
                         .foregroundStyle(ink(i))
                 } else if trace.style == .dots || trace.points.count == 1 {
-                    if study.id == .effort, trace.name == "Target" {
-                        PointMark(x: x(point), y: y)
-                            .symbol {
-                                Circle().strokeBorder(ink(i), lineWidth: compact ? 1 : 2)
-                                    .frame(width: compact ? 7 : 13, height: compact ? 7 : 13)
-                            }
-                    } else {
-                        PointMark(x: x(point), y: y)
-                            .symbol(i.isMultiple(of: 2) ? BasicChartSymbolShape.circle : .diamond)
-                            .symbolSize(compact ? 14 : 36)
-                            .foregroundStyle(ink(i))
-                    }
+                    PointMark(x: x(point), y: y)
+                        .symbol(i.isMultiple(of: 2) ? BasicChartSymbolShape.circle : .diamond)
+                        .symbolSize(compact ? 14 : 36)
+                        .foregroundStyle(ink(i))
                 } else {
                     LineMark(x: x(point), y: y, series: .value("Series", trace.name))
                         .interpolationMethod(trace.style == .step ? .stepEnd : .linear)
@@ -343,11 +335,11 @@ private struct StudyDateInspection: ViewModifier {
         let date = Date(timeIntervalSince1970: x).formatted(date: .abbreviated, time: .omitted)
         let values = series.map { trace in
             let observations = trace.points.filter { $0.x == x }.map { point in
-                study.id == .effort && trace.name == "Reported" && point.y == 5 ? "5+" : point.y.studyNumber
+                point.y.studyNumber
             }
             let value =
                 observations.isEmpty
-                ? (study.id == .effort && trace.name == "Reported" ? "Unrated" : "—")
+                ? "—"
                 : observations.joined(separator: ", ")
             return "\(trace.name) \(value)"
         }
@@ -382,6 +374,8 @@ struct StudyCategoryPlot: View {
     let compact: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The date under the finger on a calendar chart.
+    @State private var selectedDate: Date?
 
     var body: some View {
         if !study.horizontalCategories, let timeline = study.timeline,
@@ -435,10 +429,51 @@ struct StudyCategoryPlot: View {
             if compact {
                 plot.chartXAxis(.hidden).chartYScale(domain: values.domain).chartYAxis(.hidden).chartLegend(.hidden)
             } else {
-                plot.chartXAxis { StudyXAxisMarks.time(ticks.map(\.date), ticks: ticks, tickMarks: true) }
-                .modifier(StudyAxes(compact: false, x: timeline.noun, y: study.yLabel, values: values))
+                VStack(alignment: .leading, spacing: 5) {
+                    plot.chartXAxis { StudyXAxisMarks.time(ticks.map(\.date), ticks: ticks, tickMarks: true) }
+                        .modifier(StudyAxes(compact: false, x: timeline.noun, y: study.yLabel, values: values))
+                        .chartXSelection(value: $selectedDate)
+                        .chartOverlay { proxy in
+                            GeometryReader { geometry in
+                                if let bucket = selectedBucket(timeline), let plot = proxy.plotFrame,
+                                   let x = proxy.position(forX: bucket.interval.start.addingTimeInterval(bucket.interval.duration / 2)) {
+                                    let frame = geometry[plot]
+                                    Rectangle().fill(.secondary.opacity(0.5))
+                                        .frame(width: 1, height: frame.height)
+                                        .offset(x: frame.minX + x, y: frame.minY)
+                                }
+                            }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
+                    Text(readout(timeline)).font(.caption).monospacedDigit()
+                        .accessibilityLabel("Selected \(timeline.noun.lowercased())")
+                        .accessibilityValue(readout(timeline))
+                        .accessibilityAdjustableAction { direction in
+                            let buckets = timeline.buckets
+                            let index = selectedBucket(timeline).flatMap { buckets.firstIndex(of: $0) } ?? buckets.count - 1
+                            let next = direction == .increment ? min(buckets.count - 1, index + 1) : max(0, index - 1)
+                            selectedDate = buckets[next].interval.start
+                        }
+                }
             }
         }
+    }
+
+    /// The bucket under the finger, or the latest one.
+    private func selectedBucket(_ timeline: StudyTimeline) -> StudyTimeline.Bucket? {
+        guard let selectedDate else { return nil }
+        return timeline.bucket(containing: selectedDate)
+    }
+
+    /// "Nov 16 · Working sets 14", or the latest bucket when nothing is selected.
+    private func readout(_ timeline: StudyTimeline) -> String {
+        guard let bucket = selectedBucket(timeline) ?? timeline.buckets.last else { return "" }
+        let inBucket = bars.filter { $0.label == bucket.label }
+        let total = inBucket.reduce(0) { $0 + $1.value }
+        let parts = inBucket.count > 1
+            ? inBucket.filter { $0.value != 0 }.map { "\($0.group) \($0.value.studyNumber)" } : []
+        return ([bucket.label, "\(study.yLabel) \(total.studyNumber)"] + parts).joined(separator: " · ")
     }
 
     @ChartContentBuilder
@@ -563,7 +598,7 @@ struct StudyCategoryPlot: View {
 
     private func categoryCaption(_ label: String) -> String {
         let dimension = study.horizontalCategories ? study.yLabel : study.xLabel
-        return study.id == .armReps && dimension == "Day" ? label.filter(\.isNumber) : label
+        return study.id == .repsOverTime && dimension == "Day" ? label.filter(\.isNumber) : label
     }
 
     @ChartContentBuilder
@@ -771,7 +806,7 @@ struct StudyMatrix: View {
                 GridRow {
                     ForEach(columns.indices, id: \.self) { c in
                         let value = values[r][c]
-                        let units = study.id == .legWork ? "credited sets" : "working sets"
+                        let units = study.id == .weeklySets ? "credited sets" : "working sets"
                         let amount = value.map { "\($0.studyNumber) \(units)" } ?? "No log"
                         let label = "\(study.yLabel) \(rows[r]) · \(study.xLabel) \(columns[c]) · \(amount)"
                         Button {

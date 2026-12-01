@@ -34,7 +34,7 @@ extension ChartQuery {
     func options(for study: TrainingStudy, saved: StudyOptions, history: StudyHistory) -> [StudyOptions] {
         var options = saved
         options.showsFullSearchTitle = true
-        if let period { options.period = study == .repChanges ? comparedPeriod(in: history.calendar) ?? period : period }
+        if let period { options.period = study == .changes ? comparedPeriod(in: history.calendar) ?? period : period }
         let supported = study.parameters.map(\.0)
         for (key, value) in parameters {
             let target: StudyParameter =
@@ -59,25 +59,14 @@ extension ChartQuery {
         }
         func canShow(_ key: String) -> Bool {
             guard let session = history.sessions.first(where: { $0.key == key }) else { return true }
-            if study == .pushups { return session.repsOnly }
             return study.needsExternalLoad ? session.loaded : true
         }
         // A muscle search on a one-lift chart uses that muscle's most-logged lift.
         let keys = lifts.isEmpty ? Array(mostLoggedLift(for: muscles, in: history).prefix(1)) : exerciseKeys
         let eligible = keys.filter(canShow)
         // Muscle credits come from the log, which can't say which exercise earned them.
-        guard !eligible.isEmpty, study != .legWork else { return [] }
+        guard !eligible.isEmpty, study != .weeklySets, study != .workouts else { return [] }
 
-        if study == .relationship {
-            // One lift from each named subject when there are two, otherwise the two most-logged matches.
-            let pair = lifts.count >= 2
-                ? lifts.compactMap { $0.exerciseKeys.first(where: eligible.contains) }.uniqued()
-                : eligible
-            guard pair.count >= 2 else { return [] }
-            options.exerciseKeys = [pair[0]]
-            options.secondExercise = pair[1]
-            return [options]
-        }
         if study.multipleExercises {
             options.exerciseKeys = eligible
             options.muscles = lifts.isEmpty ? muscles : []
@@ -112,13 +101,6 @@ extension ChartQuery {
 }
 
 extension TrainingStudy {
-    /// Charts built from estimated maxes or external load can't show a bodyweight-only lift.
-    var needsExternalLoad: Bool {
-        switch self {
-        case .legMax, .records, .fixedSquat, .milestones, .repeatBench, .yearlyRecords, .exerciseOrder, .returnToSquat, .blocks,
-            .relationship, .typicalBench, .forecast, .missingEstimates, .tonnage, .repMix, .squatSuccess:
-            true
-        default: false
-        }
-    }
+    /// Charts built from weight can't show a bodyweight-only lift.
+    var needsExternalLoad: Bool { self == .records || self == .totalLifted }
 }
