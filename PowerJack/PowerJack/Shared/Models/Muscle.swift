@@ -24,6 +24,13 @@ enum Muscle: String, Codable, CaseIterable, Identifiable, Hashable {
 
     var id: Self { self }
 
+    /// The order lists show muscles in, with adductors beside quads. `allCases` order
+    /// stays as it is because cached history and chart colors are stored by position.
+    static let displayOrder: [Muscle] = [
+        .chest, .shoulders, .back, .biceps, .triceps, .abs, .obliques, .forearms,
+        .quads, .adductors, .glutes, .calves, .hamstrings,
+    ]
+
     /// Older stores and Watch snapshots count inner-thigh work under quads.
     var legacyGroup: Self { self == .adductors ? .quads : self }
 }
