@@ -112,7 +112,6 @@ struct StudyCustomizationView: View {
         case .traces, .liftPanels: "Trend (default)"
         case .bars: "Bars (default)"
         case .table: "Table (default)"
-        case .bandSets: "Bands (default)"
         case .attempts: "Attempt counts (default)"
         case .comparison: "Comparison (default)"
         case .pies: "Pie (default)"
@@ -128,7 +127,6 @@ struct StudyCustomizationView: View {
     private var exercises: [StudyChoice] {
         var names: [String: String] = [:]
         for session in history.sessions where !session.done.isEmpty {
-            if id == .bands && !session.usesBands { continue }
             if id.needsExternalLoad && !EstimatedMax.estimates(session) { continue }
             names[session.key] = session.name
         }

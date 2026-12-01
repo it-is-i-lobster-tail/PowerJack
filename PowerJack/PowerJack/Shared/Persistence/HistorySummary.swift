@@ -184,13 +184,12 @@ final class HistorySummary {
         var archive = false
         var imported = false
         var logs = false
-        var bands = false
         var unknown: String?
 
         /// Rows that never feed the Data tab or the picker.
         static let ignored: Set<String> = [
             "\(TemplateProgram.self)", "\(TemplateWorkout.self)", "\(TemplateExercise.self)", "\(SetReceipt.self)",
-            "\(StrengthLog.self)", "\(DeviceSchemaMark.self)",
+            "\(StrengthLog.self)", "\(DeviceSchemaMark.self)", "\(Band.self)",
         ]
         static let lifts: Set<String> = [
             "\(Exercise.self)", "\(CustomEquipment.self)", "\(Joint.self)", "\(JointMovement.self)", "\(ExerciseJointAction.self)",
@@ -209,7 +208,6 @@ final class HistorySummary {
             case "\(Program.self)": if deleted { deletedPrograms = true } else { programs.insert(id) }
             case "\(WorkoutLog.self)": logs = true
             case "\(ImportedSet.self)": imported = true
-            case "\(Band.self)": bands = true
             default:
                 if Self.lifts.contains(entity) {
                     exercises = true
@@ -297,10 +295,7 @@ final class HistorySummary {
         }
 
         let changed = !dirty.isEmpty || !edited.isEmpty || !changes.deletedWorkouts.isEmpty || archive
-            || changes.exercises || changes.imported || changes.logs || changes.bands
-        if changes.bands {
-            parts.bands = HistoryParts.bands(all(Band.self, in: context))
-        }
+            || changes.exercises || changes.imported || changes.logs
         let rebuilt = Set(dirty.map(HistoryParts.rowID)).union(edited)
         for id in rebuilt.union(changes.deletedWorkouts.map(HistoryParts.rowID)) {
             parts.workouts[id] = nil
@@ -320,7 +315,7 @@ final class HistorySummary {
             let rows = (try? HistoryArchive.archivedRows(excluding: live, in: context)) ?? []
             parts.archived = HistoryParts.archived(rows, live: live)
         }
-        if changes.exercises || changes.imported || changes.bands {
+        if changes.exercises || changes.imported {
             parts.setImported(all(ImportedSet.self, in: context), exercises: all(Exercise.self, in: context), calendar: calendar)
         }
         if changes.logs {
@@ -350,6 +345,6 @@ extension HistoryParts {
         let programs = all(Program.self)
         let archive = (try? HistoryArchive.archivedRows(excluding: Set(programs.compactMap(\.syncID)), in: context)) ?? []
         self.init(programs: programs, archive: archive, logs: all(WorkoutLog.self), imported: all(ImportedSet.self),
-                  exercises: all(Exercise.self), bands: all(Band.self), calendar: calendar)
+                  exercises: all(Exercise.self), calendar: calendar)
     }
 }
