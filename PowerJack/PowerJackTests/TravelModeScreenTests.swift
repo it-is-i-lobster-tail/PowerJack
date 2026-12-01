@@ -94,6 +94,35 @@ struct TravelModeScreenTests {
         #expect(travel.workoutsPerWeek == 3 && program.workoutToStart() === travel.ownNextWorkout)
     }
 
+    @Test("Add a run? shows with Wind Run and 30 minutes or more, and the review ends run days with the run")
+    func runToggle() async throws {
+        let store = PowerJackStore(inMemory: true)
+        let program = try makeStartedProgram(in: store)
+        let container = try #require(store.container)
+
+        for installed in [false, true] {
+            let screen = try await HostedView(TravelModeSheet(program: program, windRunInstalled: installed).modelContainer(container))
+            defer { screen.close() }
+            #expect(await screen.tap("Continue"), "\(screen.labels)")
+            #expect(await screen.tap("Continue"), "\(screen.labels)")
+            #expect(await screen.tap("Yes, use a short travel plan"), "\(screen.labels)")
+            let hotel = try #require(screen.label(startingWith: "Hotel gym"), "\(screen.labels)")
+            #expect(await screen.tap(hotel), "\(screen.labels)")
+            #expect((screen.label(startingWith: "Add a run?") != nil) == installed, "\(screen.labels)")
+            guard installed else { continue }
+
+            #expect(await screen.tap("20 min"), "\(screen.labels)")
+            #expect(screen.label(startingWith: "Add a run?") == nil, "\(screen.labels)")
+            #expect(await screen.tap("45 min"), "\(screen.labels)")
+            let toggle = try #require(screen.label(startingWith: "Add a run?"), "\(screen.labels)")
+            #expect(toggle.contains("20 min in Wind Run at the end of 2 days a week"), "\(toggle)")
+            #expect(await screen.tap(toggle), "\(screen.labels)")
+            #expect(await screen.tap("Continue", settleFor: .milliseconds(600)), "\(screen.labels)")
+            #expect(screen.labels.count { $0.hasPrefix("Run") } == 2, "\(screen.labels)")
+            #expect(screen.contains("20 min"), "\(screen.labels)")
+        }
+    }
+
     @Test("On a training trip the program page shows the travel workout and the trip's weeks in the grid")
     func trainingTripPage() async throws {
         let store = PowerJackStore(inMemory: true)
