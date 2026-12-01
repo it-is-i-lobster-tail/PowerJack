@@ -241,6 +241,24 @@ struct SameNameExerciseTests {
         #expect(try ExerciseCatalog.adoptSameNameCopies(in: context, defaults: defaults).isEmpty)
     }
 
+    @Test("The lower-body upgrade moves only own copies of the four new lifts")
+    func lowerBodyUpgrade() throws {
+        let context = memoryContext()
+        let defaults = try freshDefaults()
+        defaults.set(5, forKey: ExerciseCatalog.sameNameRevisionKey)
+        let squat = own("Dumbbell Sumo Squat", in: context)
+        squat.equipment = .dumbbell
+        let sets = try logSets(2, of: squat, in: context)
+        let earlier = own("Cable Donkey Kick", in: context)
+
+        #expect(try ExerciseCatalog.adoptSameNameCopies(in: context, defaults: defaults) == ["Dumbbell Sumo Squat"])
+        try ExerciseCatalog.seed(in: context)
+        #expect(squat.catalogID == "dumbbell-sumo-squat" && sets.allSatisfy { $0.workoutExerciseValue?.exercise === squat })
+        #expect(squat.primaryMuscle == .glutes)
+        #expect(earlier.catalogID == nil)
+        #expect(try ExerciseCatalog.adoptSameNameCopies(in: context, defaults: defaults).isEmpty)
+    }
+
     @Test("Searching smith bench finds the Smith bench press first")
     func smithBenchSearch() throws {
         let context = memoryContext()
