@@ -275,12 +275,7 @@ nonisolated final class TraceLog: @unchecked Sendable {
 
     // MARK: Device
 
-    static var appVersion: String {
-        let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "\(version) (\(build))"
-    }
+    static var appVersion: String { AppVersion.current }
 
     /// The hardware model, like iPhone17,1. Never the device's name, which is often its owner's.
     private static var deviceModel: String {
