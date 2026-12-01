@@ -41,8 +41,12 @@ struct LoadRecordsTests {
         #expect(options.period == .all && options.presentation == .bar)
 
         let result = history().result(for: .records, options: options)
-        #expect(result.alternateBars.map(\.label) == ["5", "8", "10"])
-        #expect(result.displayTitle == "Load Records by Rep Count for Back Squat · All History")
+        guard case .bars(let bars) = result.figure else {
+            Issue.record("Expected a bar for each rep count")
+            return
+        }
+        #expect(bars.map(\.label) == ["5", "8", "10"])
+        #expect(result.displayTitle == "Records · All History")
         #expect(!result.galleryCaption.contains("8"))
     }
 
@@ -55,7 +59,11 @@ struct LoadRecordsTests {
         #expect(!options.isEmpty)
         for option in options {
             #expect(option.parameters[.reps] == nil)
-            #expect(history.result(for: .records, options: option).alternateBars.count == 3)
+            guard case .bars(let bars) = history.result(for: .records, options: option).figure else {
+                Issue.record("Expected records")
+                return
+            }
+            #expect(bars.count == 3)
         }
     }
 }

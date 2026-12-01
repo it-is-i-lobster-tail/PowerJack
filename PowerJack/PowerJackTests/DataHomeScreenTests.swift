@@ -27,7 +27,7 @@ struct DataHomeScreenTests {
         #expect(screen.contains("More charts"), "\(screen.labels)")
 
         #expect(await screen.tap("More charts", settleFor: .milliseconds(800)), "\(screen.labels)")
-        let gallery = TrainingStudy.legMax.genericName
+        let gallery = TrainingStudy.strength.genericName
         #expect(await screen.waitUntil(timeout: .seconds(10)) { screen.contains(gallery) }, "\(screen.labels)")
 
         #expect(await screen.goBack())
