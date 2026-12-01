@@ -56,7 +56,7 @@ struct StudyCustomizationView: View {
                             binding: Binding(
                                 get: { draft.muscles.map(\.rawValue) },
                                 set: { draft.muscles = $0.compactMap(Muscle.init(rawValue:)) }
-                            ), choices: Muscle.allCases.map { .init(key: $0.rawValue, name: $0.rawValue.capitalized) },
+                            ), choices: Muscle.displayOrder.map { .init(key: $0.rawValue, name: $0.rawValue.capitalized) },
                             multiple: true, fallback: defaultMuscles)
                             .accessibilityIdentifier("data.control.muscles")
                     }

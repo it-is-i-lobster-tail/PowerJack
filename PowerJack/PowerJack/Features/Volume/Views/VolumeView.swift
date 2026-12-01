@@ -19,7 +19,7 @@ struct VolumeView: View {
     let isLandscape: Bool
 
     private var muscles: [Muscle] {
-        Muscle.allCases.filter { selectedMuscles.isEmpty || selectedMuscles.contains($0) }
+        Muscle.displayOrder.filter { selectedMuscles.isEmpty || selectedMuscles.contains($0) }
     }
 
     private func bars(for averages: [Muscle: Double]) -> [MuscleBar] {
