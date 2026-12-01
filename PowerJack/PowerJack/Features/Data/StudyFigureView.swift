@@ -30,8 +30,6 @@ struct StudyFigureView: View {
             }
             .modifier(StudyAxes(compact: compact, x: study.xLabel, y: study.yLabel, values: values))
             .modifier(StudyXAxis(series: series, study: study, compact: compact, dates: dates))
-        case .bandSets(let chart):
-            StudyBandChartView(chart: chart, compact: compact)
         case .liftPanels(let all):
             VStack(alignment: .leading, spacing: compact ? 3 : 18) {
                 ForEach(Array(all.prefix(compact ? 3 : all.count).enumerated()), id: \.offset) { index, whole in

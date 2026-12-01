@@ -33,7 +33,6 @@ extension StudyHistory {
         case .changes: repChanges(id)
         case .muscleVolume: muscleVolume(id)
         case .strength, .records, .totalLifted: strength(id)
-        case .bands: bandProgress(id)
         }
     }
 

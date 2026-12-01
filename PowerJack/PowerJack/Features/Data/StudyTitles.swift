@@ -194,7 +194,6 @@ extension TrainingStudy {
         case .totalLifted: ("Total lifted", "total lifted", "all lifts")
         case .changes: ("Rep changes", "rep changes", "all lifts")
         case .muscleVolume: ("Muscle volume", "muscle volume", "all muscles")
-        case .bands: ("Bands used over time", "band progress", "band exercises")
         }
     }
 }
