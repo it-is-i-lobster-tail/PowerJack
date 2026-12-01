@@ -12,7 +12,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     case totalLifted = 41
     case changes = 6
     case repsOverTime = 2
-    case bands = 36
+    // Retired: 36 (Bands).
 
     var id: Self { self }
 
@@ -27,7 +27,6 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .totalLifted: "Total Lifted"
         case .changes: "Changes"
         case .repsOverTime: "Reps Over Time"
-        case .bands: "Bands"
         }
     }
 
@@ -42,7 +41,6 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .totalLifted: "All the weight you moved in working sets: weight × reps, added up."
         case .changes: "How many more or fewer reps each lift got than in the period before."
         case .repsOverTime: "Total reps each month, by main muscle."
-        case .bands: "Which band you used for each set over time, lightest at the bottom."
         }
     }
 }
@@ -96,20 +94,6 @@ enum StudyFigure: Equatable {
     case bars([StudyBar])
     case matrix(columns: [String], rows: [String], values: [[Double?]])
     case table(StudyTable)
-    /// Each logged band set by date, one row per band of the lift's list, lightest at the bottom.
-    case bandSets(StudyBandChart)
-}
-
-struct StudyBandChart: Equatable {
-    struct Point: Equatable {
-        var date: Date
-        var rank: Int
-        var reps: Int?
-    }
-
-    /// The lift's bands, lightest first, by rank.
-    var bands: [StudyBand]
-    var points: [Point]
 }
 
 struct StudyResult: Identifiable, Equatable {

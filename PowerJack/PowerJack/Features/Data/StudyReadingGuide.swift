@@ -77,8 +77,6 @@ extension TrainingStudy {
             "Reps in completed working sets in the chosen period minus reps in the equally long period before it."
         case .repsOverTime:
             "Reps in completed working sets each month. Each set counts once, for its lift's main muscle."
-        case .bands:
-            "Each dot is a set with the band you logged. Your bands sit lightest at the bottom."
         }
     }
 
@@ -100,8 +98,6 @@ extension TrainingStudy {
             ("Which lifts got more or fewer reps?", "Bars to the right gained reps. A big drop may be a lift you swapped out.")
         case .repsOverTime:
             ("How many reps did I do each month?", "Compare months to see when you trained a muscle more or less.")
-        case .bands:
-            ("Am I moving up bands?", "Dots climbing over time mean you're using heavier bands.")
         }
     }
 }
@@ -150,9 +146,6 @@ extension StudyResult {
                 "\($0.series): \(measurement($0.value, axis: xLabel))"
             }
             return "For \(lift), \(values.formatted(.list(type: .and)))."
-        case .bandSets(let chart):
-            guard let last = chart.points.last, let band = chart.bands.first(where: { $0.rank == last.rank }) else { return nil }
-            return "On \(last.date.formatted(date: .abbreviated, time: .omitted)), a set used \(band.name)."
         case .attempts(let counts):
             guard let count = counts.max(by: { $0.attempts < $1.attempts }), count.attempts > 0 else { return nil }
             let rate = 100 * Double(count.made) / Double(count.attempts)

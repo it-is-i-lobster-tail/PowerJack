@@ -29,7 +29,6 @@ struct ChartIndexTests {
         ("heaviest squat for 5 reps", .records), ("What's my bench PR?", .records), ("best deadlift ever", .records),
         ("How often do I go to the gym?", .workouts), ("How many workouts did I do this month?", .workouts),
         ("total tonnage", .totalLifted), ("How much weight did I move?", .totalLifted),
-        ("Am I using heavier bands?", .bands),
     ])
     func ranksTheAnsweringChart(question: String, chart: TrainingStudy) throws {
         let ranked = try top(question)
