@@ -7,12 +7,12 @@ import Testing
 
 @MainActor
 struct TrainingStudyTests {
-    @Test("All 9 charts have short unique names and respect missing data")
+    @Test("All 8 charts have short unique names and respect missing data")
     func emptyGallery() {
         let history = StudyHistory(programs: [], archive: [], logs: [], unit: .pounds)
         let studies = TrainingStudy.allCases
-        #expect(studies.count == 9)
-        #expect(Set(studies.map(\.caption)).count == 9)
+        #expect(studies.count == 8)
+        #expect(Set(studies.map(\.caption)).count == 8)
         for study in studies {
             #expect((1...3).contains(study.caption.split(separator: " ").count))
             #expect(history.result(for: study).figure == nil)

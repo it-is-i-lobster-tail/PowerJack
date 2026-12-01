@@ -70,7 +70,7 @@ final class ChartSearchModel {
 @Generable
 enum ChartMeasure: String, Codable, CaseIterable {
     case estimatedMaxTrend, weeklyMuscleSets, repRecords, repRangeDistribution, workoutsPerWeek, totalWeightLifted
-    case repChanges, repTotals, bandProgress
+    case repChanges, repTotals
 
     init(_ study: TrainingStudy) {
         self = Self.allCases.first { $0.study == study } ?? .workoutsPerWeek
@@ -86,7 +86,6 @@ enum ChartMeasure: String, Codable, CaseIterable {
         case .totalWeightLifted: .totalLifted
         case .repChanges: .changes
         case .repTotals: .repsOverTime
-        case .bandProgress: .bands
         }
     }
 }

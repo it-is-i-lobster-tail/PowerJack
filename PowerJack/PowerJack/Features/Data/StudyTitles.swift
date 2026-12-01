@@ -195,7 +195,6 @@ extension TrainingStudy {
         case .changes: ("Rep changes", "rep changes", "all lifts")
         case .repsOverTime:
             period.usesDailyBuckets ? ("Daily reps", "daily reps", "arms") : ("Monthly reps", "monthly reps", "arms")
-        case .bands: ("Bands used over time", "band progress", "band exercises")
         }
     }
 }

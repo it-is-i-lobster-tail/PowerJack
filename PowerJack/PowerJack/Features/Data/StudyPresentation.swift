@@ -20,7 +20,6 @@ extension StudyResult {
         case .strength, .repsOverTime: [.original, .bar, .line, .scatter, .table]
         case .weeklySets, .workouts, .totalLifted: [.original, .line, .table]
         case .records, .repRanges, .changes: [.original, .table]
-        case .bands: [.original]
         }
     }
 
@@ -184,12 +183,6 @@ extension StudyResult {
                 })
         case .table(let table):
             return table
-        case .bandSets(let chart):
-            return StudyTable(columns: ["Date", "Band", "Reps"], rows: chart.points.map { point in
-                [point.date.formatted(date: .abbreviated, time: .omitted),
-                 chart.bands.first { $0.rank == point.rank }?.name ?? "—",
-                 point.reps.map(String.init) ?? "—"]
-            })
         case nil:
             return nil
         }

@@ -191,7 +191,7 @@ extension TrainingStudy {
     var hasMuscleFocus: Bool {
         switch self {
         case .strength, .weeklySets, .repRanges, .totalLifted, .changes, .repsOverTime: true
-        case .records, .workouts, .bands: false
+        case .records, .workouts: false
         }
     }
 
@@ -199,7 +199,7 @@ extension TrainingStudy {
     var multipleExercises: Bool {
         switch self {
         case .strength, .repRanges, .totalLifted, .changes, .repsOverTime: true
-        case .weeklySets, .records, .workouts, .bands: false
+        case .weeklySets, .records, .workouts: false
         }
     }
 
