@@ -242,21 +242,22 @@ struct BandsTests {
 
     // MARK: History
 
-    @Test("The export leaves the weight blank on band sets and adds Target Band and Band at the end")
+    @Test("The export leaves the weight blank on band sets and adds Target Band and Band near the end")
     func exportColumns() throws {
         let columns = HistoryExport.columns(unit: .pounds)
-        #expect(columns.suffix(2) == ["Target Band", "Band"])
+        #expect(columns.suffix(4) == ["Target Band", "Band", "Target Seconds", "Seconds"])
+        let band = try #require(columns.firstIndex(of: "Band"))
 
         let program = try makeBandProgram()
         let bands = BandList.all(in: "", context: context)
         try finishWeek(of: program, band: bands[0], reps: 12)
         let csv = HistoryExport.csv(for: [program], unit: .pounds)
         let rows = csv.split(separator: "\r\n").map { $0.split(separator: ",", omittingEmptySubsequences: false).map(String.init) }
-        let logged = try #require(rows.first { $0.count == columns.count && $0.last == "Yellow" })
+        let logged = try #require(rows.first { $0.count == columns.count && $0[band] == "Yellow" })
         #expect(logged[columns.firstIndex(of: "Weight (lb)")!].isEmpty)
         #expect(logged[columns.firstIndex(of: "Target Weight (lb)")!].isEmpty)
         // Week 2 was planned on Red, a band up.
-        #expect(rows.contains { $0.count == columns.count && $0[columns.count - 2] == "Red" && $0.last == "" })
+        #expect(rows.contains { $0.count == columns.count && $0[band - 1] == "Red" && $0[band] == "" })
     }
 
     @Test("A hidden band still shows on the sets that used it, in the Data tab and the band chart")

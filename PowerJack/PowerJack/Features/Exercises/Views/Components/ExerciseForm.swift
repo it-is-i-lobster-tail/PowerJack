@@ -332,7 +332,7 @@ private struct ExerciseFormNote: View {
 
     var body: some View {
         FormInfoNote(isBuiltIn
-                     ? "Built-in exercises keep their name, equipment, muscles and count."
+                     ? "Built-in exercises keep their name, equipment and muscles."
                      : "You can edit these details at any time.")
     }
 }
