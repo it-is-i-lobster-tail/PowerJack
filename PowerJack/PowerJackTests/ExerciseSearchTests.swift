@@ -256,6 +256,20 @@ struct ExerciseSearchTests {
         #expect(Set(ranked("bands", in: index, all).prefix(8)) == bandIDs)
     }
 
+    @Test("Glute moves are found by the names lifters use online")
+    func gluteSlangSearch() throws {
+        let all = try exercises()
+        let index = index(all)
+        for entry in ExerciseCatalog.gluteEntries {
+            #expect(ranked(entry.name, in: index, all).first == entry.id, "\(entry.name)")
+        }
+        for (name, id) in [("donkey kick", "cable-donkey-kick"), ("mule kick", "cable-donkey-kick"),
+                           ("fire hydrant", "cable-hip-abduction"), ("curtsy lunge", "dumbbell-curtsy-lunge"),
+                           ("45 degree kickback", "cable-glute-kickback")] {
+            #expect(ranked(name, in: index, all).first == id, "\(name)")
+        }
+    }
+
     @Test("Warm searches complete within an interactive latency budget")
     func latency() throws {
         let documents = try exercises().map(ExerciseSearch.Document.init)

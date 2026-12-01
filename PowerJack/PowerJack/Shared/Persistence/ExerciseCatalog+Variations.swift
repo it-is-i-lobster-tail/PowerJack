@@ -146,4 +146,15 @@ extension ExerciseCatalog {
               movesLike: ["cable-hip-abduction", "machine-hip-abduction"],
               aliases: ["banded side steps", "lateral mini band walk"]),
     ]
+
+    /// Glute moves lifters search for by the names used in women's training content.
+    /// Evidence is in docs/exercise-variations.md.
+    static let gluteEntries: [Entry] = [
+        Entry("cable-donkey-kick", "Cable Donkey Kick", .cable, .glutes, .low, .kickback,
+              movesLike: ["cable-glute-kickback", "single-leg-glute-bridge", "glute-bridge"],
+              aliases: ["cable donkey kickback", "donkey kick", "mule kick", "bent knee cable kickback"]),
+        Entry("dumbbell-curtsy-lunge", "Dumbbell Curtsy Lunge", .dumbbell, .glutes, .moderate, .lunge, [.quads, .adductors, .hamstrings],
+              movesLike: ["reverse-lunge", "lateral-lunge", "dumbbell-bulgarian-split-squat"],
+              aliases: ["curtsy lunge", "DB curtsy lunge", "crossover lunge"]),
+    ]
 }
