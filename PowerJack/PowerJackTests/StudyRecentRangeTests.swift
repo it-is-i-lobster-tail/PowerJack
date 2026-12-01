@@ -93,19 +93,19 @@ struct StudyRecentRangeTests {
             + #""2":{"period":{"all":{}},"muscles":[],"exerciseKeys":[],"transpose":true,"presentation":"original","parameters":[]},"#
             + #""4":{"period":{"range":{"start":800000000,"end":800864000}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"original","parameters":[]}}"#
         let saved = SavedStudyViews(data: Data(older.utf8))
-        #expect(saved[.legWork].period == .year(2025))
-        #expect(saved[.legWork].presentation == .bar)
-        #expect(saved[.armReps].period == .all)
-        #expect(saved[.armReps].transpose)
-        #expect(saved[.frequency].period == .range(start: Date(timeIntervalSinceReferenceDate: 800000000),
-                                                    end: Date(timeIntervalSinceReferenceDate: 800864000)))
+        #expect(saved[.weeklySets].period == .year(2025))
+        #expect(saved[.weeklySets].presentation == .bar)
+        #expect(saved[.repsOverTime].period == .all)
+        #expect(saved[.repsOverTime].transpose)
+        // "4" was a chart that's gone. Its view stays stored but belongs to no chart.
+        #expect(TrainingStudy.allCases.allSatisfy { $0.rawValue != 4 })
 
         var recent = StudyOptions()
         recent.period = .recent(.threeMonths)
-        let data = try SavedStudyViews(data: Data(older.utf8)).saving(recent, for: .recency)
+        let data = try SavedStudyViews(data: Data(older.utf8)).saving(recent, for: .changes)
         let restored = SavedStudyViews(data: data)
-        #expect(restored[.recency].period == .recent(.threeMonths))
-        #expect(restored[.legWork].period == .year(2025))
+        #expect(restored[.changes].period == .recent(.threeMonths))
+        #expect(restored[.weeklySets].period == .year(2025))
     }
 
     @MainActor
@@ -116,12 +116,12 @@ struct StudyRecentRangeTests {
             var options = StudyOptions()
             options.period = .recent(span)
             let chosen = span.interval(today: history.today, calendar: history.calendar)
-            let weekly = history.result(for: .legWork, options: options)
+            let weekly = history.result(for: .weeklySets, options: options)
             #expect(weekly.xRange == chosen)
             #expect(weekly.timeline?.unit == .weekOfYear)
             #expect(weekly.timeline?.buckets.first?.interval.start == chosen.start)
             #expect(weekly.displayTitle.hasSuffix(span.label.chartTitleCased))
-            let goal = history.result(for: .pushups, options: options)
+            let goal = history.result(for: .strength, options: options)
             if case .traces(let series, true) = goal.figure {
                 #expect(goal.dateDomain(for: series) == chosen)
             }

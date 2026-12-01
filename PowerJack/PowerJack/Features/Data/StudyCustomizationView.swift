@@ -60,25 +60,11 @@ struct StudyCustomizationView: View {
                             multiple: true, fallback: defaultMuscles)
                             .accessibilityIdentifier("data.control.muscles")
                     }
-                    if id != .legWork {
+                    if id != .weeklySets && id != .workouts {
                         choiceLink(
-                            id.exerciseRole,
-                            binding: id == .relationship
-                                ? Binding(get: { draft.exerciseKeys }, set: { draft.selectHorizontalLift($0) })
-                                : $draft.exerciseKeys,
-                            choices: exercises,
+                            id.exerciseRole, binding: $draft.exerciseKeys, choices: exercises,
                             multiple: id.multipleExercises, fallback: id.defaultExerciseLabel)
                             .accessibilityIdentifier("data.control.exercise")
-                    }
-                    if id == .relationship {
-                        choiceLink(
-                            "Vertical exercise",
-                            binding: Binding(
-                                get: { draft.secondExercise.map { [$0] } ?? [] },
-                                set: { draft.secondExercise = $0.first }
-                            ), choices: exercises.filter { $0.key != draft.horizontalLift }, multiple: false,
-                            fallback: "Reverse lunge")
-                            .accessibilityIdentifier("data.control.secondExercise")
                     }
                 }
                 let settings = id.parameters.filter { parameter, _ in
@@ -145,21 +131,9 @@ struct StudyCustomizationView: View {
     private var exercises: [StudyChoice] {
         var names: [String: String] = [:]
         for session in history.sessions where !session.done.isEmpty {
-            if id == .pushups && !session.repsOnly { continue }
             if id == .bands && !session.usesBands { continue }
-            if [
-                .legMax, .records, .fixedSquat, .milestones, .repeatBench, .yearlyRecords, .blocks, .relationship,
-                .typicalBench, .forecast, .squatSuccess, .missingEstimates, .tonnage, .lastCurl, .benchSets, .exerciseOrder,
-                .returnToSquat, .repMix,
-            ].contains(id) && !session.loaded {
-                continue
-            }
-            if id == .substitutions {
-                guard let planned = session.planned else { continue }
-                names[planned] = history.exerciseName(for: planned)
-            } else {
-                names[session.key] = session.name
-            }
+            if id.needsExternalLoad && !EstimatedMax.estimates(session) { continue }
+            names[session.key] = session.name
         }
         return names.map { StudyChoice(key: $0.key, name: $0.value) }.sorted {
             $0.name.localizedStandardCompare($1.name) == .orderedAscending
@@ -168,11 +142,7 @@ struct StudyCustomizationView: View {
 
     private var defaultMuscles: String {
         if !draft.exerciseKeys.isEmpty { return "Exercise muscles" }
-        switch id {
-        case .gluteSources: return "Glutes"
-        case .armReps, .repChanges: return StudyHistory.arms.map(\.rawValue).joined(separator: ", ")
-        default: return StudyHistory.legs.map(\.rawValue).joined(separator: ", ")
-        }
+        return id == .repsOverTime ? StudyHistory.arms.map(\.rawValue).joined(separator: ", ") : "All muscles"
     }
 
     private func choiceLink(

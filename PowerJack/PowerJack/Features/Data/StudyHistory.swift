@@ -275,7 +275,7 @@ struct StudyHistory {
     var yearStart: Date {
         selectedRange?.start
             ?? (originalPeriod
-                ? calendar.date(from: DateComponents(year: 2026, month: 1, day: 1))! : calendar.startOfDay(for: firstDate))
+                ? calendar.dateInterval(of: .year, for: today)?.start ?? today : calendar.startOfDay(for: firstDate))
     }
     var yearEnd: Date {
         selectedRange?.end
@@ -283,7 +283,7 @@ struct StudyHistory {
                 ? calendar.date(byAdding: .year, value: 1, to: yearStart)!
                 : offset(calendar.startOfDay(for: today), days: 1))
     }
-    var annualLabel: String { originalPeriod ? "2026" : rangeLabel }
+    var annualLabel: String { originalPeriod ? String(calendar.component(.year, from: today)) : rangeLabel }
     func inYear(_ date: Date) -> Bool { date >= yearStart && date < yearEnd }
     func recent(_ date: Date) -> Bool { originalPeriod ? days(date, today) < 28 : includes(date) }
     var recentLabel: String { originalPeriod ? "last 28 days" : rangeLabel }

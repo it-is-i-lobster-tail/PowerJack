@@ -28,6 +28,7 @@ TravelPlanTests
 
 # Screen-by-screen UI tests
 AppScreenTests
+DataHomeScreenTests
 WorkoutScreenTests
 ProgramLayoutTests
 ExerciseStripTests

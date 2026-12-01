@@ -81,9 +81,9 @@ enum StudyParameter: String, Codable, Hashable {
     func label(for study: TrainingStudy) -> String {
         switch self {
         case .load: "Working load"
-        case .reps: study == .milestones ? "Minimum reps" : "Target reps"
+        case .reps: "Target reps"
         case .sets: "Working sets"
-        case .sessions: study == .blocks ? "Blocks" : (study == .returnToSquat ? "Return sessions" : "Sessions")
+        case .sessions: "Sessions"
         case .gapDays: "Break length in days"
         case .minutes: "Time budget in minutes"
         case .goalReps: "Rep goal"
@@ -187,80 +187,46 @@ struct SavedStudyViews {
 }
 
 extension TrainingStudy {
+    /// Charts that can show one muscle or a group of muscles.
     var hasMuscleFocus: Bool {
         switch self {
-        case .legWork, .armReps, .gluteSources, .frequency, .repRanges, .repChanges, .legMax, .skipped, .recency,
-            .sessionLedger:
-            true
-        default: false
+        case .strength, .weeklySets, .repRanges, .totalLifted, .changes, .repsOverTime: true
+        case .records, .workouts, .bands: false
         }
     }
 
+    /// Charts that show several lifts at once.
     var multipleExercises: Bool {
         switch self {
-        case .armReps, .gluteSources, .frequency, .repRanges, .repChanges, .legMax, .yearlyRecords, .skipped, .recency,
-            .sessionLedger:
-            true
-        default: false
+        case .strength, .repRanges, .totalLifted, .changes, .repsOverTime: true
+        case .weeklySets, .records, .workouts, .bands: false
         }
     }
 
-    var exerciseRole: String {
-        switch self {
-        case .relationship: "Horizontal exercise"
-        case .substitutions: "Planned exercise"
-        case .duration: "Exercise in routine"
-        default: multipleExercises ? "Exercises" : "Exercise"
-        }
-    }
+    var exerciseRole: String { multipleExercises ? "Exercises" : "Exercise" }
 
     var parameters: [(StudyParameter, Int?)] {
         switch self {
-        case .legWork, .frequency, .missingEstimates: [(.weeks, 6)]
-        case .repChanges, .repMix: [(.comparisonDays, 28)]
-        case .fixedSquat: [(.load, 1850)]
-        case .milestones: [(.reps, 5)]
-        case .repeatBench: [(.load, 1850), (.sets, 3), (.reps, 5)]
-        case .yearlyRecords, .squatSuccess: [(.reps, 5)]
-        case .effort: [(.sessions, 12)]
-        case .lastCurl: [(.load, 300)]
-        case .benchSets: [(.load, 1350), (.sets, 4), (.sessions, 4)]
-        case .exerciseOrder: [(.load, 300), (.reps, nil)]
-        case .returnToSquat: [(.load, 1850), (.gapDays, 21), (.lookback, 3), (.sessions, 6)]
-        case .blocks: [(.sessions, 3)]
-        case .duration: [(.minutes, 50)]
-        case .goal: [(.goalReps, 1000)]
-        case .typicalBench: [(.lookback, 12)]
-        case .forecast: [(.lookback, 3), (.sessions, 12)]
-        case .pushups: [(.sets, 3)]
+        case .weeklySets, .workouts: [(.weeks, 12)]
+        case .changes: [(.comparisonDays, 28)]
         default: []
         }
     }
-}
 
-extension TrainingStudy {
     var defaultRangeLabel: String {
         switch self {
-        case .armReps, .yearlyRecords, .goal: "2026 (default)"
-        case .legWork, .frequency, .missingEstimates: "Recent weeks"
-        case .gluteSources, .repRanges, .skipped: "Last 28 days"
-        case .repChanges, .repMix: "Two recent periods"
-        case .effort, .lastCurl, .benchSets, .returnToSquat, .blocks, .typicalBench, .forecast, .tonnage:
-            "Latest matching sessions"
-        case .recency: "Through today"
+        case .repsOverTime, .totalLifted: "This year (default)"
+        case .weeklySets, .workouts: "Recent weeks"
+        case .repRanges: "Last 3 months"
+        case .changes: "Two recent periods"
         default: "Recorded history"
         }
     }
 
     var defaultExerciseLabel: String {
         switch self {
-        case .records, .fixedSquat, .milestones, .substitutions, .returnToSquat, .blocks, .goal, .relationship,
-            .squatSuccess, .missingEstimates, .tonnage, .effort, .duration:
-            "Back squat"
-        case .repeatBench, .benchSets, .repMix, .typicalBench, .forecast: "Bench press"
-        case .yearlyRecords: "Four barbell lifts"
-        case .lastCurl, .exerciseOrder: "Cable curl"
-        case .pushups: "Push-up"
+        case .strength: "Your most-trained lifts"
+        case .records: "Your most-trained lift"
         default: "All matching exercises"
         }
     }
