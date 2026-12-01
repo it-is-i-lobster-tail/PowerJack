@@ -41,6 +41,9 @@ final class WorkoutSet {
     private var bandPlannedIDValue: UUID? = nil
     // The planned band exercise's planned band while a one-time substitute holds the set (see `WorkoutExercise+Substitute`).
     private var originalPlannedBandIDValue: UUID? = nil
+    // When play was tapped on a timed set still to do: its Get Set and hold run from here (see `HoldClock`).
+    // Cleared when the set is logged or the hold cancelled. Nil on every row saved before it existed.
+    private var holdStartedAtValue: Date? = nil
 
     init(
         order: Int,
@@ -139,6 +142,11 @@ extension WorkoutSet {
     var completedAt: Date? { completedAtValue }
     // Started At
     var startedAt: Date? { startedAtValue }
+    /// When play was tapped on a timed set, while its Get Set or hold runs. See `holdClock`.
+    var holdStartedAt: Date? {
+        get { holdStartedAtValue }
+        set { holdStartedAtValue = newValue }
+    }
     // Original Planned Weight
     var originalPlannedWeightTenthsPounds: Int? { originalPlannedWeightTenthsPoundsValue }
 }
@@ -270,6 +278,7 @@ extension WorkoutSet {
         statusValue = Status.complete
         completedAtValue = date
         startedAtValue = startedAt
+        holdStartedAtValue = nil
         Logger.workoutSet.debug("WorkoutSet Completed")
         TraceLog.record(.workout, "Completed \(traceDescription)")
     }
@@ -378,6 +387,7 @@ extension WorkoutSet {
         statusValue = Status.active
         completedAtValue = nil
         startedAtValue = nil
+        holdStartedAtValue = nil
         // A set starts out holding its target, so the lifter only edits it when they go off plan.
         // Loadable bodyweight with no target starts at bodyweight alone.
         if wasPlanned {
@@ -483,7 +493,8 @@ extension WorkoutSet {
             status: statusValue,
             locked: lockedValue,
             completedAt: completedAtValue,
-            startedAt: startedAtValue
+            startedAt: startedAtValue,
+            holdStartedAt: holdStartedAtValue
         )
     }
 
@@ -511,6 +522,7 @@ extension WorkoutSet {
         lockedValue = state.locked
         completedAtValue = state.completedAt
         startedAtValue = state.startedAt
+        holdStartedAtValue = state.holdStartedAt
     }
 
     /// Takes over the other copy's log when it's newer: a logged set beats an unlogged one,
@@ -536,6 +548,7 @@ extension WorkoutSet {
         lockedValue = other.lockedValue
         completedAtValue = other.completedAtValue
         startedAtValue = other.startedAtValue
+        holdStartedAtValue = other.holdStartedAtValue
     }
 
     /// Shows `log` instead of what the set holds, when it was logged later. Rebuilds a set that an
