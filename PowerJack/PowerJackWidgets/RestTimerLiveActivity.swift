@@ -292,7 +292,9 @@ private struct SetHeading: View {
                 Text(state.setText)
                     .foregroundStyle(.secondary)
                 if showsHeartRate, let bpm = state.heartRateBPM {
-                    HeartRate(bpm: bpm)
+                    // Just the number, so it fits beside a running rest countdown.
+                    HeartRate(bpm: bpm, showsUnit: false)
+                        .fixedSize()
                 }
             }
             .font(.caption)
@@ -305,13 +307,14 @@ private struct SetHeading: View {
 /// A pink heart and the live beats per minute, read as one label.
 private struct HeartRate: View {
     let bpm: Int
+    var showsUnit = true
 
     var body: some View {
         HStack(spacing: 3) {
             Image(systemName: "heart")
                 .foregroundStyle(.pink)
                 .frame(width: 14)
-            Text("\(bpm) BPM")
+            Text(showsUnit ? "\(bpm) BPM" : "\(bpm)")
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
