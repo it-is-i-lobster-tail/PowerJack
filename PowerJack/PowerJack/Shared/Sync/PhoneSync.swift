@@ -25,8 +25,7 @@ final class PhoneSync {
         DeviceLink.shared.onWatchAppAvailable = { [weak self] in self?.scheduleSend() }
         WorkoutMirroring.shared.onData = { [weak self] in self?.receive(changes: $0) }
         WorkoutMirroring.shared.workoutIsPaused = { [weak self] in
-            guard let context = self?.context else { return false }
-            return (try? context.fetch(FetchDescriptor<Program>()))?.active?.nextWorkout?.isPaused == true
+            self?.activeWorkout?.isPaused == true
         }
         WorkoutMirroring.shared.start()
         DeviceLink.shared.start()
@@ -36,6 +35,8 @@ final class PhoneSync {
                 // Read from the notification, never its context: its container may be gone by now.
                 guard let self, HistoryChanges.counts(HistoryChanges.changed(in: notification)) else { continue }
                 scheduleSend()
+                // A workout started, paused, resumed or finished, here or on the watch.
+                if context != nil { PhoneHeartRate.shared.follow(activeWorkout) }
             }
         }
         scheduleSend()
@@ -45,6 +46,12 @@ final class PhoneSync {
     private var context: ModelContext? {
         guard let store, !store.isReplacingContainer else { return nil }
         return store.container?.mainContext
+    }
+
+    /// The active program's current workout.
+    private var activeWorkout: Workout? {
+        guard let context else { return nil }
+        return (try? context.fetch(FetchDescriptor<Program>()))?.active?.nextWorkout
     }
 
     private func receive(changes data: Data) -> Data? {
