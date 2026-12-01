@@ -354,7 +354,7 @@ struct AppScreenTests {
         defer { screen.close() }
 
         #expect(await screen.tap("Add", settleFor: .milliseconds(800)), "\(screen.labels)")
-        let bench = try #require(screen.label(startingWith: "Barbell Bench Press"), "\(screen.labels)")
+        let bench = try #require(await screen.findExercise("Barbell Bench Press"), "\(screen.labels)")
         await screen.tap(bench, settleFor: .milliseconds(800))
         #expect(screen.labels.contains { $0.hasPrefix("Barbell Bench Press") }, "\(screen.labels)")
         #expect(await screen.waitUntil { !screen.contains("Close") }, "\(screen.labels)")
@@ -370,7 +370,7 @@ struct AppScreenTests {
         #expect(screen.horizontalScrollViews.isEmpty, "A sideways pager would steal the rows' swipe actions")
 
         await screen.tap("Add", settleFor: .milliseconds(800))
-        let bench = try #require(screen.label(startingWith: "Barbell Bench Press"), "\(screen.labels)")
+        let bench = try #require(await screen.findExercise("Barbell Bench Press"), "\(screen.labels)")
         await screen.tap(bench, settleFor: .milliseconds(800))
         #expect(screen.labels.contains { $0.hasPrefix("Barbell Bench Press") }, "\(screen.labels)")
         #expect(await screen.waitUntil { !screen.contains("Close") }, "\(screen.labels)")
