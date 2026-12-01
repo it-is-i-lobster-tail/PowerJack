@@ -12,6 +12,8 @@ import SwiftUI
 
 struct TravelModeSheet: View {
     let program: Program
+    /// "Add a run?" is offered only with Wind Run on this iPhone.
+    var windRunInstalled = PowerJackRunBridge.isWindRunInstalled
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -25,6 +27,7 @@ struct TravelModeSheet: View {
     @State private var equipment: TravelEquipment?
     @State private var minutes = 30
     @State private var daysPerWeek = 3
+    @State private var addsRun = false
     /// The built days, nil when the equipment can't fill one.
     @State private var plan: TravelPlan?
     /// How many times Rebuild was tapped.
@@ -144,6 +147,20 @@ struct TravelModeSheet: View {
                 ForEach(Self.dayOptions, id: \.self) { Text("\($0)").tag($0) }
             }
             .pickerStyle(.segmented)
+            if offersRun {
+                Toggle(isOn: $addsRun) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Add a run?")
+                        Text(runNote)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 10)
+                .powerJackGroupedCard()
+                .padding(.top, LayoutMetrics.compactSpacing)
+            }
         case .review:
             review
         case .summary:
@@ -175,6 +192,16 @@ struct TravelModeSheet: View {
                         }
                         .font(.subheadline)
                     }
+                    if plan.runDays.contains(index) {
+                        HStack {
+                            Label("Run", systemImage: "figure.run")
+                            Spacer()
+                            Text("\(plan.runMinutes) min")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        .font(.subheadline)
+                    }
                 }
                 .padding(LayoutMetrics.sectionSpacing)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -199,7 +226,19 @@ struct TravelModeSheet: View {
 
     private var builder: TravelPlanBuilder {
         TravelPlanBuilder(program: program, equipment: equipment ?? .hotel, minutes: minutes, daysPerWeek: daysPerWeek,
-                          exercises: exercises, gym: EquipmentChoice(stored: storedGym))
+                          exercises: exercises, gym: EquipmentChoice(stored: storedGym), addsRun: offersRun && addsRun)
+    }
+
+    /// A run needs Wind Run and 30 minutes or more.
+    private var offersRun: Bool {
+        windRunInstalled && minutes >= TravelPlanBuilder.shortestWithRun
+    }
+
+    /// "15 min in Wind Run at the end of 2 days"
+    private var runNote: String {
+        let days = TravelPlanBuilder.runDays(forDaysPerWeek: daysPerWeek).count
+        let minutes = TravelPlanBuilder.runMinutes(forSession: minutes)
+        return "\(minutes) min in Wind Run at the end of \(days == 1 ? "1 day" : "\(days) days") a week"
     }
 
     private func next() {
