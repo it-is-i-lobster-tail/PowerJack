@@ -190,7 +190,7 @@ extension TrainingStudy {
     /// Charts that can show one muscle or a group of muscles.
     var hasMuscleFocus: Bool {
         switch self {
-        case .strength, .weeklySets, .repRanges, .totalLifted, .changes, .repsOverTime: true
+        case .strength, .weeklySets, .repRanges, .totalLifted, .changes, .muscleVolume: true
         case .records, .workouts, .bands: false
         }
     }
@@ -198,7 +198,7 @@ extension TrainingStudy {
     /// Charts that show several lifts at once.
     var multipleExercises: Bool {
         switch self {
-        case .strength, .repRanges, .totalLifted, .changes, .repsOverTime: true
+        case .strength, .repRanges, .totalLifted, .changes, .muscleVolume: true
         case .weeklySets, .records, .workouts, .bands: false
         }
     }
@@ -215,7 +215,7 @@ extension TrainingStudy {
 
     var defaultRangeLabel: String {
         switch self {
-        case .repsOverTime, .totalLifted: "This year (default)"
+        case .muscleVolume, .totalLifted: "This year (default)"
         case .weeklySets, .workouts: "Recent weeks"
         case .repRanges: "Last 3 months"
         case .changes: "Two recent periods"
