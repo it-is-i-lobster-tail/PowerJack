@@ -3,12 +3,22 @@ name: Unit tests
 # Pull requests run against GitHub's synthetic merge ref.
 # Release pull requests into staging or prod wait while they're drafts, so each merge to
 # main doesn't restart them. Marking one "Ready for review" runs them.
+#
+# Two sizes, one check name ("Unit tests", which staging requires):
+# - Quick: pull requests into main and pushes to main. Skips the suites listed in
+#   scripts/ci/release-only-tests.txt (long simulations, most UI, charts and search).
+# - Full: release pull requests into staging or prod, and manual runs with "full" on.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run every test, as release pull requests do
+        type: boolean
+        default: true
 
 concurrency:
   group: unit-tests-${{ github.event.pull_request.number || github.ref }}
@@ -24,7 +34,7 @@ jobs:
     name: Unit tests
     if: ${{ !(github.event.pull_request.draft && contains(fromJSON('["staging", "prod"]'), github.base_ref)) }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: ${{ (contains(fromJSON('["staging", "prod"]'), github.base_ref) || inputs.full) && 60 || 25 }}
     permissions:
       contents: read
     outputs:
@@ -57,18 +67,38 @@ jobs:
           echo "Created $SIMULATOR on $runtime ($udid)"
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
 
+          # A fresh simulator's first boot takes 2-5 minutes. Start it now so it
+          # boots while the app builds, instead of after.
+          xcrun simctl boot "$udid"
+
+      - name: Choose tests
+        env:
+          FULL: ${{ contains(fromJSON('["staging", "prod"]'), github.base_ref) || inputs.full }}
+        run: |
+          if [ "$FULL" = "true" ]; then
+            echo "Running every test." >> "$GITHUB_STEP_SUMMARY"
+            echo "SKIP_TESTS=" >> "$GITHUB_ENV"
+          else
+            skip=$(grep -vE '^[[:space:]]*(#|$)' scripts/ci/release-only-tests.txt | sed 's|^|-skip-testing:PowerJackTests/|' | tr '\n' ' ')
+            echo "Running the quick set. The suites in scripts/ci/release-only-tests.txt run on release pull requests." >> "$GITHUB_STEP_SUMMARY"
+            echo "SKIP_TESTS=$skip" >> "$GITHUB_ENV"
+          fi
+
       - name: Run unit tests
         id: unit-tests
         env:
           TEST_RUNNER_POWERJACK_EXPORT_CLOUDKIT_MODEL: ${{ github.ref == 'refs/heads/main' && '1' || '0' }}
         run: |
           set -o pipefail
+          # SKIP_TESTS is a list of -skip-testing flags, so it is left unquoted.
+          # shellcheck disable=SC2086
           xcodebuild test \
             -project PowerJack/PowerJack.xcodeproj \
             -scheme PowerJack \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -parallel-testing-enabled NO \
-            -resultBundlePath TestResults.xcresult
+            -resultBundlePath TestResults.xcresult \
+            $SKIP_TESTS
 
       - name: Upload test results
         if: failure()
