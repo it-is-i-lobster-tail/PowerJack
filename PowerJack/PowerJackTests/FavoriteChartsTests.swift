@@ -103,6 +103,21 @@ struct FavoriteChartsTests {
         #expect(saved.charts.first?.options.period == .all)
     }
 
+    @Test("A favorite or saved view of the retired Bands chart is dropped and the rest stay")
+    func retiredBandsChart() throws {
+        let options = #"{"period":{"all":{}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"original","parameters":[]}"#
+        let old = #"{"version":1,"charts":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","study":36,"name":"Bands","options":\#(options)},{"id":"7F9619FF-8B86-D011-B42D-00C04FC964FF","study":\#(TrainingStudy.strength.rawValue),"name":"Bench max","options":\#(options)}]}"#
+        #expect(TrainingStudy(rawValue: 36) == nil)
+        let saved = FavoriteCharts(data: Data(old.utf8))
+        #expect(saved.charts.map(\.name) == ["Bench max"])
+        let toggled = FavoriteCharts(data: try saved.toggling(.records, options: bench, name: "Records"))
+        #expect(toggled.charts.map(\.name) == ["Records", "Bench max"])
+
+        let views = SavedStudyViews(data: Data(#"{"36":\#(options)}"#.utf8))
+        #expect(TrainingStudy.allCases.allSatisfy { !views.has($0) })
+        #expect(try views.replacingExercise([StudyHistory.bench], with: "x") == nil)
+    }
+
     @Test("Search ideas and chips come from the lifter's own log, and each one finds charts")
     func searchIdeas() {
         let history = ChartSearchSampleHistoryTests.history

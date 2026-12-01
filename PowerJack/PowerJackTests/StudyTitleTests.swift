@@ -9,11 +9,11 @@ struct StudyTitleTests {
         StudyHistory(programs: [], archive: [], logs: [], unit: unit)
     }
 
-    @Test("The gallery has 9 charts with short plain names")
+    @Test("The gallery has 8 charts with short plain names")
     func genericNames() {
         let names = TrainingStudy.allCases.map(\.genericName)
         #expect(names == ["Strength", "Weekly Sets", "Records", "Rep Ranges", "Workouts", "Total Lifted", "Changes",
-                          "Muscle Volume", "Bands"])
+                          "Muscle Volume"])
         for id in TrainingStudy.allCases {
             #expect(!id.explanation.isEmpty && id.explanation.hasSuffix("."))
             let history = history()

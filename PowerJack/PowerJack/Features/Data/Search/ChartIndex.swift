@@ -109,8 +109,6 @@ extension TrainingStudy {
             ["How is my training split between muscles?", "muscle volume", "volume", "pie chart split by muscle",
              "total reps by muscle", "sets by muscle", "tonnage by muscle", "rep count per muscle",
              "which muscle gets the most work"]
-        case .bands:
-            ["Am I moving up bands?", "resistance band progress", "which band did I use", "band exercise progress"]
         }
     }
 }
