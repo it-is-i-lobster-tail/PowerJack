@@ -295,7 +295,7 @@ enum ExerciseCatalog {
         Entry("sit-up", "Sit-Up", .loadableBodyweight, .abs, .low, .trunkAndHipFlexion, [.obliques],
               movesLike: ["reverse-crunch", "crunch", "cable-crunch"],
               aliases: ["floor sit-up", "abdominal situp"]),
-        Entry("lateral-lunge", "Lateral Lunge", .loadableBodyweight, .quads, .moderate, .lateralLunge, [.glutes, .hamstrings],
+        Entry("lateral-lunge", "Lateral Lunge", .loadableBodyweight, .quads, .moderate, .lateralLunge, [.glutes, .adductors, .hamstrings],
               movesLike: ["reverse-lunge", "split-squat", "dumbbell-walking-lunge"],
               aliases: ["side lunge", "sideways lunge"]),
         Entry("ab-wheel-rollout", "Ab Wheel Rollout", .bodyweight, .abs, .low, .rollout, [.obliques, .shoulders], equipmentName: "Ab Wheel",
@@ -413,7 +413,7 @@ enum ExerciseCatalog {
               aliases: ["barbell wrist extension", "palms down barbell wrist curl"]),
 
         // Legs and glutes.
-        Entry("sumo-deadlift", "Sumo Deadlift", .barbell, .glutes, .high, .sumoDeadlift, [.quads, .hamstrings, .back, .forearms],
+        Entry("sumo-deadlift", "Sumo Deadlift", .barbell, .glutes, .high, .sumoDeadlift, [.quads, .adductors, .hamstrings, .back, .forearms],
               movesLike: ["barbell-deadlift", "trap-bar-deadlift", "kettlebell-deadlift"],
               aliases: ["wide stance barbell deadlift", "sumo pull"]),
         Entry("barbell-box-squat", "Barbell Box Squat", .barbell, .quads, .high, .squat, [.glutes, .abs],

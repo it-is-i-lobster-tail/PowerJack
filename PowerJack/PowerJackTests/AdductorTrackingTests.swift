@@ -103,4 +103,15 @@ struct AdductorTrackingTests {
             #expect(ChartQuery(term, history: ChartSearchFixture.empty).muscles == [.adductors])
         }
     }
+
+    @Test("Lists show adductors beside quads, and inner-thigh lifts credit them")
+    func displayOrderAndHelpers() {
+        #expect(Muscle.displayOrder.count == Muscle.allCases.count)
+        #expect(Set(Muscle.displayOrder) == Set(Muscle.allCases))
+        let quads = Muscle.displayOrder.firstIndex(of: .quads)!
+        #expect(Muscle.displayOrder[quads + 1] == .adductors)
+        for id in ["sumo-deadlift", "lateral-lunge"] {
+            #expect(ExerciseCatalog.entriesByID[id]?.secondaryMuscles.contains(.adductors) == true, "\(id)")
+        }
+    }
 }
