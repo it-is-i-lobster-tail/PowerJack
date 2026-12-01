@@ -90,9 +90,9 @@ struct ModelTemplateBuild {
         guard case .plan(let fallback) = builder.build() else {
             return Built(plan: codePlan, beforeRepair: codePlan, builder: standard, calls: calls, avoidDropped: avoid != nil)
         }
-        let muscles = split ?? TemplateSplit.days(for: request.workoutsPerWeek).map { $0.slots.map(\.muscle).uniqued() }
+        let muscles = split ?? request.splitDays.map { $0.slots.map(\.muscle).uniqued() }
 
-        var plan = TemplatePlan(name: Self.name(week?.name, workoutsPerWeek: request.workoutsPerWeek), days: fallback.days)
+        var plan = TemplatePlan(name: Self.name(week?.name, workoutsPerWeek: request.workoutsPerWeek, focus: request.focus), days: fallback.days)
         let days = builder.editableDays
         var picked = Set<Int>()
 
@@ -221,11 +221,11 @@ struct ModelTemplateBuild {
     }
 
     /// The model's name, cleaned and at most 24 characters, else the split's plain name.
-    static func name(_ suggested: String?, workoutsPerWeek: Int) -> String {
+    static func name(_ suggested: String?, workoutsPerWeek: Int, focus: [Muscle] = []) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " -&'/+"))
         let cleaned = (suggested ?? "").unicodeScalars.filter(allowed.contains).map(String.init).joined()
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !cleaned.isEmpty, cleaned.count <= TemplatePlan.maximumNameLength else { return TemplateSplit.name(for: workoutsPerWeek) }
+        guard !cleaned.isEmpty, cleaned.count <= TemplatePlan.maximumNameLength else { return TemplateSplit.name(for: workoutsPerWeek, focus: focus) }
         return cleaned
     }
 }
