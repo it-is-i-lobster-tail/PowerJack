@@ -24,12 +24,14 @@ struct ChartIndexTests {
         ("Is my bench going up?", TrainingStudy.strength), ("squat progress", .strength),
         ("Am I getting stronger at deadlifts?", .strength), ("Are my push ups improving?", .strength),
         ("weekly volume for chest", .weeklySets), ("How many sets am I doing for back each week?", .weeklySets),
-        ("What muscles have I been neglecting?", .weeklySets), ("total reps last month", .repsOverTime),
+        ("What muscles have I been neglecting?", .weeklySets), ("total reps last month", .muscleVolume),
         ("Do I mostly do sets of five or sets of ten?", .repRanges), ("Did my rep counts change this month?", .changes),
         ("heaviest squat for 5 reps", .records), ("What's my bench PR?", .records), ("best deadlift ever", .records),
         ("How often do I go to the gym?", .workouts), ("How many workouts did I do this month?", .workouts),
         ("total tonnage", .totalLifted), ("How much weight did I move?", .totalLifted),
-        ("Am I using heavier bands?", .bands),
+        ("Am I using heavier bands?", .bands), ("muscle volume", .muscleVolume), ("total reps", .muscleVolume),
+        ("pie chart of sets by muscle", .muscleVolume), ("tonnage by muscle", .muscleVolume),
+        ("split by muscle", .muscleVolume),
     ])
     func ranksTheAnsweringChart(question: String, chart: TrainingStudy) throws {
         let ranked = try top(question)
@@ -39,7 +41,8 @@ struct ChartIndexTests {
     @Test("Unambiguous questions rank their chart first")
     func clearWinners() throws {
         for (question, chart) in [("total tonnage", TrainingStudy.totalLifted), ("workouts per week", .workouts),
-                                  ("What rep ranges do I train in?", .repRanges), ("What's my bench PR?", .records)] {
+                                  ("What rep ranges do I train in?", .repRanges), ("What's my bench PR?", .records),
+                                  ("muscle volume", .muscleVolume)] {
             #expect(try top(question, 1) == [chart], "\(question)")
         }
     }

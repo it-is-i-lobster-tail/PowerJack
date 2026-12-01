@@ -27,7 +27,7 @@ struct FavoriteChartsTests {
     func ranges() throws {
         for range in ChartRange.allCases {
             let options = StudyOptions(range: range)
-            let data = try FavoriteCharts(data: Data()).toggling(.repsOverTime, options: options, name: "Reps")
+            let data = try FavoriteCharts(data: Data()).toggling(.muscleVolume, options: options, name: "Reps")
             #expect(FavoriteCharts(data: data).charts.first?.options == options)
         }
     }

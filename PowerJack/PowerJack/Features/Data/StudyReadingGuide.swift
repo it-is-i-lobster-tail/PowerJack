@@ -8,7 +8,7 @@ struct StudyReadingGuide: View {
     var body: some View {
         ControlGroup {
             VStack(alignment: .leading, spacing: 8) {
-                Text(study.question ?? study.id.readingCopy(each: study.grain).question)
+                Text(study.question ?? study.id.readingCopy.question)
                     .fontWeight(.semibold)
                     .accessibilityAddTraits(.isHeader)
                 Text(study.scope)
@@ -19,7 +19,7 @@ struct StudyReadingGuide: View {
                     if let example = study.readingExample {
                         Text(example)
                     }
-                    if study.question == nil { Text(study.id.readingCopy(each: study.grain).practice) }
+                    if study.question == nil { Text(study.id.readingCopy.practice) }
                 }
                 if study.question == nil {
                     DisclosureGroup("How it’s calculated") {
@@ -58,8 +58,8 @@ private struct ReadingGuideStyle: ControlGroupStyle {
 }
 
 extension TrainingStudy {
-    /// How the chart is worked out, in plain words. `grain` names the buckets, such as "month".
-    fileprivate func reading(each grain: String) -> String {
+    /// How the chart is worked out, in plain words.
+    fileprivate var reading: String {
         switch self {
         case .strength:
             "Each workout's best set gives an estimated one-rep max from its weight, reps and, when logged, reps left in the tank. Lifts without weight show the most reps in one set."
@@ -75,14 +75,14 @@ extension TrainingStudy {
             "Weight × reps for every completed working set, added up. Bodyweight, band and warmup sets are left out."
         case .changes:
             "Reps in completed working sets in the chosen period minus reps in the equally long period before it."
-        case .repsOverTime:
-            "Reps in completed working sets each \(grain). Each set counts once, for its lift's main muscle."
+        case .muscleVolume:
+            "Reps, completed working sets and weight × reps in the chosen dates, warmups left out. Each set counts once, for its lift's main muscle. Lifts without weight add nothing to weight lifted. Slices under 3% join Other in the pie; the table lists them all."
         case .bands:
             "Each dot is a set with the band you logged. Your bands sit lightest at the bottom."
         }
     }
 
-    fileprivate func readingCopy(each grain: String) -> (question: String, practice: String) {
+    fileprivate var readingCopy: (question: String, practice: String) {
         switch self {
         case .strength:
             ("Am I getting stronger?", "A rising line means the same effort moves more weight. One low day is normal.")
@@ -98,8 +98,8 @@ extension TrainingStudy {
             ("How much weight have I moved?", "More weight moved usually means more work done, but heavier isn't always better.")
         case .changes:
             ("Which lifts got more or fewer reps?", "Bars to the right gained reps. A big drop may be a lift you swapped out.")
-        case .repsOverTime:
-            ("How many reps did I do each \(grain)?", "Compare \(grain)s to see when you trained a muscle more or less.")
+        case .muscleVolume:
+            ("Where does my work go?", "A big slice is where most of your training goes. A small one may be a muscle you're skipping.")
         case .bands:
             ("Am I moving up bands?", "Dots climbing over time mean you're using heavier bands.")
         }
@@ -107,9 +107,7 @@ extension TrainingStudy {
 }
 
 extension StudyResult {
-    fileprivate var readingMethod: String { id.reading(each: grain) }
-    /// The bucket the bars count, such as "day" over a short range.
-    fileprivate var grain: String { timeline?.noun.lowercased() ?? "month" }
+    fileprivate var readingMethod: String { id.reading }
 
     var readingExample: String? {
         if question != nil {
@@ -123,10 +121,6 @@ extension StudyResult {
             let axis = horizontalCategories ? xLabel : yLabel
             let measure = axis.components(separatedBy: " (")[0].lowercased()
             let related = bars.filter { $0.label == bar.label && !$0.group.isEmpty }
-            if id == .repsOverTime, !related.isEmpty {
-                let values = related.map { "\($0.value.studyNumber) reps for \($0.group)" }
-                return "For \(bar.label), you logged \(values.formatted(.list(type: .and)))."
-            }
             if id == .records {
                 return "Your heaviest set of \(bar.label) reps was \(measurement(bar.value, axis: axis))."
             }
@@ -174,13 +168,16 @@ extension StudyResult {
             return nil
         case .table(let table):
             return tableExample(table)
+        case .pies(let pies, _):
+            guard let pie = pies.first, let slice = pie.slices.first else { return nil }
+            return "\(slice.name) got \(StudyPie.percent(pie.share(slice))) of your \(pie.title.lowercased()): \(slice.text) of \(pie.total.formatted())."
         }
     }
 
     private func exampleBar(in bars: [StudyBar]) -> StudyBar? {
         switch id {
         case .changes: bars.max { abs($0.value) < abs($1.value) }
-        case .repsOverTime, .totalLifted, .weeklySets, .workouts: bars.last(where: { $0.value != 0 }) ?? bars.last
+        case .totalLifted, .weeklySets, .workouts: bars.last(where: { $0.value != 0 }) ?? bars.last
         default: bars.first(where: { $0.value != 0 }) ?? bars.first
         }
     }

@@ -301,7 +301,7 @@ struct AppScreenTests {
         await screen.selectTab("Data")
         try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.contains("More charts") }, "\(screen.labels)")
         try #require(await screen.tap("More charts", settleFor: .milliseconds(800)))
-        let chart = TrainingStudy.repsOverTime.genericName
+        let chart = TrainingStudy.muscleVolume.genericName
         try #require(await screen.waitUntil { screen.contains(chart) })
         #expect(screen.showsTabBar)
 
@@ -325,13 +325,13 @@ struct AppScreenTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let reps = StudyOptions(range: .all, muscles: [.biceps])
         let credits = StudyOptions(range: .yearToDate, muscles: [.quads])
-        var data = try SavedStudyViews(data: Data()).saving(reps, for: .repsOverTime)
+        var data = try SavedStudyViews(data: Data()).saving(reps, for: .muscleVolume)
         data = try SavedStudyViews(data: data).saving(credits, for: .weeklySets)
         defaults.set(data, forKey: SavedStudyViews.storageKey)
         // The gallery shows only charts with data, under their fixed names.
         try SimulatorTrainingHistory.populate(in: container.mainContext)
         let history = StudyHistory(programs: [], archive: [], logs: [], unit: .pounds)
-        let repsTitle = history.result(for: .repsOverTime, options: reps).displayTitle
+        let repsTitle = history.result(for: .muscleVolume, options: reps).displayTitle
         let creditsTitle = history.result(for: .weeklySets, options: credits).displayTitle
         func gallery() async throws -> HostedView {
             let screen = try await HostedView(ProgramDataView().defaultAppStorage(defaults).modelContainer(container))
@@ -343,14 +343,14 @@ struct AppScreenTests {
         do {
             let first = try await gallery()
             defer { first.close() }
-            try #require(await first.tap(TrainingStudy.repsOverTime.genericName))
+            try #require(await first.tap(TrainingStudy.muscleVolume.genericName))
             #expect(await first.waitUntil { first.contains(repsTitle) && first.contains("How to Read") })
         }
-        let reset = try SavedStudyViews(data: data).saving(StudyOptions(), for: .repsOverTime)
+        let reset = try SavedStudyViews(data: data).saving(StudyOptions(), for: .muscleVolume)
         defaults.set(reset, forKey: SavedStudyViews.storageKey)
         let reopened = try await gallery()
         defer { reopened.close() }
-        #expect(reopened.contains(TrainingStudy.repsOverTime.genericName))
+        #expect(reopened.contains(TrainingStudy.muscleVolume.genericName))
         try #require(await reopened.tap(TrainingStudy.weeklySets.genericName))
         #expect(await reopened.waitUntil { reopened.contains(creditsTitle) && reopened.contains("How to Read") })
     }
