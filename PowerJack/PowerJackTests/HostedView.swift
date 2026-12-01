@@ -221,6 +221,8 @@ final class HostedView {
     }
 
     /// Types into the first text field on screen, with an option to keep its existing text.
+    /// The field gets an empty input view, so the system keyboard never loads: these tests
+    /// check what typing saves, and the system keyboard took up to two minutes to appear on slow CI runners.
     @discardableResult
     func typeIntoFirstField(_ text: String, replacing: Bool = true) async -> Bool {
         func search(_ view: UIView) -> UITextField? {
@@ -231,6 +233,7 @@ final class HostedView {
             return nil
         }
         guard let field = search(window) else { return false }
+        field.inputView = UIView()
         field.becomeFirstResponder()
         await settle()
         if replacing {
