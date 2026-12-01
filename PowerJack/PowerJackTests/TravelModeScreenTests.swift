@@ -41,6 +41,41 @@ struct TravelModeScreenTests {
         #expect(program.isOnTrip() && program.status == .active)
     }
 
+    @Test("During a paused workout the sheet warns on its first and last pages, and Turn On skips the workout")
+    func sheetDuringAWorkout() async throws {
+        let store = PowerJackStore(inMemory: true)
+        let program = try makeStartedProgram(in: store)
+        let container = try #require(store.container)
+        let underway = try #require(program.nextWorkout)
+        underway.startAndCascade()
+        let logged = try #require(underway.workoutExercises.first?.workoutSets.first)
+        logged.reps = 8
+        logged.weightTenthsPounds = 1350
+        logged.complete()
+        underway.pause()
+        try container.mainContext.save()
+
+        let screen = try await HostedView(TravelModeSheet(program: program).modelContainer(container))
+        defer { screen.close() }
+
+        #expect(screen.contains("Traveling?"), "\(screen.labels)")
+        #expect(screen.contains(TravelModeSheet.skipWarningText), "\(screen.labels)")
+        #expect(await screen.tap("Continue"), "\(screen.labels)")
+        #expect(!screen.contains(TravelModeSheet.skipWarningText), "\(screen.labels)")
+        #expect(await screen.tap("Continue"), "\(screen.labels)")
+        // Day 1 is underway and will be skipped, so the rest of week 1 can be skipped too.
+        #expect(screen.contains("When you're back"), "\(screen.labels)")
+        #expect(screen.contains("Pick up at Week 1 · Day 2"), "\(screen.labels)")
+        #expect(await screen.tap("Continue"), "\(screen.labels)")
+        #expect(await screen.tap("No, I'll take a break"), "\(screen.labels)")
+        #expect(screen.contains(TravelModeSheet.skipWarningText), "\(screen.labels)")
+        #expect(await screen.tap("Turn On", settleFor: .milliseconds(600)), "\(screen.labels)")
+
+        #expect(program.isOnTrip())
+        #expect(underway.status == .skipped)
+        #expect(logged.status == .complete && logged.reps == 8 && logged.weightTenthsPounds == 1350)
+    }
+
     @Test("While on a break the program page shows the break and the band, with nothing to start")
     func pausedProgramPage() async throws {
         let store = PowerJackStore(inMemory: true)

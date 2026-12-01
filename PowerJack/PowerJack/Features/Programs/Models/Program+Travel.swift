@@ -71,25 +71,51 @@ extension Program {
         return isOnTrip(at: date) ? nil : ownNextWorkout
     }
 
-    /// A trip can begin between workouts of a running program, never during one.
+    /// The program's own workout underway, running or paused. Starting a trip skips what's left of it.
+    var workoutUnderway: Workout? {
+        ownNextWorkout.flatMap { $0.status == .active ? $0 : nil }
+    }
+
+    /// A trip can begin whenever the program has a day ahead, even during a workout: what's left of that
+    /// one is skipped first, so a day must follow it.
     func canStartTrip(at date: Date = .now) -> Bool {
-        ownNextWorkout?.status == .planned && !isOnTrip(at: date) && activeTravelProgram(at: date) == nil
+        guard let next = ownNextWorkout, !isOnTrip(at: date), activeTravelProgram(at: date) == nil else { return false }
+        guard next.status == .active, let week = programWeek(containing: next) else { return next.status == .planned }
+        return week.workouts.contains { $0.status == .planned } || programWeeks.contains { $0.order > week.order }
     }
 
     /// The week the program is paused in: the week of its own next workout.
     var pausedWeek: ProgramWeek? { ownNextWorkout.flatMap(programWeek(containing:)) }
 
-    /// Some of the paused week is done, and a week follows it, so the rest of it can be skipped.
+    /// The workout the program picks up at after a trip: its own next one, or the day after the
+    /// workout underway, which the trip skips.
+    var resumeWorkout: Workout? {
+        guard let underway = workoutUnderway else { return ownNextWorkout }
+        return pausedWeek?.workouts.first { $0 !== underway && $0.status == .planned }
+    }
+
+    /// Some of the paused week is done (or will be, once the workout underway is skipped), more of it is
+    /// left, and a week follows it, so the rest of it can be skipped.
     var canSkipRestOfPausedWeek: Bool {
-        guard let week = pausedWeek else { return false }
-        return week.workouts.contains(where: \.isFinished)
+        guard let week = pausedWeek, resumeWorkout.flatMap(programWeek(containing:)) === week else { return false }
+        return week.workouts.contains { $0.isFinished || $0 === workoutUnderway }
             && programWeeks.contains { $0.order == week.order + 1 }
     }
 
-    /// Pauses the program until the start of `end`'s day.
+    /// Pauses the program until the start of `end`'s day. A workout underway is skipped first, keeping
+    /// the sets already logged.
     @discardableResult
     func startTrip(until end: Date, skipRestOfWeek: Bool, at date: Date = .now, calendar: Calendar = .current) -> Trip? {
-        guard canStartTrip(at: date), let week = pausedWeek else {
+        guard canStartTrip(at: date) else {
+            Logger.program.warning("Cannot start a trip now.")
+            return nil
+        }
+        let canSkipRest = canSkipRestOfPausedWeek
+        if let underway = workoutUnderway {
+            TraceLog.record(.workout, "Skipping the workout underway to start a trip in \(traceDescription)")
+            skipWorkout(underway)
+        }
+        guard let week = pausedWeek else {
             Logger.program.warning("Cannot start a trip now.")
             return nil
         }
@@ -98,7 +124,7 @@ extension Program {
             start: date,
             end: calendar.startOfDay(for: end),
             afterWeek: partway ? week.order : week.order - 1,
-            skipRestOfWeek: skipRestOfWeek && canSkipRestOfPausedWeek
+            skipRestOfWeek: skipRestOfWeek && canSkipRest
         )
         tripsValue = (tripsValue ?? []) + [trip]
         TraceLog.record(.workout, "Started a trip in \(traceDescription)")

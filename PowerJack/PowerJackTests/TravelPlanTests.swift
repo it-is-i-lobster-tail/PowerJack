@@ -218,6 +218,30 @@ struct TravelPlanTests {
         #expect(program.status == .active)
     }
 
+    @Test("A training trip started during a paused workout skips it, and the travel workouts start as usual")
+    func trainingTripDuringAWorkout() throws {
+        let program = try makeProgram()
+        let underway = try #require(program.nextWorkout)
+        underway.startAndCascade()
+        let logged = try #require(underway.workoutExercises.first?.workoutSets.first)
+        logged.reps = 10
+        logged.weightTenthsPounds = 1000
+        logged.complete()
+        underway.pause()
+
+        let trip = try startTrainingTrip(on: program, until: day(10))
+        let travel = try #require(trip.travelProgram)
+
+        #expect(underway.status == .skipped && logged.status == .complete && logged.reps == 10)
+        let first = try #require(program.workoutToStart(at: dec3))
+        #expect(travel.programWeeks.flatMap(\.workouts).contains { $0 === first })
+        first.startAndCascade()
+        try logAll(first)
+        program.finishWorkout(first)
+        #expect(underway.status == .skipped && logged.status == .complete)
+        #expect(program.ownNextWorkout.map { $0.order == 1 && $0.status == .planned } == true)
+    }
+
     @Test("A travel workout underway when the end day comes carries on, then the plan drops")
     func workoutPastTheEndDay() throws {
         let program = try makeProgram()

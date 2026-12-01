@@ -39,7 +39,7 @@ struct TravelResumeChoice: View {
     @Binding var skipRestOfWeek: Bool
 
     var body: some View {
-        if program.canSkipRestOfPausedWeek, let workout = program.nextWorkout,
+        if program.canSkipRestOfPausedWeek, let workout = program.resumeWorkout,
            let week = program.weekNumber(containing: workout) {
             VStack(spacing: 0) {
                 TravelChoiceRow(title: "Pick up at Week \(week) · Day \(workout.order + 1)", isSelected: !skipRestOfWeek) {

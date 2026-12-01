@@ -86,6 +86,7 @@ struct ProgramDetailView: View {
                         if let trip = program.currentTrip() {
                             Button("Edit Travel", systemImage: "airplane") { editedTrip = trip }
                         } else if program.canStartTrip() {
+                            // Shown during a workout too: the sheet says what's left of it will be skipped.
                             Button("Travel Mode", systemImage: "airplane") { isShowingTravelMode = true }
                         }
                         // Pushed through the router like every other Programs screen.
