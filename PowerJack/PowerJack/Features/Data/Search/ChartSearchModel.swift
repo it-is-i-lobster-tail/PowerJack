@@ -85,7 +85,7 @@ enum ChartMeasure: String, Codable, CaseIterable {
         case .workoutsPerWeek: .workouts
         case .totalWeightLifted: .totalLifted
         case .repChanges: .changes
-        case .repTotals: .repsOverTime
+        case .repTotals: .muscleVolume
         case .bandProgress: .bands
         }
     }

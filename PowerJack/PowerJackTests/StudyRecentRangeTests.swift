@@ -95,8 +95,8 @@ struct StudyRecentRangeTests {
         let saved = SavedStudyViews(data: Data(older.utf8))
         #expect(saved[.weeklySets].period == .year(2025))
         #expect(saved[.weeklySets].presentation == .bar)
-        #expect(saved[.repsOverTime].period == .all)
-        #expect(saved[.repsOverTime].transpose)
+        #expect(saved[.muscleVolume].period == .all)
+        #expect(saved[.muscleVolume].transpose)
         // "4" was a chart that's gone. Its view stays stored but belongs to no chart.
         #expect(TrainingStudy.allCases.allSatisfy { $0.rawValue != 4 })
 

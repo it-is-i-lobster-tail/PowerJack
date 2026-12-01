@@ -38,10 +38,6 @@ struct StudyCustomizationView: View {
                         Text("The available observations are shown in a table.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if let label = source.transposeLabel {
-                        Toggle(label, isOn: $draft.transpose)
-                            .accessibilityIdentifier("data.control.transpose")
-                    }
                 }
                 Section("Dates") {
                     StudyPeriodPicker(
@@ -119,6 +115,7 @@ struct StudyCustomizationView: View {
         case .bandSets: "Bands (default)"
         case .attempts: "Attempt counts (default)"
         case .comparison: "Comparison (default)"
+        case .pies: "Pie (default)"
         case nil: "Chart default"
         }
     }
@@ -140,10 +137,7 @@ struct StudyCustomizationView: View {
         }
     }
 
-    private var defaultMuscles: String {
-        if !draft.exerciseKeys.isEmpty { return "Exercise muscles" }
-        return id == .repsOverTime ? StudyHistory.arms.map(\.rawValue).joined(separator: ", ") : "All muscles"
-    }
+    private var defaultMuscles: String { draft.exerciseKeys.isEmpty ? "All muscles" : "Exercise muscles" }
 
     private func choiceLink(
         _ label: String, binding: Binding<[String]>, choices: [StudyChoice], multiple: Bool, fallback: String
