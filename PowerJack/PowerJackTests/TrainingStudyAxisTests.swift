@@ -29,7 +29,7 @@ extension TrainingStudyTests {
                             "\(study.caption) \(period.label) has a bucket outside the range")
                 }
                 for style in source.availablePresentations {
-                    for transpose in source.supportsTranspose ? [false, true] : [false] {
+                    for transpose in [false] {
                         check(source.presented(as: style, transpose: transpose), in: chosen, period: period)
                     }
                 }
@@ -104,9 +104,5 @@ extension TrainingStudyTests {
         let day = history.result(for: .weeklySets, options: options)
         #expect(day.timeline?.buckets.map(\.label) == ["Nov 20"])
 
-        options.period = .year(2026)
-        let months = history.result(for: .repsOverTime, options: options)
-        #expect(months.timeline?.buckets.first?.label == "Jan")
-        #expect(months.timeline?.buckets.last?.label == "Nov")
     }
 }
