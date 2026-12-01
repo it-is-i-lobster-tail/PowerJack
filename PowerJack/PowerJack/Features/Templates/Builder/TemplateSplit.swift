@@ -51,8 +51,20 @@ enum TemplateSplit {
         }
     }
 
-    static func days(for count: Int) -> [Day] {
-        switch count {
+    /// The lower-body muscles. A week whose focus is mostly these gets more lower days.
+    static let lowerBody: Set<Muscle> = [.glutes, .quads, .hamstrings, .adductors, .calves]
+
+    /// True when two or more focus muscles, and more than half of them, are lower body.
+    static func leansLower(_ focus: [Muscle]) -> Bool {
+        let lower = focus.filter(lowerBody.contains).count
+        return lower >= 2 && lower * 2 > focus.count
+    }
+
+    /// The split for this many days. With a lower-body focus, 5 days run three lower days
+    /// and two upper days instead of Push, Pull, Legs, Upper, Lower.
+    static func days(for count: Int, focus: [Muscle] = []) -> [Day] {
+        if count == 5, leansLower(focus) { return [.lower, .upper, .lower, .upper, .lower] }
+        return switch count {
         case ...3: Array(repeating: .fullBody, count: count)
         case 4: [.upper, .lower, .upper, .lower]
         case 5: [.push, .pull, .legs, .upper, .lower]
@@ -61,7 +73,8 @@ enum TemplateSplit {
     }
 
     /// A plain name for the split, such as "Upper Lower 4x".
-    static func name(for count: Int) -> String {
+    static func name(for count: Int, focus: [Muscle] = []) -> String {
+        if count == 5, leansLower(focus) { return "Lower Upper \(count)x" }
         let split = switch count {
         case ...3: "Full Body"
         case 4: "Upper Lower"
