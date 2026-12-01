@@ -193,110 +193,42 @@ struct Sparkline: View {
     }
 }
 
-/// This week's sets per muscle, drawn like the workout summary: a thick bar colored by volume tier,
-/// the count at its end, and a short line at the usual week. Each time the Data home appears the bars grow
-/// in together, like `MuscleBarChart`'s `.together` reveal.
+/// This week's sets per muscle, drawn like the workout summary: thick bars colored by volume tier, sized against
+/// this week's longest, with the count at each bar's end and the usual week beside it.
 private struct MuscleWeekCard: View {
-    private static let startDelay: TimeInterval = 0.35
-    private static let growDuration: TimeInterval = 1.0
+    /// Rust, for a muscle well behind on the week's last day.
+    private static let behind = Color(red: 0.74, green: 0.36, blue: 0.2)
 
     let muscles: [DataSummary.MuscleWeek]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var grown = false
 
     var body: some View {
         DataCard(caption: "Sets per muscle · this week", chevron: false) {
-            let scale = Swift.max(muscles.map { Swift.max(Double($0.sets), $0.usual) }.max() ?? 1, 1)
-            // Large text overflows the bar's fixed height, so stacked rows get more room.
-            VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? 28 : 14) {
-                ForEach(muscles) { row in
-                    NavigationLink(value: DataRoute.muscle(row.muscle)) {
-                        MuscleWeekBar(row: row, scale: scale, progress: grown ? 1 : 0,
-                                      names: typeSize.isAccessibilitySize ? [] : muscles.map(\.muscle))
-                    }
-                    .buttonStyle(.plain)
-                    // New sets while the card is showing grow the bar in place.
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: row.sets)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: scale)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    TierLegend()
-                    Text("Line = your usual week")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 14) {
+                MuscleBarChart(
+                    bars: muscles.map(bar),
+                    spokenUnit: { $0 == 1 ? "set this week" : "sets this week" },
+                    link: { DataRoute.muscle($0) },
+                    stacksAtLargeText: true
+                )
+                TierLegend()
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .accessibilityIdentifier("data.home.muscles")
-        .task {
-            guard !reduceMotion else {
-                grown = true
-                return
-            }
-            try? await Task.sleep(for: .seconds(Self.startDelay))
-            withAnimation(.easeOut(duration: Self.growDuration)) { grown = true }
-        }
-        .onDisappear {
-            var reset = Transaction()
-            reset.disablesAnimations = true
-            withTransaction(reset) { grown = false }
-        }
-    }
-}
-
-private struct MuscleWeekBar: View {
-    let row: DataSummary.MuscleWeek
-    let scale: Double
-    let progress: Double
-    /// Every muscle on the card, so each name column is as wide as the widest. Empty stacks the name above the bar.
-    let names: [Muscle]
-    /// Rust, for a muscle well behind on the week's last day.
-    private static let behind = Color(red: 0.74, green: 0.36, blue: 0.2)
-    /// Room for the count after the longest bar.
-    @ScaledMetric(relativeTo: .headline) private var valueWidth: CGFloat = 36
-
-    var body: some View {
-        let name = Text(DataFormat.muscle(row.muscle)).font(.headline)
-        Group {
-            if names.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        name
-                        Spacer()
-                        chevron
-                    }
-                    bar
-                }
-            } else {
-                HStack(spacing: 12) {
-                    // The hidden names keep this column as wide as the widest, so every bar starts at the same x.
-                    ZStack(alignment: .leading) {
-                        ForEach(names, id: \.self) { Text(DataFormat.muscle($0)).font(.headline).hidden() }
-                        name
-                    }
-                    bar
-                    chevron
-                }
-            }
-        }
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(DataFormat.muscle(row.muscle)), \(row.sets) \(row.sets == 1 ? "set" : "sets") this week")
-        .accessibilityValue("Usual week \(row.usual.studyNumber)" + (row.isBehind ? ", behind" : ""))
-        .accessibilityHint("Opens the muscle.")
     }
 
-    private var bar: some View {
-        ValueBar(value: Double(row.sets), fraction: Double(row.sets) / scale, progress: progress,
-                 color: VolumeTier(weeklySets: Double(row.sets)).color, fractionDigits: 0, unit: nil,
-                 marker: row.usual > 0 ? row.usual / scale : nil,
-                 valueColor: row.isBehind ? Self.behind : nil,
-                 valueWidth: valueWidth)
-    }
-
-    private var chevron: some View {
-        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+    private func bar(_ row: DataSummary.MuscleWeek) -> MuscleBar {
+        let usual = row.usual > 0 ? row.usual.studyNumber : nil
+        let spoken = [usual.map { "usual week \($0)" }, row.isBehind ? "behind" : nil].compactMap { $0 }
+        return MuscleBar(
+            muscle: row.muscle,
+            value: Double(row.sets),
+            color: VolumeTier(weeklySets: Double(row.sets)).color,
+            valueColor: row.isBehind ? Self.behind : nil,
+            note: usual.map { "usual \($0)" },
+            accessibilityNote: spoken.isEmpty ? nil : spoken.joined(separator: ", ")
+        )
     }
 }
 
