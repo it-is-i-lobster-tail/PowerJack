@@ -57,7 +57,7 @@ struct TemplateAutosaveTests {
         let build = try #require(screen.label(startingWith: "Build Workouts"), "\(screen.labels)")
         await screen.tap(build, settleFor: .milliseconds(800))
         #expect(await screen.tap("Add", settleFor: .milliseconds(800)), "\(screen.labels)")
-        let bench = try #require(screen.label(startingWith: "Barbell Bench Press"), "\(screen.labels)")
+        let bench = try #require(await screen.findExercise("Barbell Bench Press"), "\(screen.labels)")
         await screen.tap(bench, settleFor: .milliseconds(800))
         #expect(await screen.waitUntil { !screen.contains("Close") }, "\(screen.labels)")
 
