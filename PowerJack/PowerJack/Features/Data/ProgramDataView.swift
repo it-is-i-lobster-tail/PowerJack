@@ -91,7 +91,8 @@ private struct StudyGallery: View {
         let searching = !appliedQuery.isEmpty
         let starting = query.isEmpty && searchPresented
         let favorites = searching ? [] : favorites
-        let layout = GalleryLayout(results: results, searching: searching, showsAll: showsAllCharts, limit: Self.shownCharts)
+        let layout = GalleryLayout(results: results, searching: searching, showsAll: showsAllCharts,
+                                   limit: Self.shownCharts, favorites: Set(favorites.map(\.id.study)))
         let shown = layout.shown
         let summary = DataSummary.current(for: history, plannedPerWeek: plannedPerWeek)
         let home = !searching && !summary.isEmpty
@@ -271,7 +272,9 @@ private struct StudyGallery: View {
             LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                 ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
             }
-            Text("All charts").font(.title3.bold()).padding(.top, 8)
+            if !layout.shown.isEmpty {
+                Text("All charts").font(.title3.bold()).padding(.top, 8)
+            }
         }
         if let answer = results.answer {
             tile(answer, expanded: true, fixedName: false)

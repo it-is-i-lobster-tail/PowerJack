@@ -59,6 +59,29 @@ struct DataGalleryDefaultsTests {
         #expect(bands?.result.emptyReason == "Log sets of an exercise that uses bands to see this chart.")
     }
 
+    @Test("A starred chart shows only in Favorites. Unstarring puts it back. A search still lists it")
+    func favoritesNotRepeated() throws {
+        let history = importedHistory()
+        let gallery = ChartSearch.gallery(history: history, saved: SavedStudyViews(data: Data()),
+                                          interest: ChartInterest())
+        let all = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6)
+        let starred = try #require(all.shown.first).id.study
+
+        // A favorite with other choices than the gallery tile, such as one lift or one year, still counts.
+        let favorites = try FavoriteCharts(data: Data())
+            .toggling(starred, options: StudyOptions(period: .year(2026), exerciseKeys: [Self.squat]), name: "Starred")
+        let studies = Set(FavoriteCharts(data: favorites).charts.map(\.study))
+        let moved = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6, favorites: studies)
+        #expect(!moved.shown.contains { $0.id.study == starred })
+        #expect(moved.shown.count == all.shown.count - 1)
+
+        let unstarred = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6, favorites: [])
+        #expect(unstarred.shown.map(\.id) == all.shown.map(\.id))
+
+        let searched = GalleryLayout(results: gallery, searching: true, showsAll: true, limit: 6, favorites: studies)
+        #expect(searched.shown.contains { $0.id.study == starred })
+    }
+
     @Test("Records open on a lift the lifter trains, with no back squat logged")
     func picksLoggedLift() {
         let history = importedHistory()
