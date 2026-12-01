@@ -51,31 +51,28 @@ struct DataGalleryDefaultsTests {
         let plain = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6)
         #expect(!plain.shown.isEmpty && plain.empty.isEmpty)
         #expect(plain.shown.allSatisfy { $0.result.figure != nil })
-        #expect(!plain.shown.contains { $0.id.study == .effort })
+        #expect(!plain.shown.contains { $0.id.study == .bands })
 
         let searched = GalleryLayout(results: gallery, searching: true, showsAll: false, limit: 6)
         #expect(searched.shown.count <= 6)
-        let effort = searched.empty.first { $0.id.study == .effort }
-        #expect(effort?.result.emptyReason == "Fills in once you rate effort on sets in PowerJack.")
-        // Imported sets have no effort ratings, so the chart doesn't try other lifts.
-        #expect(ChartDefaults(history: history, interest: ChartInterest()).candidates(for: .effort).isEmpty)
+        let bands = searched.empty.first { $0.id.study == .bands }
+        #expect(bands?.result.emptyReason == "Log sets of an exercise that uses bands to see this chart.")
     }
 
-    @Test("A chart missing its usual lift picks a logged one at its most common opening load")
+    @Test("Records open on a lift the lifter trains, with no back squat logged")
     func picksLoggedLift() {
         let history = importedHistory()
-        #expect(history.result(for: .fixedSquat).figure == nil)
-        let options = ChartDefaults(history: history, interest: ChartInterest()).options(for: .fixedSquat)
-        #expect(options.exerciseKeys == [Self.squat])
-        #expect(options.parameters[.load] == 2250)
-        #expect(history.result(for: .fixedSquat, options: options).figure != nil)
+        let options = ChartDefaults(history: history, interest: ChartInterest()).options(for: .records)
+        #expect(options.exerciseKeys.first.map { [Self.squat, Self.curl].contains($0) } == true)
+        #expect(history.result(for: .records, options: options).figure != nil)
+        #expect(history.result(for: .records).figure != nil, "the plain chart uses the most-trained lift")
     }
 
     @Test("A chart that already shows data keeps its plain options")
     func keepsPlainDefault() {
         let history = importedHistory()
-        #expect(history.result(for: .legWork).figure != nil)
-        #expect(ChartDefaults(history: history, interest: ChartInterest()).options(for: .legWork) == StudyOptions())
+        #expect(history.result(for: .weeklySets).figure != nil)
+        #expect(ChartDefaults(history: history, interest: ChartInterest()).options(for: .weeklySets) == StudyOptions())
     }
 
     @Test("A saved view always wins over the automatic pick")
@@ -85,7 +82,7 @@ struct DataGalleryDefaultsTests {
         let data = try SavedStudyViews(data: Data()).saving(saved, for: .records)
         let gallery = ChartSearch.gallery(history: history, saved: SavedStudyViews(data: data), interest: ChartInterest())
         #expect(gallery.cards.first { $0.id.study == .records }?.options == saved)
-        #expect(gallery.cards.first { $0.id.study == .fixedSquat }?.options.exerciseKeys == [Self.squat])
+        #expect(gallery.cards.first { $0.id.study == .repRanges }?.options == StudyOptions())
     }
 
     @Test("Lifts the lifter looks at come first, ahead of lifts trained more often")

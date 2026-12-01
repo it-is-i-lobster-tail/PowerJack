@@ -1,57 +1,48 @@
 import Foundation
 
-/// A fixed query has one stable navigation identity and produces the same figure for both presentations.
+/// A chart in the gallery. Each has one stable navigation identity, saved by its raw value, so a
+/// chart that was removed simply drops out of saved favorites and views.
 enum TrainingStudy: Int, CaseIterable, Identifiable {
-    case legWork = 1
-    case armReps, gluteSources, frequency, repRanges, repChanges, legMax, records
-    case fixedSquat, milestones, repeatBench, yearlyRecords, skipped, effort, lastCurl, benchSets
-    case substitutions, exerciseOrder, returnToSquat, blocks, duration, goal, recency, repMix
-    case relationship, typicalBench, forecast
-    case squatSuccess = 29
-    case missingEstimates
-    case pushups = 33
-    case tonnage, sessionLedger
-    case bands
+    // Gallery order. Raw values are saved on device: never reuse a retired one.
+    case strength = 7
+    case weeklySets = 1
+    case records = 8
+    case repRanges = 5
+    case workouts = 40
+    case totalLifted = 41
+    case changes = 6
+    case repsOverTime = 2
+    case bands = 36
 
     var id: Self { self }
 
-    var caption: String { plainCaption.chartTitleCased }
-
-    private var plainCaption: String {
+    /// The chart's plain name.
+    var caption: String {
         switch self {
-        case .legWork: "Weekly leg muscle work"
-        case .armReps: "Monthly arm rep totals"
-        case .gluteSources: "Exercises behind glute volume"
-        case .frequency: "Leg work by weekday"
-        case .repRanges: "Leg exercise rep ranges"
-        case .repChanges: "Changes in arm reps"
-        case .legMax: "Estimated leg strength trends"
-        case .records: "Squat records by reps"
-        case .fixedSquat: "Squat reps at fixed load"
-        case .milestones: "Five rep squat milestones"
-        case .repeatBench: "Repeatable five rep bench sets"
-        case .yearlyRecords: "Year and lifetime records"
-        case .skipped: "Planned and skipped sets"
-        case .effort: "Target and reported effort"
-        case .lastCurl: "Compare recent curl sessions"
-        case .benchSets: "Bench reps across sets"
-        case .substitutions: "Back squat exercise substitutions"
-        case .exerciseOrder: "Curl strength by exercise order"
-        case .returnToSquat: "Squat performance after breaks"
-        case .blocks: "Squat gains across blocks"
-        case .duration: "Lower workout completion times"
-        case .goal: "Progress toward squat rep goal"
-        case .recency: "Days since direct leg work"
-        case .repMix: "Bench load by rep range"
-        case .relationship: "Squat and lunge relationship"
-        case .typicalBench: "Bench versus recent range"
-        case .forecast: "Bench estimate forecast errors"
-        case .squatSuccess: "Five rep squat success"
-        case .missingEstimates: "Gaps in squat estimates"
-        case .pushups: "Push-up reps over time"
-        case .tonnage: "Changes in squat volume load"
-        case .sessionLedger: "First leg workout sets"
-        case .bands: "Bands used over time"
+        case .strength: "Strength"
+        case .weeklySets: "Weekly Sets"
+        case .records: "Records"
+        case .repRanges: "Rep Ranges"
+        case .workouts: "Workouts"
+        case .totalLifted: "Total Lifted"
+        case .changes: "Changes"
+        case .repsOverTime: "Reps Over Time"
+        case .bands: "Bands"
+        }
+    }
+
+    /// One plain sentence on what the chart shows.
+    var explanation: String {
+        switch self {
+        case .strength: "Your estimated one-rep max for each lift over time, or your best set's reps for lifts without weight."
+        case .weeklySets: "Completed working sets each week, counted once for each lift's main muscle."
+        case .records: "The heaviest weight you've lifted for each number of reps."
+        case .repRanges: "How your working sets split between heavy, moderate and high-rep work."
+        case .workouts: "How many workouts you finished each week."
+        case .totalLifted: "All the weight you moved in working sets: weight × reps, added up."
+        case .changes: "How many more or fewer reps each lift got than in the period before."
+        case .repsOverTime: "Total reps each month, by main muscle."
+        case .bands: "Which band you used for each set over time, lightest at the bottom."
         }
     }
 }
@@ -140,6 +131,10 @@ struct StudyResult: Identifiable, Equatable {
     var xRange: DateInterval?
     /// Set when the categories are calendar buckets, so they plot on a date axis rather than as names.
     var timeline: StudyTimeline?
+    /// The gallery tile's big number, such as "315 lb" or "3.2 a week".
+    var headline: String?
+    /// What the big number is about, such as "Squat · est. max" or "Legs · this week".
+    var subject: String?
 
     var displayTitle: String { title?.full ?? id.caption }
     var galleryCaption: String { title?.caption ?? id.genericName }
