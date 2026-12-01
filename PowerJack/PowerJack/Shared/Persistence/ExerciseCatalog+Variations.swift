@@ -157,4 +157,21 @@ extension ExerciseCatalog {
               movesLike: ["reverse-lunge", "lateral-lunge", "dumbbell-bulgarian-split-squat"],
               aliases: ["curtsy lunge", "DB curtsy lunge", "crossover lunge"]),
     ]
+
+    /// Hip thrust, kickback and sumo squat versions common in glute-focused training.
+    /// Evidence is in docs/exercise-variations.md.
+    static let lowerBodyEntries: [Entry] = [
+        Entry("machine-hip-thrust", "Machine Hip Thrust", .machine, .glutes, .high, .bridge, [.hamstrings],
+              equipmentName: "Hip Thrust", movesLike: ["barbell-hip-thrust", "smith-machine-hip-thrust", "dumbbell-hip-thrust"],
+              aliases: ["hip thrust machine", "plate loaded hip thrust", "seated hip thrust"]),
+        Entry("single-leg-hip-thrust", "Single-Leg Hip Thrust", .loadableBodyweight, .glutes, .moderate, .singleLegBridge, [.hamstrings],
+              movesLike: ["single-leg-glute-bridge", "barbell-hip-thrust", "dumbbell-hip-thrust"],
+              aliases: ["one leg hip thrust", "B-stance hip thrust", "kickstand hip thrust"]),
+        Entry("dumbbell-sumo-squat", "Dumbbell Sumo Squat", .dumbbell, .glutes, .moderate, .sumoSquat, [.quads, .adductors],
+              movesLike: ["dumbbell-goblet-squat", "goblet-squat", "sumo-deadlift"],
+              aliases: ["sumo squat", "plie squat", "DB sumo squat", "wide stance dumbbell squat"]),
+        Entry("machine-glute-kickback", "Machine Glute Kickback", .machine, .glutes, .low, .kickback, [.hamstrings],
+              equipmentName: "Glute Kickback", movesLike: ["cable-glute-kickback", "cable-donkey-kick", "barbell-hip-thrust"],
+              aliases: ["glute kickback machine", "kickback machine", "plate loaded kickback"]),
+    ]
 }

@@ -260,12 +260,14 @@ struct ExerciseSearchTests {
     func gluteSlangSearch() throws {
         let all = try exercises()
         let index = index(all)
-        for entry in ExerciseCatalog.gluteEntries {
+        for entry in ExerciseCatalog.gluteEntries + ExerciseCatalog.lowerBodyEntries {
             #expect(ranked(entry.name, in: index, all).first == entry.id, "\(entry.name)")
         }
         for (name, id) in [("donkey kick", "cable-donkey-kick"), ("mule kick", "cable-donkey-kick"),
                            ("fire hydrant", "cable-hip-abduction"), ("curtsy lunge", "dumbbell-curtsy-lunge"),
-                           ("45 degree kickback", "cable-glute-kickback")] {
+                           ("45 degree kickback", "cable-glute-kickback"), ("hip thrust machine", "machine-hip-thrust"),
+                           ("B-stance hip thrust", "single-leg-hip-thrust"), ("sumo squat", "dumbbell-sumo-squat"),
+                           ("plie squat", "dumbbell-sumo-squat"), ("kickback machine", "machine-glute-kickback")] {
             #expect(ranked(name, in: index, all).first == id, "\(name)")
         }
     }

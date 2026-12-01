@@ -588,7 +588,7 @@ enum ExerciseCatalog {
         var legacy = entry
         legacy.storedActions = entry.profile.storedMovements.map { .main($0, entry.profile.role) }
         return legacy
-    } + gripCableAndBandEntries + gluteEntries
+    } + gripCableAndBandEntries + gluteEntries + lowerBodyEntries
 
     /// Named equipment uses its base type for loading and its existing label for storage and sync.
     struct EquipmentOption: Hashable {
