@@ -87,7 +87,8 @@ extension Workout {
         let newBand = rest.bandName.flatMap { $0 == lastBand ? nil : $0 }
         return RestCallout(
             endsAt: rest.endsAt,
-            phrase: .set(weightTenthsPounds: newWeight, reps: rest.reps, unit: WeightUnit.current, band: newBand)
+            // A hold's reps are 5 seconds each, which no clip says yet, so its time is left out.
+            phrase: .set(weightTenthsPounds: newWeight, reps: rest.timed == true ? nil : rest.reps, unit: WeightUnit.current, band: newBand)
         )
     }
 }

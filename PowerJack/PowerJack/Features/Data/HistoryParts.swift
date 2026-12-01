@@ -55,6 +55,8 @@ struct HistoryParts: Codable {
     var calendar = ""
     /// Every band, so sets can show and chart theirs by ID, and renaming a band rebuilds nothing else.
     var bands: [StudyBand] = []
+    /// The session keys of timed lifts, whose reps are 5 seconds each.
+    var timedKeys: [String] = []
 
     /// The picker's familiarity: finished workouts and imported days, oldest first.
     var familiarity: ExerciseFamiliarity {
@@ -116,7 +118,8 @@ extension HistoryParts {
     static func print(of exercise: Exercise) -> String {
         let assisting = exercise.secondaryMuscles.map(\.rawValue).joined(separator: ",")
         return [exercise.syncKey ?? "", exercise.searchKey, exercise.exerciseName, exercise.primaryMuscle.rawValue,
-                assisting, "\(exercise.repsOnly)", "\(exercise.addsToBodyweight)", "\(exercise.usesBands)"].joined(separator: "|")
+                assisting, "\(exercise.repsOnly)", "\(exercise.addsToBodyweight)", "\(exercise.usesBands)",
+                "\(exercise.isTimed)"].joined(separator: "|")
     }
 
     /// Each band with its place on its own list.
@@ -248,6 +251,7 @@ extension HistoryParts {
     /// Imported sets and the lifts' own-exercise links, which read the exercise list.
     mutating func setImported(_ imported: [ImportedSet], exercises: [Exercise], calendar: Calendar) {
         self.calendar = Self.calendarStamp(calendar)
+        timedKeys = exercises.filter(\.isTimed).map { $0.syncKey ?? $0.exerciseName }.sorted()
         ownLifts = Dictionary(exercises.compactMap { exercise in
             guard exercise.catalogID == nil, let key = exercise.syncKey else { return nil }
             return (key, ExerciseSearch.Document(exercise))

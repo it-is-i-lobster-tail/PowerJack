@@ -81,12 +81,15 @@ struct ExerciseForm: View {
                     selectedPrimaryMuscle: draft.primaryMuscle,
                     selectedSecondaryMuscles: $draft.secondaryMuscles
                 )
+
+                ExerciseCountField(isTimed: $draft.isTimed, height: boxHeight)
             }
             .disabled(draft.isBuiltIn)
 
             ExerciseRepRangeField(
                 minReps: $draft.minReps,
                 maxReps: $draft.maxReps,
+                isTimed: draft.isTimed,
                 height: boxHeight
             )
 
@@ -146,28 +149,57 @@ struct ExerciseForm: View {
     }
 }
 
+/// Reps or Time. A timed exercise, such as a plank, logs holds in 5 second steps.
+private struct ExerciseCountField: View {
+    @Binding var isTimed: Bool
+    let height: CGFloat
+
+    var body: some View {
+        VStack(spacing: LayoutMetrics.compactSpacing) {
+            FormFieldLabel(
+                systemImage: isTimed ? "stopwatch" : "number",
+                title: "Count",
+                detail: isTimed ? "Holds in 5 second steps" : "Reps in each set"
+            )
+            Picker("Count", selection: $isTimed) {
+                Text("Reps").tag(false)
+                Text("Time").tag(true)
+            }
+            .pickerStyle(.segmented)
+        }
+        .padding(.horizontal, LayoutMetrics.sectionSpacing)
+        .padding(.vertical, LayoutMetrics.compactSpacing)
+        .frame(maxWidth: .infinity, minHeight: height)
+        .powerJackGlassCard(interactive: true)
+    }
+}
+
 private struct ExerciseRepRangeField: View {
     @Binding var minReps: Int
     @Binding var maxReps: Int
+    let isTimed: Bool
     let height: CGFloat
+
+    private func text(_ reps: Int) -> String { HoldTime.repsText(reps, timed: isTimed) }
 
     var body: some View {
         HStack(spacing: 12) {
             FormFieldLabel(
-                systemImage: "repeat",
-                title: "Rep Range",
-                detail: "\(minReps)–\(maxReps) reps"
+                systemImage: isTimed ? "stopwatch" : "repeat",
+                title: isTimed ? "Time" : "Rep Range",
+                detail: isTimed ? LocalizedStringKey(HoldTime.text(range: minReps...max(minReps, maxReps)))
+                    : "\(minReps)–\(maxReps) reps"
             )
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Stepper(
-                    "Min \(minReps)",
+                    "Min \(text(minReps))",
                     value: $minReps,
                     in: ExerciseDraft.repLimits.lowerBound...maxReps
                 )
                 .font(.caption)
                 Stepper(
-                    "Max \(maxReps)",
+                    "Max \(text(maxReps))",
                     value: $maxReps,
                     in: minReps...ExerciseDraft.repLimits.upperBound
                 )
@@ -300,7 +332,7 @@ private struct ExerciseFormNote: View {
 
     var body: some View {
         FormInfoNote(isBuiltIn
-                     ? "Built-in exercises keep their name, equipment and muscles."
+                     ? "Built-in exercises keep their name, equipment, muscles and count."
                      : "You can edit these details at any time.")
     }
 }

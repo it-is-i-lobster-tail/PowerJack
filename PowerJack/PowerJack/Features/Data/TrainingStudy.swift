@@ -63,6 +63,8 @@ struct StudySeries: Equatable {
     var style: Style = .line
     /// The one lift this series shows, when it is a lift's own graph.
     var exerciseKey: String?
+    /// Values are seconds, shown as time such as 0:45: a hold's longest set.
+    var seconds = false
 }
 
 struct StudyBar: Equatable {

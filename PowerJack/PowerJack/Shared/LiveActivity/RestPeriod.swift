@@ -28,6 +28,8 @@ nonisolated struct RestPeriod: Codable, Hashable {
     var usesKilograms: Bool?
     /// A band set's band name. Optional, so rests saved by older versions still read.
     var bandName: String? = nil
+    /// A timed hold, whose reps show as time (see `HoldTime`). Optional, so rests saved by older versions still read.
+    var timed: Bool? = nil
 
     /// How long "Start set" stays up after the rest runs out.
     static let readyWindow: TimeInterval = 10 * 60
@@ -58,8 +60,8 @@ nonisolated struct RestPeriod: Codable, Hashable {
     /// e.g. "8 reps × 225 lb", "3 reps left × 135 lb", "5 reps × 102.5 kg", "8 reps × BW", "12 reps",
     /// or "Red band, 12 reps".
     var prescriptionText: String {
-        let repsText = reps.map { $0 == 1 ? "1 rep" : "\($0) reps" }
-            ?? repsLeft.map { $0 == 1 ? "1 rep left" : "\($0) reps left" }
+        let repsText = reps.map { HoldTime.countText($0, timed: timed == true) }
+            ?? repsLeft.map { "\(HoldTime.countText($0, timed: timed == true)) left" }
         if let bandName { return repsText.map { "\(bandName) band, \($0)" } ?? "\(bandName) band" }
         guard let weightTenthsPounds else { return repsText ?? "" }
         let weight = ActivitySet.weight(tenthsPounds: weightTenthsPounds, inKilograms: usesKilograms == true)
