@@ -98,10 +98,11 @@ struct WorkoutHeartRateLabel: View {
                 if showsUnit {
                     Text("\(bpm) BPM")
                 } else {
+                    // Room for three digits, with the number right after the heart and any spare room after it.
                     Text("888")
                         .fontWeight(usesZoneStyle ? .heavy : nil)
                         .hidden()
-                        .overlay(alignment: .trailing) {
+                        .overlay(alignment: .leading) {
                             Text("\(bpm)")
                                 .fontWeight(usesZoneStyle ? zoneStyle.numberWeight : nil)
                         }
