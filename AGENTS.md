@@ -12,3 +12,9 @@ Every agent MUST run this check on the iOS Simulator before handing off any chan
 2. **The number pad covers the bottom of the screen.** On a workout's exercise screen, tap a Weight or Reps field. The number pad slides over the bottom of the screen. The exercise strip, the gear and the switcher stay where they were and do not move up above the number pad.
 
 Also run `PowerJackTests/KeyboardLayoutTests`. It guards the layout pieces behind these rules (`powerJackTabPage` and `keyboardSlidesOver()`), but only the simulator shows the real screens, so the check above is still required. Say in your hand-off that you ran both and what you saw.
+
+## CI test sets
+
+The "Unit tests" check has two sizes. Pull requests into main and pushes to main run the quick set: every suite except those listed in `scripts/ci/release-only-tests.txt`. Release pull requests (main -> staging or prod) and manual runs with "full" on run everything. The quick set keeps data safety (upgrades, store recovery, deletion, merging, sync, import, export, the CloudKit schema), the training engines' rules and `KeyboardLayoutTests`. The list holds the long simulations, screen-by-screen UI tests and chart and search checks.
+
+New suites run in the quick set by default. Add a suite to the list only when it's slow and not about keeping lifters' data safe. When you change code a listed suite covers, run that suite yourself before handing off, since main won't.
