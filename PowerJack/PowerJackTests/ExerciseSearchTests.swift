@@ -108,6 +108,20 @@ struct ExerciseSearchTests {
         #expect(variants.isSubset(of: Set(ranked("RDL", in: index, all))))
     }
 
+    @Test("Common gym words for leg and glute machines find them first")
+    func legAndGluteGymWords() throws {
+        let all = try exercises()
+        let index = index(all)
+        for (query, id) in [("abductor machine", "machine-hip-abduction"), ("hip abductor", "machine-hip-abduction"),
+                            ("adductor machine", "machine-hip-adduction"), ("hip adductor", "machine-hip-adduction"),
+                            ("45 degree back extension", "back-extension"), ("glute hyperextension", "back-extension"),
+                            ("monster walk", "lateral-band-walk"), ("crab walk", "lateral-band-walk"),
+                            ("stiff leg deadlift", "barbell-romanian-deadlift"), ("SLDL", "barbell-romanian-deadlift"),
+                            ("DB SLDL", "dumbbell-romanian-deadlift"), ("glute pull through", "cable-pull-through")] {
+            #expect(ranked(query, in: index, all).first == id, "\(query)")
+        }
+    }
+
     // MARK: - Familiarity
 
     @Test("A lift logged in the last 3 sessions beats an equal match")
