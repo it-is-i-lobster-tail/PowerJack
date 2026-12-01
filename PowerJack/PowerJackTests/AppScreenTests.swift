@@ -323,8 +323,8 @@ struct AppScreenTests {
         let suite = "PowerJackSavedChartTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let reps = StudyOptions(period: .all, muscles: [.biceps])
-        let credits = StudyOptions(period: .all, muscles: [.quads])
+        let reps = StudyOptions(range: .all, muscles: [.biceps])
+        let credits = StudyOptions(range: .yearToDate, muscles: [.quads])
         var data = try SavedStudyViews(data: Data()).saving(reps, for: .repsOverTime)
         data = try SavedStudyViews(data: data).saving(credits, for: .weeklySets)
         defaults.set(data, forKey: SavedStudyViews.storageKey)

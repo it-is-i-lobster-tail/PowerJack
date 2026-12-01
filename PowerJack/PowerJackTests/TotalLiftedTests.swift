@@ -105,7 +105,7 @@ struct TotalLiftedTests {
         let views = #"{"21":{"period":{"all":{}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"original","parameters":[]},"#
             + #""8":{"period":{"all":{}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"original","parameters":[]}}"#
         let saved = SavedStudyViews(data: Data(views.utf8))
-        #expect(saved[.records].period == .all)
+        #expect(saved[.records].range == .all)
         #expect(TrainingStudy.allCases.filter { saved.has($0) } == [.records])
         let gallery = ChartSearch.gallery(history: ChartSearchFixture.history(), saved: saved)
         #expect(gallery.cards.map(\.id.study) == TrainingStudy.allCases)

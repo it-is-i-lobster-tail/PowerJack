@@ -125,7 +125,7 @@ struct FitNotesImportTests {
         #expect(history.credits.filter { $0.muscle == .quads }.map(\.sets).reduce(0, +) == 3)
 
         var options = StudyOptions()
-        options.period = .year(2025)
+        options.range = .all
         for study in [TrainingStudy.weeklySets, .records, .strength] {
             #expect(history.result(for: study, options: options).figure != nil, "\(study.caption) should show imported sets")
         }

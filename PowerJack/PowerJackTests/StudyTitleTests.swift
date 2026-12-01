@@ -19,7 +19,7 @@ struct StudyTitleTests {
             let history = history()
             var options = StudyOptions(transpose: true, presentation: .scatter)
             #expect(history.result(for: id, options: options).galleryCaption == id.genericName)
-            options.period = .year(2026)
+            options.range = .week
             let customized = history.result(for: id, options: options)
             #expect(customized.galleryCaption != id.genericName)
             #expect(customized.galleryAccessibilityLabel == customized.displayTitle)
@@ -29,29 +29,30 @@ struct StudyTitleTests {
         }
     }
 
-    @Test("Each chart names its period, including an empty month", arguments: TrainingStudy.allCases)
-    func periods(_ id: TrainingStudy) {
+    @Test("Each chart names a range other than its default, even with no history", arguments: TrainingStudy.allCases)
+    func ranges(_ id: TrainingStudy) {
         let history = history()
         let original = history.result(for: id)
         #expect(original.displayTitle == id.caption)
+        #expect(history.result(for: id, options: .init(range: id.defaultRange)).displayTitle == id.caption)
         var labels: Set<String> = []
         var captions: Set<String> = []
-        for period in [StudyPeriod.year(2025), .year(2026), .month(year: 2026, month: 3),
-                       .month(year: 2026, month: 11), .all] {
-            let source = history.result(for: id, options: .init(period: period))
-            #expect(source.displayTitle.localizedCaseInsensitiveContains(period.label))
+        let others = id.ranges.filter { $0 != id.defaultRange }
+        for range in others {
+            let source = history.result(for: id, options: .init(range: range))
+            #expect(source.displayTitle.localizedCaseInsensitiveContains(range.label))
             #expect((1...8).contains(source.galleryCaption.split(whereSeparator: \.isWhitespace).count))
             labels.insert(source.displayTitle)
             captions.insert(source.galleryCaption)
             #expect(source.presented(as: .table, transpose: true).title == source.title)
         }
-        #expect(labels.count == 5)
-        #expect(captions.count == 5)
+        #expect(labels.count == others.count)
+        #expect(captions.count == others.count)
     }
 
     @Test("Muscles and exercises are named together when both filters apply", arguments: TrainingStudy.allCases)
     func focus(_ id: TrainingStudy) {
-        var options = StudyOptions(period: .month(year: 2026, month: 11))
+        var options = StudyOptions(range: .week)
         options.exerciseKeys = ["catalog:single-arm-dumbbell-row"]
         if id.hasMuscleFocus { options.muscles = [.quads] }
         let history = history()
@@ -59,58 +60,37 @@ struct StudyTitleTests {
         let title = result.displayTitle.lowercased()
         #expect(title.contains("single arm dumbbell row"))
         if id.hasMuscleFocus { #expect(title.contains("quads")) }
-        #expect(result.galleryCaption.contains("2026"))
+        #expect(result.galleryCaption.localizedCaseInsensitiveContains("last week"))
         #expect((1...8).contains(result.galleryCaption.split(whereSeparator: \.isWhitespace).count))
-        #expect(result.displayTitle != history.result(for: id, options: .init(period: options.period)).displayTitle)
+        #expect(result.displayTitle != history.result(for: id, options: .init(range: options.range)).displayTitle)
     }
 
-    @Test("Monthly selection names the daily bucket and distinct muscle selections")
+    @Test("A short range names the daily bucket and distinct muscle selections")
     func repTotals() {
-        var options = StudyOptions(period: .month(year: 2026, month: 11), muscles: [.quads])
+        var options = StudyOptions(range: .month, muscles: [.quads])
         let history = history()
-        let november = history.result(for: .repsOverTime, options: options)
-        #expect(november.displayTitle == "Daily Reps for Quads · " + options.period.label)
-        #expect(november.galleryCaption.lowercased().contains("quads"))
+        let month = history.result(for: .repsOverTime, options: options)
+        #expect(month.displayTitle == "Daily Reps for Quads · Last Month")
+        #expect(month.galleryCaption.lowercased().contains("quads"))
         options.muscles = [.quads, .glutes]
         let legs = history.result(for: .repsOverTime, options: options)
         options.muscles = [.biceps, .triceps]
         let arms = history.result(for: .repsOverTime, options: options)
         #expect(legs.galleryCaption != arms.galleryCaption)
         #expect(arms.displayTitle.contains("Biceps") && arms.displayTitle.contains("Triceps"))
-        options.period = .year(2025)
+        options.range = .all
         #expect(history.result(for: .repsOverTime, options: options).displayTitle.hasPrefix("Monthly Reps"))
-    }
-
-    @Test("Titles name only the settings active in the query")
-    func parameters() {
-        let history = history(unit: .kilograms)
-        var weeks = StudyOptions(parameters: [.weeks: 3])
-        #expect(history.result(for: .weeklySets, options: weeks).displayTitle.contains("3 Weeks"))
-        weeks.period = .year(2025)
-        #expect(!history.result(for: .weeklySets, options: weeks).displayTitle.contains("3 Weeks"))
-    }
-
-    @Test("Editing each available chart setting updates the title", arguments: TrainingStudy.allCases)
-    func eachSetting(_ id: TrainingStudy) {
-        let history = history()
-        for (key, _) in id.parameters {
-            let first = history.result(for: id, options: .init(parameters: [key: 11]))
-            let second = history.result(for: id, options: .init(parameters: [key: 22]))
-            #expect(first.displayTitle != second.displayTitle)
-            #expect(first.galleryCaption != second.galleryCaption)
-            #expect((1...8).contains(second.galleryCaption.split(whereSeparator: \.isWhitespace).count))
-        }
     }
 
     @Test("Saved views survive reopening independently, including their full control selection")
     func savedControls() throws {
         let comparison = StudyOptions(
-            period: .year(2025), exerciseKeys: [StudyHistory.squat], secondExercise: StudyHistory.bench,
+            range: .threeMonths, exerciseKeys: [StudyHistory.squat], secondExercise: StudyHistory.bench,
             presentation: .scatter)
         let reps = StudyOptions(
-            period: .month(year: 2026, month: 11), muscles: [.quads, .glutes],
+            range: .week, muscles: [.quads, .glutes],
             exerciseKeys: [StudyHistory.squat], transpose: true, presentation: .line)
-        let record = StudyOptions(exerciseKeys: [StudyHistory.bench], presentation: .bar, parameters: [.reps: 8])
+        let record = StudyOptions(exerciseKeys: [StudyHistory.bench], presentation: .bar)
         // The earlier gallery stored the same chart IDs and options in a single JSON dictionary.
         let previouslySaved = try JSONEncoder().encode(["25": comparison])
         var data = try SavedStudyViews(data: previouslySaved).saving(reps, for: .repsOverTime)
@@ -127,7 +107,7 @@ struct StudyTitleTests {
     @Test("A chart saved by another version cannot erase a different card’s settings")
     func preservesUnrecognizedChart() throws {
         let incompatible = Data(#"{"2":{"period":{"futureRange":{}}},"5":false}"#.utf8)
-        let chart = StudyOptions(period: .year(2025))
+        let chart = StudyOptions(range: .week)
         let data = try SavedStudyViews(data: incompatible).saving(chart, for: .records)
         let reopened = SavedStudyViews(data: data)
         #expect(reopened[.records] == chart)
@@ -139,7 +119,7 @@ struct StudyTitleTests {
 
     @Test("A date range with no records keeps remembered chart and axis choices")
     func emptyViewRetainsDisplay() {
-        let options = StudyOptions(period: .month(year: 2026, month: 1), transpose: true, presentation: .line)
+        let options = StudyOptions(range: .week, transpose: true, presentation: .line)
         let source = history().result(for: .repsOverTime, options: options)
         #expect(source.availablePresentations.contains(.line) && source.transposeLabel == "Swap axes")
         let view = source.presented(as: options.presentation, transpose: options.transpose)

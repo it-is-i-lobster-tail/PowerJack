@@ -8,7 +8,7 @@ struct StudyReadingGuide: View {
     var body: some View {
         ControlGroup {
             VStack(alignment: .leading, spacing: 8) {
-                Text(study.question ?? study.id.readingCopy.question)
+                Text(study.question ?? study.id.readingCopy(each: study.grain).question)
                     .fontWeight(.semibold)
                     .accessibilityAddTraits(.isHeader)
                 Text(study.scope)
@@ -19,7 +19,7 @@ struct StudyReadingGuide: View {
                     if let example = study.readingExample {
                         Text(example)
                     }
-                    if study.question == nil { Text(study.id.readingCopy.practice) }
+                    if study.question == nil { Text(study.id.readingCopy(each: study.grain).practice) }
                 }
                 if study.question == nil {
                     DisclosureGroup("How it’s calculated") {
@@ -58,8 +58,8 @@ private struct ReadingGuideStyle: ControlGroupStyle {
 }
 
 extension TrainingStudy {
-    /// How the chart is worked out, in plain words.
-    fileprivate var reading: String {
+    /// How the chart is worked out, in plain words. `grain` names the buckets, such as "month".
+    fileprivate func reading(each grain: String) -> String {
         switch self {
         case .strength:
             "Each workout's best set gives an estimated one-rep max from its weight, reps and, when logged, reps left in the tank. Lifts without weight show the most reps in one set."
@@ -76,13 +76,13 @@ extension TrainingStudy {
         case .changes:
             "Reps in completed working sets in the chosen period minus reps in the equally long period before it."
         case .repsOverTime:
-            "Reps in completed working sets each month. Each set counts once, for its lift's main muscle."
+            "Reps in completed working sets each \(grain). Each set counts once, for its lift's main muscle."
         case .bands:
             "Each dot is a set with the band you logged. Your bands sit lightest at the bottom."
         }
     }
 
-    fileprivate var readingCopy: (question: String, practice: String) {
+    fileprivate func readingCopy(each grain: String) -> (question: String, practice: String) {
         switch self {
         case .strength:
             ("Am I getting stronger?", "A rising line means the same effort moves more weight. One low day is normal.")
@@ -99,7 +99,7 @@ extension TrainingStudy {
         case .changes:
             ("Which lifts got more or fewer reps?", "Bars to the right gained reps. A big drop may be a lift you swapped out.")
         case .repsOverTime:
-            ("How many reps did I do each month?", "Compare months to see when you trained a muscle more or less.")
+            ("How many reps did I do each \(grain)?", "Compare \(grain)s to see when you trained a muscle more or less.")
         case .bands:
             ("Am I moving up bands?", "Dots climbing over time mean you're using heavier bands.")
         }
@@ -107,7 +107,9 @@ extension TrainingStudy {
 }
 
 extension StudyResult {
-    fileprivate var readingMethod: String { id.reading }
+    fileprivate var readingMethod: String { id.reading(each: grain) }
+    /// The bucket the bars count, such as "day" over a short range.
+    fileprivate var grain: String { timeline?.noun.lowercased() ?? "month" }
 
     var readingExample: String? {
         if question != nil {
