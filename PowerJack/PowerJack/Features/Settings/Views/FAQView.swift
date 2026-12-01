@@ -10,7 +10,8 @@ import SwiftUI
 // the question, so the question can't stay put while the answer opens.
 struct FAQView: View {
     @State private var query = ""
-    @State private var result: (query: String, questions: Set<String>)?
+    /// The search and its matching questions, best first.
+    @State private var result: (query: String, questions: [String])?
     @State private var expandedQuestion: String?
 
     private var searchText: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -28,11 +29,8 @@ struct FAQView: View {
                 } else if !searchText.isEmpty && result?.questions.isEmpty == true {
                     ContentUnavailableView.search(text: searchText)
                 } else {
-                    ForEach(FAQ.topics, id: \.title) { topic in
-                        let entries = topic.entries.filter { searchText.isEmpty || result?.questions.contains($0.question) == true }
-                        if !entries.isEmpty {
-                            FAQSection(topic: topic, entries: entries, expandedQuestion: $expandedQuestion)
-                        }
+                    ForEach(shownTopics, id: \.topic.title) { shown in
+                        FAQSection(topic: shown.topic, entries: shown.entries, expandedQuestion: $expandedQuestion)
                     }
                 }
             }
@@ -40,6 +38,7 @@ struct FAQView: View {
         }
         .background(Color(.systemGroupedBackground))
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search FAQ")
+        .searchAutocorrects()
         .onChange(of: query) { expandedQuestion = nil }
         .task(id: searchText) {
             let text = searchText
@@ -51,6 +50,20 @@ struct FAQView: View {
         }
         .navigationTitle("FAQ")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Every topic while not searching. While searching, only the matching questions, best first,
+    /// still under their topics: the topic with the best match comes first.
+    private var shownTopics: [(topic: FAQ.Topic, entries: [FAQ.Entry])] {
+        guard !searchText.isEmpty, let questions = result?.questions else {
+            return FAQ.topics.map { (topic: $0, entries: $0.entries) }
+        }
+        let rank = Dictionary(questions.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+        func position(_ entry: FAQ.Entry) -> Int { rank[entry.question, default: .max] }
+        return FAQ.topics
+            .map { topic in (topic: topic, entries: topic.entries.filter { rank[$0.question] != nil }.sorted { position($0) < position($1) }) }
+            .filter { !$0.entries.isEmpty }
+            .sorted { position($0.entries[0]) < position($1.entries[0]) }
     }
 }
 

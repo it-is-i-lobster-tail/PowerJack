@@ -24,7 +24,7 @@ struct TemplatePrompts {
 
     func week(pinnedMuscles: [Int: [Muscle]]) -> String {
         var lines = answers
-        let standard = TemplateSplit.days(for: request.workoutsPerWeek).enumerated().map { index, day in
+        let standard = request.splitDays.enumerated().map { index, day in
             "Day \(index + 1): " + day.slots.map(\.muscle).uniqued().map(\.rawValue).joined(separator: ", ")
         }
         lines.append("Standard split:")
