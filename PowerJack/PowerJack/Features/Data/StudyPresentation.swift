@@ -17,15 +17,11 @@ enum StudyPresentation: String, CaseIterable, Codable {
 extension StudyResult {
     var availablePresentations: [StudyPresentation] {
         switch id {
-        case .strength, .repsOverTime: [.original, .bar, .line, .scatter, .table]
+        case .strength: [.original, .bar, .line, .scatter, .table]
         case .weeklySets, .workouts, .totalLifted: [.original, .line, .table]
-        case .records, .repRanges, .changes: [.original, .table]
+        case .records, .repRanges, .changes, .muscleVolume: [.original, .table]
         }
     }
-
-    var transposeLabel: String? { id == .repsOverTime ? "Swap axes" : nil }
-
-    var supportsTranspose: Bool { transposeLabel != nil }
 
     func presented(as style: StudyPresentation, transpose: Bool) -> Self {
         var result = self
@@ -183,6 +179,14 @@ extension StudyResult {
                 })
         case .table(let table):
             return table
+        case .pies(let pies, _):
+            // One row per muscle, its amount in each pie.
+            let names = pies.flatMap { $0.slices.map(\.name) }.studyUnique
+            return StudyTable(
+                columns: ["Muscle"] + pies.map(\.title),
+                rows: names.map { name in
+                    [name] + pies.map { pie in pie.slices.first { $0.name == name }?.text ?? "0" }
+                })
         case nil:
             return nil
         }

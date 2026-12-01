@@ -12,7 +12,7 @@ enum AnswerMetric: String, Codable, CaseIterable {
     var study: TrainingStudy {
         switch self {
         case .workingSets, .lastTrained: .weeklySets
-        case .totalReps: .repsOverTime
+        case .totalReps: .muscleVolume
         case .volumeLoad: .totalLifted
         case .maximumLoad, .maximumReps: .records
         case .peakEstimate, .latestEstimate, .averageRIR: .strength
