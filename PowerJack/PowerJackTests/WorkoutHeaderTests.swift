@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 import Testing
 @testable import PowerJack
@@ -66,6 +67,48 @@ struct WorkoutHeaderTests {
         #expect(abs(pill.midX - screen.window.bounds.midX) < 1)
         #expect(!textProbe.truncated.isEmpty)
         #expect(!textProbe.truncated.contains(true))
+    }
+
+    @Test("The pill stays centered on screen when the bars fade", arguments: [nil, 61.0, 142.0])
+    func centeredWhenIdle(bpm: Double?) async throws {
+        let container = PowerJackSeed.makeInMemoryContainer()
+        let context = container.mainContext
+        let template = TemplateProgram(templateName: "Test", workoutsPerWeek: 1, templateMuscleFocus: [.back])
+        let day = template.addTemplateWorkout()
+        for name in ["Pull Up", "Chest Supported Dumbbell Row"] {
+            let exercise = Exercise(exerciseName: name, exerciseEquipment: .bodyweight, primaryMuscleFocus: .back,
+                                    minReps: 6, maxReps: 12)
+            context.insert(exercise)
+            day.addTemplateExercise(exercise: exercise)
+        }
+        context.insert(template)
+        let program = Program(programLengthWeeks: 1, templateProgram: template)
+        try context.insertAndSave(program)
+        program.start()
+        let workout = try #require(program.nextWorkout)
+        workout.startAndCascade()
+        try context.save()
+
+        let heartRate = WorkoutHeartRate.shared
+        if let bpm { heartRate.receive([HeartRateSample(id: UUID(), date: .now, bpm: bpm)]) }
+        defer { heartRate.clear() }
+        let idle = IdleControls()
+        let screen = try await HostedView(
+            NavigationStack {
+                Color.clear.navigationDestination(isPresented: .constant(true)) { WorkoutDetailView(workout: workout) }
+            }
+            .environment(idle)
+            .modelContainer(container)
+        )
+        defer { screen.close() }
+        let label = ["Pull Up", Equipment.bodyweight.displayName, bpm.map { "Heart rate, \(Int($0)) beats per minute" }]
+            .compactMap(\.self).joined(separator: ", ")
+        let shown = try #require(screen.frame(of: label), "\(screen.labels)")
+        #expect(await screen.waitUntil(timeout: .seconds(6)) { idle.isHidden })
+        await screen.settle(.milliseconds(600))
+        let faded = try #require(screen.frame(of: label))
+        #expect(abs(shown.midX - screen.window.bounds.midX) < 1)
+        #expect(abs(faded.midX - screen.window.bounds.midX) < 1)
     }
 
     @Test("A superset member's pill names its superset before the equipment")
