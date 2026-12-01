@@ -15,7 +15,8 @@ extension ExerciseCatalog {
     /// 2: the Smith machine lifts. 3: belt squat, landmine, back extension and the other added lifts.
     /// An own exercise made later under a built-in name keeps its own identity, as it always has.
     /// 4: the grip, cable and band variations. 5: the donkey kick and curtsy lunge.
-    static let sameNameRevision = 5
+    /// 6: the hip thrust machine, single-leg hip thrust, sumo squat and kickback machine.
+    static let sameNameRevision = 6
     static let sameNameRevisionKey = "catalog.sameNameRevision"
 
     /// Turns each own exercise named exactly like a built-in one (as `matchingName` reads both) into
@@ -46,8 +47,9 @@ extension ExerciseCatalog {
         var moved: [(oldKeys: [String], newKey: String, name: String)] = []
         // Built-ins added since this device last ran. Before revision 3 every built-in is new to it.
         let newIDs: Set<String>? = switch previous {
-        case 3: Set((gripCableAndBandEntries + gluteEntries).map(\.id))
-        case 4: Set(gluteEntries.map(\.id))
+        case 3: Set((gripCableAndBandEntries + gluteEntries + lowerBodyEntries).map(\.id))
+        case 4: Set((gluteEntries + lowerBodyEntries).map(\.id))
+        case 5: Set(lowerBodyEntries.map(\.id))
         default: nil
         }
         for exercise in exercises where exercise.catalogID == nil {

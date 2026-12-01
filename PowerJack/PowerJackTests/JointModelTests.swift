@@ -298,6 +298,10 @@ struct JointModelTests {
         "lateral-band-walk": "hipAbduction produces resists hip.abduction hip.adduction",
         "cable-donkey-kick": "hipExtension produces hip.extension",
         "dumbbell-curtsy-lunge": "splitSquatLunge produces resists hip.adduction hip.extension knee.extension",
+        "machine-hip-thrust": "hipThrustBridge produces hip.extension",
+        "single-leg-hip-thrust": "hipThrustBridge produces resists hip.adduction hip.extension",
+        "dumbbell-sumo-squat": "squat produces resists hip.adduction hip.extension knee.extension trunk.extension trunk.flexion",
+        "machine-glute-kickback": "hipExtension produces hip.extension",
     ]
 
     @Test("Stored joint actions and patterns stay as earlier versions seeded them")
