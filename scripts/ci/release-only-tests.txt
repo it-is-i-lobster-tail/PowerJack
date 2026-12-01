@@ -1,0 +1,61 @@
+# Test suites that run only on release pull requests (main -> staging or prod),
+# not on pull requests into main or pushes to main.
+#
+# Pull requests into main run the quick set: everything not listed here. That
+# keeps data safety (upgrades, store recovery, deletion, merging, sync, import,
+# export, CloudKit schema), the training engines' rules and the keyboard layout
+# checks on every merge. Listed here are the long simulations, screen-by-screen
+# UI tests and search and chart checks, which take about 80% of the full run.
+#
+# One suite per line, as the suite's type name. New suites run on main until
+# they are listed here, so a new test is never skipped by accident.
+
+# Long training simulations (about 9 minutes on a slow runner)
+PowerJackSimulationTests
+StrengthSimulationTests
+TrainingStudyTests
+SimulatorTrainingHistoryTests
+
+# Program and template builders run across large grids
+ModelTemplateBuildTests
+PlanBuilderGridTests
+FillTheRestBuilderTests
+FillTheRestTests
+BuildForMeTests
+BuildForMeModelScreenTests
+StrengthPlannerTests
+TravelPlanTests
+
+# Screen-by-screen UI tests
+AppScreenTests
+WorkoutScreenTests
+ProgramLayoutTests
+ExerciseStripTests
+WorkoutPreviewTests
+WorkoutReviewTests
+TravelModeScreenTests
+CompletedWorkoutUnlockTests
+SafetyDisclaimerTests
+FeedbackAnsweredOnceTests
+LoadableBodyweightTests
+EquipmentDetailTests
+ExercisePickerTests
+CustomExerciseListTests
+StudyFullscreenTests
+AppearanceTests
+PreviewRenderingTests
+
+# Data tab history, charts and search
+HistorySummaryTests
+LeanHistoryTests
+HistoryCacheTests
+GallerySearchJournalTests
+ChartSearchReadingTests
+ChartSearchSampleHistoryTests
+ChartIndexTests
+ExerciseSearchTests
+ExerciseQueryModelTests
+FitNotesMatchingTests
+SameNameExerciseTests
+SubstituteTests
+MovesLikeTests
