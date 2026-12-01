@@ -34,10 +34,11 @@ struct PlanBuilderGridTests {
         Preset(name: "no bench or pull-up bar", equipment: TemplateRequest.allEquipment, setups: []),
     ]
 
-    /// None, the most common big four, arms, and the four smallest.
+    /// None, the most common big four, a lower-body week, arms, and the four smallest.
     static let focusSets: [[Muscle]] = [
         [],
         [.chest, .back, .quads, .shoulders],
+        [.glutes, .hamstrings, .quads],
         [.biceps, .triceps],
         [.calves, .abs, .forearms, .obliques],
     ]
@@ -86,6 +87,27 @@ struct PlanBuilderGridTests {
             }
         }
         #expect(failures.isEmpty, "\(failures.count) failures, first: \(failures.prefix(15).joined(separator: "\n"))")
+    }
+
+    @Test("A mostly lower-body focus makes 5 days Lower Upper, with three lower days")
+    func lowerBodyWeek() {
+        let lower = TemplateRequest(workoutsPerWeek: 5, focus: [.glutes, .hamstrings, .quads])
+        #expect(lower.splitDays == [.lower, .upper, .lower, .upper, .lower])
+        #expect(lower.splitName == "Lower Upper 5x")
+        #expect(TemplateRequest(workoutsPerWeek: 5, focus: [.glutes, .adductors, .shoulders]).splitDays.filter { $0 == .lower }.count == 3)
+        // Half or less lower body, one lower muscle, or another day count keeps the usual split.
+        #expect(TemplateRequest(workoutsPerWeek: 5, focus: [.glutes, .quads, .chest, .back]).splitDays.first == .push)
+        #expect(TemplateRequest(workoutsPerWeek: 5, focus: [.glutes]).splitDays.first == .push)
+        #expect(TemplateRequest(workoutsPerWeek: 4, focus: [.glutes, .quads]).splitDays == [.upper, .lower, .upper, .lower])
+        #expect(TemplateRequest(workoutsPerWeek: 6, focus: [.glutes, .quads]).splitName == "Push Pull Legs 6x")
+
+        let builder = PlanBuilder(request: lower, exercises: BuilderExercise.catalog)
+        guard case .plan(let plan) = builder.build() else {
+            Issue.record("No plan for a full gym")
+            return
+        }
+        #expect(plan.name == "Lower Upper 5x")
+        #expect(builder.rules.violations(plan).isEmpty)
     }
 
     @Test("Strength and PowerJack can't be built from bodyweight alone")

@@ -150,6 +150,7 @@ struct ModelTemplateBuildTests {
         #expect(ModelTemplateBuild.name("", workoutsPerWeek: 4) == "Upper Lower 4x")
         #expect(ModelTemplateBuild.name(nil, workoutsPerWeek: 3) == "Full Body 3x")
         #expect(ModelTemplateBuild.name(String(repeating: "Strong ", count: 6), workoutsPerWeek: 5) == "PPL Upper Lower 5x")
+        #expect(ModelTemplateBuild.name(nil, workoutsPerWeek: 5, focus: [.glutes, .quads]) == "Lower Upper 5x")
     }
 
     @Test("With a big context, one call picks the whole week")
