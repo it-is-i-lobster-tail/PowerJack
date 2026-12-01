@@ -28,7 +28,7 @@ struct FavoriteChartsTests {
     func rangePeriod() throws {
         let start = Date(timeIntervalSince1970: 1_780_000_000)
         let options = StudyOptions(period: .range(start: start, end: start.addingTimeInterval(86_400 * 30)))
-        let data = try FavoriteCharts(data: Data()).toggling(.repsOverTime, options: options, name: "Reps")
+        let data = try FavoriteCharts(data: Data()).toggling(.muscleVolume, options: options, name: "Reps")
         #expect(FavoriteCharts(data: data).charts.first?.options == options)
     }
 

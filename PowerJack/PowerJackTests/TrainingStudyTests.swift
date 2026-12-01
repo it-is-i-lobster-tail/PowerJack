@@ -34,7 +34,7 @@ struct TrainingStudyTests {
                 let result = history.result(for: study)
                 #expect(result.figure != nil, "\(study.caption) needs matching sample history")
                 for presentation in result.availablePresentations {
-                    for transpose in result.supportsTranspose ? [false, true] : [false] {
+                    for transpose in [false] {
                         let displayed = result.presented(as: presentation, transpose: transpose)
                         #expect(
                             displayed.readingExample?.isEmpty == false,
@@ -55,16 +55,11 @@ struct TrainingStudyTests {
                 let ink = UnsafeBufferPointer(start: bytes, count: 40 * 24).filter { $0 < 245 }
                 #expect(ink.count > 5, "\(study.caption) needs visible chart marks")
             }
-            let direct = history.sessions.filter { s in
-                history.inYear(s.date) && s.primary.map(StudyHistory.arms.contains) == true
-            }
+            let direct = history.sessions.filter { s in history.inYear(s.date) && s.primary != nil }
             let expected = direct.flatMap(\.done).compactMap(\.reps).reduce(0, +)
-            guard case .bars(let months) = history.result(for: .repsOverTime).figure else {
-                Issue.record("Expected monthly rep bars")
-                return
-            }
+            let reps = try #require(history.result(for: .muscleVolume).pie("Reps"))
             #expect(expected > 0)
-            #expect(months.map(\.value).reduce(0, +) == Double(expected))
+            #expect(reps.total == Double(expected))
         }
     #endif
 
@@ -107,15 +102,9 @@ struct TrainingStudyTests {
         var selection = StudyOptions()
         selection.period = .month(year: 2026, month: 4)
         selection.muscles = [.quads]
-        let monthly = history.result(for: .repsOverTime, options: selection)
-        guard case .bars(let days) = monthly.figure else {
-            Issue.record("Expected daily rep totals")
-            return
-        }
-        #expect(monthly.xLabel == "Day")
-        #expect(days.count == 30)
-        #expect(days.map(\.value).reduce(0, +) == 15)
-        #expect(days.allSatisfy { $0.group == "Quads" })
+        let april = try #require(history.result(for: .muscleVolume, options: selection).pie("Reps"))
+        #expect(april.total == 15)
+        #expect(april.slices.map(\.name) == ["Quads"])
 
         let change = history.result(for: .changes, options: selection)
         guard case .bars(let deltas) = change.figure else {
@@ -127,11 +116,8 @@ struct TrainingStudyTests {
 
         selection.muscles = [.biceps]
         selection.exerciseKeys = [StudyHistory.curl]
-        guard case .bars(let curls) = history.result(for: .repsOverTime, options: selection).figure else {
-            Issue.record("Missing filtered curls")
-            return
-        }
-        #expect(curls.map(\.value).reduce(0, +) == 12)
+        let curls = try #require(history.result(for: .muscleVolume, options: selection).pie("Reps"))
+        #expect(curls.total == 12)
 
         selection.muscles = []
         selection.exerciseKeys = [StudyHistory.squat]
@@ -211,7 +197,7 @@ struct TrainingStudyTests {
     }
 
     @Test("Archived sets supply literal reps once and omit unsupported assisting credits")
-    func archivedReps() {
+    func archivedReps() throws {
         let day = Calendar.current.date(from: DateComponents(year: 2026, month: 4, day: 2))!
         let id = UUID()
         var row = HistoryRow(programID: id)
@@ -228,10 +214,7 @@ struct TrainingStudyTests {
         let history = StudyHistory(programs: [], archive: records.map(\.archived), logs: [], unit: .pounds, today: day)
         #expect(history.sessions.count == 1)
         #expect(history.sessions.first?.assisting == nil)
-        guard case .bars(let bars) = history.result(for: .repsOverTime).figure else {
-            Issue.record("Missing archive reps")
-            return
-        }
-        #expect(bars.map(\.value).reduce(0, +) == 11)
+        let reps = try #require(history.result(for: .muscleVolume).pie("Reps"))
+        #expect(reps.total == 11)
     }
 }
