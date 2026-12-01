@@ -8,7 +8,7 @@ struct ExerciseCatalogTests {
     @Test("Catalog entries have unique stable IDs and valid exercise fields")
     func catalogValidity() {
         let entries = ExerciseCatalog.entries
-        #expect(entries.count == 200)
+        #expect(entries.count == 204)
         #expect(Set(entries.map(\.id)).count == entries.count)
         let ids = Set(entries.map(\.id))
         for id in ["dumbbell-goblet-squat", "sliding-leg-curl", "smith-machine-squat", "smith-machine-hip-thrust", "cable-hip-abduction",
@@ -37,9 +37,11 @@ struct ExerciseCatalogTests {
             .init(base: .machine, name: "Calf Raise"),
             .init(base: .barbell, name: "EZ Bar"),
             .init(base: .loadableBodyweight, name: "GHD"),
+            .init(base: .machine, name: "Glute Kickback"),
             .init(base: .machine, name: "Hack Squat"),
             .init(base: .machine, name: "Hip Abduction"),
             .init(base: .machine, name: "Hip Adduction"),
+            .init(base: .machine, name: "Hip Thrust"),
             .init(base: .machine, name: "Landmine"),
             .init(base: .machine, name: "Leg Extension"),
             .init(base: .machine, name: "Lying Leg Curl"),
@@ -62,7 +64,7 @@ struct ExerciseCatalogTests {
             "dumbbell-bulgarian-split-squat", "dumbbell-walking-lunge", "barbell-hip-thrust", "smith-machine-hip-thrust",
             "sumo-deadlift", "barbell-box-squat",
             "smith-machine-romanian-deadlift", "smith-machine-front-squat", "smith-machine-bulgarian-split-squat",
-            "rack-pull", "belt-squat", "safety-squat-bar-squat", "barbell-reverse-lunge",
+            "rack-pull", "belt-squat", "safety-squat-bar-squat", "barbell-reverse-lunge", "machine-hip-thrust",
         ])
         #expect(fatigueByID["barbell-bench-press"] == .moderate)
         #expect(fatigueByID["barbell-overhead-press"] == .moderate)
@@ -74,7 +76,7 @@ struct ExerciseCatalogTests {
         #expect(fatigueByID["cable-hip-abduction"] == .low)
 
         let counts = Dictionary(grouping: ExerciseCatalog.entries, by: \.fatigueLevel).mapValues(\.count)
-        #expect(counts == [.high: 21, .moderate: 85, .low: 94])
+        #expect(counts == [.high: 22, .moderate: 87, .low: 95])
     }
 
     @Test("Seeding saves the complete catalog and is idempotent")
