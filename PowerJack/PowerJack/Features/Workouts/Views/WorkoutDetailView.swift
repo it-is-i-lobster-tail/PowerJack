@@ -175,6 +175,15 @@ struct WorkoutDetailView: View {
                             Button("Back", systemImage: "chevron.backward") { dismiss() }
                                 .labelStyle(.iconOnly)
                         }
+                    } else if controlsHidden {
+                        // While idle the back button is gone but the faded menu keeps its place.
+                        // An empty slot the menu's size keeps the header pill centered on screen.
+                        ToolbarItem(placement: .topBarLeading) {
+                            Color.clear
+                                .frame(width: 36, height: 36)
+                                .accessibilityHidden(true)
+                        }
+                        .sharedBackgroundVisibility(.hidden)
                     }
 
                     ToolbarItem(placement: .principal) {
