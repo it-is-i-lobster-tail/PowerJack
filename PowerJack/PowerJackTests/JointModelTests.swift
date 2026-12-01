@@ -296,6 +296,8 @@ struct JointModelTests {
         "band-face-pull": "facePull produces elbow.flexion scapula.retraction shoulder.externalRotation shoulder.horizontalAbduction",
         "band-pallof-press": "trunkRotation resists trunk.rotation",
         "lateral-band-walk": "hipAbduction produces resists hip.abduction hip.adduction",
+        "cable-donkey-kick": "hipExtension produces hip.extension",
+        "dumbbell-curtsy-lunge": "splitSquatLunge produces resists hip.adduction hip.extension knee.extension",
     ]
 
     @Test("Stored joint actions and patterns stay as earlier versions seeded them")
