@@ -5,7 +5,8 @@
 //  A training trip's plan, built from both engines: the lifter's own lifts that the trip's equipment
 //  allows, stand-ins for the rest found the way One-Time Substitute finds them, then Build for Me's
 //  code-only builder fits them into the days and time, using them first. It works without Apple
-//  Intelligence. Turning it on makes the trip's travel plan: a hidden Hypertrophy program.
+//  Intelligence. With Wind Run, some days end with a run, and lift less to make time for it. Turning
+//  it on makes the trip's travel plan: a hidden Hypertrophy program.
 //
 
 import Foundation
@@ -17,6 +18,9 @@ struct TravelPlan {
     let focus: [Muscle]
     /// The mirror list's lifts the plan used.
     let ownLifts: Set<String>
+    /// Days, by index, that end with a run, and how long it is. Empty without a run.
+    var runDays: [Int] = []
+    var runMinutes = 0
 
     /// Every lift it uses, by `StrengthLifts.key(for:)`.
     var ids: Set<String> { Set(days.joined().map(StrengthLifts.key(for:))) }
@@ -32,6 +36,30 @@ struct TravelPlanBuilder {
     let exercises: [Exercise]
     /// The lifter's usual equipment, for a full gym.
     var gym = EquipmentChoice()
+    /// Ends some days with a run in Wind Run. Sessions under 30 minutes have no run.
+    var addsRun = false
+
+    // MARK: - Runs
+
+    /// The shortest session with a run.
+    static let shortestWithRun = 30
+
+    /// 15 minutes of a 30-minute session, 20 of a longer one, none of a shorter one.
+    static func runMinutes(forSession minutes: Int) -> Int {
+        minutes < shortestWithRun ? 0 : minutes < 45 ? 15 : 20
+    }
+
+    /// The days that run, spread out: the one day of 1, one of 2, two of 3 or 4 (days 1 and 3).
+    static func runDays(forDaysPerWeek days: Int) -> [Int] {
+        days >= 3 ? [0, 2] : days >= 1 ? [0] : []
+    }
+
+    /// What the plan's runs are, when it has any.
+    var runs: (days: [Int], minutes: Int)? {
+        let minutes = Self.runMinutes(forSession: minutes)
+        guard addsRun, minutes > 0 else { return nil }
+        return (Self.runDays(forDaysPerWeek: daysPerWeek), minutes)
+    }
 
     /// The trip's equipment as Build for Me's equipment filter reads it.
     func request(excluding excluded: Set<String> = []) -> TemplateRequest {
@@ -160,10 +188,19 @@ struct TravelPlanBuilder {
         let preferred = mirror.map { BuilderExercise($0, uses: ($0.workoutExercisesValue ?? []).count) }
         guard case .plan(let plan) = PlanBuilder(request: request, exercises: snapshot, preferred: preferred).build() else { return nil }
         let byID = Dictionary(ordered.map { (StrengthLifts.key(for: $0), $0) }, uniquingKeysWith: { first, _ in first })
-        let days = plan.days.map { $0.exerciseIDs.compactMap { byID[$0] } }
+        var days = plan.days.map { $0.exerciseIDs.compactMap { byID[$0] } }
+        // A run day lifts for what's left of the session, which holds fewer exercises. The builder
+        // orders big lifts first, so the last ones go.
+        if let runs {
+            let cap = TemplateRules.maximumExercises(forMinutes: minutes - runs.minutes)
+            for day in runs.days where days.indices.contains(day) {
+                days[day] = Array(days[day].prefix(cap))
+            }
+        }
         let mirrorIDs = Set(preferred.map(\.id))
-        return TravelPlan(days: days, focus: request.focus,
-                          ownLifts: Set(plan.days.flatMap(\.exerciseIDs)).intersection(mirrorIDs))
+        let used = Set(days.joined().map(StrengthLifts.key(for:)))
+        return TravelPlan(days: days, focus: request.focus, ownLifts: used.intersection(mirrorIDs),
+                          runDays: runs?.days ?? [], runMinutes: runs?.minutes ?? 0)
     }
 }
 
@@ -174,7 +211,7 @@ extension Program {
 
     /// Starts a training trip: pauses this program like a break, and makes the trip's travel plan, a
     /// hidden Hypertrophy program as many weeks long as the trip, running from today.
-    @discardableResult
+    @MainActor @discardableResult
     func startTrainingTrip(until end: Date, skipRestOfWeek: Bool, plan: TravelPlan, equipment: TravelEquipment,
                            minutes: Int, at date: Date = .now, calendar: Calendar = .current) -> Trip? {
         guard let context = modelContext, !plan.days.isEmpty,
@@ -183,16 +220,20 @@ extension Program {
         let template = TemplateProgram(templateName: Self.travelPlanName, workoutsPerWeek: plan.days.count,
                                        templateMuscleFocus: plan.focus, templateType: .hypertrophy)
         template.hiddenValue = true
-        for day in plan.days {
+        for (index, day) in plan.days.enumerated() {
             let workout = template.addTemplateWorkout()
             for exercise in day { workout.addTemplateExercise(exercise: exercise) }
+            // A run day ends with a timed run in Wind Run.
+            if plan.runDays.contains(index) {
+                workout.addTemplateExercise(exercise: ExerciseCatalog.cardio(in: context)).cardioPlan = .time(minutes: plan.runMinutes)
+            }
         }
         context.insert(template)
 
         let travel = Program(programLengthWeeks: trip.weeks(from: date, calendar: calendar), templateProgram: template)
         travel.isTravelValue = true
         context.insert(travel)
-        trip.train(on: travel, equipment: equipment, minutes: minutes, daysPerWeek: plan.days.count)
+        trip.train(on: travel, equipment: equipment, minutes: minutes, daysPerWeek: plan.days.count, runs: !plan.runDays.isEmpty)
         travel.start()
         travel.seedStartingWeights()
         TraceLog.record(.workout, "Started a training trip in \(traceDescription)")
