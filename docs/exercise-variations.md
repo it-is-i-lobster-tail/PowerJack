@@ -1,6 +1,6 @@
 # Grip, cable and band exercises
 
-The tables cover all 43 additions. Each row describes the lifting phase of a rep and the usual setup for that catalog entry. The primary muscle is a programming choice when several muscles contribute. EMG studies establish recruitment in the tested setup. Kinematic studies establish how the joints move. Where a study used a different implement, hand position or pulley height, the table identifies the inference.
+The tables cover all 45 additions. Each row describes the lifting phase of a rep and the usual setup for that catalog entry. The primary muscle is a programming choice when several muscles contribute. EMG studies establish recruitment in the tested setup. Kinematic studies establish how the joints move. Where a study used a different implement, hand position or pulley height, the table identifies the inference.
 
 ## Push-ups and pull-ups
 
@@ -70,6 +70,19 @@ The tables cover all 43 additions. Each row describes the lifting phase of a rep
 | Band Pallof Press | The side-anchored band creates a turning moment as the hands reach forward. The obliques and other abdominals resist trunk rotation. | [Elastic-band Pallof press study][pallof] |
 | Lateral Band Walk | The stepping hip abducts against the band. The stance-side abductors resist hip adduction to keep the pelvis level. Gluteus medius and minimus are abductors, and gluteus maximus contribution varies with band placement. | [Resisted side-stepping experiment][walk], [hip anatomy][leg-anatomy] |
 
+## Glute moves
+
+Named the way women's training content names them, with the other common names as search aliases (for example "fire hydrant" finds Cable Hip Abduction and "45 degree kickback" finds Cable Glute Kickback).
+
+| Exercise | Joint actions and muscle assignment | Evidence |
+| --- | --- | --- |
+| Cable Donkey Kick | On all fours or bent over, with the ankle cuff on the low pulley, the bent knee drives the foot back and up. Hip extension with the knee held near 90°, which shortens the hamstrings and leaves the glutes to do the work. | [Kickback variations][kickbacks], [cable donkey kick][donkey] |
+| Dumbbell Curtsy Lunge | The back leg steps behind and across the front leg. Knee and hip extension as in a lunge, with the front hip in adduction so its glutes hold the pelvis level. Glutes primary, with quads, adductors and hamstrings. | [Curtsy lunge technique][curtsy], [hip anatomy][leg-anatomy] |
+| Machine Hip Thrust | The belt or pad loads the hips as they extend from a seated or reclined start, as in a barbell hip thrust. The pad braces the trunk, so only hip extension is counted. Glutes primary, hamstrings secondary. High fatigue like the other hip thrusts. | [Hip thrust vs back squat training][hip-thrust] |
+| Single-Leg Hip Thrust | One foot planted, the other lifted or (B-stance) resting lightly. Hip extension, with the working hip's glutes holding the pelvis level against adduction, as in the single-leg glute bridge. | [Hip thrust variation EMG][hip-thrust-emg] |
+| Dumbbell Sumo Squat | A squat with a wide stance and toes out, holding one dumbbell between the legs. Knee and hip extension with the trunk braced; the wide stance adds hip adduction. Wider stances raise adductor and gluteus maximus activity, so glutes are primary with quads and adductors. | [Stance width and thigh muscle EMG][stance] |
+| Machine Glute Kickback | A plate-loaded or pin-loaded machine with a foot or knee pad. Hip extension, as in the cable kickback. | [Kickback variations][kickbacks] |
+
 [push-width]: https://pubmed.ncbi.nlm.nih.gov/16095413/
 [push-trunk]: https://pmc.ncbi.nlm.nih.gov/articles/PMC4732391/
 [diamond]: https://www.mdpi.com/2813-0413/5/1/18
@@ -104,3 +117,9 @@ The tables cover all 43 additions. Each row describes the lifting phase of a rep
 [elastic-protocol]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6926436/
 [pallof]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11244540/
 [walk]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6333220/
+[kickbacks]: https://www.setforset.com/blogs/news/glute-kickbacks
+[donkey]: https://www.sweat.com/exercises/cable-donkey-kick
+[curtsy]: https://www.wellandgood.com/how-to-do-a-curtsy-lunge
+[hip-thrust]: https://pmc.ncbi.nlm.nih.gov/articles/PMC10593473/
+[hip-thrust-emg]: https://pubmed.ncbi.nlm.nih.gov/30335717/
+[stance]: https://pubmed.ncbi.nlm.nih.gov/19130646/

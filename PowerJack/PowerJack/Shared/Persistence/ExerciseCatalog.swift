@@ -217,7 +217,7 @@ enum ExerciseCatalog {
               aliases: ["bodyweight hip bridge", "floor glute bridge"]),
         Entry("cable-glute-kickback", "Cable Glute Kickback", .cable, .glutes, .low, .kickback, [.hamstrings],
               movesLike: ["glute-bridge", "barbell-hip-thrust", "cable-pull-through"],
-              aliases: ["cable hip extension", "ankle strap kickback"]),
+              aliases: ["cable hip extension", "ankle strap kickback", "cable kickback", "standing glute kickback", "45 degree kickback"]),
         Entry("cable-pull-through", "Cable Pull Through", .cable, .glutes, .low, .hinge, [.hamstrings],
               movesLike: ["kettlebell-swing", "barbell-romanian-deadlift", "dumbbell-romanian-deadlift"],
               aliases: ["rope pull through", "cable hip hinge", "glute pull through"]),
@@ -265,7 +265,7 @@ enum ExerciseCatalog {
               aliases: ["Smith glute thrust", "guided bar hip thrust"]),
         Entry("cable-hip-abduction", "Cable Hip Abduction", .cable, .glutes, .low, .hipAbduction,
               movesLike: ["machine-hip-abduction"],
-              aliases: ["cable leg abduction", "ankle strap side leg raise"]),
+              aliases: ["cable leg abduction", "ankle strap side leg raise", "standing cable abduction", "fire hydrant", "cable fire hydrant"]),
         // Added for the second set of built-in templates.
         Entry("hack-squat", "Hack Squat", .machine, .quads, .high, .hackSquat, [.glutes],
               equipmentName: "Hack Squat", movesLike: ["leg-press", "smith-machine-squat", "barbell-back-squat"],
@@ -588,7 +588,7 @@ enum ExerciseCatalog {
         var legacy = entry
         legacy.storedActions = entry.profile.storedMovements.map { .main($0, entry.profile.role) }
         return legacy
-    } + gripCableAndBandEntries
+    } + gripCableAndBandEntries + gluteEntries + lowerBodyEntries
 
     /// Named equipment uses its base type for loading and its existing label for storage and sync.
     struct EquipmentOption: Hashable {

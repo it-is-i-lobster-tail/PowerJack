@@ -29,15 +29,12 @@ struct ChartDefaults {
     private let openingLoads: [String: [Int: (count: Int, last: Date)]]
     /// The lifts and muscles tried first. Picks change only when these do.
     var leaders: [String] { lifts.prefix(Self.tries + 1).map(\.key) + muscles.prefix(Self.tries).map(\.key) }
-    /// Charts built from what only PowerJack logs, which this history has.
-    private let appOnly: Set<TrainingStudy>
 
     init(history: StudyHistory, interest: ChartInterest) {
         self.history = history
         var lifts: [String: Subject] = [:]
         var muscles: [String: Subject] = [:]
         var loads: [String: [Int: (count: Int, last: Date)]] = [:]
-        var appOnly: Set<TrainingStudy> = []
         for session in history.sessions where !session.done.isEmpty {
             let recent = history.days(session.date, history.today) < Self.recentDays ? 1 : 0
             func count(_ subject: inout Subject) {
@@ -54,12 +51,6 @@ struct ChartDefaults {
             if let load = session.opening?.load {
                 loads[session.key, default: [:]][load] = ((loads[session.key]?[load]?.count ?? 0) + 1, session.date)
             }
-            if session.targetRIR != nil { appOnly.insert(.effort) }
-            if session.planned != nil && session.planned != session.key { appOnly.insert(.substitutions) }
-            if session.block != nil { appOnly.insert(.blocks) }
-            if session.seconds != nil { appOnly.insert(.duration) }
-            if session.done.contains(where: { $0.logged != nil }) { appOnly.insert(.exerciseOrder) }
-            if session.sets.contains(where: { $0.target != nil }) { appOnly.formUnion([.skipped, .repeatBench, .squatSuccess]) }
         }
         for key in lifts.keys { lifts[key]?.score = interest.score(lift: key, now: history.today) }
         for key in muscles.keys {
@@ -68,12 +59,15 @@ struct ChartDefaults {
         self.lifts = Self.ranked(lifts.values)
         self.muscles = Self.ranked(muscles.values)
         openingLoads = loads
-        self.appOnly = appOnly
     }
 
     /// The plain options when they already show data, or when nothing else does. `plain` is the plain
     /// chart's result when the caller already has it.
     func options(for study: TrainingStudy, plain: StudyResult? = nil) -> StudyOptions {
+        // Records show one lift: the one the lifter looks at most, or trains most.
+        if study == .records, let lift = lifts.first(where: \.loaded) {
+            return StudyOptions(exerciseKeys: [lift.key])
+        }
         guard (plain ?? history.result(for: study)).figure == nil else { return StudyOptions() }
         return candidates(for: study).first { history.result(for: study, options: $0).figure != nil } ?? StudyOptions()
     }
@@ -81,15 +75,9 @@ struct ChartDefaults {
     /// The plain chart over all history, then each likely lift or muscle. A lift trained lately tries the
     /// chart's own dates first. One trained long ago goes straight to all history.
     func candidates(for study: TrainingStudy) -> [StudyOptions] {
-        if study.appOnlyEmptyReason != nil && !appOnly.contains(study) { return [] }
-        let lifts = self.lifts.filter { study == .pushups ? $0.repsOnly : !study.needsExternalLoad || $0.loaded }
+        let lifts = self.lifts.filter { !study.needsExternalLoad || $0.loaded }
         var subjects: [(options: StudyOptions, last: Date)] = []
-        if study == .relationship {
-            // Each pair is slow to chart, so try fewer.
-            subjects = lifts.dropFirst().prefix(2).map {
-                (StudyOptions(exerciseKeys: [lifts[0].key], secondExercise: $0.key), min(lifts[0].last, $0.last))
-            }
-        } else if study.hasMuscleFocus {
+        if study.hasMuscleFocus {
             subjects = muscles.prefix(Self.tries).compactMap { subject in
                 Muscle(rawValue: subject.key).map { (StudyOptions(muscles: [$0]), subject.last) }
             }
@@ -105,9 +93,8 @@ struct ChartDefaults {
             }
         }
         let recent = history.calendar.date(byAdding: .day, value: -Self.recentDays, to: history.today) ?? history.today
-        // The chart's own lift over all history, unless it was never logged.
-        let ownLift = study.defaultLift.map { key in self.lifts.contains { $0.key == key } } ?? true
-        return (ownLift ? [StudyOptions(period: .all)] : []) + subjects.flatMap { subject in
+        // The chart over all history, then each likely lift or muscle.
+        return [StudyOptions(period: .all)] + subjects.flatMap { subject in
             var allHistory = subject.options
             allHistory.period = .all
             return subject.last >= recent ? [subject.options, allHistory] : [allHistory]
@@ -126,21 +113,6 @@ struct ChartDefaults {
             if a.recent != b.recent { return a.recent > b.recent }
             if a.all != b.all { return a.all > b.all }
             return a.key < b.key
-        }
-    }
-}
-
-extension TrainingStudy {
-    /// The one lift a chart shows by default, if it shows one.
-    var defaultLift: String? {
-        switch self {
-        case .records, .fixedSquat, .milestones, .substitutions, .returnToSquat, .blocks, .goal, .relationship,
-            .squatSuccess, .missingEstimates, .tonnage, .effort, .duration:
-            StudyHistory.squat
-        case .repeatBench, .benchSets, .repMix, .typicalBench, .forecast: StudyHistory.bench
-        case .lastCurl, .exerciseOrder: StudyHistory.curl
-        case .pushups: "catalog:push-up"
-        default: nil
         }
     }
 }

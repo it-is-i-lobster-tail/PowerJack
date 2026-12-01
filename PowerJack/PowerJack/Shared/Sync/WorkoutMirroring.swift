@@ -21,7 +21,7 @@ final class WorkoutMirroring: NSObject {
     private var session: HKWorkoutSession?
     var workoutIsPaused: (() -> Bool)?
 
-    private static var configuration: HKWorkoutConfiguration {
+    static var configuration: HKWorkoutConfiguration {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         configuration.locationType = .indoor
@@ -137,17 +137,21 @@ final class WorkoutMirroring: NSObject {
         session.delegate = self
         WorkoutHeartRate.shared.clear()
         self.session = session
+        PhoneHeartRate.shared.watchIsMirroring(true)
     }
 
     /// Ends the watch's workout session, as when the workout finishes there: Health stops showing
     /// a workout running, and the watch lets go of its screen. Pause Workout and closing PowerJack
     /// do this. The link carries on over `DeviceLink`, and `openOnWatch` starts a new session.
     func endWatchWorkout() {
+        // Every caller stops the workout here, so the iPhone's own heart rate stops too.
+        PhoneHeartRate.shared.stop()
         guard let session else { return }
         TraceLog.record(.watch, "Ended the watch's workout session")
         WorkoutHeartRate.shared.clear()
         session.end()
         self.session = nil
+        PhoneHeartRate.shared.watchIsMirroring(false)
     }
 
     /// Opens PowerJack on the watch, like starting a workout in Apple's Workout app. The watch
@@ -158,7 +162,8 @@ final class WorkoutMirroring: NSObject {
             do {
                 try await healthStore.startWatchApp(toHandle: Self.configuration)
             } catch {
-                // No watch, or no watch app: the iPhone runs the workout on its own.
+                // No watch, or no watch app: the iPhone runs the workout, and measures heart rate, on its own.
+                PhoneHeartRate.shared.watchIsUnavailable()
                 Logger.sync.info("Could not open the watch app: \(error.localizedDescription)")
                 TraceLog.record(.watch, "Could not open the watch app: \(TraceLog.describe(error))")
             }
@@ -200,6 +205,8 @@ final class WorkoutMirroring: NSObject {
         #if os(watchOS)
         heartRateQuery?.cancel()
         isMirroring = false
+        #else
+        PhoneHeartRate.shared.watchIsMirroring(false)
         #endif
     }
 }

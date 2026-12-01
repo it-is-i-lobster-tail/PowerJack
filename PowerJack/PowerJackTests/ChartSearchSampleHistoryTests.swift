@@ -41,10 +41,9 @@ struct ChartSearchSampleHistoryTests {
     }
 
     @Test("Searches lifters type lead with the chart that answers them, filled with their data", arguments: [
-        ("bench progress", TrainingStudy.legMax), ("is my squat going up", .legMax), ("squat PRs", .records),
-        ("heaviest bench for 5 reps", .records), ("how long are my workouts", .duration),
-        ("skipped sets", .skipped), ("bench tonnage", .tonnage), ("which muscles am I neglecting", .recency),
-        ("push up progress", .pushups), ("what days do I train", .frequency), ("how hard were my squat sets", .effort),
+        ("bench progress", TrainingStudy.strength), ("is my squat going up", .strength), ("squat PRs", .records),
+        ("heaviest bench for 5 reps", .records), ("bench tonnage", .totalLifted), ("push up progress", .strength),
+        ("how often do I train", .workouts), ("weekly sets for legs", .weeklySets),
     ])
     func leadingChart(text: String, chart: TrainingStudy) throws {
         let cards = search(text).cards
@@ -55,7 +54,7 @@ struct ChartSearchSampleHistoryTests {
 
     @Test("Every pause while typing a search shows charts, never an empty screen")
     func typingNeverBlank() {
-        for text in ["bench progress", "squat records", "how long are my workouts"] {
+        for text in ["bench progress", "squat records", "how often do I train"] {
             for length in 1...text.count {
                 let prefix = String(text.prefix(length))
                 #expect(!search(prefix).cards.isEmpty, "\(prefix)")
@@ -75,7 +74,7 @@ struct ChartSearchSampleHistoryTests {
     func scopeOnly() {
         let month = history.calendar.dateComponents([.year, .month], from: history.today)
         let cards = search("legs this month").cards
-        #expect(cards.count > 10)
+        #expect(cards.count >= 5)
         #expect(cards.allSatisfy { $0.options.period == .month(year: month.year!, month: month.month!) })
         #expect(cards.filter { $0.result.figure != nil }.count > cards.count / 2)
     }
@@ -100,9 +99,9 @@ struct ChartSearchSampleHistoryTests {
     @Test("The model's chart order leads without changing the lift")
     func planOrder() throws {
         let bench = try key("Barbell Bench Press")
-        let plan = ChartSearchPlan(charts: [.repsAcrossSets, .estimatedMaxTrend], total: nil)
+        let plan = ChartSearchPlan(charts: [.repRecords, .estimatedMaxTrend], total: nil)
         let cards = search("How is my bench doing lately?", plan: plan).cards
-        #expect(cards.prefix(2).map(\.id.study) == [.benchSets, .legMax])
+        #expect(cards.prefix(2).map(\.id.study) == [.records, .strength])
         #expect(cards.allSatisfy { $0.options.exerciseKeys == [bench] })
     }
 
