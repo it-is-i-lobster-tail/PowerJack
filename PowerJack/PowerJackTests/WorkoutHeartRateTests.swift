@@ -22,4 +22,31 @@ struct WorkoutHeartRateTests {
         await Task.yield()
         #expect(rate.bpm == nil)
     }
+
+    @Test func ignoresFutureAndInvalidReadings() async {
+        let rate = WorkoutHeartRate()
+        defer { rate.clear() }
+        let now = Date.now
+        rate.receive([
+            HeartRateSample(id: UUID(), date: now.addingTimeInterval(30), bpm: 120),
+            HeartRateSample(id: UUID(), date: now, bpm: 0),
+            HeartRateSample(id: UUID(), date: now, bpm: .nan),
+        ])
+        await Task.yield()
+        #expect(rate.bpm == nil)
+    }
+
+    @Test func clearDropsTheReadingAtOnce() async throws {
+        let rate = WorkoutHeartRate()
+        rate.receive([HeartRateSample(id: UUID(), date: .now, bpm: 130)])
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rate.bpm == 130)
+        rate.clear()
+        #expect(rate.bpm == nil)
+        // A new reading after a clear shows again.
+        rate.receive([HeartRateSample(id: UUID(), date: .now, bpm: 90)])
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rate.bpm == 90)
+        rate.clear()
+    }
 }
