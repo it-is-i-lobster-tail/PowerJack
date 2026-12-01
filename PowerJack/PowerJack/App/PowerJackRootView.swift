@@ -149,6 +149,8 @@ private struct PowerJackScreens: View {
         // Back from Wind Run, or any time PowerJack comes to the front: a cardio step's run comes in.
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
+            // Reopened into a workout already underway: heart rate picks up again.
+            PhoneHeartRate.shared.follow(activeProgram?.nextWorkout)
             PowerJackRunBridge.pickUp(in: modelContext, program: activeProgram)
             PowerJackRunBridge.shareWithICloud()
             // A trip whose end day came picks the program up again.
