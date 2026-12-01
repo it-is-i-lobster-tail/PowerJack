@@ -29,7 +29,7 @@ struct ChartIndexTests {
         ("heaviest squat for 5 reps", .records), ("What's my bench PR?", .records), ("best deadlift ever", .records),
         ("How often do I go to the gym?", .workouts), ("How many workouts did I do this month?", .workouts),
         ("total tonnage", .totalLifted), ("How much weight did I move?", .totalLifted),
-        ("Am I using heavier bands?", .bands), ("muscle volume", .muscleVolume), ("total reps", .muscleVolume),
+        ("muscle volume", .muscleVolume), ("total reps", .muscleVolume),
         ("pie chart of sets by muscle", .muscleVolume), ("tonnage by muscle", .muscleVolume),
         ("split by muscle", .muscleVolume),
     ])

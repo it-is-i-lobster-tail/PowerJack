@@ -737,9 +737,6 @@ private struct StudyDetail: View {
         case .traces(let series, _):
             view.frame(height: chartHeight)
             legend(series.map(\.name))
-        case .bandSets(let chart):
-            // Each band gets a row, so a long list still reads.
-            view.frame(height: max(chartHeight, CGFloat(chart.bands.count) * 34))
         case .bars(let bars):
             if study.horizontalCategories {
                 // Every row keeps its height. Past twelve the chart scrolls inside the card.

@@ -9,20 +9,6 @@ struct StudySet: Codable, Equatable {
     var status: Status
     var logged: Date?
     var rating: RepsInReserve?
-    /// A band set's band, by ID (see `HistoryParts.bands`), or by name for saved and imported rows.
-    var band: UUID? = nil
-    var bandName: String? = nil
-}
-
-/// A band as the Data tab reads it: its place on its list, lightest first, sets its height on a band chart.
-struct StudyBand: Codable, Equatable {
-    var id: UUID
-    var name: String
-    var color: String
-    var rank: Int
-    var category: String
-
-    var bandColor: BandColor { BandColor(rawValue: color) ?? .gray }
 }
 
 struct StudySession: Codable, Equatable {
@@ -90,8 +76,6 @@ struct StudyHistory {
     let ownLifts: [String: ExerciseSearch.Document]
     let calendar: Calendar
     let unit: WeightUnit
-    /// Every band, for band sets' names, colors and places (see `HistoryParts.bands`).
-    var bands: [StudyBand] = []
     static let legs: [Muscle] = [.quads, .glutes, .hamstrings, .calves, .adductors]
     static let arms: [Muscle] = [.biceps, .triceps, .forearms]
     static let squat = "catalog:barbell-back-squat"
@@ -102,9 +86,8 @@ struct StudyHistory {
         programs: [Program], archive: [ArchivedRow], logs: [WorkoutLog], imported: [ImportedSet] = [],
         exercises: [Exercise] = [], unit: WeightUnit, today: Date = .now, calendar: Calendar = .current
     ) {
-        let bands = programs.first?.modelContext.flatMap { try? $0.fetch(FetchDescriptor<Band>()) } ?? []
         let parts = HistoryParts(programs: programs, archive: archive, logs: logs, imported: imported,
-                                 exercises: exercises, bands: bands, calendar: calendar)
+                                 exercises: exercises, calendar: calendar)
         self.init(parts: parts, unit: unit, today: today, calendar: calendar)
     }
 
@@ -114,7 +97,6 @@ struct StudyHistory {
         self.today = today
         self.calendar = calendar
         ownLifts = parts.ownLifts
-        bands = parts.bands
         var sessions: [StudySession] = []
         var workouts: [String: StudyWorkout] = [:]
         for part in parts.workouts.values {
@@ -151,8 +133,6 @@ struct StudyHistory {
                 hasher.combine(set.load)
                 hasher.combine(set.status)
                 hasher.combine(set.rating)
-                hasher.combine(set.band)
-                hasher.combine(set.bandName)
             }
         }
         for workout in self.workouts {

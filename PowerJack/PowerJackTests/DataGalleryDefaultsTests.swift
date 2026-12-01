@@ -51,12 +51,16 @@ struct DataGalleryDefaultsTests {
         let plain = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6)
         #expect(!plain.shown.isEmpty && plain.empty.isEmpty)
         #expect(plain.shown.allSatisfy { $0.result.figure != nil })
-        #expect(!plain.shown.contains { $0.id.study == .bands })
 
         let searched = GalleryLayout(results: gallery, searching: true, showsAll: false, limit: 6)
         #expect(searched.shown.count <= 6)
-        let bands = searched.empty.first { $0.id.study == .bands }
-        #expect(bands?.result.emptyReason == "Log sets of an exercise that uses bands to see this chart.")
+
+        let none = StudyHistory(parts: HistoryParts(), unit: .pounds, today: Self.today, calendar: Self.calendar)
+        let blank = ChartSearch.gallery(history: none, saved: SavedStudyViews(data: Data()), interest: ChartInterest())
+        #expect(GalleryLayout(results: blank, searching: false, showsAll: false, limit: 6).shown.isEmpty)
+        let listed = GalleryLayout(results: blank, searching: true, showsAll: true, limit: 6).empty
+        #expect(!listed.isEmpty)
+        #expect(listed.allSatisfy { $0.result.figure == nil && !$0.result.emptyReason.isEmpty })
     }
 
     @Test("Records open on a lift the lifter trains, with no back squat logged")
