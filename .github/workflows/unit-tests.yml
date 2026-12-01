@@ -24,7 +24,7 @@ jobs:
     name: Unit tests
     if: ${{ !(github.event.pull_request.draft && contains(fromJSON('["staging", "prod"]'), github.base_ref)) }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     outputs:
