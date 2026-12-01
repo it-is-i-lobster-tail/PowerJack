@@ -74,7 +74,7 @@ struct ExerciseCatalogTests {
         #expect(fatigueByID["cable-hip-abduction"] == .low)
 
         let counts = Dictionary(grouping: ExerciseCatalog.entries, by: \.fatigueLevel).mapValues(\.count)
-        #expect(counts == [.high: 21, .moderate: 84, .low: 93])
+        #expect(counts == [.high: 21, .moderate: 85, .low: 94])
     }
 
     @Test("Seeding saves the complete catalog and is idempotent")
