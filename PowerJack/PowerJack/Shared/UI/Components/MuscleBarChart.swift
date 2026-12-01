@@ -3,7 +3,7 @@
 //  PowerJack
 //
 //  One labeled bar per muscle, sized against the longest bar, with the value riding at its end.
-//  Used by the workout summary and the Volume tab.
+//  Used by the workout summary. `ValueBar` also draws the Data tab's sets-per-muscle card.
 //
 
 import SwiftUI
@@ -121,10 +121,11 @@ struct MuscleBarChart: View {
 }
 
 /// Value, length and growth are all animatable, so the number climbs frame by frame with the bar.
-private struct ValueBar: View, Animatable {
+struct ValueBar: View, Animatable {
     private static let height: CGFloat = 28
-    /// Room kept at the end of the longest bar for the value, e.g. "12 sets".
-    private static let valueWidth: CGFloat = 76
+    /// The marker stands a little taller than the bar so it reads over any fill.
+    private static let markerHeight: CGFloat = 36
+    private static let markerWidth: CGFloat = 2
 
     var value: Double
     var fraction: Double
@@ -133,6 +134,12 @@ private struct ValueBar: View, Animatable {
     let color: Color?
     let fractionDigits: Int
     let unit: ((Double) -> String)?
+    /// Where to draw a short vertical line, as a fraction of full length, e.g. a usual week.
+    var marker: Double? = nil
+    /// `nil` shows the value in the primary color.
+    var valueColor: Color? = nil
+    /// Room kept at the end of the longest bar for the value, e.g. "12 sets".
+    var valueWidth: CGFloat = 76
 
     var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
         get { AnimatablePair(value, AnimatablePair(fraction, progress)) }
@@ -153,18 +160,29 @@ private struct ValueBar: View, Animatable {
         color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(TintShapeStyle())
     }
 
+    /// The marker fades in over the last stretch of growth, so it appears as the bar lands.
+    private var markerOpacity: Double {
+        min(max((progress - 0.8) / 0.2, 0), 1)
+    }
+
     var body: some View {
         GeometryReader { proxy in
-            let fullWidth = max(0, proxy.size.width - Self.valueWidth)
+            let fullWidth = max(0, proxy.size.width - valueWidth)
+            let barWidth = fullWidth * fraction * progress
+            let markerX = marker.map { min(max(fullWidth * $0, Self.markerWidth / 2), fullWidth) }
+            // The value rides the bar's end, but steps past the marker so the two never overlap.
+            let valueStart = max(barWidth, (markerX ?? 0) + Self.markerWidth / 2)
 
             HStack(spacing: LayoutMetrics.compactSpacing) {
                 Capsule()
                     .fill(fill)
-                    .frame(width: fullWidth * fraction * progress)
+                    .frame(width: barWidth)
+                    .frame(width: valueStart, alignment: .leading)
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(shownValue, format: .number.precision(.fractionLength(0...fractionDigits)))
                         .font(.headline.monospacedDigit())
+                        .foregroundStyle(valueColor ?? .primary)
                     if let unit {
                         Text(unit(shownValue))
                             .font(.subheadline)
@@ -175,6 +193,15 @@ private struct ValueBar: View, Animatable {
                 .opacity(progress > 0 ? 1 : 0)
             }
             .frame(maxHeight: .infinity)
+            .overlay(alignment: .leading) {
+                if let markerX {
+                    Capsule()
+                        .fill(.primary)
+                        .frame(width: Self.markerWidth, height: Self.markerHeight)
+                        .offset(x: markerX - Self.markerWidth / 2)
+                        .opacity(markerOpacity)
+                }
+            }
         }
         .frame(height: Self.height)
     }

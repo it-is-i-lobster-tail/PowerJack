@@ -193,62 +193,123 @@ struct Sparkline: View {
     }
 }
 
+/// This week's sets per muscle, drawn like the workout summary: a thick bar colored by volume tier,
+/// the count at its end, and a short line at the usual week. Each time the Data home appears the bars grow
+/// in together, like `MuscleBarChart`'s `.together` reveal.
 private struct MuscleWeekCard: View {
+    private static let startDelay: TimeInterval = 0.35
+    private static let growDuration: TimeInterval = 1.0
+
     let muscles: [DataSummary.MuscleWeek]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var grown = false
 
     var body: some View {
         DataCard(caption: "Sets per muscle · this week", chevron: false) {
             let scale = Swift.max(muscles.map { Swift.max(Double($0.sets), $0.usual) }.max() ?? 1, 1)
-            VStack(alignment: .leading, spacing: 10) {
+            // Large text overflows the bar's fixed height, so stacked rows get more room.
+            VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? 28 : 14) {
                 ForEach(muscles) { row in
                     NavigationLink(value: DataRoute.muscle(row.muscle)) {
-                        MuscleWeekBar(row: row, scale: scale)
+                        MuscleWeekBar(row: row, scale: scale, progress: grown ? 1 : 0,
+                                      names: typeSize.isAccessibilitySize ? [] : muscles.map(\.muscle))
                     }
                     .buttonStyle(.plain)
+                    // New sets while the card is showing grow the bar in place.
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: row.sets)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: scale)
                 }
-                Text("Line = your usual week").font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    TierLegend()
+                    Text("Line = your usual week")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
         }
         .accessibilityIdentifier("data.home.muscles")
+        .task {
+            guard !reduceMotion else {
+                grown = true
+                return
+            }
+            try? await Task.sleep(for: .seconds(Self.startDelay))
+            withAnimation(.easeOut(duration: Self.growDuration)) { grown = true }
+        }
+        .onDisappear {
+            var reset = Transaction()
+            reset.disablesAnimations = true
+            withTransaction(reset) { grown = false }
+        }
     }
 }
 
 private struct MuscleWeekBar: View {
     let row: DataSummary.MuscleWeek
     let scale: Double
+    let progress: Double
+    /// Every muscle on the card, so each name column is as wide as the widest. Empty stacks the name above the bar.
+    let names: [Muscle]
     /// Rust, for a muscle well behind on the week's last day.
     private static let behind = Color(red: 0.74, green: 0.36, blue: 0.2)
+    /// Room for the count after the longest bar.
+    @ScaledMetric(relativeTo: .headline) private var valueWidth: CGFloat = 36
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(DataFormat.muscle(row.muscle)).font(.subheadline)
-                Spacer()
-                Text("\(row.sets)").font(.subheadline.weight(.semibold)).monospacedDigit()
-                Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary)
-                    Capsule().fill(row.isBehind ? Self.behind : .green)
-                        .frame(width: row.sets == 0 ? 0 : Swift.max(8, width * Double(row.sets) / scale))
-                    if row.usual > 0 {
-                        Rectangle().fill(.primary)
-                            .frame(width: 2, height: 14)
-                            .offset(x: Swift.min(width - 2, width * row.usual / scale - 1))
+        let name = Text(DataFormat.muscle(row.muscle)).font(.headline)
+        Group {
+            if names.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        name
+                        Spacer()
+                        chevron
                     }
+                    bar
                 }
-                .frame(height: 8)
-                .frame(maxHeight: .infinity)
+            } else {
+                HStack(spacing: 12) {
+                    // The hidden names keep this column as wide as the widest, so every bar starts at the same x.
+                    ZStack(alignment: .leading) {
+                        ForEach(names, id: \.self) { Text(DataFormat.muscle($0)).font(.headline).hidden() }
+                        name
+                    }
+                    bar
+                    chevron
+                }
             }
-            .frame(height: 14)
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(DataFormat.muscle(row.muscle)), \(row.sets) \(row.sets == 1 ? "set" : "sets") this week")
         .accessibilityValue("Usual week \(row.usual.studyNumber)" + (row.isBehind ? ", behind" : ""))
         .accessibilityHint("Opens the muscle.")
+    }
+
+    private var bar: some View {
+        ValueBar(value: Double(row.sets), fraction: Double(row.sets) / scale, progress: progress,
+                 color: VolumeTier(weeklySets: Double(row.sets)).color, fractionDigits: 0, unit: nil,
+                 marker: row.usual > 0 ? row.usual / scale : nil,
+                 valueColor: row.isBehind ? Self.behind : nil,
+                 valueWidth: valueWidth)
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+    }
+}
+
+/// One line of tier dots with their weekly set ranges. It wraps at large text sizes.
+private struct TierLegend: View {
+    var body: some View {
+        VolumeTier.allCases.reduce(Text(verbatim: "")) { line, tier in
+            let dot = Text(Image(systemName: "circle.fill")).font(.caption2).foregroundStyle(tier.color)
+            let gap = tier == VolumeTier.allCases.first ? "" : "   "
+            // A no-break space keeps each dot with its range when the line wraps.
+            return Text("\(line)\(gap)\(dot)\u{00A0}\(tier.setRange)")
+        }
+        .accessibilityHidden(true)
     }
 }
 
