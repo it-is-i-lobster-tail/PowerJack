@@ -51,17 +51,8 @@ struct RestTimerLiveActivity: Widget {
                 VStack(alignment: .leading, spacing: 0) {
                     CompactRestStatus(phase: phase)
                     if let bpm = state.heartRateBPM {
-                        HStack(spacing: 3) {
-                            Image(systemName: "heart")
-                                .foregroundStyle(.pink)
-                                .frame(width: 14)
-                            Text("\(bpm) BPM")
-                                .monospacedDigit()
-                        }
-                        .font(.system(size: 10, weight: .medium))
-                        .lineLimit(1)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Heart rate, \(bpm) beats per minute")
+                        HeartRate(bpm: bpm)
+                            .font(.system(size: 10, weight: .medium))
                     }
                 }
                 .padding(.leading, 7)
@@ -181,7 +172,7 @@ private struct WorkoutLockScreenView: View {
                 ActivityBadge(phase: phase)
                     .frame(width: 44, height: 44)
 
-                SetHeading(state: state)
+                SetHeading(state: state, showsHeartRate: true)
 
                 Spacer(minLength: 8)
 
@@ -287,20 +278,49 @@ private struct CompactExerciseName: View {
     }
 }
 
+/// The exercise, then the set ("Warmup 1 of 2") and, on the Lock Screen, the live heart rate.
 private struct SetHeading: View {
     let state: WorkoutActivityState
+    var showsHeartRate = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(state.exerciseName)
                 .font(.headline)
                 .lineLimit(1)
-            Text(state.setText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            HStack(spacing: 8) {
+                Text(state.setText)
+                    .foregroundStyle(.secondary)
+                if showsHeartRate, let bpm = state.heartRateBPM {
+                    // Just the number, so it fits beside a running rest countdown.
+                    HeartRate(bpm: bpm, showsUnit: false)
+                        .fixedSize()
+                }
+            }
+            .font(.caption)
+            .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A pink heart and the live beats per minute, read as one label.
+private struct HeartRate: View {
+    let bpm: Int
+    var showsUnit = true
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "heart")
+                .foregroundStyle(.pink)
+                .frame(width: 14)
+            Text(showsUnit ? "\(bpm) BPM" : "\(bpm)")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Heart rate, \(bpm) beats per minute")
     }
 }
 
@@ -490,6 +510,12 @@ private extension WorkoutActivityState {
         rest: .now ... .now.addingTimeInterval(180)
     )
 
+    static let restingWithHeartRate: WorkoutActivityState = {
+        var state = resting
+        state.heartRateBPM = 128
+        return state
+    }()
+
     static let firstWeek = WorkoutActivityState(
         exerciseName: "Barbell Back Squat",
         setText: "Set 1 of 2",
@@ -509,6 +535,7 @@ private extension WorkoutActivityState {
     RestTimerLiveActivity()
 } contentStates: {
     WorkoutActivityState.resting
+    WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
 }
 
@@ -516,6 +543,7 @@ private extension WorkoutActivityState {
     RestTimerLiveActivity()
 } contentStates: {
     WorkoutActivityState.resting
+    WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
 }
 
@@ -523,6 +551,7 @@ private extension WorkoutActivityState {
     RestTimerLiveActivity()
 } contentStates: {
     WorkoutActivityState.resting
+    WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
 }
 
@@ -530,5 +559,6 @@ private extension WorkoutActivityState {
     RestTimerLiveActivity()
 } contentStates: {
     WorkoutActivityState.resting
+    WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
 }
