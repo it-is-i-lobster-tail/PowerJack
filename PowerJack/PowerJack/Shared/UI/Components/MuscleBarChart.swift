@@ -3,7 +3,7 @@
 //  PowerJack
 //
 //  One labeled bar per muscle, sized against the longest bar, with the value riding at its end.
-//  Used by the workout summary. `ValueBar` also draws the Data tab's sets-per-muscle card.
+//  Used by the workout summary and the Data tab's sets-per-muscle card.
 //
 
 import SwiftUI
@@ -13,6 +13,10 @@ struct MuscleBar: Identifiable, Equatable {
     let value: Double
     /// `nil` uses the app's tint.
     var color: Color? = nil
+    /// `nil` shows the value in the primary color.
+    var valueColor: Color? = nil
+    /// Small secondary text after the value, e.g. "usual 8".
+    var note: String? = nil
     /// Read by VoiceOver after the value, e.g. a volume tier.
     var accessibilityNote: String? = nil
 
@@ -33,8 +37,13 @@ struct MuscleBarChart: View {
     /// Row-by-row timings, kept short so a long list of muscles still finishes quickly.
     private static let rowFadeDuration: TimeInterval = 0.2
     private static let rowGrowDuration: TimeInterval = 0.6
+    /// Room kept at the end of the longest bar for the value, e.g. "12 sets".
+    private static let valueWidth: CGFloat = 76
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Room for a value with a note, e.g. "14 · usual 8".
+    @ScaledMetric(relativeTo: .headline) private var notedValueWidth: CGFloat = 96
 
     let bars: [MuscleBar]
     var reveal: Reveal = .together
@@ -42,8 +51,12 @@ struct MuscleBarChart: View {
     var fractionDigits = 0
     /// Short unit after the value, e.g. "sets". `nil` shows the number alone.
     var unit: ((Double) -> String)? = nil
-    /// Unit read by VoiceOver, e.g. "sets per week".
-    var spokenUnit = "sets"
+    /// Unit read by VoiceOver after the value, e.g. "sets per week".
+    var spokenUnit: (Double) -> String = { $0 == 1 ? "set" : "sets" }
+    /// The navigation value each row opens. `nil` leaves the rows still.
+    var link: ((Muscle) -> any Hashable)? = nil
+    /// At accessibility text sizes, put each name above its bar so the bar keeps its room.
+    var stacksAtLargeText = false
 
     /// Rows whose label is on screen.
     @State private var shownRows = 0
@@ -51,38 +64,92 @@ struct MuscleBarChart: View {
     @State private var filledRows = 0
 
     private var longestValue: Double { max(bars.map(\.value).max() ?? 0, 1) }
+    private var stacked: Bool { stacksAtLargeText && typeSize.isAccessibilitySize }
 
     var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
+        VStack(alignment: .leading, spacing: stacked ? 28 : 14) {
             ForEach(Array(bars.enumerated()), id: \.element.id) { index, bar in
-                GridRow {
-                    Text(bar.muscle.rawValue.capitalized)
-                        .font(.headline)
-                        .opacity(index < shownRows ? 1 : 0)
-
-                    ValueBar(
-                        value: bar.value,
-                        fraction: bar.value / longestValue,
-                        progress: index < filledRows ? 1 : 0,
-                        color: bar.color,
-                        fractionDigits: fractionDigits,
-                        unit: unit
-                    )
+                if let link {
+                    linked(link(bar.muscle)) { row(bar, index: index) }
+                        .buttonStyle(.plain)
+                } else {
+                    row(bar, index: index)
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(bar.muscle.rawValue.capitalized)
-                .accessibilityValue(accessibilityValue(for: bar))
             }
         }
         .animation(.easeOut(duration: Self.fadeDuration), value: bars)
         .task {
             try? await revealRows()
         }
+        .onDisappear {
+            // Coming back replays the reveal.
+            var reset = Transaction()
+            reset.disablesAnimations = true
+            withTransaction(reset) {
+                shownRows = 0
+                filledRows = 0
+            }
+        }
+    }
+
+    private func row(_ bar: MuscleBar, index: Int) -> some View {
+        let name = Text(bar.muscle.rawValue.capitalized)
+            .font(.headline)
+            .opacity(index < shownRows ? 1 : 0)
+        let valueBar = ValueBar(
+            value: bar.value,
+            fraction: bar.value / longestValue,
+            progress: index < filledRows ? 1 : 0,
+            color: bar.color,
+            fractionDigits: fractionDigits,
+            unit: unit,
+            valueColor: bar.valueColor,
+            note: bar.note,
+            valueWidth: bars.contains { $0.note != nil } ? notedValueWidth : Self.valueWidth
+        )
+        return Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        name
+                        Spacer()
+                        chevron
+                    }
+                    valueBar
+                }
+            } else {
+                HStack(spacing: 12) {
+                    // The hidden names keep this column as wide as the widest, so every bar starts at the same x.
+                    ZStack(alignment: .leading) {
+                        ForEach(bars) { Text($0.muscle.rawValue.capitalized).font(.headline).hidden() }
+                        name
+                    }
+                    valueBar
+                    chevron
+                }
+            }
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(bar.muscle.rawValue.capitalized)
+        .accessibilityValue(accessibilityValue(for: bar))
+    }
+
+    @ViewBuilder private var chevron: some View {
+        if link != nil {
+            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+    }
+
+    /// Opens the type-erased value as its real type, so the stack's matching destination handles it.
+    private func linked<Value: Hashable, Label: View>(_ value: Value, @ViewBuilder label: () -> Label)
+        -> NavigationLink<Label, Never> {
+        NavigationLink(value: value, label: label)
     }
 
     private func accessibilityValue(for bar: MuscleBar) -> String {
         let value = bar.value.formatted(.number.precision(.fractionLength(0...fractionDigits)))
-        return [ "\(value) \(spokenUnit)", bar.accessibilityNote ]
+        return [ "\(value) \(spokenUnit(bar.value))", bar.accessibilityNote ]
             .compactMap { $0 }
             .joined(separator: ", ")
     }
@@ -121,11 +188,8 @@ struct MuscleBarChart: View {
 }
 
 /// Value, length and growth are all animatable, so the number climbs frame by frame with the bar.
-struct ValueBar: View, Animatable {
+private struct ValueBar: View, Animatable {
     private static let height: CGFloat = 28
-    /// The marker stands a little taller than the bar so it reads over any fill.
-    private static let markerHeight: CGFloat = 36
-    private static let markerWidth: CGFloat = 2
 
     var value: Double
     var fraction: Double
@@ -134,12 +198,10 @@ struct ValueBar: View, Animatable {
     let color: Color?
     let fractionDigits: Int
     let unit: ((Double) -> String)?
-    /// Where to draw a short vertical line, as a fraction of full length, e.g. a usual week.
-    var marker: Double? = nil
-    /// `nil` shows the value in the primary color.
-    var valueColor: Color? = nil
-    /// Room kept at the end of the longest bar for the value, e.g. "12 sets".
-    var valueWidth: CGFloat = 76
+    let valueColor: Color?
+    let note: String?
+    /// Room kept at the end of the longest bar for the value.
+    let valueWidth: CGFloat
 
     var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
         get { AnimatablePair(value, AnimatablePair(fraction, progress)) }
@@ -160,24 +222,14 @@ struct ValueBar: View, Animatable {
         color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(TintShapeStyle())
     }
 
-    /// The marker fades in over the last stretch of growth, so it appears as the bar lands.
-    private var markerOpacity: Double {
-        min(max((progress - 0.8) / 0.2, 0), 1)
-    }
-
     var body: some View {
         GeometryReader { proxy in
             let fullWidth = max(0, proxy.size.width - valueWidth)
-            let barWidth = fullWidth * fraction * progress
-            let markerX = marker.map { min(max(fullWidth * $0, Self.markerWidth / 2), fullWidth) }
-            // The value rides the bar's end, but steps past the marker so the two never overlap.
-            let valueStart = max(barWidth, (markerX ?? 0) + Self.markerWidth / 2)
 
-            HStack(spacing: LayoutMetrics.compactSpacing) {
+            HStack(spacing: 0) {
                 Capsule()
                     .fill(fill)
-                    .frame(width: barWidth)
-                    .frame(width: valueStart, alignment: .leading)
+                    .frame(width: fullWidth * fraction * progress)
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(shownValue, format: .number.precision(.fractionLength(0...fractionDigits)))
@@ -188,20 +240,18 @@ struct ValueBar: View, Animatable {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
+                    if let note {
+                        Text("· \(note)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .fixedSize()
                 .opacity(progress > 0 ? 1 : 0)
+                // An empty bar puts the value at the start of the row.
+                .padding(.leading, fraction > 0 ? LayoutMetrics.compactSpacing : 0)
             }
             .frame(maxHeight: .infinity)
-            .overlay(alignment: .leading) {
-                if let markerX {
-                    Capsule()
-                        .fill(.primary)
-                        .frame(width: Self.markerWidth, height: Self.markerHeight)
-                        .offset(x: markerX - Self.markerWidth / 2)
-                        .opacity(markerOpacity)
-                }
-            }
         }
         .frame(height: Self.height)
     }
