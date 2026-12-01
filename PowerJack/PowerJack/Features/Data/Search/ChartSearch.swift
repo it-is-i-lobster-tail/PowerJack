@@ -116,8 +116,7 @@ enum ChartSearch {
             // A search made only of scope, such as "arms October", narrows every chart. A single day
             // with nothing else to rank by, as in "what did I do yesterday", leads with its workout log.
             guard let relevant = index.relevant(for: intent, where: { configurations[$0]?.isEmpty == false }) else {
-                guard case .day = query.period else { return TrainingStudy.allCases }
-                return ([.sessionLedger] + TrainingStudy.allCases).uniqued()
+                return TrainingStudy.allCases
             }
             return relevant
         }
@@ -128,9 +127,7 @@ enum ChartSearch {
             let rest = query.intent.dropLast(last.count).trimmingCharacters(in: .whitespaces)
             if !rest.isEmpty || query.hasScope || last.count < 4 { ranked = rank(rest) }
         }
-        // "squat vs deadlift" asks how two lifts relate.
-        let compared: [TrainingStudy] = query.comparesLifts ? [.relationship] : []
-        let studies = (compared + (plan?.studies ?? []) + ranked).uniqued()
+        let studies = ((plan?.studies ?? []) + ranked).uniqued()
         let cards = studies.flatMap { study in
             (configurations[study] ?? []).map { options in
                 GalleryCard(id: GalleryCardID(study: study, exerciseKeys: options.exerciseKeys), options: options,
