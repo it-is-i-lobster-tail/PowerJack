@@ -56,7 +56,7 @@ extension StudyHistory {
         guard dates != nil || !exerciseNames.isEmpty || !muscles.isEmpty || options.secondExercise != nil
         else { return nil }
 
-        let metric = id.titleMetric(range: range)
+        let metric = id.titleMetric
         var subjects: [String] = []
         var shortSubjects: [String] = []
         if let focus = options.searchFocus, focus.describes(options) {
@@ -134,7 +134,7 @@ extension TrainingStudy {
     var genericName: String { caption }
 
     /// The chart's measure, its short form, and what it shows when nothing is chosen.
-    fileprivate func titleMetric(range: ChartRange) -> (full: String, short: String, subject: String) {
+    fileprivate var titleMetric: (full: String, short: String, subject: String) {
         switch self {
         case .strength: ("Strength", "est. max", "top lifts")
         case .weeklySets: ("Weekly sets", "weekly sets", "all muscles")
@@ -143,8 +143,7 @@ extension TrainingStudy {
         case .workouts: ("Workouts per week", "workouts", "")
         case .totalLifted: ("Total lifted", "total lifted", "all lifts")
         case .changes: ("Rep changes", "rep changes", "all lifts")
-        case .repsOverTime:
-            range.isShort ? ("Daily reps", "daily reps", "arms") : ("Monthly reps", "monthly reps", "arms")
+        case .muscleVolume: ("Muscle volume", "muscle volume", "all muscles")
         case .bands: ("Bands used over time", "band progress", "band exercises")
         }
     }

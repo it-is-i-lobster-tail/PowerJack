@@ -105,8 +105,10 @@ extension TrainingStudy {
              "weight times reps added up", "pounds moved"]
         case .changes:
             ["Which exercises gained or lost reps?", "change in reps between two periods", "did my reps go up or down"]
-        case .repsOverTime:
-            ["How many reps did I do each month?", "monthly rep totals", "total reps over time", "rep count per muscle"]
+        case .muscleVolume:
+            ["How is my training split between muscles?", "muscle volume", "volume", "pie chart split by muscle",
+             "total reps by muscle", "sets by muscle", "tonnage by muscle", "rep count per muscle",
+             "which muscle gets the most work"]
         case .bands:
             ["Am I moving up bands?", "resistance band progress", "which band did I use", "band exercise progress"]
         }

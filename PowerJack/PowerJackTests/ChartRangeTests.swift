@@ -108,7 +108,7 @@ struct ChartRangeTests {
     func defaults() {
         let expected: [TrainingStudy: ChartRange] = [
             .strength: .all, .weeklySets: .threeMonths, .records: .all, .repRanges: .threeMonths,
-            .workouts: .threeMonths, .totalLifted: .yearToDate, .changes: .month, .repsOverTime: .yearToDate,
+            .workouts: .threeMonths, .totalLifted: .yearToDate, .changes: .month, .muscleVolume: .yearToDate,
             .bands: .all,
         ]
         for study in TrainingStudy.allCases {
@@ -157,24 +157,26 @@ struct ChartRangeTests {
         #expect(options.searchFocus?.name == "Legs" && options.showsFullSearchTitle == true, "\(comment)")
     }
 
-    @Test("Saved chart views from earlier versions keep every choice, with the old dates mapped to a range")
-    func oldSavedViews() {
+    @Test("Saved chart views from earlier versions keep every choice, with the old dates mapped to a range",
+          arguments: [TrainingStudy.weeklySets, .muscleVolume])
+    func oldSavedViews(_ study: TrainingStudy) {
         for (period, range) in Self.oldPeriods {
-            let saved = SavedStudyViews(data: Data(#"{"1":\#(Self.oldOptions(period))}"#.utf8))
-            #expect(saved.has(.weeklySets))
-            expectKept(saved[.weeklySets], range: range, period)
+            let saved = SavedStudyViews(data: Data(#"{"\#(study.rawValue)":\#(Self.oldOptions(period))}"#.utf8))
+            #expect(saved.has(study))
+            expectKept(saved[study], range: range, period)
         }
     }
 
-    @Test("Favorites from earlier versions keep every choice, with the old dates mapped to a range")
-    func oldFavorites() {
+    @Test("Favorites from earlier versions keep every choice, with the old dates mapped to a range",
+          arguments: [TrainingStudy.strength, .muscleVolume])
+    func oldFavorites(_ study: TrainingStudy) {
         for (period, range) in Self.oldPeriods {
-            let json = #"{"version":1,"charts":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","study":7,"name":"Legs","#
+            let json = #"{"version":1,"charts":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","study":\#(study.rawValue),"name":"Legs","#
                 + #""options":\#(Self.oldOptions(period))}]}"#
             let favorites = FavoriteCharts(data: Data(json.utf8))
             #expect(favorites.charts.count == 1, "\(period)")
             if let favorite = favorites.charts.first {
-                #expect(favorite.study == .strength && favorite.name == "Legs")
+                #expect(favorite.study == study && favorite.name == "Legs")
                 expectKept(favorite.options, range: range, period)
             }
         }
@@ -196,6 +198,16 @@ struct ChartRangeTests {
         let restored = SavedStudyViews(data: data)
         #expect(restored[.changes].range == .week)
         #expect(restored[.weeklySets].range == .all)
+
+        // Muscle Volume keeps the raw value 2 that Reps Over Time saved under.
+        #expect(TrainingStudy.muscleVolume.rawValue == 2)
+        let volume = try SavedStudyViews(data: data).saving(StudyOptions(range: .month, muscles: [.quads]), for: .muscleVolume)
+        let reopened = SavedStudyViews(data: volume)
+        #expect(reopened[.muscleVolume] == StudyOptions(range: .month, muscles: [.quads]))
+        let entries = try #require(try JSONSerialization.jsonObject(with: volume) as? [String: Any])
+        #expect((entries["2"] as? [String: Any])?["period"] as? String == "month")
+        let favorite = try FavoriteCharts(data: Data()).toggling(.muscleVolume, options: StudyOptions(range: .week), name: "Volume")
+        #expect(FavoriteCharts(data: favorite).charts.first?.options.range == .week)
     }
 
     // MARK: - Charts
@@ -239,20 +251,31 @@ struct ChartRangeTests {
     }
 
     @MainActor
-    @Test("Reps over time says the bucket its bars count")
-    func repsOverTimeText() throws {
+    @Test("Muscle Volume counts only its range and names it")
+    func muscleVolume() throws {
         let history = try ChartAxisFixture.history()
-        let cases: [(ChartRange, String)] = [(.week, "day"), (.month, "day"), (.yearToDate, "month"), (.all, "month")]
-        for (range, grain) in cases {
-            let result = history.result(for: .repsOverTime, options: StudyOptions(range: range))
-            #expect(result.explanation == "Total reps each \(grain), by main muscle.", "\(range)")
-            #expect(result.xLabel == grain.capitalized)
-            #expect(result.subject?.hasSuffix("this \(grain)") == true)
+        for range in ChartRange.allCases {
+            let result = history.result(for: .muscleVolume, options: StudyOptions(range: range))
+            #expect(result.scope == "All muscles · \(range.label)", "\(range)")
+            #expect(result.subject == "Most reps · \(range.label)")
+            let interval = range.interval(today: history.today, calendar: history.calendar)
+            let expected = history.sessions.filter { session in
+                session.primary != nil && session.date <= history.today && interval.map { $0.contains(session.date) } != false
+            }.flatMap(\.done).compactMap(\.reps).reduce(0, +)
+            #expect(result.pie("Reps")?.total == Double(expected), "\(range)")
         }
-        #expect(history.result(for: .repsOverTime, options: StudyOptions(range: .week)).displayTitle.hasPrefix("Daily Reps"))
+        #expect(history.result(for: .muscleVolume).title == nil, "YTD is its default, so the title stays plain")
+        #expect(history.result(for: .muscleVolume, options: StudyOptions(range: .month)).displayTitle == "Muscle Volume for All Muscles · Last Month")
+    }
+
+    @MainActor
+    @Test("Weekly charts over a week count and say each day")
+    func dailyBuckets() throws {
+        let history = try ChartAxisFixture.history()
         let weekly = history.result(for: .weeklySets, options: StudyOptions(range: .week))
         #expect(weekly.explanation.hasPrefix("Completed working sets each day"))
         #expect(weekly.displayTitle.hasPrefix("Daily Sets"))
+        #expect(history.result(for: .weeklySets).explanation.hasPrefix("Completed working sets each week"))
     }
 }
 

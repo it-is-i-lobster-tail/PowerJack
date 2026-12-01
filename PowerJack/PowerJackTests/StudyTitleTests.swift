@@ -13,7 +13,7 @@ struct StudyTitleTests {
     func genericNames() {
         let names = TrainingStudy.allCases.map(\.genericName)
         #expect(names == ["Strength", "Weekly Sets", "Records", "Rep Ranges", "Workouts", "Total Lifted", "Changes",
-                          "Reps Over Time", "Bands"])
+                          "Muscle Volume", "Bands"])
         for id in TrainingStudy.allCases {
             #expect(!id.explanation.isEmpty && id.explanation.hasSuffix("."))
             let history = history()
@@ -65,21 +65,21 @@ struct StudyTitleTests {
         #expect(result.displayTitle != history.result(for: id, options: .init(range: options.range)).displayTitle)
     }
 
-    @Test("A short range names the daily bucket and distinct muscle selections")
-    func repTotals() {
+    @Test("Muscle Volume names its dates and distinct muscle selections")
+    func muscleVolumeTitles() {
         var options = StudyOptions(range: .month, muscles: [.quads])
         let history = history()
-        let month = history.result(for: .repsOverTime, options: options)
-        #expect(month.displayTitle == "Daily Reps for Quads · Last Month")
+        let month = history.result(for: .muscleVolume, options: options)
+        #expect(month.displayTitle == "Muscle Volume for Quads · Last Month")
         #expect(month.galleryCaption.lowercased().contains("quads"))
         options.muscles = [.quads, .glutes]
-        let legs = history.result(for: .repsOverTime, options: options)
+        let legs = history.result(for: .muscleVolume, options: options)
         options.muscles = [.biceps, .triceps]
-        let arms = history.result(for: .repsOverTime, options: options)
+        let arms = history.result(for: .muscleVolume, options: options)
         #expect(legs.galleryCaption != arms.galleryCaption)
         #expect(arms.displayTitle.contains("Biceps") && arms.displayTitle.contains("Triceps"))
         options.range = .all
-        #expect(history.result(for: .repsOverTime, options: options).displayTitle.hasPrefix("Monthly Reps"))
+        #expect(history.result(for: .muscleVolume, options: options).displayTitle.hasPrefix("Muscle Volume"))
     }
 
     @Test("Saved views survive reopening independently, including their full control selection")
@@ -93,15 +93,15 @@ struct StudyTitleTests {
         let record = StudyOptions(exerciseKeys: [StudyHistory.bench], presentation: .bar)
         // The earlier gallery stored the same chart IDs and options in a single JSON dictionary.
         let previouslySaved = try JSONEncoder().encode(["25": comparison])
-        var data = try SavedStudyViews(data: previouslySaved).saving(reps, for: .repsOverTime)
+        var data = try SavedStudyViews(data: previouslySaved).saving(reps, for: .muscleVolume)
         data = try SavedStudyViews(data: data).saving(record, for: .records)
         let restored = SavedStudyViews(data: data)
-        #expect(restored[.repsOverTime] == reps)
+        #expect(restored[.muscleVolume] == reps)
         #expect(restored[.records] == record)
         #expect(restored[.workouts] == StudyOptions())
-        let reset = SavedStudyViews(data: try restored.saving(StudyOptions(), for: .repsOverTime))
+        let reset = SavedStudyViews(data: try restored.saving(StudyOptions(), for: .muscleVolume))
         #expect(reset[.records] == record)
-        #expect(reset[.repsOverTime] == StudyOptions())
+        #expect(reset[.muscleVolume] == StudyOptions())
     }
 
     @Test("A chart saved by another version cannot erase a different card’s settings")
@@ -111,7 +111,7 @@ struct StudyTitleTests {
         let data = try SavedStudyViews(data: incompatible).saving(chart, for: .records)
         let reopened = SavedStudyViews(data: data)
         #expect(reopened[.records] == chart)
-        #expect(reopened[.repsOverTime] == StudyOptions())
+        #expect(reopened[.muscleVolume] == StudyOptions())
         #expect(reopened[.repRanges] == StudyOptions())
         let entries = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(entries["2"] != nil && entries["5"] != nil)
@@ -119,15 +119,15 @@ struct StudyTitleTests {
 
     @Test("A date range with no records keeps remembered chart and axis choices")
     func emptyViewRetainsDisplay() {
-        let options = StudyOptions(range: .week, transpose: true, presentation: .line)
-        let source = history().result(for: .repsOverTime, options: options)
-        #expect(source.availablePresentations.contains(.line) && source.transposeLabel == "Swap axes")
+        let options = StudyOptions(range: .week, presentation: .line)
+        let source = history().result(for: .strength, options: options)
+        #expect(source.availablePresentations.contains(.line))
         let view = source.presented(as: options.presentation, transpose: options.transpose)
         #expect(view.figure == nil && view.presentation == .line)
         for id in TrainingStudy.allCases {
             let source = history().result(for: id)
             for choice in source.availablePresentations {
-                let empty = source.presented(as: choice, transpose: source.supportsTranspose)
+                let empty = source.presented(as: choice, transpose: false)
                 #expect(empty.figure == nil && empty.presentation == choice)
             }
         }

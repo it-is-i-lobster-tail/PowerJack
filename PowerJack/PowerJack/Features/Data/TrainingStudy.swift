@@ -11,7 +11,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     case workouts = 40
     case totalLifted = 41
     case changes = 6
-    case repsOverTime = 2
+    case muscleVolume = 2
     case bands = 36
 
     var id: Self { self }
@@ -26,13 +26,13 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .workouts: "Workouts"
         case .totalLifted: "Total Lifted"
         case .changes: "Changes"
-        case .repsOverTime: "Reps Over Time"
+        case .muscleVolume: "Muscle Volume"
         case .bands: "Bands"
         }
     }
 
     /// One plain sentence on what the chart shows, over its default range.
-    var explanation: String { explanation(each: self == .repsOverTime ? "month" : "week") }
+    var explanation: String { explanation(each: "week") }
 
     /// One plain sentence on what the chart shows, counting each `grain`, such as "day".
     func explanation(each grain: String) -> String {
@@ -44,7 +44,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .workouts: "How many workouts you finished each \(grain)."
         case .totalLifted: "All the weight you moved in working sets: weight × reps, added up."
         case .changes: "How many more or fewer reps each lift got than in the period before."
-        case .repsOverTime: "Total reps each \(grain), by main muscle."
+        case .muscleVolume: "How your reps, sets and weight lifted split between muscles."
         case .bands: "Which band you used for each set over time, lightest at the bottom."
         }
     }
@@ -101,6 +101,41 @@ enum StudyFigure: Equatable {
     case table(StudyTable)
     /// Each logged band set by date, one row per band of the lift's list, lightest at the bottom.
     case bandSets(StudyBandChart)
+    /// Donut charts, each one total split between muscles, with a table under each. `note` explains a missing pie.
+    case pies([StudyPie], note: String?)
+}
+
+/// One total, such as reps, split between muscles or muscle groups.
+struct StudyPie: Equatable {
+    struct Slice: Equatable {
+        let name: String
+        let value: Double
+        /// The amount as the table shows it, such as "1,240" or "38,500 lb".
+        let text: String
+        /// The palette position, the same for a muscle in every pie. Nil for "Other".
+        let color: Int?
+    }
+
+    let title: String
+    /// Largest first. The table lists every slice.
+    let slices: [Slice]
+    /// The whole amount, short enough for the middle of the donut, such as "86K lb".
+    let totalText: String
+
+    var total: Double { slices.reduce(0) { $0 + $1.value } }
+
+    func share(_ slice: Slice) -> Double { total > 0 ? slice.value / total : 0 }
+
+    /// A share in whole percent, such as "34%".
+    static func percent(_ share: Double) -> String { share.formatted(.percent.precision(.fractionLength(0))) }
+
+    /// The pie itself folds slices under 3% into one "Other" slice, when there are at least two of them.
+    var drawn: [Slice] {
+        let small = slices.filter { share($0) < 0.03 }
+        guard small.count > 1 else { return slices }
+        let other = small.reduce(0) { $0 + $1.value }
+        return slices.filter { share($0) >= 0.03 } + [Slice(name: "Other", value: other, text: "", color: nil)]
+    }
 }
 
 struct StudyBandChart: Equatable {

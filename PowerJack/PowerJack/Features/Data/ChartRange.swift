@@ -17,9 +17,6 @@ enum ChartRange: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Short enough that charts count each day.
-    var isShort: Bool { self == .week || self == .month }
-
     /// Whole days through the end of today: the last 7 days, from the day after the same date one or
     /// three months ago, or from January 1. Nil for all history.
     func interval(today: Date, calendar: Calendar) -> DateInterval? {

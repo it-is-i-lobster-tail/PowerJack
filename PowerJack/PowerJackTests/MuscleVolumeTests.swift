@@ -1,0 +1,161 @@
+import Foundation
+import Testing
+
+@testable import PowerJack
+
+extension StudyResult {
+    /// Muscle Volume's pie with this title, if the chart drew it.
+    func pie(_ title: String) -> StudyPie? {
+        guard case .pies(let pies, _) = figure else { return nil }
+        return pies.first { $0.title == title }
+    }
+}
+
+@MainActor
+struct MuscleVolumeTests {
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "GMT")!
+        return calendar
+    }()
+
+    private func date(_ month: Int, _ day: Int) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 12))!
+    }
+
+    /// One working set per entry: lift key, muscle, weight in tenths of a pound (nil for none), reps.
+    private func history(_ entries: [(key: String, muscle: String, tenths: Int?, reps: Int)],
+                         warmup: Bool = false) -> StudyHistory {
+        let program = UUID()
+        let batch = UUID()
+        let records = entries.enumerated().map { index, entry in
+            var row = HistoryRow(programID: program)
+            row.day = index + 1
+            row.exerciseNumber = 1
+            row.workoutEnded = date(3, 1 + index % 28)
+            row.workoutStatus = "Complete"
+            row.exerciseKey = entry.key
+            row.exerciseName = entry.key
+            row.primaryMuscle = entry.muscle
+            row.equipment = entry.tenths == nil ? "Bodyweight" : "Barbell"
+            row.setType = "Working"
+            row.setStatus = "Complete"
+            row.weightTenthsPounds = entry.tenths
+            row.reps = entry.reps
+            return HistoryRecord(row, batchID: batch, savedAt: date(6, 1), programStarted: date(3, 1), order: index)
+        }
+        return StudyHistory(programs: [], archive: records.map(\.archived), logs: [], unit: .pounds,
+                            today: date(6, 1), calendar: calendar)
+    }
+
+    private var mixed: StudyHistory {
+        history([
+            ("squat", "Quads", 2250, 5), ("squat", "Quads", 2250, 5), ("rdl", "Hamstrings", 1850, 8),
+            ("bench", "Chest", 1850, 5), ("row", "Back", 1350, 10), ("curl", "Biceps", 300, 12),
+            ("pushdown", "Triceps", 400, 15), ("plank", "Abs", nil, 30),
+        ])
+    }
+
+    @Test("Three pies of reps, sets and weight lifted, each adding up to 100%")
+    func threePies() throws {
+        let result = mixed.result(for: .muscleVolume)
+        guard case .pies(let pies, let note) = result.figure else {
+            Issue.record("Expected pies")
+            return
+        }
+        #expect(pies.map(\.title) == ["Reps", "Sets", "Weight lifted"])
+        #expect(note == nil)
+        for pie in pies {
+            let percents = pie.slices.map { (100 * pie.share($0)).rounded() }
+            #expect(abs(percents.reduce(0, +) - 100) <= Double(pie.slices.count) / 2, "\(pie.title)")
+            #expect(pie.slices.map(\.value) == pie.slices.map(\.value).sorted(by: >), "\(pie.title) largest first")
+        }
+        let reps = try #require(result.pie("Reps"))
+        #expect(reps.total == 5 + 5 + 8 + 5 + 10 + 12 + 15 + 30)
+        #expect(try #require(result.pie("Sets")).total == 8)
+        // The plank has no weight, so Core is missing from weight lifted.
+        let lifted = try #require(result.pie("Weight lifted"))
+        #expect(!lifted.slices.contains { $0.name == "Core" })
+        #expect(lifted.total == Double(2250 * 10 + 1850 * 8 + 1850 * 5 + 1350 * 10 + 300 * 12 + 400 * 15))
+    }
+
+    @Test("By default the pies split by muscle group, with the top group's share on the tile")
+    func defaultGroups() throws {
+        let result = mixed.result(for: .muscleVolume)
+        let reps = try #require(result.pie("Reps"))
+        #expect(Set(reps.slices.map(\.name)) == ["Legs", "Chest", "Back", "Arms", "Core"])
+        // Core has 30 of the 90 reps.
+        #expect(reps.slices.first?.name == "Core")
+        #expect(result.headline == "Core 33%")
+        #expect(result.subject == "Most reps · YTD")
+        #expect(result.scope.hasPrefix("All muscles"))
+        // A muscle keeps its color in every pie.
+        let sets = try #require(result.pie("Sets"))
+        for slice in sets.slices {
+            #expect(reps.slices.first { $0.name == slice.name }?.color == slice.color)
+        }
+    }
+
+    @Test("Choosing the arm muscles splits the pies by each muscle")
+    func armsFilter() throws {
+        let options = StudyOptions(muscles: [.biceps, .triceps, .forearms])
+        let reps = try #require(mixed.result(for: .muscleVolume, options: options).pie("Reps"))
+        #expect(reps.slices.map(\.name) == ["Triceps", "Biceps"])
+        #expect(reps.total == 27)
+    }
+
+    @Test("Without any weight logged the weight lifted pie is left out, and the chart says so")
+    func noWeight() {
+        let result = history([("plank", "Abs", nil, 30), ("pushup", "Chest", nil, 20)]).result(for: .muscleVolume)
+        guard case .pies(let pies, let note) = result.figure else {
+            Issue.record("Expected pies")
+            return
+        }
+        #expect(pies.map(\.title) == ["Reps", "Sets"])
+        #expect(note == StudyHistory.noWeightNote)
+    }
+
+    @Test("Small slices join Other in the pie but stay in the table")
+    func otherSlice() {
+        let pie = StudyPie(title: "Reps", slices: [
+            .init(name: "Legs", value: 96, text: "96", color: 5), .init(name: "Arms", value: 2, text: "2", color: 3),
+            .init(name: "Core", value: 2, text: "2", color: 4),
+        ], totalText: "100")
+        #expect(pie.drawn.map(\.name) == ["Legs", "Other"])
+        #expect(pie.drawn.last?.value == 4 && pie.drawn.last?.color == nil)
+        #expect(pie.slices.count == 3)
+    }
+
+    @Test("Views saved for the old Reps Over Time chart still open as pies")
+    func oldSavedViews() throws {
+        let older = #"{"2":{"period":{"original":{}},"muscles":["biceps","triceps","forearms"],"exerciseKeys":[],"#
+            + #""transpose":true,"presentation":"bar","parameters":[]}}"#
+        let options = SavedStudyViews(data: Data(older.utf8))[.muscleVolume]
+        #expect(options.presentation == .bar && options.transpose)
+        let source = mixed.result(for: .muscleVolume, options: options)
+        let shown = source.presented(as: options.presentation, transpose: options.transpose)
+        #expect(shown.presentation == .original)
+        #expect(shown.pie("Reps")?.slices.map(\.name) == ["Triceps", "Biceps"])
+        #expect(source.availablePresentations == [.original, .table])
+        // The table view lists each muscle's reps, sets and weight lifted.
+        let table = source.presented(as: .table, transpose: false)
+        guard case .table(let values) = table.figure else {
+            Issue.record("Expected a table")
+            return
+        }
+        #expect(values.columns == ["Muscle", "Reps", "Sets", "Weight lifted"])
+        #expect(values.rows.map(\.first) == ["Triceps", "Biceps"])
+    }
+
+    @Test("A starred Reps Over Time chart still opens")
+    func oldFavorite() throws {
+        let saved = #"{"version":1,"charts":[{"id":"6F1C2E2A-4B8D-4C1E-9F0A-2D6B7E3A9C10","study":2,"name":"Reps","#
+            + #""options":{"period":{"original":{}},"muscles":["biceps"],"exerciseKeys":[],"transpose":true,"#
+            + #""presentation":"line","parameters":[]}}]}"#
+        let favorite = try #require(FavoriteCharts(data: Data(saved.utf8)).charts.first)
+        #expect(favorite.study == .muscleVolume)
+        let shown = mixed.result(for: favorite.study, options: favorite.options)
+            .presented(as: favorite.options.presentation, transpose: favorite.options.transpose)
+        #expect(shown.pie("Reps")?.slices.map(\.name) == ["Biceps"])
+    }
+}
