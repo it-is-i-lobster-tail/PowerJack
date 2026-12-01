@@ -135,7 +135,11 @@ struct StudyResult: Identifiable, Equatable {
     var headline: String?
     /// What the big number is about, such as "Squat · est. max" or "Legs · this week".
     var subject: String?
+    /// Rep Ranges' rows, drawn as split bars rather than a generic bar chart.
+    var repRangeRows: [RepRangeRow] = []
 
+    /// Rep Ranges draws its own split bars instead of the generic bar chart.
+    var usesRepRangeBars: Bool { id == .repRanges && !repRangeRows.isEmpty }
     var displayTitle: String { title?.full ?? id.caption }
     var galleryCaption: String { title?.caption ?? id.genericName }
     var galleryAccessibilityLabel: String { title?.full ?? id.genericName }
