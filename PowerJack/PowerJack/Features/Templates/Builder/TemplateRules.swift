@@ -66,7 +66,7 @@ struct TemplateRules: Sendable {
         self.candidates = candidates
         self.editable = editable ?? Array(repeating: true, count: request.workoutsPerWeek)
         self.pinnedExercises = pinnedExercises
-        self.fullBodyDays = fullBodyDays ?? Self.fullBodyDays(in: TemplateSplit.days(for: request.workoutsPerWeek).map { $0.slots.map(\.muscle) })
+        self.fullBodyDays = fullBodyDays ?? Self.fullBodyDays(in: request.splitDays.map { $0.slots.map(\.muscle) })
     }
 
     /// The session length's cap on a day's exercises: 5 at 45 minutes, up to 8 at 90.

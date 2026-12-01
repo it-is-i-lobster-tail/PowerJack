@@ -62,7 +62,7 @@ struct PlanBuilder: Sendable {
     /// Pinned days as they are, and empty ones.
     private var startingPlan: TemplatePlan {
         TemplatePlan(
-            name: TemplateSplit.name(for: request.workoutsPerWeek),
+            name: request.splitName,
             days: (0..<request.workoutsPerWeek).map { pinned[$0] ?? TemplatePlan.Day() }
         )
     }
@@ -144,7 +144,7 @@ struct PlanBuilder: Sendable {
     private func cleaned(_ plan: TemplatePlan) -> TemplatePlan {
         let name = plan.name.trimmingCharacters(in: .whitespacesAndNewlines)
         var cleaned = TemplatePlan(
-            name: name.isEmpty || name.count > TemplatePlan.maximumNameLength ? TemplateSplit.name(for: request.workoutsPerWeek) : name,
+            name: name.isEmpty || name.count > TemplatePlan.maximumNameLength ? request.splitName : name,
             days: []
         )
         var weekly: [Muscle: Int] = [:]
@@ -285,7 +285,7 @@ struct PlanBuilder: Sendable {
 
     /// The day's slots: the planned muscles one slot each, or the standard split's.
     private func splitSlots(forDay index: Int) -> [TemplateSplit.Slot] {
-        split.map { $0[index].map { TemplateSplit.Slot(muscle: $0) } } ?? TemplateSplit.days(for: request.workoutsPerWeek)[index].slots
+        split.map { $0[index].map { TemplateSplit.Slot(muscle: $0) } } ?? request.splitDays[index].slots
     }
 
     /// Muscles the pinned days alone train more often than G5 asks for big ones.
