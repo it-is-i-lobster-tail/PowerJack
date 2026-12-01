@@ -47,6 +47,10 @@ struct SettingsView: View {
                     SettingsGroupLabel(title: "Developer Tools", systemImage: "ladybug")
                 }
             }
+
+            Section("About") {
+                LabeledContent("Version", value: AppVersion.current)
+            }
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
