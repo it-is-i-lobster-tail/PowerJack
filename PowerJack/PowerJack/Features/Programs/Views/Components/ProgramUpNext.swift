@@ -9,7 +9,6 @@ import SwiftData
 import SwiftUI
 
 struct ProgramUpNext: View {
-    @Environment(ProgramsRouter.self) private var router
     @Environment(\.modelContext) private var modelContext
 
     /// Learned once the card appears; the defaults until then.
@@ -65,13 +64,6 @@ struct ProgramUpNext: View {
 
             ProgramStartWorkout(program: program, workout: workout)
                 .popoverHint(startHint)
-
-            if workout.status == .planned && !workout.workoutExercises.isEmpty {
-                Button("Preview what’s next", systemImage: "list.bullet") {
-                    router.showPreview(workout, in: program)
-                }
-                .buttonStyle(.borderless)
-            }
 
             if let device = workout.inProgressElsewhere {
                 Text("In progress on \(device)")
