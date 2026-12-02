@@ -78,20 +78,29 @@ struct SetGroupHeader: View {
 
     @ViewBuilder
     private var warmupActions: some View {
-        Button("Add Warmup Set", systemImage: "plus") {
+        Button {
             update { _ = workoutExercise.addWarmupSet() }
+        } label: {
+            Label("Add Warmup Set", systemImage: "plus")
+            Text(Hint.addWarmup)
         }
         .disabled(isLocked || workoutExercise.warmupSets.count >= WorkoutExercise.maxWarmupSets)
 
-        Button("Remove Warmup Set", systemImage: "minus") {
+        Button {
             update { workoutExercise.removeLastSet(type: .warmup) }
+        } label: {
+            Label("Remove Warmup Set", systemImage: "minus")
+            Text(Hint.removeWarmup)
         }
         .disabled(!workoutExercise.canRemoveSet(type: .warmup))
 
         Divider()
 
-        Button("Skip Warmups", systemImage: "forward") {
+        Button {
             update { workoutExercise.skipWarmups() }
+        } label: {
+            Label("Skip Warmups", systemImage: "forward")
+            Text(Hint.skipWarmups)
         }
         .disabled(isLocked || workoutExercise.warmupSets.allSatisfy(\.isDone))
 
@@ -99,36 +108,50 @@ struct SetGroupHeader: View {
             withAnimation { update { workoutExercise.disableWarmups() } }
         } label: {
             Label("Turn Off Warmups on This Day", systemImage: "nosign")
-            Text("For the rest of the program")
+            Text(Hint.turnOffWarmups)
         }
         .disabled(isLocked)
     }
 
     @ViewBuilder
     private var workingActions: some View {
-        Button("Add Set", systemImage: "plus") {
+        Button {
             update { _ = workoutExercise.addSet() }
+        } label: {
+            Label("Add Set", systemImage: "plus")
+            Text(Hint.addSet)
         }
         .disabled(isLocked || workoutExercise.workingSets.count >= WorkoutExercise.maxSets)
 
-        Button("Remove Last Set", systemImage: "minus") {
+        Button {
             update { workoutExercise.removeLastSet() }
+        } label: {
+            Label("Remove Last Set", systemImage: "minus")
+            Text(Hint.removeSet)
         }
         .disabled(!workoutExercise.canRemoveSet(type: .working))
 
         Divider()
 
         if workoutExercise.canRestoreSkipped {
-            Button("Restore Exercise", systemImage: "arrow.counterclockwise") {
+            Button {
                 update { workoutExercise.restoreSkipped() }
+            } label: {
+                Label("Restore Exercise", systemImage: "arrow.counterclockwise")
+                Text(Hint.restoreExercise)
             }
         } else {
-            Button("Skip Exercise", systemImage: "forward") {
+            Button {
                 update { workoutExercise.skipRemainingSets() }
+            } label: {
+                Label("Skip Exercise", systemImage: "forward")
+                Text(Hint.skipExercise)
             }
             .disabled(isLocked || workoutExercise.allSetsDone())
         }
     }
+
+    private typealias Hint = WorkoutActionsMenu.Hint
 
     private func update(_ change: () -> Void) {
         change()

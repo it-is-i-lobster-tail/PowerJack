@@ -98,6 +98,15 @@ extension ProgramWeek {
         lockedValue = true
         Logger.programWeek.debug("ProgramWeek ended as \(status.rawValue)")
     }
+    /// Undoes a stop (see `Program.resume`): the week the program stopped in runs again, and later weeks wait.
+    func unstop(asCurrent: Bool) {
+        guard status == .stopped else { return }
+        statusValue = asCurrent ? .active : .planned
+        lockedValue = false
+        for workout in workouts {
+            workout.unstopAndCascade()
+        }
+    }
     func start() {
         guard
             !lockedValue,
