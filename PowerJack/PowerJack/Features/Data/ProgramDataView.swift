@@ -621,12 +621,13 @@ private struct StudyDetail: View {
             } else if !study.summary.isEmpty {
                 Text(study.summary).font(.body)
             }
-            if study.id == .totalLifted, study.question == nil {
-                TotalLiftedHeader(totals: history.configured(for: options, study: .totalLifted).liftedTotals(), unit: history.unit)
-            }
+            if let lifted { TotalLiftedHeader(totals: lifted.totals, unit: history.unit) }
         } content: {
             if study.question == nil { presentationMenu }
             if study.question == nil || study.figure != nil { chart }
+            if let byMuscle = lifted?.byMuscle {
+                StudyPiesView(pies: [byMuscle], note: nil, compact: false).padding(.top, 10)
+            }
             if let data = underlyingValues {
                 DisclosureGroup("Values (\(data.rows.count))") {
                     StudyTableView(table: data).padding(.top, 8)
@@ -742,7 +743,7 @@ private struct StudyDetail: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), alignment: .leading)], alignment: .leading, spacing: 6) {
             ForEach(Array(labels.enumerated()), id: \.offset) { i, label in
                 HStack(spacing: 6) {
-                    Circle().fill(WorkoutChartPalette.color(at: i, scheme: scheme)).frame(width: 8, height: 8)
+                    Circle().fill(ChartPalette.color(at: i, scheme: scheme)).frame(width: 8, height: 8)
                     Text(label).font(.caption)
                 }
             }
@@ -762,6 +763,14 @@ private struct StudyDetail: View {
         case .liftPanels, .pies, nil: false
         default: true
         }
+    }
+
+    /// Weight Moved's totals and their split by muscle.
+    private var lifted: (totals: StudyHistory.LiftedTotals, byMuscle: StudyPie?)? {
+        guard study.id == .totalLifted, study.question == nil else { return nil }
+        let history = history.configured(for: options, study: .totalLifted)
+        let totals = history.liftedTotals()
+        return (totals, history.liftedByMuscle(totals.sessions))
     }
 
     private var underlyingValues: StudyTable? {
@@ -802,7 +811,7 @@ extension StudyResult {
     }
 }
 
-/// Total Lifted's exact total for the chosen dates, its change, and the lifts behind it.
+/// Weight Moved's exact total for the chosen dates, its change, and the lifts behind it.
 private struct TotalLiftedHeader: View {
     let totals: StudyHistory.LiftedTotals
     let unit: WeightUnit
