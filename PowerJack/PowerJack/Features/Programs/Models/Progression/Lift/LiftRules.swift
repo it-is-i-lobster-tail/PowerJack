@@ -34,8 +34,8 @@ enum LiftRules {
     static let workingShare = 0.85
     static let heavyShare = 0.90
     static let deloadShare = 0.70
-    /// The most working sets a strength lift's plan writes: 3 × 5 and 3 × 3 late in an even block.
-    static let maxStrengthSets = 6
+    /// Even blocks add up to this many sets of 3, so a strength lift never passes 5 working sets.
+    static let maxHeavySets = 2
     /// Ramp warmups as shares of the working weight, with their reps.
     static let warmups: [(share: Double, reps: Int)] = [(0.5, 5), (0.7, 3), (0.85, 2)]
     /// Reps the working weight should leave on the last set, and a deload's.
@@ -52,11 +52,11 @@ enum LiftRules {
     }
 
     /// A strength lift's working sets at `day`. Odd blocks add a set of 5 each week, from 3 to 5. Even blocks keep
-    /// 3 × 5 and add a set of 3 each week, up to 3. Deloads go back to 3 × 5.
+    /// 3 × 5 and add a set of 3 each week, up to 2. Deloads go back to 3 × 5.
     static func scheme(at day: LiftDay) -> (fives: Int, threes: Int, fiveShare: Double) {
         if day.deload { return (3, 0, deloadShare) }
         let added = max(0, day.week - 1)
-        return day.block % 2 == 1 ? (min(3 + added, 5), 0, workingShare) : (3, min(added, 3), workingShare)
+        return day.block % 2 == 1 ? (min(3 + added, 5), 0, workingShare) : (3, min(added, maxHeavySets), workingShare)
     }
 
     /// Set estimates use reps up to this many; past it the formula overshoots.
