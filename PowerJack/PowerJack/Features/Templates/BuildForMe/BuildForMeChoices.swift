@@ -19,6 +19,8 @@ struct BuildForMeChoices: Equatable {
     var sessionMinutes = Self.defaultSessionMinutes
     var lean = TemplateRequest.Lean.mix
     var supersets = false
+    /// Lifts the lifter allows though their equipment is off (`AllowedLifts`).
+    var allowedLifts: Set<String> = []
 
     var request: TemplateRequest {
         TemplateRequest(
@@ -27,6 +29,8 @@ struct BuildForMeChoices: Equatable {
             focus: focus,
             equipment: TemplateRequest.allEquipment.subtracting(equipment.offKinds),
             missingEquipmentNames: equipment.offPieces,
+            missingKinds: equipment.offKinds,
+            allowedIDs: allowedLifts,
             setups: TemplateRequest.allSetups.subtracting(equipment.offSetups),
             sessionMinutes: sessionMinutes,
             lean: lean,

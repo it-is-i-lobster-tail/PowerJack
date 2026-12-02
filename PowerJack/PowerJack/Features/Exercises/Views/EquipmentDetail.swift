@@ -6,10 +6,12 @@
 //  plans round weights to, and for the lifter's own equipment, its type and a way to delete it.
 //
 
+import SwiftData
 import SwiftUI
 
 struct EquipmentDetail: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @AppStorage(AppSettings.Key.weightUnit) private var weightUnit = WeightUnit.deviceDefault
     @State private var deleting: CustomEquipment?
     @FocusState private var addingWeight: Bool
@@ -72,6 +74,8 @@ struct EquipmentDetail: View {
             BandEditor(band: band)
         }
         .traceScreen("Equipment Detail")
+        // Weights already planned move onto the loads picked here.
+        .onDisappear { Program.refitPlannedLoads(in: modelContext) }
     }
 
     private var footer: String {
