@@ -37,12 +37,21 @@ extension WorkoutExercise {
         liftKind == .strength ? powerJackLoadTargetValue : nil
     }
 
-    /// A strength lift's sets in short for under its Working Sets heading, in place of the aim and note above
-    /// the sets. Nil for every other lift, and for a one-time substitute, which keeps its aim.
-    var liftSchemeText: String? {
-        guard liftKind == .strength, substitute == nil else { return nil }
-        let day = workoutValue?.programWeekValue?.programValue.map { LiftPlanner.position(of: programWeek, in: $0) } ?? LiftDay(block: 1, week: 1, deload: false)
-        return LiftRules.schemeText(at: day, byFeel: progressionCode == LiftCode.feel)
+    /// A strength lift's next working set, under its Working Sets heading in place of the aim and note above the
+    /// sets: "Next, 5 reps at 85% of 1 rep max". It follows the set's typed reps and weight, so it updates as the
+    /// lifter changes them. With no max, it says how many reps to leave. Nil once every working set is done, for
+    /// every other lift, and for a one-time substitute, which keeps its aim.
+    var liftNextSetText: String? {
+        guard liftKind == .strength, substitute == nil, let next = workingSets.first(where: { !$0.isDone }) else { return nil }
+        let reps = next.reps ?? next.repsPlanned ?? LiftRules.workingReps
+        let repsText = reps == 1 ? "1 rep" : "\(reps) reps"
+        guard let maxPounds = liftMaxPounds, maxPounds > 0,
+              let tenths = next.weightTenthsPounds ?? next.weightTenthsPlannedPounds, tenths > 0 else {
+            let deload = programWeek?.weekKind == .deload
+            return deload ? "Next, \(repsText), at least \(LiftRules.deloadRIRTarget) reps left" : "Next, \(repsText), work up to \(LiftRules.rirTarget) rep left"
+        }
+        let percent = Int((Double(tenths) / 10 / maxPounds * 100).rounded())
+        return "Next, \(repsText) at \(percent)% of 1 rep max"
     }
 
     /// The first time a program reaches a strength lift, the lifter confirms its max before logging a set.
