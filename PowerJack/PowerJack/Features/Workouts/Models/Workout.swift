@@ -272,12 +272,36 @@ extension Workout {
             Logger.workout.warning("Can only unskip a skipped Workout.")
             return
         }
+        reopen()
+        Logger.workout.debug("Unskipped workout")
+        TraceLog.record(.workout, "Unskipped \(traceDescription)")
+    }
+    /// Undoes a program's stop (see `Program.resume`), as Restore Workout undoes a skip. A workout left partway
+    /// is paused since the stop, so the time away stays out of its time.
+    func unstopAndCascade() {
+        switch status {
+        case .stopped:
+            let stoppedAt = endedAtValue
+            reopen()
+            if status == .active { pausedAtValue = stoppedAt }
+            TraceLog.record(.workout, "Reopened stopped \(traceDescription)")
+        case .planned:
+            // A planned workout is locked, so a stop passes it by, but its exercises stop all the same.
+            for workoutExercise in workoutExercises where workoutExercise.status == .stopped {
+                workoutExercise.resetToPlanned()
+            }
+        default:
+            return
+        }
+        Logger.workout.debug("Unstopped workout")
+    }
+    private func reopen() {
         endedAtValue = nil
         if hasLoggedSets {
             statusValue = Status.active
             lockedValue = false
             for workoutExercise in workoutExercises {
-                workoutExercise.unskipWorkout()
+                workoutExercise.reopenWithWorkout()
             }
         } else {
             statusValue = Status.planned
@@ -290,8 +314,6 @@ extension Workout {
                 workoutExercise.resetToPlanned()
             }
         }
-        Logger.workout.debug("Unskipped workout")
-        TraceLog.record(.workout, "Unskipped \(traceDescription)")
     }
     func startAndCascade(at date: Date = .now, on device: String = SyncDevice.current) {
         start(at: date, on: device)
@@ -428,6 +450,18 @@ extension Workout {
     var isFromSnapshot: Bool { fromSnapshotValue }
     var createdAt: Date? { createdAtValue }
     var createdOn: String? { createdOnValue }
+
+    /// Whether syncing deleted this row, as when the watch's copy of a day folds into the iPhone's own.
+    /// A screen still holding it must read nothing else from it.
+    var isGone: Bool { isDeleted || modelContext == nil }
+
+    /// The row a screen opened on `workout` shows now. Syncing can fold the watch's copy of a day into
+    /// the iPhone's own row and delete the copy, so the day is found again by its sync ID.
+    static func current(_ workout: Workout, syncID: UUID?, in program: Program) -> Workout? {
+        guard workout.isGone else { return workout }
+        guard let syncID, !program.isDeleted, program.modelContext != nil else { return nil }
+        return program.programWeeks.flatMap(\.workouts).first { $0.syncID == syncID && !$0.isGone }
+    }
 
     /// Gives this row and everything under it sync IDs, for rows saved before they existed. Only the iPhone does this.
     func assignSyncIDs() {

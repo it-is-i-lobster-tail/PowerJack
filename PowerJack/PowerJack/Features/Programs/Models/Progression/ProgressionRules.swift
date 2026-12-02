@@ -19,6 +19,9 @@ protocol WeekPlanner {
     /// Runs when a week ends with no week after it to build: the program's last week, or the week a stopped
     /// program was partway through.
     static func close(_ week: ProgramWeek, in program: Program)
+    /// Runs when a stopped program resumes, before `week`, the one it stopped in, runs again: undoes what
+    /// `close` wrote for it, so the week isn't counted twice.
+    static func reopen(_ week: ProgramWeek, in program: Program)
     /// Whether `replan` can write `week` again.
     static func canReplan(_ week: ProgramWeek, in program: Program) -> Bool
     /// Writes the sets of `workouts`, not started yet, of `week` again, as the planner would plan them now.
@@ -30,6 +33,7 @@ extension WeekPlanner {
     static func setUpFirstWeek(_ week: ProgramWeek, in program: Program) {}
     static func prepareToStart(_ workout: Workout, in program: Program, at date: Date) {}
     static func close(_ week: ProgramWeek, in program: Program) {}
+    static func reopen(_ week: ProgramWeek, in program: Program) {}
     static func canReplan(_ week: ProgramWeek, in program: Program) -> Bool { true }
 }
 
