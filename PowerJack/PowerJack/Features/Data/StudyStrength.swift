@@ -124,7 +124,7 @@ extension StudyHistory {
         return result
     }
 
-    /// What the Total Lifted chart counts for the chosen lifts, muscles and dates.
+    /// What the Weight Moved chart counts for the chosen lifts, muscles and dates.
     struct LiftedTotals {
         let range: DateInterval
         /// Counted sessions in the range.
@@ -170,9 +170,9 @@ extension StudyHistory {
         }
         var summary = "\(TotalLifted.exact(totals.total, unit)) \(totals.span)"
         if let change = totals.change { summary += ", \(change >= 0 ? "up" : "down") \(abs(change))% on the span before" }
-        var result = bars(id, "\(totals.subject) · \(totals.span)", timeline.noun, "Total lifted (\(unit.symbol))",
+        var result = bars(id, "\(totals.subject) · \(totals.span)", timeline.noun, "Weight moved (\(unit.symbol))",
                           totals.total > 0 ? data : [], summary: summary + ".",
-                          detail: StudyTable(columns: ["Lift", "Total lifted", "Share"],
+                          detail: StudyTable(columns: ["Lift", "Weight moved", "Share"],
                                              rows: totals.topLifts.map {
                                                  [$0.name, TotalLifted.exact($0.tenths, unit),
                                                   $0.share.formatted(.percent.precision(.fractionLength(0)))]
