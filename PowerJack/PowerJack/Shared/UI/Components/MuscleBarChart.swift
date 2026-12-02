@@ -27,9 +27,13 @@ struct MuscleBarChart: View {
     enum Reveal {
         /// Each row fades in and then grows, one at a time. Suits a short list shown once.
         case rowByRow
-        /// Every bar grows at once, and later changes animate in place.
-        case together
+        /// Names show from the start. Every bar grows at once, only the first time any such chart appears
+        /// after launch, and later changes animate in place.
+        case oncePerLaunch
     }
+
+    /// Set once a `.oncePerLaunch` chart has grown its bars, so later visits open on full bars.
+    private static var hasGrown = false
 
     private static let startDelay: TimeInterval = 0.35
     private static let fadeDuration: TimeInterval = 0.35
@@ -46,7 +50,7 @@ struct MuscleBarChart: View {
     @ScaledMetric(relativeTo: .headline) private var notedValueWidth: CGFloat = 96
 
     let bars: [MuscleBar]
-    var reveal: Reveal = .together
+    var reveal: Reveal = .oncePerLaunch
     /// Decimal places shown for values, e.g. 0 for whole sets.
     var fractionDigits = 0
     /// Short unit after the value, e.g. "sets". `nil` shows the number alone.
@@ -62,6 +66,8 @@ struct MuscleBarChart: View {
     @State private var shownRows = 0
     /// Rows whose bar has grown to its full length.
     @State private var filledRows = 0
+    /// Whether a `.oncePerLaunch` chart's bars have grown.
+    @State private var grown = MuscleBarChart.hasGrown
 
     private var longestValue: Double { max(bars.map(\.value).max() ?? 0, 1) }
     private var stacked: Bool { stacksAtLargeText && typeSize.isAccessibilitySize }
@@ -82,7 +88,7 @@ struct MuscleBarChart: View {
             try? await revealRows()
         }
         .onDisappear {
-            // Coming back replays the reveal.
+            // Coming back replays a row-by-row reveal.
             var reset = Transaction()
             reset.disablesAnimations = true
             withTransaction(reset) {
@@ -95,11 +101,11 @@ struct MuscleBarChart: View {
     private func row(_ bar: MuscleBar, index: Int) -> some View {
         let name = Text(bar.muscle.rawValue.capitalized)
             .font(.headline)
-            .opacity(index < shownRows ? 1 : 0)
+            .opacity(reveal == .oncePerLaunch || index < shownRows ? 1 : 0)
         let valueBar = ValueBar(
             value: bar.value,
             fraction: bar.value / longestValue,
-            progress: index < filledRows ? 1 : 0,
+            progress: (reveal == .oncePerLaunch ? grown : index < filledRows) ? 1 : 0,
             color: bar.color,
             fractionDigits: fractionDigits,
             unit: unit,
@@ -155,20 +161,21 @@ struct MuscleBarChart: View {
     }
 
     private func revealRows() async throws {
+        if reveal == .oncePerLaunch && grown { return }
         guard !reduceMotion else {
             shownRows = bars.count
             filledRows = bars.count
+            grown = true
+            Self.hasGrown = true
             return
         }
 
         try await Task.sleep(for: .seconds(Self.startDelay))
         switch reveal {
-        case .together:
-            withAnimation(.easeOut(duration: Self.fadeDuration)) {
-                shownRows = bars.count
-            }
+        case .oncePerLaunch:
+            Self.hasGrown = true
             withAnimation(.easeOut(duration: Self.growDuration)) {
-                filledRows = bars.count
+                grown = true
             }
         case .rowByRow:
             // The label appears, then its bar grows to length while the value climbs.
