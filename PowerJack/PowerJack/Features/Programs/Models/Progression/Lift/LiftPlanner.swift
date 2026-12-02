@@ -287,8 +287,8 @@ enum LiftPlanner: WeekPlanner {
 
 /// A lift's one-rep max, from every program's logs.
 enum LiftMax {
-    /// After a strength session, the average of its three set estimates, with the reps left counted on the last
-    /// set. Pain of moderate or worse holds the max. Before the first one, the best set of the last 12 weeks in any
+    /// After a strength session, the average of its set estimates with the reps left counted on every set, rising
+    /// at most the lifting level allows and never dropping when the plan was met (`LiftRules.nextMax`). Pain of moderate or worse holds the max. Before the first one, the best set of the last 12 weeks in any
     /// program or import, or Strengthen's record. Deload weeks never count. Nil when there's nothing to go on.
     /// A max the lifter entered wins until a strength session started after it.
     static func current(for exercise: Exercise, excluding slot: WorkoutExercise? = nil, now: Date = .now) -> Double? {
@@ -296,8 +296,9 @@ enum LiftMax {
         if let entered = entered(for: exercise, sessions: sessions) { return entered }
 
         if let last = sessions.last, last.row.liftKind == .strength {
-            guard let estimate = LiftRules.oneRepMax(sets: last.sets, repsLeftOnLast: last.repsLeft) else { return last.row.liftMaxPounds }
-            if last.row.feedback?.levelOfPain.rawValue ?? 0 >= LevelOfPain.moderate.rawValue, let planned = last.row.liftMaxPounds {
+            let planned = last.row.liftMaxPounds
+            guard let estimate = LiftRules.nextMax(planned: planned, sets: last.sets, repsLeft: last.repsLeft, metPlan: last.metPlan, level: LiftingLevel.current(in: exercise.modelContext, now: now)) else { return nil }
+            if last.row.feedback?.levelOfPain.rawValue ?? 0 >= LevelOfPain.moderate.rawValue, let planned {
                 return min(estimate, planned)
             }
             return estimate
@@ -359,6 +360,8 @@ enum LiftMax {
         var started: Date
         var sets: [(pounds: Double, reps: Int)]
         var repsLeft: Int?
+        /// Every planned working set done, each at its planned weight and reps or more.
+        var metPlan: Bool
     }
 
     private static func session(_ row: WorkoutExercise) -> Session? {
@@ -369,6 +372,10 @@ enum LiftMax {
         }
         let dates = done.compactMap(\.completedAt)
         guard !sets.isEmpty, let date = dates.max(), let started = dates.min() else { return nil }
-        return Session(row: row, date: date, started: started, sets: sets, repsLeft: row.feedback?.repsInReserve?.rawValue)
+        let metPlan = done.count == row.workingSets.count && done.allSatisfy { set in
+            (set.progressionReps ?? 0) >= (set.repsPlanned ?? 0)
+                && (set.progressionWeightTenthsPounds ?? 0) >= (set.weightTenthsPlannedPounds ?? 0)
+        }
+        return Session(row: row, date: date, started: started, sets: sets, repsLeft: row.feedback?.repsInReserve?.rawValue, metPlan: metPlan)
     }
 }
