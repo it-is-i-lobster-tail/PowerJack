@@ -31,8 +31,6 @@ struct StudyFigureView: View {
             .modifier(StudyAxes(compact: compact, x: study.xLabel, y: study.yLabel, values: values,
                                 seconds: !series.isEmpty && series.allSatisfy(\.seconds)))
             .modifier(StudyXAxis(series: series, study: study, compact: compact, dates: dates))
-        case .bandSets(let chart):
-            StudyBandChartView(chart: chart, compact: compact)
         case .liftPanels(let all):
             VStack(alignment: .leading, spacing: compact ? 3 : 18) {
                 ForEach(Array(all.prefix(compact ? 3 : all.count).enumerated()), id: \.offset) { index, whole in
@@ -134,6 +132,8 @@ struct StudyFigureView: View {
             StudyMatrix(study: study, columns: cols, rows: rows, values: values, compact: compact)
         case .table(let table):
             StudyTableView(table: table, compact: compact)
+        case .pies(let pies, let note):
+            StudyPiesView(pies: pies, note: note, compact: compact)
         case nil:
             if compact {
                 Image(systemName: "chart.xyaxis.line").font(.title2).foregroundStyle(.tertiary)
@@ -599,7 +599,7 @@ struct StudyCategoryPlot: View {
 
     private func categoryCaption(_ label: String) -> String {
         let dimension = study.horizontalCategories ? study.yLabel : study.xLabel
-        return study.id == .repsOverTime && dimension == "Day" ? label.filter(\.isNumber) : label
+        return study.id == .muscleVolume && dimension == "Day" ? label.filter(\.isNumber) : label
     }
 
     @ChartContentBuilder

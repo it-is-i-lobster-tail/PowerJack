@@ -21,8 +21,8 @@ struct DataHomeScreenTests {
 
         #expect(await screen.waitUntil(timeout: .seconds(10)) { screen.label(startingWith: "Strength.") != nil },
                 "\(screen.labels)")
-        #expect(screen.contains("Sets per muscle · this week".uppercased()) || screen.label(startingWith: "Quads") != nil
-                || screen.labels.contains { $0.contains("sets this week") }, "\(screen.labels)")
+        let muscleNames = Set(Muscle.allCases.map { $0.rawValue.capitalized })
+        #expect(screen.labels.contains { muscleNames.contains($0) }, "\(screen.labels)")
         #expect(screen.label(startingWith: "This week,") != nil, "\(screen.labels)")
         #expect(screen.contains("More charts"), "\(screen.labels)")
 
@@ -36,7 +36,7 @@ struct DataHomeScreenTests {
         #expect(await screen.waitUntil { screen.label(startingWith: "Estimated max") != nil }, "\(screen.labels)")
 
         #expect(await screen.goBack())
-        let muscle = try #require(screen.labels.first { $0.hasSuffix("this week") && !$0.hasPrefix("This week") })
+        let muscle = try #require(screen.labels.first { muscleNames.contains($0) })
         #expect(await screen.tap(muscle, settleFor: .milliseconds(800)))
         #expect(await screen.waitUntil { screen.labels.contains { $0.contains("Usual week") } }, "\(screen.labels)")
     }

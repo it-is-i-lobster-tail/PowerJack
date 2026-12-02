@@ -36,7 +36,7 @@ struct DataGalleryDefaultsTests {
     @Test("Gallery tiles keep a chart's fixed name whatever it shows. Searches name what they show")
     func fixedNames() {
         let history = importedHistory()
-        let custom = history.result(for: .records, options: StudyOptions(period: .year(2026), exerciseKeys: [Self.squat]))
+        let custom = history.result(for: .records, options: StudyOptions(range: .yearToDate, exerciseKeys: [Self.squat]))
         #expect(custom.galleryName(fixed: true) == TrainingStudy.records.genericName)
         #expect(custom.galleryAccessibilityName(fixed: true) == TrainingStudy.records.genericName)
         #expect(custom.galleryName(fixed: false) == custom.galleryCaption)
@@ -51,12 +51,39 @@ struct DataGalleryDefaultsTests {
         let plain = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6)
         #expect(!plain.shown.isEmpty && plain.empty.isEmpty)
         #expect(plain.shown.allSatisfy { $0.result.figure != nil })
-        #expect(!plain.shown.contains { $0.id.study == .bands })
 
         let searched = GalleryLayout(results: gallery, searching: true, showsAll: false, limit: 6)
         #expect(searched.shown.count <= 6)
-        let bands = searched.empty.first { $0.id.study == .bands }
-        #expect(bands?.result.emptyReason == "Log sets of an exercise that uses bands to see this chart.")
+
+        let none = StudyHistory(parts: HistoryParts(), unit: .pounds, today: Self.today, calendar: Self.calendar)
+        let blank = ChartSearch.gallery(history: none, saved: SavedStudyViews(data: Data()), interest: ChartInterest())
+        #expect(GalleryLayout(results: blank, searching: false, showsAll: false, limit: 6).shown.isEmpty)
+        let listed = GalleryLayout(results: blank, searching: true, showsAll: true, limit: 6).empty
+        #expect(!listed.isEmpty)
+        #expect(listed.allSatisfy { $0.result.figure == nil && !$0.result.emptyReason.isEmpty })
+    }
+
+    @Test("A starred chart shows only in Favorites. Unstarring puts it back. A search still lists it")
+    func favoritesNotRepeated() throws {
+        let history = importedHistory()
+        let gallery = ChartSearch.gallery(history: history, saved: SavedStudyViews(data: Data()),
+                                          interest: ChartInterest())
+        let all = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6)
+        let starred = try #require(all.shown.first).id.study
+
+        // A favorite with other choices than the gallery tile, such as one lift or one year, still counts.
+        let favorites = try FavoriteCharts(data: Data())
+            .toggling(starred, options: StudyOptions(period: .year(2026), exerciseKeys: [Self.squat]), name: "Starred")
+        let studies = Set(FavoriteCharts(data: favorites).charts.map(\.study))
+        let moved = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6, favorites: studies)
+        #expect(!moved.shown.contains { $0.id.study == starred })
+        #expect(moved.shown.count == all.shown.count - 1)
+
+        let unstarred = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6, favorites: [])
+        #expect(unstarred.shown.map(\.id) == all.shown.map(\.id))
+
+        let searched = GalleryLayout(results: gallery, searching: true, showsAll: true, limit: 6, favorites: studies)
+        #expect(searched.shown.contains { $0.id.study == starred })
     }
 
     @Test("Records open on a lift the lifter trains, with no back squat logged")
@@ -78,7 +105,7 @@ struct DataGalleryDefaultsTests {
     @Test("A saved view always wins over the automatic pick")
     func savedViewWins() throws {
         let history = importedHistory()
-        let saved = StudyOptions(period: .year(2025))
+        let saved = StudyOptions(range: .week)
         let data = try SavedStudyViews(data: Data()).saving(saved, for: .records)
         let gallery = ChartSearch.gallery(history: history, saved: SavedStudyViews(data: data), interest: ChartInterest())
         #expect(gallery.cards.first { $0.id.study == .records }?.options == saved)

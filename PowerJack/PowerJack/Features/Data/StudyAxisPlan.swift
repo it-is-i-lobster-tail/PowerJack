@@ -291,8 +291,11 @@ struct StudyTimeline: Equatable {
         }
     }
 
-    /// Weekly charts over long spans switch to months, then quarters, and stay under about 400 marks.
+    /// Weekly charts count days over a week or less, switch to months, then quarters, over long spans,
+    /// and stay under about 400 marks.
     static func unit(forWeekly range: DateInterval, series: Int = 1) -> Calendar.Component {
+        // A day longer than a week covers a change to or from daylight saving time.
+        if range.duration <= 7 * 86_400 + 3_600 { return .day }
         let years = range.duration / (365.25 * 86_400)
         let units: [Calendar.Component] = years > 6 ? [.quarter, .year] : years > 2 ? [.month, .quarter, .year]
             : [.weekOfYear, .month, .quarter, .year]
