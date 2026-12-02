@@ -77,6 +77,8 @@ struct EquipmentDetailTests {
 
         let screen = try await HostedView(NavigationStack { EquipmentList() }.modelContainer(container))
         defer { screen.close() }
+        // Your equipment is the last section, A to Z.
+        await screen.scrollToBottom()
         #expect(await screen.tap("EX Bar", settleFor: .milliseconds(600)), "\(screen.labels)")
         #expect(screen.contains("Type, Barbell"), "\(screen.labels)")
         #expect(await screen.tap("Delete Equipment", settleFor: .milliseconds(600)))

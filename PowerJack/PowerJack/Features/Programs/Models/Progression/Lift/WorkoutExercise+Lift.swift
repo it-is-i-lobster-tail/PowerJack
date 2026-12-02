@@ -37,6 +37,23 @@ extension WorkoutExercise {
         liftKind == .strength ? powerJackLoadTargetValue : nil
     }
 
+    /// A strength lift's next working set, under its Working Sets heading in place of the aim and note above the
+    /// sets: "Next, 5 reps at 85% of 1 rep max". It follows the set's typed reps and weight, so it updates as the
+    /// lifter changes them. With no max, it says how many reps to leave. Nil once every working set is done, for
+    /// every other lift, and for a one-time substitute, which keeps its aim.
+    var liftNextSetText: String? {
+        guard liftKind == .strength, substitute == nil, let next = workingSets.first(where: { !$0.isDone }) else { return nil }
+        let reps = next.reps ?? next.repsPlanned ?? LiftRules.workingReps
+        let repsText = reps == 1 ? "1 rep" : "\(reps) reps"
+        guard let maxPounds = liftMaxPounds, maxPounds > 0,
+              let tenths = next.weightTenthsPounds ?? next.weightTenthsPlannedPounds, tenths > 0 else {
+            let deload = programWeek?.weekKind == .deload
+            return deload ? "Next, \(repsText), at least \(LiftRules.deloadRIRTarget) reps left" : "Next, \(repsText), work up to \(LiftRules.rirTarget) rep left"
+        }
+        let percent = Int((Double(tenths) / 10 / maxPounds * 100).rounded())
+        return "Next, \(repsText) at \(percent)% of 1 rep max"
+    }
+
     /// The first time a program reaches a strength lift, the lifter confirms its max before logging a set.
     var needsLiftMaxConfirmation: Bool {
         progressionCode == LiftCode.ask && !hasLoggedSets && !isFinished
@@ -59,6 +76,7 @@ extension WorkoutExercise {
         let day = workoutValue?.programWeekValue?.programValue.map { LiftPlanner.position(of: programWeek, in: $0) } ?? LiftDay(block: 1, week: 1, deload: false)
         let plan = LiftPlanner.strengthPlan(maxPounds: pounds, at: day, exercise: exercise)
         setConfirmedLiftPlan(maxPounds: pounds, code: pounds == nil ? LiftCode.feel : LiftCode.strength, note: plan.note)
+        exercise.enterMax(pounds: pounds)
         let planned = status == .planned
         for (workoutSet, set) in zip(warmupSets, plan.warmups) {
             if planned { workoutSet.weightTenthsPlannedPounds = set.weightTenthsPounds } else { workoutSet.weightTenthsPounds = set.weightTenthsPounds }
@@ -66,5 +84,15 @@ extension WorkoutExercise {
         for (workoutSet, set) in zip(workingSets, plan.working) {
             if planned { workoutSet.weightTenthsPlannedPounds = set.weightTenthsPounds } else { workoutSet.weightTenthsPounds = set.weightTenthsPounds }
         }
+    }
+}
+
+extension Exercise {
+    /// Records `pounds` as the lifter's own max, or forgets it (nil) when they say they don't know. It's the
+    /// lift's max until a strength session started after it (see `LiftMax`).
+    func enterMax(pounds: Double?, at date: Date = .now) {
+        enteredMaxPoundsValue = pounds
+        enteredMaxAtValue = pounds == nil ? nil : date
+        TraceLog.record(.workout, "Entered max for \(exerciseName): \(pounds.map { "\(Int($0)) lb" } ?? "cleared")")
     }
 }

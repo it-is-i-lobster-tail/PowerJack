@@ -58,6 +58,7 @@ struct BuildForMeView: View {
         fill = nil
         var choices = BuildForMeChoices(type: type)
         choices.equipment = Self.storedEquipment
+        choices.allowedLifts = AllowedLifts.saved
         _choices = State(initialValue: choices)
     }
 
@@ -65,7 +66,9 @@ struct BuildForMeView: View {
     init(filling fill: FillTheRest, onFill: @escaping (TemplateProgramDraft) -> Void) {
         self.fill = fill
         purpose = .fill(onFill: onFill)
-        _choices = State(initialValue: fill.choices(equipment: Self.storedEquipment))
+        var choices = fill.choices(equipment: Self.storedEquipment)
+        choices.allowedLifts = AllowedLifts.saved
+        _choices = State(initialValue: choices)
     }
 
     private static var storedEquipment: EquipmentChoice {
