@@ -71,9 +71,9 @@ struct DataGalleryDefaultsTests {
         let all = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6)
         let starred = try #require(all.shown.first).id.study
 
-        // A favorite with other choices than the gallery tile, such as one lift or one year, still counts.
+        // A favorite with other choices than the gallery tile, such as one lift or another range, still counts.
         let favorites = try FavoriteCharts(data: Data())
-            .toggling(starred, options: StudyOptions(period: .year(2026), exerciseKeys: [Self.squat]), name: "Starred")
+            .toggling(starred, options: StudyOptions(range: .yearToDate, exerciseKeys: [Self.squat]), name: "Starred")
         let studies = Set(FavoriteCharts(data: favorites).charts.map(\.study))
         let moved = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6, favorites: studies)
         #expect(!moved.shown.contains { $0.id.study == starred })
