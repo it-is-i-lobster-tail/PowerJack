@@ -62,6 +62,8 @@ struct StudyWorkout: Codable, Equatable {
 
 struct StudyHistory {
     var options = StudyOptions()
+    private(set) var range = ChartRange.all
+    /// The range's days, or nil for all history.
     private(set) var selectedRange: DateInterval?
     private var exerciseMuscles: [Muscle] = []
     let sessions: [StudySession]
@@ -155,7 +157,7 @@ struct StudyHistory {
         return [(session.date, primary, sets)] + assisting.map { (session.date, $0, sets / 2) }
     }
 
-    func configured(for options: StudyOptions) -> Self {
+    func configured(for options: StudyOptions, study: TrainingStudy) -> Self {
         var history = self
         history.options = options
         history.exerciseMuscles = []
@@ -164,28 +166,12 @@ struct StudyHistory {
             let represented = Set(sessions.filter { keys.contains($0.key) }.compactMap(\.primary))
             history.exerciseMuscles = Muscle.allCases.filter(represented.contains)
         }
-        history.selectedRange = options.period.interval(in: calendar, today: today)
+        history.range = options.range(for: study)
+        history.selectedRange = history.range.interval(today: today, calendar: calendar)
         return history
     }
 
-    var originalPeriod: Bool {
-        if case .original = options.period { return true }
-        return false
-    }
-    var asOf: Date { min(today, selectedRange?.end.addingTimeInterval(-1) ?? today) }
-    var rangeLabel: String {
-        switch options.period {
-        case .original: return ""
-        case .all: return "All recorded history"
-        case .year(let year): return String(year)
-        case .day: return selectedRange?.start.formatted(.dateTime.month(.wide).day().year()) ?? ""
-        case .month: return selectedRange?.start.formatted(.dateTime.month(.wide).year()) ?? ""
-        case .range, .recent: return options.period.label
-        }
-    }
-    func parameter(_ key: StudyParameter, _ fallback: Int) -> Int {
-        min(key.range.upperBound, max(key.range.lowerBound, options.parameters[key] ?? fallback))
-    }
+    var rangeLabel: String { range.label }
     func includes(_ date: Date) -> Bool {
         guard let selectedRange else { return true }
         return date >= selectedRange.start && date < selectedRange.end
@@ -226,63 +212,28 @@ struct StudyHistory {
         calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: end)).day ?? 0
     }
     /// The selected dates trimmed to the logged history, so an axis never runs past today or before the first log.
-    /// Nil for a chart's own default dates.
+    /// Nil for all history, so the axis follows the data.
     var chartRange: DateInterval? {
-        guard let selectedRange else {
-            if case .all = options.period { return DateInterval(start: calendar.startOfDay(for: firstDate), end: endOfToday) }
-            return nil
-        }
+        guard let selectedRange else { return nil }
         let start = max(selectedRange.start, calendar.startOfDay(for: firstDate))
         let end = min(selectedRange.end, endOfToday)
         return start < end ? DateInterval(start: start, end: end) : selectedRange
     }
+    /// The selected dates trimmed to the logged history, or all of it.
+    var span: DateInterval { chartRange ?? DateInterval(start: calendar.startOfDay(for: firstDate), end: endOfToday) }
     var endOfToday: Date { offset(calendar.startOfDay(for: today), days: 1) }
 
-    /// Weeks for the weekly charts: the last few by default, otherwise the chosen range cut into
-    /// calendar weeks, or months and quarters over long spans.
+    /// Buckets for the weekly charts: days over a week, weeks, then months and quarters over long spans.
+    /// The bucket follows the whole range, so a short history still counts weeks over 3 months.
     func weeklyTimeline(series: Int = 1) -> StudyTimeline {
-        let end = offset(calendar.startOfDay(for: asOf), days: 1)
-        let range: DateInterval
-        if originalPeriod || chartRange == nil {
-            let first = offset(week(asOf), days: -(parameter(.weeks, 6) - 1) * 7)
-            range = DateInterval(start: first, end: end)
-        } else {
-            range = chartRange!
-        }
-        let unit = originalPeriod ? .weekOfYear : StudyTimeline.unit(forWeekly: range, series: series)
-        return StudyTimeline(range: range, unit: unit, calendar: calendar)
+        StudyTimeline(range: span, unit: StudyTimeline.unit(forWeekly: selectedRange ?? span, series: series),
+                      calendar: calendar)
     }
-    var yearStart: Date {
-        selectedRange?.start
-            ?? (originalPeriod
-                ? calendar.dateInterval(of: .year, for: today)?.start ?? today : calendar.startOfDay(for: firstDate))
-    }
-    var yearEnd: Date {
-        selectedRange?.end
-            ?? (originalPeriod
-                ? calendar.date(byAdding: .year, value: 1, to: yearStart)!
-                : offset(calendar.startOfDay(for: today), days: 1))
-    }
-    var annualLabel: String { originalPeriod ? String(calendar.component(.year, from: today)) : rangeLabel }
-    func inYear(_ date: Date) -> Bool { date >= yearStart && date < yearEnd }
-    func recent(_ date: Date) -> Bool { originalPeriod ? days(date, today) < 28 : includes(date) }
-    var recentLabel: String { originalPeriod ? "last 28 days" : rangeLabel }
-    var weeksLabel: String { originalPeriod ? "last \(parameter(.weeks, 6)) weeks" : rangeLabel }
 
-    /// Compare equally long observed intervals, including a partial current month or year only up to today.
-    var comparisonWindows: (previous: DateInterval, current: DateInterval) {
-        let until = offset(calendar.startOfDay(for: asOf), days: 1)
-        let length: Int
-        if originalPeriod {
-            length = parameter(.comparisonDays, 28)
-        } else if let selectedRange {
-            length = max(1, days(selectedRange.start, until))
-        } else {
-            length = max(1, days(calendar.startOfDay(for: firstDate), until) / 2)
-        }
-        let start = selectedRange?.start ?? offset(until, days: -length)
-        let upper = max(start, until)
-        return (DateInterval(start: offset(start, days: -length), end: start), DateInterval(start: start, end: upper))
+    /// The range against the equally long span just before it, or nil for all history.
+    var comparisonWindows: (previous: DateInterval, current: DateInterval)? {
+        guard let selectedRange, let previous = range.previousInterval(today: today, calendar: calendar) else { return nil }
+        return (previous, selectedRange)
     }
 
     func isLeg(_ session: StudySession) -> Bool {

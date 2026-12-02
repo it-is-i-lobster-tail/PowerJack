@@ -51,30 +51,12 @@ extension StudyHistory {
     func chartTitle(for id: TrainingStudy) -> StudyTitle? {
         let exerciseNames = options.exerciseKeys.map(exerciseName(for:))
         let muscles = options.muscles.map(\.rawValue)
-        let parameters = id.parameters.compactMap { key, _ -> (StudyParameter, Int)? in
-            guard let value = options.parameters[key],
-                originalPeriod || (key != .weeks && key != .comparisonDays)
-            else { return nil }
-            return (key, value)
-        }
-        let dates: (full: String, short: String)?
-        switch options.period {
-        case .original: dates = nil
-        case .all: dates = ("All history", "All history")
-        case .year(let year): dates = (String(year), String(year))
-        case .range, .recent: dates = (rangeLabel, rangeLabel)
-        case .day:
-            dates = (rangeLabel, selectedRange?.start.formatted(.dateTime.month(.abbreviated).day().year()) ?? rangeLabel)
-        case .month(let year, _):
-            if let date = selectedRange?.start {
-                let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
-                dates = (date.formatted(style.month(.wide).year()), date.formatted(style.month(.abbreviated).year()))
-            } else { dates = (String(year), String(year)) }
-        }
+        // The chart's own default range goes unsaid.
+        let dates = range == id.defaultRange ? nil : rangeLabel
         guard dates != nil || !exerciseNames.isEmpty || !muscles.isEmpty || options.secondExercise != nil
-            || !parameters.isEmpty else { return nil }
+        else { return nil }
 
-        let metric = id.titleMetric(period: options.period)
+        let metric = id.titleMetric
         var subjects: [String] = []
         var shortSubjects: [String] = []
         if let focus = options.searchFocus, focus.describes(options) {
@@ -98,33 +80,17 @@ extension StudyHistory {
         let focus = subjects.joined(separator: " · ")
         var headline = metric.full
         if !focus.isEmpty { headline += " for " + focus }
-        if !parameters.isEmpty {
-            headline += " · " + parameters.map { titleParameter($0.0, value: $0.1, study: id) }.joined(separator: ", ")
-        }
         if let dates {
-            headline += " · " + dates.full
+            headline += " · " + dates
         }
         if options.showsFullSearchTitle == true {
             return StudyTitle(full: headline, caption: headline)
         }
         if headline.split(whereSeparator: \.isWhitespace).count <= 6 { return StudyTitle(full: headline, caption: headline) }
 
-        // Reserve room for the metric and the actual date before fitting a long exercise or muscle list.
-        var compactMetric = metric.short
-        if let (key, value) = parameters.first {
-            switch key {
-            case .reps: compactMetric = "\(value)-rep " + compactMetric
-            case .load: compactMetric += " " + loadText(value).replacingOccurrences(of: " ", with: "")
-            case .sets: compactMetric = "\(value)-set " + compactMetric
-            case .goalReps: compactMetric = "\(value.formatted())-rep goal"
-            case .sessions: compactMetric = "\(value)-session " + compactMetric
-            case .gapDays, .comparisonDays: compactMetric = "\(value)-day " + compactMetric
-            case .minutes: compactMetric = "\(value)-minute " + compactMetric
-            case .lookback: compactMetric = "\(value)-session " + compactMetric
-            case .weeks: compactMetric = "\(value)-week " + compactMetric
-            }
-        }
-        let shortDate = dates?.short ?? ""
+        // Reserve room for the metric and the range before fitting a long exercise or muscle list.
+        let compactMetric = metric.short
+        let shortDate = dates ?? ""
         let reserved = (compactMetric + " " + shortDate).split(whereSeparator: \.isWhitespace).count
         let room = max(0, 6 - reserved)
         var shortFocus = shortSubjects.joined(separator: "/")
@@ -161,22 +127,6 @@ extension StudyHistory {
         }
         return words.joined(separator: " ")
     }
-
-    private func titleParameter(_ key: StudyParameter, value: Int, study: TrainingStudy) -> String {
-        let plural = value == 1 ? "" : "s"
-        return switch key {
-        case .load: loadText(value)
-        case .reps: "\(value) rep\(plural)"
-        case .sets: "\(value) working set\(plural)"
-        case .sessions: "\(value) session\(plural)"
-        case .gapDays: "\(value)-day break"
-        case .minutes: "\(value)-minute budget"
-        case .goalReps: "\(value.formatted())-rep goal"
-        case .lookback: "\(value)-session baseline"
-        case .comparisonDays: "\(value)-day periods"
-        case .weeks: "\(value) week\(plural)"
-        }
-    }
 }
 
 extension TrainingStudy {
@@ -184,7 +134,7 @@ extension TrainingStudy {
     var genericName: String { caption }
 
     /// The chart's measure, its short form, and what it shows when nothing is chosen.
-    fileprivate func titleMetric(period: StudyPeriod) -> (full: String, short: String, subject: String) {
+    fileprivate var titleMetric: (full: String, short: String, subject: String) {
         switch self {
         case .strength: ("Strength", "est. max", "top lifts")
         case .weeklySets: ("Weekly sets", "weekly sets", "all muscles")

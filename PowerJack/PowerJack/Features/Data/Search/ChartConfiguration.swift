@@ -34,17 +34,9 @@ extension ChartQuery {
     func options(for study: TrainingStudy, saved: StudyOptions, history: StudyHistory) -> [StudyOptions] {
         var options = saved
         options.showsFullSearchTitle = true
-        if let period { options.period = study == .changes ? comparedPeriod(in: history.calendar) ?? period : period }
-        let supported = study.parameters.map(\.0)
-        for (key, value) in parameters {
-            let target: StudyParameter =
-                key == .reps && supported.contains(.goalReps) ? .goalReps
-                : key == .comparisonDays && supported.contains(.gapDays) ? .gapDays : key
-            // Load records show every rep count, so a rep count in the search only picks the chart.
-            if study == .records && target == .reps { continue }
-            guard supported.contains(target), target.range.contains(value) else { return [] }
-            options.parameters[target] = value
-        }
+        if let range { options.setRange(range, for: study) }
+        // No chart takes a number. Load records show every rep count, so a rep count only picks that chart.
+        guard parameters.keys.allSatisfy({ study == .records && $0 == .reps }) else { return [] }
         guard hasScope else { return [options] }
         options.searchFocus = nil
         options.muscles = []
@@ -81,16 +73,6 @@ extension ChartQuery {
             variant.exerciseKeys = [key]
             return variant
         }
-    }
-
-    /// Two periods that follow each other, as in "October vs November", compare on the rep-change
-    /// chart, which sets the later one against the equally long time before it.
-    private func comparedPeriod(in calendar: Calendar) -> StudyPeriod? {
-        guard periods.count == 2,
-              let first = periods[0].interval(in: calendar), let second = periods[1].interval(in: calendar) else { return nil }
-        if first.end == second.start { return periods[1] }
-        if second.end == first.start { return periods[0] }
-        return nil
     }
 
     private func mostLoggedLift(for muscles: [Muscle], in history: StudyHistory) -> [String] {
