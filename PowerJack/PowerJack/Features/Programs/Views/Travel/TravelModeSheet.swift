@@ -31,12 +31,10 @@ struct TravelModeSheet: View {
     @State private var addsRun = false
     /// The built days, nil when the equipment can't fill one.
     @State private var plan: TravelPlan?
-    /// The plan's days in the template editor's draft, with any change made by hand. Rebuild starts it over.
+    /// The plan's days in the template editor's draft, with any change made by hand.
     @State private var days: TemplateProgramDraft?
     /// The day open in the template editor, by index.
     @State private var editedDay: Int?
-    /// How many times Rebuild was tapped.
-    @State private var turn = 0
     @State private var saveErrorMessage: String?
     /// Read once, so the warning doesn't vanish if the watch logs a set while the sheet is open.
     @State private var hasWorkoutUnderway: Bool
@@ -212,7 +210,7 @@ struct TravelModeSheet: View {
 
     static let skipWarningText = "Anything left in your current workout will be skipped."
 
-    /// The built days, like Build for Me's: each day's exercises and sets, with Edit and Rebuild.
+    /// The built days, like Build for Me's: each day's exercises and sets, with Edit.
     /// Tapping a day opens it in the template editor.
     @ViewBuilder
     private var review: some View {
@@ -230,11 +228,8 @@ struct TravelModeSheet: View {
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens the day to change its exercises.")
             }
-            HStack {
-                Button("Edit", systemImage: "square.and.pencil") { editedDay = 0 }
-                Button("Rebuild", systemImage: "arrow.clockwise", action: rebuild)
-            }
-            .buttonStyle(.bordered)
+            Button("Edit", systemImage: "square.and.pencil") { editedDay = 0 }
+                .buttonStyle(.bordered)
             .frame(maxWidth: .infinity)
             skipWarning
         } else {
@@ -310,20 +305,10 @@ struct TravelModeSheet: View {
             return
         }
         if page == .schedule {
-            turn = 0
             plan = builder.build()
             days = plan?.draft(in: modelContext)
         }
         page = pages[index + 1]
-    }
-
-    /// The next stand-ins and new extras, keeping the lifter's own lifts.
-    private func rebuild() {
-        turn += 1
-        withAnimation {
-            plan = builder.build(turn: turn, after: plan)
-            days = plan?.draft(in: modelContext)
-        }
     }
 
     private func turnOn() {
