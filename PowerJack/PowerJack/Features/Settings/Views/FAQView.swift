@@ -13,6 +13,12 @@ struct FAQView: View {
     /// The search and its matching questions, best first.
     @State private var result: (query: String, questions: [String])?
     @State private var expandedQuestion: String?
+    @State private var position = ScrollPosition()
+
+    /// Opens with `question`'s answer showing and scrolled to, as from a Settings search.
+    init(opening question: String? = nil) {
+        _expandedQuestion = State(initialValue: question)
+    }
 
     private var searchText: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -35,6 +41,10 @@ struct FAQView: View {
                 }
             }
             .padding()
+        }
+        .scrollPosition($position)
+        .onAppear {
+            if let expandedQuestion { position.scrollTo(id: expandedQuestion, anchor: .top) }
         }
         .background(Color(.systemGroupedBackground))
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search FAQ")
@@ -86,6 +96,7 @@ private struct FAQSection: View {
                         Divider().padding(.leading)
                     }
                     FAQRow(entry: entry, expandedQuestion: $expandedQuestion)
+                        .id(entry.question)
                 }
             }
             .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: LayoutMetrics.curvedCornerRaius))

@@ -36,6 +36,29 @@ struct PowerJackPlannerTests {
         #expect(curl.workingSets.allSatisfy { $0.repsPlanned == 12 })
     }
 
+    @Test("Every set rests the exercise's own rest: no longer after heavy sets, warm-ups or missed reps")
+    func restIsTheExercisesRest() throws {
+        let program = try makeProgram()
+        let workout = try #require(program.nextWorkout)
+        workout.startAndCascade()
+        let squat = try #require(workout.workoutExercises.first)
+        let exerciseRest = try #require(squat.exercise?.restDuration)
+        #expect(squat.restDuration == exerciseRest)
+
+        let warmup = try #require(squat.warmupSets.first)
+        squat.completeSet(warmup)
+        #expect(squat.restDuration == exerciseRest)
+
+        let top = try #require(squat.workingSets.first)
+        top.weightTenthsPounds = 2250
+        top.reps = 2
+        squat.completeSet(top)
+        #expect(squat.restDuration == exerciseRest)
+
+        squat.exercise?.customRestTime = 200
+        #expect(squat.restDuration == .seconds(200))
+    }
+
     @Test("After the calibrating week, loads come from the new anchors")
     func calibratedSecondWeek() throws {
         let program = try makeProgram()

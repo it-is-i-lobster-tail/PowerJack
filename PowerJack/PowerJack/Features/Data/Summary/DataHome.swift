@@ -163,26 +163,28 @@ private struct StrengthCard: View {
 /// A small est. max line with a light fill and a dot on the latest week.
 struct Sparkline: View {
     let points: [MaxPoint]
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let values = points.map(\.tenths)
         let low = Double(values.min() ?? 0)
         let high = Double(values.max() ?? 1)
         let pad = Swift.max((high - low) * 0.15, 10)
+        let ink = ChartPalette.primary(scheme)
         Chart {
             ForEach(points) { point in
                 AreaMark(x: .value("Week", point.date), yStart: .value("Floor", low - pad), yEnd: .value("Max", Double(point.tenths)))
-                    .foregroundStyle(.linearGradient(colors: [.green.opacity(0.25), .green.opacity(0)],
+                    .foregroundStyle(.linearGradient(colors: [ink.opacity(0.25), ink.opacity(0)],
                                                      startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)
                 LineMark(x: .value("Week", point.date), y: .value("Max", Double(point.tenths)))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(ink)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
                     .interpolationMethod(.monotone)
             }
             if let last = points.last {
                 PointMark(x: .value("Week", last.date), y: .value("Max", Double(last.tenths)))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(ink)
                     .symbolSize(50)
             }
         }
@@ -247,6 +249,7 @@ private struct TierLegend: View {
 
 private struct WorkoutWeekCard: View {
     let workouts: DataSummary.Workouts
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         DataCard(caption: "This week", chevron: false) {
@@ -259,7 +262,7 @@ private struct WorkoutWeekCard: View {
                     ForEach(Array(workouts.weeks.enumerated()), id: \.offset) { _, count in
                         RoundedRectangle(cornerRadius: 2)
                             .fill(count == 0 ? AnyShapeStyle(.quaternary)
-                                  : AnyShapeStyle(Color.green.opacity(0.3 + 0.7 * Double(count) / top)))
+                                  : AnyShapeStyle(ChartPalette.primary(scheme).opacity(0.3 + 0.7 * Double(count) / top)))
                             .aspectRatio(1, contentMode: .fit)
                     }
                 }
@@ -342,6 +345,7 @@ extension String {
 private struct TotalLiftedCard: View {
     let lifted: DataSummary.Lifted
     let unit: WeightUnit
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var changeText: Text? {
@@ -353,7 +357,7 @@ private struct TotalLiftedCard: View {
     }
 
     var body: some View {
-        DataCard(caption: "Total lifted") {
+        DataCard(caption: "Weight moved") {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                 : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
@@ -366,7 +370,7 @@ private struct TotalLiftedCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Chart(Array(lifted.months.enumerated()), id: \.offset) { index, tenths in
                     BarMark(x: .value("Month", index), y: .value("Lifted", tenths))
-                        .foregroundStyle(index == lifted.months.count - 1 ? Color.green : Color.green.opacity(0.4))
+                        .foregroundStyle(index == lifted.months.count - 1 ? ChartPalette.primary(scheme) : ChartPalette.primary(scheme).opacity(0.4))
                         .cornerRadius(2)
                 }
                 .chartXAxis(.hidden)
@@ -378,8 +382,8 @@ private struct TotalLiftedCard: View {
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Total lifted, \(TotalLifted.exact(lifted.month, unit)) this month"
+        .accessibilityLabel("Weight moved, \(TotalLifted.exact(lifted.month, unit)) this month"
                             + (lifted.change.map { ", \($0 >= 0 ? "up" : "down") \(abs($0)) percent on last month" } ?? ""))
-        .accessibilityHint("Opens the Total Lifted chart.")
+        .accessibilityHint("Opens the Weight Moved chart.")
     }
 }
