@@ -175,7 +175,7 @@ enum LiftPlanner: WeekPlanner {
             .contains { $0 !== workoutExercise && $0.exercise === exercise && $0.settledLiftMax }
         let plan = strengthPlan(maxPounds: max, at: day, exercise: exercise)
         workoutExercise.replacePlannedWarmups(plan.warmups)
-        workoutExercise.replacePlannedWorkingSets(plan.working, maxWorkingSets: LiftRules.maxStrengthSets)
+        workoutExercise.replacePlannedWorkingSets(plan.working)
         let code: String
         if deload {
             code = WorkoutExercise.LiftCode.strengthDeload

@@ -130,24 +130,24 @@ struct LiftPlannerTests {
         let expected = LiftMax.current(for: try #require(lastBuild.exercise), excluding: after)
         #expect(after.liftMaxPounds == expected)
         #expect(after.workingSets.first?.weightTenthsPlannedPounds ?? 0 > deloadLoad)
-        // Block 2 keeps 3 × 5 and adds a heavier set of 3 each week, up to 3.
+        // Block 2 keeps 3 × 5 and adds a heavier set of 3 each week, up to 2.
         #expect(after.workingSets.map(\.repsPlanned) == [5, 5, 5])
         for _ in 0..<3 { try finishWeek(of: program, repsLeft: 1) }
         let lateBlockTwo = try slot("barbell-deadlift", in: program, week: 8)
-        #expect(lateBlockTwo.workingSets.map(\.repsPlanned) == [5, 5, 5, 3, 3, 3])
+        #expect(lateBlockTwo.workingSets.map(\.repsPlanned) == [5, 5, 5, 3, 3])
         let five = try #require(lateBlockTwo.workingSets.first?.weightTenthsPlannedPounds)
         let three = try #require(lateBlockTwo.workingSets.last?.weightTenthsPlannedPounds)
         #expect(three > five)
     }
 
-    @Test("Odd blocks add a set of 5 a week up to 5; even blocks add a set of 3 a week up to 3; deloads are 3 × 5")
+    @Test("Odd blocks add a set of 5 a week up to 5; even blocks add a set of 3 a week up to 2; deloads are 3 × 5")
     func schemes() {
         func sets(_ block: Int, _ week: Int, deload: Bool = false) -> String {
             let scheme = LiftRules.scheme(at: LiftDay(block: block, week: week, deload: deload))
             return "\(scheme.fives)x5+\(scheme.threes)x3"
         }
         #expect((1...5).map { sets(1, $0) } == ["3x5+0x3", "4x5+0x3", "5x5+0x3", "5x5+0x3", "5x5+0x3"])
-        #expect((1...5).map { sets(2, $0) } == ["3x5+0x3", "3x5+1x3", "3x5+2x3", "3x5+3x3", "3x5+3x3"])
+        #expect((1...5).map { sets(2, $0) } == ["3x5+0x3", "3x5+1x3", "3x5+2x3", "3x5+2x3", "3x5+2x3"])
         #expect(sets(3, 2) == "4x5+0x3")
         #expect(sets(2, 4, deload: true) == "3x5+0x3")
     }
