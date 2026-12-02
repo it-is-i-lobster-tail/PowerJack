@@ -30,6 +30,10 @@ struct TemplateRequest: Hashable, Sendable {
     let equipment: Set<Equipment>
     /// Named pieces the lifter doesn't have, like an EZ bar or a trap bar, though they have the kind.
     let missingEquipmentNames: Set<String>
+    /// Kinds the lifter turned off, like leg press with machines on, which `equipment` alone would cover.
+    let missingKinds: Set<Equipment>
+    /// Lifts the lifter allows though their equipment is off, by ID.
+    let allowedIDs: Set<String>
     let setups: Set<ExerciseFilters.Setup>
     let sessionMinutes: Int
     let lean: Lean
@@ -43,6 +47,8 @@ struct TemplateRequest: Hashable, Sendable {
         focus: [Muscle] = [],
         equipment: Set<Equipment> = Self.allEquipment,
         missingEquipmentNames: Set<String> = [],
+        missingKinds: Set<Equipment> = [],
+        allowedIDs: Set<String> = [],
         setups: Set<ExerciseFilters.Setup> = Self.allSetups,
         sessionMinutes: Int = 60,
         lean: Lean = .mix,
@@ -58,6 +64,8 @@ struct TemplateRequest: Hashable, Sendable {
         self.focus = Array(focus.filter { seen.insert($0).inserted }.prefix(TemplateProgramDraft.maximumFocusMuscles))
         self.equipment = equipment
         self.missingEquipmentNames = missingEquipmentNames
+        self.missingKinds = missingKinds
+        self.allowedIDs = allowedIDs
         self.setups = setups
         // The nearest length the form or a travel plan offers.
         let lengths = Set(Self.travelSessionLengths + Self.sessionLengths).sorted()
@@ -80,15 +88,18 @@ struct TemplateRequest: Hashable, Sendable {
     /// The same request with these lifts ruled out too.
     func excluding(_ ids: Set<String>) -> TemplateRequest {
         TemplateRequest(type: type, workoutsPerWeek: workoutsPerWeek, focus: focus, equipment: equipment,
-                        missingEquipmentNames: missingEquipmentNames, setups: setups, sessionMinutes: sessionMinutes,
+                        missingEquipmentNames: missingEquipmentNames, missingKinds: missingKinds,
+                        allowedIDs: allowedIDs, setups: setups, sessionMinutes: sessionMinutes,
                         lean: lean, supersets: supersets, excludedIDs: excludedIDs.union(ids))
     }
 
     /// True when the lifter has the exercise's equipment, its named piece if it needs one, and every
-    /// setup it needs, and their note doesn't rule it out.
+    /// setup it needs, or allowed it anyway, and their note doesn't rule it out.
     func allows(_ exercise: BuilderExercise) -> Bool {
-        !excludedIDs.contains(exercise.id)
-            && equipment.contains { $0.covers(exercise.equipment) }
+        guard !excludedIDs.contains(exercise.id) else { return false }
+        if allowedIDs.contains(exercise.id) { return true }
+        return equipment.contains { $0.covers(exercise.equipment) }
+            && !missingKinds.contains(exercise.equipment)
             && !(exercise.equipmentName.map(missingEquipmentNames.contains) ?? false)
             && exercise.setups.isSubset(of: setups)
     }
