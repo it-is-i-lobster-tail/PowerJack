@@ -14,43 +14,42 @@ struct ConfirmMaxSheet: View {
     let workoutExercise: WorkoutExercise
     let onConfirmed: () -> Void
 
-    @State private var maxValue: Double
+    /// The max on screen, counted in load steps.
+    @State private var steps: Int
     @State private var showsHowTo = false
 
     private let unit = WeightUnit.current
-    private var step: Double { unit == .pounds ? 5 : 2.5 }
+    /// The exercise's load step from My Gym, such as 10 lb for a barbell, so every choice is one it can plan with.
+    private let step: Double
 
     init(workoutExercise: WorkoutExercise, onConfirmed: @escaping () -> Void) {
         self.workoutExercise = workoutExercise
         self.onConfirmed = onConfirmed
         let unit = WeightUnit.current
-        let step = unit == .pounds ? 5.0 : 2.5
+        let step = Self.loadStep(for: workoutExercise.exercise, in: unit)
+        self.step = step
         let start = workoutExercise.liftMaxPounds.map { unit.value(fromTenthsPounds: Int($0 * 10)) } ?? (unit == .pounds ? 135 : 60)
-        _maxValue = State(initialValue: (start / step).rounded() * step)
+        _steps = State(initialValue: min(max(Int((start / step).rounded()), 1), Self.stepCount(step, in: unit)))
+    }
+
+    /// The equipment's load step, or 5 lb / 2.5 kg for equipment without one.
+    static func loadStep(for exercise: Exercise?, in unit: WeightUnit) -> Double {
+        exercise.flatMap { StrengthLoadSteps.step(for: $0.equipment, in: unit) } ?? (unit == .pounds ? 5 : 2.5)
+    }
+
+    /// How many steps fit under the heaviest weight a set can log.
+    private static func stepCount(_ step: Double, in unit: WeightUnit) -> Int {
+        Int((unit.maxEntry / step).rounded(.down))
+    }
+
+    private var maxValue: Double { Double(steps) * step }
+
+    private var maxText: String {
+        "\(maxValue.formatted(.number.precision(.fractionLength(0...2)))) \(unit.symbol)"
     }
 
     private var maxPounds: Double {
         Double(unit.tenthsPounds(from: maxValue)) / 10
-    }
-
-    /// Today's working sets from the max on screen, such as "3 sets of 5 at 255 lb".
-    private var workingText: String {
-        guard let exercise = workoutExercise.exercise else { return "" }
-        let day = workoutExercise.programWeek?.programValue.map { LiftPlanner.position(of: workoutExercise.programWeek, in: $0) }
-            ?? LiftDay(block: 1, week: 1, deload: false)
-        let sets = LiftPlanner.strengthPlan(maxPounds: maxPounds, at: day, exercise: exercise).working
-        var groups: [(reps: Int?, tenths: Int?, count: Int)] = []
-        for set in sets {
-            if let last = groups.last, last.reps == set.reps, last.tenths == set.weightTenthsPounds {
-                groups[groups.count - 1].count += 1
-            } else {
-                groups.append((set.reps, set.weightTenthsPounds, 1))
-            }
-        }
-        return groups.map { group in
-            let weight = group.tenths.map { "\(unit.format(tenthsPounds: $0)) \(unit.symbol)" } ?? ""
-            return "\(group.count) \(group.count == 1 ? "set" : "sets") of \(group.reps ?? 0) at \(weight)"
-        }.joined(separator: ", ")
     }
 
     var body: some View {
@@ -79,30 +78,21 @@ struct ConfirmMaxSheet: View {
 
     private var picker: some View {
         VStack(spacing: LayoutMetrics.sectionSpacing) {
-            HStack(spacing: 24) {
-                stepButton("minus", by: -step)
-                Text("\(maxValue.formatted(.number.precision(.fractionLength(0...1)))) \(unit.symbol)")
-                    .font(.largeTitle.bold())
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .frame(minWidth: 140)
-                stepButton("plus", by: step)
+            Picker("Max", selection: $steps) {
+                ForEach(1...Self.stepCount(step, in: unit), id: \.self) { count in
+                    Text("\((Double(count) * step).formatted(.number.precision(.fractionLength(0...2)))) \(unit.symbol)")
+                        .font(.title2.bold())
+                        .monospacedDigit()
+                        .tag(count)
+                }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Max")
-            .accessibilityValue("\(maxValue.formatted()) \(unit.symbol)")
-            .accessibilityAdjustableAction { direction in
-                adjust(by: direction == .increment ? step : -step)
-            }
-
-            Text("Today: \(workingText)")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            .pickerStyle(.wheel)
+            .frame(height: 150)
 
             Button {
                 confirm(maxPounds)
             } label: {
-                Text("Use \(maxValue.formatted()) \(unit.symbol)")
+                Text("Use \(maxText)")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
@@ -135,24 +125,6 @@ struct ConfirmMaxSheet: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44)
         }
-    }
-
-    private func stepButton(_ symbol: String, by amount: Double) -> some View {
-        Button {
-            adjust(by: amount)
-        } label: {
-            Image(systemName: symbol)
-                .font(.title2.bold())
-                .frame(width: 52, height: 52)
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .buttonRepeatBehavior(.enabled)
-        .accessibilityHidden(true)
-    }
-
-    private func adjust(by amount: Double) {
-        withAnimation { maxValue = min(max(maxValue + amount, step), unit.maxEntry) }
     }
 
     private func confirm(_ pounds: Double?) {
