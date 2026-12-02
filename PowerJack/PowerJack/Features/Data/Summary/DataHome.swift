@@ -353,7 +353,7 @@ private struct TotalLiftedCard: View {
     }
 
     var body: some View {
-        DataCard(caption: "Total lifted") {
+        DataCard(caption: "Weight moved") {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                 : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
@@ -378,8 +378,8 @@ private struct TotalLiftedCard: View {
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Total lifted, \(TotalLifted.exact(lifted.month, unit)) this month"
+        .accessibilityLabel("Weight moved, \(TotalLifted.exact(lifted.month, unit)) this month"
                             + (lifted.change.map { ", \($0 >= 0 ? "up" : "down") \(abs($0)) percent on last month" } ?? ""))
-        .accessibilityHint("Opens the Total Lifted chart.")
+        .accessibilityHint("Opens the Weight Moved chart.")
     }
 }

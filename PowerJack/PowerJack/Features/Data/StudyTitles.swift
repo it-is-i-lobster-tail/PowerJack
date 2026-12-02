@@ -141,7 +141,7 @@ extension TrainingStudy {
         case .records: ("Records", "records", "")
         case .repRanges: ("Rep ranges", "rep ranges", "all muscles")
         case .workouts: ("Workouts per week", "workouts", "")
-        case .totalLifted: ("Total lifted", "total lifted", "all lifts")
+        case .totalLifted: ("Weight moved", "weight moved", "all lifts")
         case .changes: ("Rep changes", "rep changes", "all lifts")
         case .muscleVolume: ("Muscle volume", "muscle volume", "all muscles")
         }

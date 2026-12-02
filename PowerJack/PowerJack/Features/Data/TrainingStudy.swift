@@ -24,7 +24,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .records: "Records"
         case .repRanges: "Rep Ranges"
         case .workouts: "Workouts"
-        case .totalLifted: "Total Lifted"
+        case .totalLifted: "Weight Moved"
         case .changes: "Changes"
         case .muscleVolume: "Muscle Volume"
         }
@@ -43,7 +43,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .workouts: "How many workouts you finished each \(grain)."
         case .totalLifted: "All the weight you moved in working sets: weight × reps, added up."
         case .changes: "How many more or fewer reps each lift got than in the period before."
-        case .muscleVolume: "How your reps, sets and weight lifted split between muscles."
+        case .muscleVolume: "How your reps and sets split between muscles."
         }
     }
 }
