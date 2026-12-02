@@ -104,21 +104,47 @@ enum StudyFigure: Equatable {
 }
 
 /// One total, such as reps, split between muscles or muscle groups.
-struct StudyPie: Equatable {
-    struct Slice: Equatable {
+struct StudyPie: Hashable {
+    struct Slice: Hashable {
         let name: String
         let value: Double
         /// The amount as the table shows it, such as "1,240" or "38,500 lb".
         let text: String
         /// The palette position, the same for a muscle in every pie. Nil for "Other".
-        let color: Int?
+        var color: Int?
+        /// This slice split one level down, such as Arms into its muscles or a muscle into its lifts. Empty at the bottom.
+        var parts: [Slice] = []
+    }
+
+    /// What the values count. Weight values are tenths of a pound.
+    enum Measure: Hashable {
+        case count
+        case weight(WeightUnit)
+
+        /// "1,240" or "38,500 lb".
+        func exact(_ value: Double) -> String {
+            switch self {
+            case .count: Int(value).formatted()
+            case .weight(let unit): TotalLifted.exact(Int(value), unit)
+            }
+        }
+
+        /// Short enough for the middle of the donut: "1,240" or "86K lb".
+        func short(_ value: Double) -> String {
+            switch self {
+            case .count: Int(value).formatted()
+            case .weight(let unit): TotalLifted.compact(Int(value), unit)
+            }
+        }
     }
 
     let title: String
     /// Largest first. The table lists every slice.
     let slices: [Slice]
+    var measure = Measure.count
+
     /// The whole amount, short enough for the middle of the donut, such as "86K lb".
-    let totalText: String
+    var totalText: String { measure.short(total) }
 
     var total: Double { slices.reduce(0) { $0 + $1.value } }
 
@@ -128,11 +154,40 @@ struct StudyPie: Equatable {
     static func percent(_ share: Double) -> String { share.formatted(.percent.precision(.fractionLength(0))) }
 
     /// The pie itself folds slices under 3% into one "Other" slice, when there are at least two of them.
+    /// "Other" splits into the slices it holds.
     var drawn: [Slice] {
         let small = slices.filter { share($0) < 0.03 }
         guard small.count > 1 else { return slices }
         let other = small.reduce(0) { $0 + $1.value }
-        return slices.filter { share($0) >= 0.03 } + [Slice(name: "Other", value: other, text: "", color: nil)]
+        return slices.filter { share($0) >= 0.03 }
+            + [Slice(name: Self.other, value: other, text: measure.exact(other), color: nil, parts: small)]
+    }
+
+    static let other = "Other"
+
+    /// The slice of this name, including "Other".
+    func slice(named name: String) -> Slice? {
+        slices.first { $0.name == name } ?? drawn.first { $0.name == name }
+    }
+
+    /// The drawn slice at a turn round the pie, from 0 to 1 clockwise from twelve o'clock.
+    func slice(atTurn turn: Double) -> Slice? {
+        var end = 0.0
+        let drawn = drawn
+        return drawn.first { end += share($0); return turn < end } ?? drawn.last
+    }
+
+    /// Whether the slice or row shows the pick: the picked slice itself, "Other" holding it, or a row inside a picked "Other".
+    func isPicked(_ slice: Slice, by name: String?) -> Bool {
+        guard let name else { return false }
+        if slice.name == name { return true }
+        if slice.name == Self.other { return slice.parts.contains { $0.name == name } }
+        return name == Self.other && self.slice(named: name)?.parts.contains(slice) == true
+    }
+
+    /// The pie one level into a slice, such as Arms split into biceps, triceps and forearms.
+    func drilled(into slice: Slice) -> StudyPie {
+        StudyPie(title: title, slices: slice.parts, measure: measure)
     }
 }
 
