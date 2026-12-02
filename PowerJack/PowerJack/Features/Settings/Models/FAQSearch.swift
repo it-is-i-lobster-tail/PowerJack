@@ -7,11 +7,12 @@ import NaturalLanguage
 /// or, when nothing matches, is one typo away. "Str" finds the strength questions, "stregth" too.
 /// The local English lemma model lets "lifting" match "lift" and "weeks" match "week".
 /// Only when no question has every word does it try meaning, then the on-device model,
-/// which can only select existing questions.
+/// which can only select existing questions. Settings search finds settings by the same word rules.
 actor FAQSearch {
     static let shared = FAQSearch()
 
     /// One question's words: those in its question and topic title, and those only in its answer.
+    /// A setting's are its name, and its detail and page.
     nonisolated struct Document: Sendable {
         let question: String
         let title: Set<String>
@@ -22,6 +23,7 @@ actor FAQSearch {
     private lazy var embedding = NLEmbedding.sentenceEmbedding(for: .english)
     private var questionVectors: [String: [Double]] = [:]
     private var documents: [Document] = []
+    private var settingDocuments: [Document] = []
     private let stopWords: Set<String> = [
         "a", "an", "and", "are", "as", "at", "be", "can", "do", "does", "for", "how", "i",
         "in", "is", "it", "me", "my", "of", "on", "or", "the", "to", "what", "when", "why", "will",
@@ -63,6 +65,23 @@ actor FAQSearch {
                                                        options: GenerationOptions(samplingMode: .greedy))
         else { return [] }
         return result.content.numbers.compactMap { catalog.indices.contains($0) ? catalog[$0] : nil }
+    }
+
+    /// Settings whose name, detail or page has every typed word, best first. Never by meaning:
+    /// a setting is a few words, so a loose match would only add noise above the FAQ.
+    func settings(for query: String) -> [Setting] {
+        if settingDocuments.isEmpty {
+            settingDocuments = Setting.allCases.map { setting in
+                let title = Set(words(in: setting.title).flatMap(\.forms))
+                let detail = Set(words(in: setting.detail + " " + setting.page.path).flatMap(\.forms))
+                return Document(question: setting.rawValue, title: title, answer: detail.subtracting(title))
+            }
+        }
+        let typed = words(in: query)
+        guard !typed.isEmpty else { return [] }
+        var matches = Self.rank(typed, in: settingDocuments, allowingTypos: false)
+        if matches.isEmpty { matches = Self.rank(typed, in: settingDocuments, allowingTypos: true) }
+        return matches.compactMap(Setting.init(rawValue:))
     }
 
     // MARK: - Matching

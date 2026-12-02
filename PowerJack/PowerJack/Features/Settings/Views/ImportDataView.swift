@@ -19,11 +19,7 @@ struct ImportDataView: View {
                 NavigationLink {
                     FitNotesImportView()
                 } label: {
-                    SettingsRowLabel(
-                        systemImage: "doc.text",
-                        title: "FitNotes",
-                        detail: "A FitNotes spreadsheet file (CSV)."
-                    )
+                    SettingsRowLabel(.fitNotes)
                 }
             } footer: {
                 Text("Pick the app your past sets are in.")
