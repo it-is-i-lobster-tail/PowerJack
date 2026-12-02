@@ -296,13 +296,10 @@ struct AppScreenTests {
         try #require(await screen.tap(right))
         #expect(await screen.waitUntil { screen.contains(TrainingStudy.weeklySets.caption) })
         #expect(screen.contains(TrainingStudy.weeklySets.explanation))
-        #expect(screen.contains("How to Read"))
-        let question = "Is each muscle getting enough work?"
-        #expect(!screen.contains(question))
-        try #require(await screen.tap("How to Read"))
-        #expect(await screen.waitUntil { screen.contains(question) })
-        try #require(await screen.tap("How to Read"))
-        #expect(await screen.waitUntil { !screen.contains(question) })
+        // How to Read lives in the chart's options menu, not on the page.
+        #expect(screen.contains("Chart options"))
+        #expect(!screen.contains("How to Read"))
+        #expect(!screen.contains("Is each muscle getting enough work?"))
         try #require(await screen.goBack())
         #expect(screen.contains(left))
     }
@@ -331,7 +328,7 @@ struct AppScreenTests {
         // Open a chart and go back, quickly and then with the usual animation.
         for animated in [false, true] {
             try #require(await screen.tap(chart))
-            #expect(await screen.waitUntil { screen.contains("How to Read") })
+            #expect(await screen.waitUntil { screen.contains("Chart options") })
             #expect(screen.showsTabBar, "The chart page keeps the tab bar")
             try #require(await screen.goBack(animated: animated, settleFor: .milliseconds(900)))
             #expect(await screen.waitUntil { screen.contains(chart) })
@@ -367,7 +364,7 @@ struct AppScreenTests {
             let first = try await gallery()
             defer { first.close() }
             try #require(await first.tap(TrainingStudy.muscleVolume.genericName))
-            #expect(await first.waitUntil { first.contains(repsTitle) && first.contains("How to Read") })
+            #expect(await first.waitUntil { first.contains(repsTitle) && first.contains("Chart options") })
         }
         let reset = try SavedStudyViews(data: data).saving(StudyOptions(), for: .muscleVolume)
         defaults.set(reset, forKey: SavedStudyViews.storageKey)
@@ -375,7 +372,7 @@ struct AppScreenTests {
         defer { reopened.close() }
         #expect(reopened.contains(TrainingStudy.muscleVolume.genericName))
         try #require(await reopened.tap(TrainingStudy.weeklySets.genericName))
-        #expect(await reopened.waitUntil { reopened.contains(creditsTitle) && reopened.contains("How to Read") })
+        #expect(await reopened.waitUntil { reopened.contains(creditsTitle) && reopened.contains("Chart options") })
     }
 
     @Test("The template builder adds exercises from the catalog")

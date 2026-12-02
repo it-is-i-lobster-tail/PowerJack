@@ -197,7 +197,7 @@ private struct StudyGallery: View {
                     let study = source.presented(as: options.presentation, transpose: options.transpose)
                     let keepsEdits = searching || id.favorite != nil
                     let saved = FavoriteCharts(data: storedFavorites)
-                    StudyDetail(study: study, source: source, history: history, options: options,
+                    StudyDetail(study: study, history: history, options: options,
                                 saveSearchView: searching && study.question == nil ? { save(options, for: id.study) } : nil,
                                 isFavorite: saved.favorite(id.study, options: options) != nil,
                                 toggleFavorite: { toggleFavorite(id.study, options: options, name: study.displayTitle) },
@@ -598,7 +598,6 @@ private struct StudyThumbnail: View {
 
 private struct StudyDetail: View {
     let study: StudyResult
-    let source: StudyResult
     let history: StudyHistory
     let options: StudyOptions
     let saveSearchView: (() -> Void)?
@@ -607,6 +606,7 @@ private struct StudyDetail: View {
     let graphFavorites: GraphFavorites
     let apply: (StudyOptions) -> Void
     @State private var customizing = false
+    @State private var reading = false
     @State private var expanded: ExpandedGraph?
     @Environment(\.colorScheme) private var scheme
     /// Charts grow with the reader's text size so axis labels never crowd.
@@ -623,35 +623,30 @@ private struct StudyDetail: View {
             }
             if let lifted { TotalLiftedHeader(totals: lifted.totals, unit: history.unit) }
         } content: {
-            if study.question == nil { presentationMenu }
             if study.question == nil || study.figure != nil { chart }
             if let byMuscle = lifted?.byMuscle {
                 StudyPiesView(pies: [byMuscle], note: nil, compact: false).padding(.top, 10)
             }
-            if let data = underlyingValues {
-                DisclosureGroup("Values (\(data.rows.count))") {
-                    StudyTableView(table: data).padding(.top, 8)
-                }
-            }
-            StudyReadingGuide(study: study)
         } actions: {
             Button(isFavorite ? "Remove from Favorites" : "Add to Favorites",
                    systemImage: isFavorite ? "star.fill" : "star", action: toggleFavorite)
                 .accessibilityIdentifier("data.detail.favorite")
-            if let saveSearchView {
-                Menu {
-                    Button("Save as default chart view", action: saveSearchView)
-                } label: { Label("Chart actions", systemImage: "ellipsis.circle") }
-            }
-            if study.question == nil {
-                Button("Customize chart", systemImage: "slider.horizontal.3") { customizing = true }
-            }
+            Menu {
+                if study.question == nil {
+                    Button("Customize Chart", systemImage: "slider.horizontal.3") { customizing = true }
+                }
+                Button("How to Read", systemImage: "book") { reading = true }
+                if let saveSearchView {
+                    Button("Save as Default View", systemImage: "pin", action: saveSearchView)
+                }
+            } label: { Label("Chart options", systemImage: "slider.horizontal.3") }
         }
         // The tab bar stays: hiding it here could leave it hidden after going back to the gallery.
         .navigationTitle("Chart").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $customizing) {
             StudyCustomizationView(id: study.id, history: history, apply: apply, draft: options)
         }
+        .sheet(isPresented: $reading) { StudyReadingGuide(study: study) }
         .navigationDestination(for: RepRangeRow.Link.self) { link in
             if case .muscle(let muscle) = link {
                 RepRangeMusclePage(muscle: muscle, history: history.configured(for: options, study: study.id))
@@ -669,26 +664,6 @@ private struct StudyDetail: View {
     private var range: Binding<ChartRange> {
         Binding(get: { options.range(for: study.id) },
                 set: { var updated = options; updated.setRange($0, for: study.id); apply(updated) })
-    }
-
-    @ViewBuilder private var presentationMenu: some View {
-        if source.availablePresentations.count > 1 {
-            Menu {
-                Picker("Chart view", selection: Binding(
-                    get: { study.presentation },
-                    set: { var updated = options; updated.presentation = $0; apply(updated) })
-                ) {
-                    ForEach(source.availablePresentations, id: \.self) { type in
-                        Text(type.label).tag(type)
-                    }
-                }
-            } label: {
-                Label(study.presentation == .original ? "View" : study.presentation.label, systemImage: "chart.xyaxis.line")
-            }
-            .accessibilityLabel("Chart view")
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-        }
     }
 
     @ViewBuilder private var chart: some View {
@@ -771,14 +746,6 @@ private struct StudyDetail: View {
         let history = history.configured(for: options, study: .totalLifted)
         let totals = history.liftedTotals()
         return (totals, history.liftedByMuscle(totals.sessions))
-    }
-
-    private var underlyingValues: StudyTable? {
-        switch study.figure {
-        case .table, .pies: return nil
-        default: break
-        }
-        return study.detail ?? study.plottedValues
     }
 }
 
