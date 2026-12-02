@@ -70,6 +70,14 @@ extension WatchChange {
     /// Does on the iPhone what the watch did, the same way the watch's screens did it.
     /// - Returns: false when the iPhone has no row where the change names one.
     func apply(to program: Program, in context: ModelContext) -> Bool {
+        if let hold {
+            guard let workoutSet = program.workoutSet(at: row) else { return false }
+            switch hold {
+            case .start: workoutSet.startHold(at: date)
+            case .cancel: workoutSet.cancelHold()
+            }
+            return true
+        }
         if let exerciseEdit {
             guard let exercise = program.workoutExercise(at: row), let workout = exercise.workoutValue else { return false }
             return exerciseEdit.apply(to: exercise, in: workout, program: program)
