@@ -52,6 +52,12 @@ struct WatchExerciseView: View {
                                 .font(.footnote)
                                 .foregroundStyle(.orange)
                         } else if let workoutSet, let entry {
+                            if let aim = workoutExercise.aimText {
+                                Text(aim)
+                                    .font(.footnote)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.bottom, 2)
+                            }
                             setHeader(workoutSet)
                             Spacer(minLength: 2)
                             values(entry)
