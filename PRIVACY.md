@@ -1,6 +1,6 @@
 # PowerJack Privacy Policy
 
-Last updated: October 19, 2026
+Last updated: December 1, 2026
 
 PowerJack does not collect, sell or share any of your data. There are no accounts, no ads, no analytics and no tracking.
 
@@ -19,6 +19,10 @@ The rest timer on the Lock Screen and in the Dynamic Island runs on your iPhone.
 ## Apple Watch
 
 PowerJack on Apple Watch gets your workouts through iCloud Backup, from the same private iCloud database, and your settings straight from your paired iPhone. Its rest alerts are scheduled on the watch. Nothing about it goes anywhere else.
+
+## Apple Health
+
+PowerJack reads your heart rate from Apple Health during a workout to show it live. With Save to Apple Health on (Settings, Your Data), each finished workout is saved to Health as strength training, with its time, heart rate and calories, so it shows in Fitness. Your sets, weights and programs are never written to Health. Health data stays in Apple's Health app under your control, and PowerJack never sends it anywhere else.
 
 ## Third parties
 
