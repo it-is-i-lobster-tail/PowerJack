@@ -67,13 +67,9 @@ jobs:
           echo "Created $SIMULATOR on $runtime ($udid)"
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
 
-          # A fresh simulator's first boot takes 2-5 minutes. Start it now so it
-          # boots while the app builds, instead of after.
-          xcrun simctl boot "$udid"
-
-      # The build doesn't need the simulator. Building for a named simulator made
-      # xcodebuild wait 4-5 minutes for it before compiling anything, so this builds
-      # for any simulator instead, while the one above boots.
+      # Build before booting the simulator. A fresh simulator's first boot keeps the
+      # runner busy for minutes: booting it during the build stalled xcodebuild for
+      # about 4 minutes before it compiled anything, and slowed the build itself.
       - name: Build for testing
         run: |
           set -o pipefail
@@ -84,7 +80,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             ARCHS=arm64
 
-      - name: Wait for simulator
+      - name: Boot simulator
         run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b
 
       - name: Choose tests
