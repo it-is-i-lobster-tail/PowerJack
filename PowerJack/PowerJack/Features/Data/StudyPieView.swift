@@ -8,6 +8,8 @@ struct StudyPiesView: View {
     let note: String?
     let compact: Bool
     @State private var opened: OpenedSlice?
+    /// Each pie's picked slice, by pie title.
+    @State private var picked: [String: String] = [:]
 
     var body: some View {
         if compact {
@@ -15,12 +17,17 @@ struct StudyPiesView: View {
         } else {
             VStack(alignment: .leading, spacing: 28) {
                 ForEach(pies, id: \.title) { pie in
-                    StudyPieSection(pie: pie) { opened = OpenedSlice(name: $0.name, pie: pie.drilled(into: $0)) }
+                    StudyPieSection(pie: pie, selected: $picked[pie.title]) {
+                        opened = OpenedSlice(name: $0.name, pie: pie.drilled(into: $0))
+                    }
                 }
                 if let note {
                     Text(note).font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            // A tap off the slices and rows goes back to the whole.
+            .contentShape(Rectangle())
+            .onTapGesture { picked = [:] }
             .navigationDestination(item: $opened) { opened in
                 ScrollView {
                     StudyPiesView(pies: [opened.pie], note: nil, compact: false)
@@ -43,8 +50,8 @@ struct StudyPiesView: View {
 /// Tapping the picked one again opens it split one level down, or goes back to the whole when it can't split.
 private struct StudyPieSection: View {
     let pie: StudyPie
+    @Binding var selected: String?
     let open: (StudyPie.Slice) -> Void
-    @State private var selected: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -102,8 +109,6 @@ private struct StudyDonut: View {
                     let radius = min(frame.width, frame.height) / 2
                     let center = CGPoint(x: frame.midX, y: frame.midY)
                     middle.frame(width: radius * 1.1).position(center)
-                    // Taps off the ring go back to the whole.
-                    Color.clear.contentShape(Rectangle()).onTapGesture { selected = nil }
                     Color.clear
                         .contentShape(Ring(center: center, inner: radius * 0.5, outer: radius * 1.05), eoFill: true)
                         .gesture(scrub(center: center))
