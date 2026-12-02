@@ -3,7 +3,7 @@
 //  PowerJack
 //
 //  Opened from the workout header pill: the exercise's one-rep max, pinned on top, and its best weight
-//  for each rep count up to the top of its rep range. Estimated weights are gray and marked "Est."
+//  for each rep count in its rep range. Estimated weights are gray and marked "Est."
 //
 
 import SwiftUI
