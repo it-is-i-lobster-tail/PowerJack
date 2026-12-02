@@ -17,6 +17,17 @@ enum ChartRange: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// "3M", for the segmented bar on the muscle and lift pages. VoiceOver reads `label`.
+    var shortLabel: String {
+        switch self {
+        case .week: "1W"
+        case .month: "1M"
+        case .threeMonths: "3M"
+        case .yearToDate: "YTD"
+        case .all: "All"
+        }
+    }
+
     /// Whole days through the end of today: the last 7 days, from the day after the same date one or
     /// three months ago, or from January 1. Nil for all history.
     func interval(today: Date, calendar: Calendar) -> DateInterval? {
@@ -71,6 +82,11 @@ enum ChartRange: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// Saves the one range the muscle and lift pages share, so drilling from a muscle into one of
+    /// its lifts keeps the range, and changing it on either page changes both.
+    static let pageStorageKey = "data.pageRange"
+    static let pageDefault = ChartRange.threeMonths
+
     /// The smallest range that reaches back to `date`, such as YTD for "since March".
     static func covering(_ date: Date, today: Date, calendar: Calendar) -> ChartRange {
         let start = { (range: ChartRange) in range.interval(today: today, calendar: calendar)?.start ?? .distantPast }
@@ -78,15 +94,25 @@ enum ChartRange: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// The one range menu every chart uses.
+/// The one range picker every chart uses: a menu, or a segmented bar of short labels on the
+/// muscle and lift pages.
 struct ChartRangePicker: View {
     @Binding var range: ChartRange
     var choices = ChartRange.allCases
+    var segmented = false
 
     var body: some View {
-        Picker("Range", selection: $range) {
-            ForEach(choices) { Text($0.label).tag($0) }
+        if segmented {
+            Picker("Range", selection: $range) {
+                ForEach(choices) { Text($0.shortLabel).tag($0).accessibilityLabel($0.label) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("data.control.period")
+        } else {
+            Picker("Range", selection: $range) {
+                ForEach(choices) { Text($0.label).tag($0) }
+            }
+            .accessibilityIdentifier("data.control.period")
         }
-        .accessibilityIdentifier("data.control.period")
     }
 }

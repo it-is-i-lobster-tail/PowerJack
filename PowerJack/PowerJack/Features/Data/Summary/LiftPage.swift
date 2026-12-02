@@ -5,14 +5,14 @@ import SwiftUI
 struct LiftPage: View {
     let lift: LiftSummary
     let unit: WeightUnit
-    @State private var range = ChartRange.threeMonths
+    @AppStorage(ChartRange.pageStorageKey) private var range = ChartRange.pageDefault
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if lift.estimates {
-                    ChartRangePicker(range: $range)
+                    ChartRangePicker(range: $range, segmented: true)
                     EstimatedMaxCard(points: lift.trend(range), change: lift.change(range), range: range, unit: unit)
                     if !lift.bestSets.isEmpty { bestSets }
                 }
@@ -173,7 +173,7 @@ struct MusclePage: View {
     let sessions: [StudySession]
     let today: Date
     let calendar: Calendar
-    @State private var range = ChartRange.threeMonths
+    @AppStorage(ChartRange.pageStorageKey) private var range = ChartRange.pageDefault
     @State private var selected: Date?
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 200
 
@@ -181,7 +181,7 @@ struct MusclePage: View {
         let summary = MuscleSummary(muscle: muscle, sessions: sessions, range: range, today: today, calendar: calendar)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ChartRangePicker(range: $range)
+                ChartRangePicker(range: $range, segmented: true)
                 DataCard(caption: "Weekly working sets", chevron: false) {
                     VStack(alignment: .leading, spacing: 12) {
                         header(summary)

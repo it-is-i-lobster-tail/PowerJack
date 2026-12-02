@@ -184,7 +184,7 @@ struct DataSummaryTests {
         #expect(DataFormat.sets(pullUp.recent[0].groups, unit: .pounds) == "12, 10 reps")
     }
 
-    @Test("A lift's change compares the last 4 weeks with the range's first 4")
+    @Test("A lift that keeps getting stronger reads as up over 3 months")
     func liftChange() throws {
         let sessions = (0..<20).map { Self.session(Self.daysAgo($0 * 7), [(5, 300 - $0 * 5)]) }
         let lift = LiftSummary(key: "squat", sessions: sessions, today: Self.today, calendar: Self.calendar)
@@ -192,6 +192,28 @@ struct DataSummaryTests {
         #expect(change.now == ProgramExerciseHistory.estimate(load: 3000, reps: 5, rating: nil)?.tenthsPounds)
         #expect(change.isUp)
         #expect(lift.trend(.threeMonths).count < lift.trend(.all).count)
+    }
+
+    @Test("The estimated max headline is the latest week, compared with where the lift stood before the range")
+    func liftChangeUsesLatestWeek() throws {
+        // A peak three weeks ago, then lighter weeks: the headline is the latest week, not the peak.
+        let loads = [(35, 280), (21, 320), (14, 290), (7, 290), (0, 290)]
+        let sessions = loads.map { Self.session(Self.daysAgo($0.0), [(5, $0.1)]) }
+        let lift = LiftSummary(key: "squat", sessions: sessions, today: Self.today, calendar: Self.calendar)
+        let estimate = { (load: Int) in ProgramExerciseHistory.estimate(load: load * 10, reps: 5, rating: nil)?.tenthsPounds }
+
+        let month = try #require(lift.change(.month))
+        #expect(month.now == estimate(290))
+        #expect(month.now == lift.trend(.month).last?.tenths)
+        // The month starts after the 280 week, so that's where the lift stood coming in.
+        #expect(month.then == estimate(280))
+        #expect(month.isUp)
+
+        // Last week has one point; it compares with the week before instead of itself.
+        let week = try #require(lift.change(.week))
+        #expect(week.now == estimate(290))
+        #expect(week.then == estimate(290))
+        #expect(week.isFlat)
     }
 
     @Test("The muscle page counts weekly sets and the lifts behind them")
