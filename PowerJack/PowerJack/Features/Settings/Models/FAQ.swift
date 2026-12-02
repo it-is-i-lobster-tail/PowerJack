@@ -370,6 +370,14 @@ extension FAQ {
                 ]
             ),
             Entry(
+                question: "How fast does my max go up?",
+                answer: [
+                    "After each strength lift, your new max is the average of your working sets, with the reps you had left counted on every set, up to 3. Doing every set as planned never lowers it. Missing reps does.",
+                    "How much it can rise in one session depends on your lifting level: up to 3% for beginners, 2% for intermediate lifters and 1% for advanced lifters. Strength comes more slowly the longer you've lifted, so this keeps your weights realistic. For example, an advanced lifter's 400 lb deadlift can reach about 412 lb in 3 weeks.",
+                    "PowerJack works out your level from your lifting history in PowerJack, imported data and strength workouts in Apple Health. When none of it goes back a year, it asks you once. Change it any time in Settings > Personalization > Lifting Level.",
+                ]
+            ),
+            Entry(
                 question: "How do PowerJack programs progress?",
                 answer: [
                     "Strength and muscle together. Your main lifts run sets of 5 from your max, building through each block like in Strength programs, and everything else builds muscle.",

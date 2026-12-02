@@ -77,9 +77,6 @@ enum LiftRules {
 
     /// Reps left beyond this count as this many: lifters judge 0–3 well and guess past that.
     static let maxRepsLeftCounted = 3
-    /// A session raises the max by at most this share, so the weights climb about as fast as a lifter gets stronger.
-    static let maxRiseShare = 0.01
-
     /// The one-rep max from a strength session's working sets, each as weight and reps done. The reps left
     /// (at most 3) count as extra reps on every set. Every set's estimate is averaged.
     static func oneRepMax(sets: [(pounds: Double, reps: Int)], repsLeft: Int?) -> Double? {
@@ -89,12 +86,12 @@ enum LiftRules {
         return estimates.reduce(0, +) / Double(estimates.count)
     }
 
-    /// The max after a strength session planned from `planned`: the session's estimate, rising at most 1%.
-    /// When every planned set was done at its weight and reps, the max never drops.
-    static func nextMax(planned: Double?, sets: [(pounds: Double, reps: Int)], repsLeft: Int?, metPlan: Bool) -> Double? {
+    /// The max after a strength session planned from `planned`: the session's estimate, rising at most the
+    /// lifting level's share (3%, 2% or 1%). When every planned set was done at its weight and reps, it never drops.
+    static func nextMax(planned: Double?, sets: [(pounds: Double, reps: Int)], repsLeft: Int?, metPlan: Bool, level: LiftingLevel) -> Double? {
         guard let estimate = oneRepMax(sets: sets, repsLeft: repsLeft) else { return planned }
         guard let planned else { return estimate }
-        let capped = min(estimate, planned * (1 + maxRiseShare))
+        let capped = min(estimate, planned * (1 + level.maxRiseShare))
         return metPlan ? max(capped, planned) : capped
     }
 }

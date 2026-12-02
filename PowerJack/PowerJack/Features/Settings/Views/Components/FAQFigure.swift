@@ -254,7 +254,7 @@ private struct StrengthChart: View {
             FlowArrow()
             FlowQuestion(title: "Reps left on your last set?", detail: "Counted as extra reps on every set, up to 3")
             FlowOutcome(tone: .hold, when: "0", title: "Same weight", detail: "Every rep done holds your max.")
-            FlowOutcome(tone: .stepUp, when: "1 or more", title: "Heavier soon", detail: "Your max goes up, at most 1% a week, so the weight climbs steadily.")
+            FlowOutcome(tone: .stepUp, when: "1 or more", title: "Heavier soon", detail: "Your max goes up, by at most 1–3% a week for your lifting level, so the weight climbs steadily.")
             FlowOutcome(tone: .easeOff, when: "Reps short", title: "Lighter next week", detail: "Your max comes down with them.")
             FlowArrow()
             FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, and the weight is 85% of it. Lighter weeks run 3 × 5 at 70% and don't change it.")
@@ -271,7 +271,7 @@ private struct PowerJackChart: View {
             FlowArrow(label: "Yes")
             FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max, building through the block, the first time you train it each week. A second time that week builds muscle instead.")
             FlowArrow()
-            FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, with the reps you had left counted on each, rising at most 1% a week.")
+            FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, with the reps you had left counted on each, rising at most 1–3% a week for your lifting level.")
         }
     }
 }

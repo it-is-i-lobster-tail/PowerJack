@@ -37,7 +37,10 @@ struct ProgramStartWorkout: View {
         isOpening = true
         Task {
             // Health asks here, the first time, rather than in the middle of a set.
-            if isStarting, HealthAccess.isAvailable { try? await HealthAccess.request() }
+            if isStarting, HealthAccess.isAvailable {
+                try? await HealthAccess.request()
+                await LiftingLevel.refreshFromHealth()
+            }
             WorkoutMirroring.shared.openOnWatch()
             router.showSession(program)
             isOpening = false
