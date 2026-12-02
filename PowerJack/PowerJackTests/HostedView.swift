@@ -93,6 +93,11 @@ final class HostedView {
         elements().filter { $0.accessibilityLabel == label }.map(\.accessibilityFrame)
     }
 
+    /// Whether anything on screen can be stepped, such as a wheel that comes up a moment after its sheet.
+    var hasAdjustable: Bool {
+        elements().contains { $0.accessibilityTraits.contains(.adjustable) }
+    }
+
     /// Steps the adjustable element at `index` (in screen order), like swiping up or down in VoiceOver.
     @discardableResult
     func adjust(at index: Int, increment: Bool) async -> Bool {

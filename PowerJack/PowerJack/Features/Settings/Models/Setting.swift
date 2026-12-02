@@ -74,7 +74,7 @@ enum Setting: String, CaseIterable {
         case .fadeIdleControls:
             ("Fade Controls When Idle", "During a workout, the top and bottom bars fade after a few seconds so your sets have the screen. Tap anywhere to bring them back.", "eye.slash", .appearance)
         case .keepScreenOn:
-            ("Keep Screen On", "During a workout, your iPhone stays lit until you pause, finish, or leave PowerJack. Apple Watch can't stay lit: it dims when you lower your wrist and shows your workout again when you raise it.", "sun.max", .appearance)
+            ("Keep Screen On", "Your iPhone stays lit during a workout.", "sun.max", .appearance)
 
         case .weightUnit:
             ("Weight Unit", "Weights show and are typed in this unit. Logged weights convert.", "scalemass", .myGym)
@@ -142,6 +142,19 @@ enum Setting: String, CaseIterable {
     }
 
     var title: String { info.title }
+    /// Everyday words people search with that aren't in the title, such as "kg" for Weight Unit.
+    /// They count like title words, but are never shown.
+    var searchWords: String {
+        switch self {
+        case .weightUnit: "kg kgs kilo kilos kilograms lb lbs pound pounds units metric imperial"
+        case .keepScreenOn: "awake sleep lock dim display"
+        case .inAppTimer, .restLiveActivity: "rest countdown"
+        case .haptics, .headsUp, .liftPattern: "rest vibrate vibration buzz"
+        case .voice: "rest speak spoken callout"
+        case .restBetweenSets: "timer"
+        default: ""
+        }
+    }
     /// What it does, in a line. Shown under the setting's name, and searched.
     var detail: String { info.detail }
     var systemImage: String { info.systemImage }
