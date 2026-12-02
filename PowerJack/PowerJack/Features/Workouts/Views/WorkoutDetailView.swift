@@ -12,13 +12,14 @@ import SwiftUI
 private enum WorkoutSheet: Identifiable, Hashable {
     case feedback(WorkoutExercise)
     case checkIn(WorkoutExercise)
+    case confirmMax(WorkoutExercise)
 
     // Models hash by their persistent ID, so each exercise gets its own sheet identity.
     var id: Self { self }
 
     var workoutExercise: WorkoutExercise {
         switch self {
-        case .feedback(let workoutExercise), .checkIn(let workoutExercise): workoutExercise
+        case .feedback(let workoutExercise), .checkIn(let workoutExercise), .confirmMax(let workoutExercise): workoutExercise
         }
     }
 
@@ -27,6 +28,7 @@ private enum WorkoutSheet: Identifiable, Hashable {
         switch self {
         case .feedback(let workoutExercise): !workoutExercise.needsFeedback
         case .checkIn(let workoutExercise): !workoutExercise.checkInPending
+        case .confirmMax(let workoutExercise): !workoutExercise.needsLiftMaxConfirmation
         }
     }
 }
@@ -266,6 +268,12 @@ struct WorkoutDetailView: View {
                     .padding(.horizontal, LayoutMetrics.sectionSpacing)
                     .interactiveDismissDisabled()
                     .presentationDragIndicator(.hidden)
+                case .confirmMax(let workoutExercise):
+                    ConfirmMaxSheet(workoutExercise: workoutExercise, onConfirmed: save)
+                        .padding(.horizontal, LayoutMetrics.sectionSpacing)
+                        .interactiveDismissDisabled()
+                        .presentationDetents([.medium])
+                        .presentationDragIndicator(.hidden)
                 case .checkIn(let workoutExercise):
                     ManualCheckInSheet(
                         workoutExercise: workoutExercise,
@@ -470,6 +478,9 @@ struct WorkoutDetailView: View {
         } else if selectedWorkoutExercise.checkInPending {
             focusedSetField = nil
             presentedSheet = .checkIn(selectedWorkoutExercise)
+        } else if selectedWorkoutExercise.needsLiftMaxConfirmation, workout.status == .active {
+            focusedSetField = nil
+            presentedSheet = .confirmMax(selectedWorkoutExercise)
         }
     }
 
