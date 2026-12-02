@@ -132,8 +132,10 @@ extension HistoryParts {
     mutating func part(of workout: PowerJack.Workout, in week: ProgramWeek, of program: Program) -> Workout {
         let pid = program.syncID?.uuidString ?? String(describing: program.persistentModelID)
         let key = "\(pid)/\(week.order)/\(workout.order)"
+        let dated = workout.status == .planned ? nil : Self.date(of: workout)
         let summary = StudyWorkout(key: key, status: workout.status, began: workout.startedAt,
-            ended: workout.endedAt, seconds: workout.endedAt == nil ? nil : workout.duration())
+            ended: workout.endedAt ?? (workout.isFinished ? dated : nil),
+            seconds: workout.endedAt == nil ? nil : workout.duration())
         var lifts: [Int] = []
         var sessions: [StudySession] = []
         var familiarKeys: [String] = []
@@ -145,8 +147,7 @@ extension HistoryParts {
             if working.contains(where: { $0.status == .complete }), let searchKey = slot.shownExercise?.searchKey {
                 familiarKeys.append(searchKey)
             }
-            guard workout.status != .planned, let date = workout.endedAt ?? workout.startedAt,
-                  let exercise = slot.shownExercise else { continue }
+            guard let date = dated, let exercise = slot.shownExercise else { continue }
             let feedback = slot.feedback
             let rated = feedback?.completedSets ?? working.filter { $0.status == .complete }.count
             var completed = 0
@@ -177,10 +178,17 @@ extension HistoryParts {
                     }))
         }
         var familiar: Familiar?
-        if workout.status == .complete, let date = workout.endedAt ?? workout.startedAt, !familiarKeys.isEmpty {
+        if workout.status == .complete, let date = dated, !familiarKeys.isEmpty {
             familiar = Familiar(date: date, keys: Array(Set(familiarKeys)).sorted())
         }
         return Workout(workout: summary, sessions: sessions, familiar: familiar, lifts: lifts)
+    }
+
+    /// When a workout happened: when it ended, else when it started. Workouts logged before
+    /// workouts were timed have neither, so their last logged set dates them instead.
+    static func date(of workout: PowerJack.Workout) -> Date? {
+        workout.endedAt ?? workout.startedAt
+            ?? workout.workoutExercises.flatMap(\.workoutSets).compactMap(\.completedAt).max()
     }
 
     /// Saved rows of programs that no longer exist, one piece per exercise. A live program's rows
@@ -190,19 +198,23 @@ extension HistoryParts {
             archive.filter { record in
                 !(record.programID.map(live.contains) ?? false)
             })
-        let slots = Dictionary(grouping: saved) { record in
+        func workoutKey(_ record: ArchivedRow) -> String {
             let pid = (record.programID ?? record.batchID)?.uuidString ?? record.row.programName
-            return "\(pid)/\(record.row.week)/\(record.row.day)/\(record.row.exerciseNumber)"
+            return "\(pid)/\(record.row.week)/\(record.row.day)"
         }
+        let slots = Dictionary(grouping: saved) { "\(workoutKey($0))/\($0.row.exerciseNumber)" }
+        // Dates workouts from before workouts were timed, as `date(of:)` does for live ones.
+        let lastLogged = Dictionary(grouping: saved, by: workoutKey).compactMapValues { $0.compactMap(\.row.setLogged).max() }
         return slots.keys.sorted().compactMap { slot in
             let entry = slots[slot]!
             let rows = entry.sorted { $0.order < $1.order }.map(\.row)
-            guard let first = rows.first else { return nil }
-            let pid = (entry.first?.programID ?? entry.first?.batchID)?.uuidString ?? first.programName
-            let key = "\(pid)/\(first.week)/\(first.day)"
-            let workout = StudyWorkout(key: key, status: Status(rawValue: first.workoutStatus.lowercased()) ?? .planned,
-                began: first.workoutStarted, ended: first.workoutEnded, seconds: first.workoutSeconds)
-            guard let date = first.workoutEnded ?? first.workoutStarted else { return Archived(workout: workout) }
+            guard let first = rows.first, let record = entry.first else { return nil }
+            let key = workoutKey(record)
+            let status = Status(rawValue: first.workoutStatus.lowercased()) ?? .planned
+            let dated = first.workoutEnded ?? first.workoutStarted ?? (status == .planned ? nil : lastLogged[key])
+            let workout = StudyWorkout(key: key, status: status, began: first.workoutStarted,
+                ended: first.workoutEnded ?? (status.isFinished ? dated : nil), seconds: first.workoutSeconds)
+            guard let date = dated else { return Archived(workout: workout) }
             let working = rows.filter { $0.setType != "Warmup" }
             var sets = working.map { row in
                 StudySet(
