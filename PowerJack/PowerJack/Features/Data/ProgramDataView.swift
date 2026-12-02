@@ -613,51 +613,42 @@ private struct StudyDetail: View {
     @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 290
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(study.displayTitle).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
-                Text(study.scope).font(.subheadline).foregroundStyle(.secondary)
-                if study.question == nil {
-                    Text(study.explanation).font(.body)
-                } else if !study.summary.isEmpty {
-                    Text(study.summary).font(.body)
-                }
-                let lifted = study.id == .totalLifted && study.question == nil
-                    ? history.configured(for: options, study: .totalLifted) : nil
-                let totals = lifted?.liftedTotals()
-                if let totals { TotalLiftedHeader(totals: totals, unit: history.unit) }
-                if study.question == nil { quickControls }
-                if study.question == nil || study.figure != nil { chart }
-                if let totals, let byMuscle = lifted?.liftedByMuscle(totals.sessions) {
-                    StudyPiesView(pies: [byMuscle], note: nil, compact: false).padding(.top, 10)
-                }
-                if let data = underlyingValues {
-                    DisclosureGroup("Values (\(data.rows.count))") {
-                        StudyTableView(table: data).padding(.top, 8)
-                    }
-                }
-                StudyReadingGuide(study: study)
+        ChartPage(range: study.question == nil ? range : nil, ranges: study.id.ranges) {
+            Text(study.displayTitle).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
+            Text(study.scope).font(.subheadline).foregroundStyle(.secondary)
+            if study.question == nil {
+                Text(study.explanation).font(.body)
+            } else if !study.summary.isEmpty {
+                Text(study.summary).font(.body)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            if let lifted { TotalLiftedHeader(totals: lifted.totals, unit: history.unit) }
+        } content: {
+            if study.question == nil { presentationMenu }
+            if study.question == nil || study.figure != nil { chart }
+            if let byMuscle = lifted?.byMuscle {
+                StudyPiesView(pies: [byMuscle], note: nil, compact: false).padding(.top, 10)
+            }
+            if let data = underlyingValues {
+                DisclosureGroup("Values (\(data.rows.count))") {
+                    StudyTableView(table: data).padding(.top, 8)
+                }
+            }
+            StudyReadingGuide(study: study)
+        } actions: {
+            Button(isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                   systemImage: isFavorite ? "star.fill" : "star", action: toggleFavorite)
+                .accessibilityIdentifier("data.detail.favorite")
+            if let saveSearchView {
+                Menu {
+                    Button("Save as default chart view", action: saveSearchView)
+                } label: { Label("Chart actions", systemImage: "ellipsis.circle") }
+            }
+            if study.question == nil {
+                Button("Customize chart", systemImage: "slider.horizontal.3") { customizing = true }
+            }
         }
         // The tab bar stays: hiding it here could leave it hidden after going back to the gallery.
         .navigationTitle("Chart").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button(isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                       systemImage: isFavorite ? "star.fill" : "star", action: toggleFavorite)
-                    .accessibilityIdentifier("data.detail.favorite")
-                if let saveSearchView {
-                    Menu {
-                        Button("Save as default chart view", action: saveSearchView)
-                    } label: { Label("Chart actions", systemImage: "ellipsis.circle") }
-                }
-                if study.question == nil {
-                    Button("Customize chart", systemImage: "slider.horizontal.3") { customizing = true }
-                }
-            }
-        }
         .sheet(isPresented: $customizing) {
             StudyCustomizationView(id: study.id, history: history, apply: apply, draft: options)
         }
@@ -674,26 +665,13 @@ private struct StudyDetail: View {
         .accessibilityIdentifier("data.detail.\(study.id.rawValue)")
     }
 
-    private var quickControls: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack { controlItems }
-            VStack(alignment: .leading) { controlItems }
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
+    /// This chart's own saved range, apart from the range the muscle and lift pages share.
+    private var range: Binding<ChartRange> {
+        Binding(get: { options.range(for: study.id) },
+                set: { var updated = options; updated.setRange($0, for: study.id); apply(updated) })
     }
 
-    @ViewBuilder private var controlItems: some View {
-        Menu {
-            ChartRangePicker(range: Binding(
-                get: { options.range(for: study.id) },
-                set: { var updated = options; updated.setRange($0, for: study.id); apply(updated) }),
-                choices: study.id.ranges)
-        } label: {
-            Label(options.range(for: study.id).label, systemImage: "calendar")
-        }
-        .accessibilityLabel("Dates")
-        .accessibilityValue(options.range(for: study.id).label)
+    @ViewBuilder private var presentationMenu: some View {
         if source.availablePresentations.count > 1 {
             Menu {
                 Picker("Chart view", selection: Binding(
@@ -708,6 +686,8 @@ private struct StudyDetail: View {
                 Label(study.presentation == .original ? "View" : study.presentation.label, systemImage: "chart.xyaxis.line")
             }
             .accessibilityLabel("Chart view")
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
     }
 
@@ -723,7 +703,7 @@ private struct StudyDetail: View {
                     expanded = ExpandedGraph(study: study, title: study.displayTitle)
                 }
             }
-            .padding(.bottom, -18)
+            .padding(.bottom, -16)
         }
         switch study.figure {
         case .traces(let series, _):
@@ -783,6 +763,14 @@ private struct StudyDetail: View {
         case .liftPanels, .pies, nil: false
         default: true
         }
+    }
+
+    /// Weight Moved's totals and their split by muscle.
+    private var lifted: (totals: StudyHistory.LiftedTotals, byMuscle: StudyPie?)? {
+        guard study.id == .totalLifted, study.question == nil else { return nil }
+        let history = history.configured(for: options, study: .totalLifted)
+        let totals = history.liftedTotals()
+        return (totals, history.liftedByMuscle(totals.sessions))
     }
 
     private var underlyingValues: StudyTable? {
