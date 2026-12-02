@@ -27,6 +27,7 @@ enum LiftPlanner: WeekPlanner {
                 } else {
                     // Week 1 keeps the template's sets, as Build does.
                     workoutExercise.setProgression(rirTarget: nil, code: code(for: kind, deload: false), note: nil)
+                    workoutExercise.suggestStartingWeights()
                 }
             }
         }
@@ -151,7 +152,7 @@ enum LiftPlanner: WeekPlanner {
                 )
             }
         } else {
-            // New to the program: the sets start empty, as week 1's do.
+            // New to the program: two sets, as week 1's are.
             let empty: PlannedSet = (nil, nil)
             workoutExercise.replacePlannedWorkingSets(Array(repeating: empty, count: WorkoutExercise.initialSets))
         }
@@ -160,6 +161,8 @@ enum LiftPlanner: WeekPlanner {
             code: code(for: kind, deload: deload),
             note: deload ? "Lighter week: fewer sets, no extra reps." : nil
         )
+        // A lift new to the program starts from weights suggested from its max.
+        if match == nil { workoutExercise.suggestStartingWeights() }
     }
 
     /// Writes a strength lift's sets from its newest max. The first time a program reaches the lift, the lifter
