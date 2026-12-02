@@ -59,6 +59,8 @@ struct WorkoutHeader: View {
     let pages: [WorkoutPageHeader]
     let pageScroll: ExercisePageScroll
     var showsHeartRate = false
+    /// Opens the page exercise's rep maxes. A running rest keeps the tap for itself.
+    var onTap: (() -> Void)? = nil
 
     /// Whether the pill keeps a slot for the heart rate. Only the slot reads each new reading,
     /// so a changing number never redraws or resizes the rest of the pill.
@@ -131,11 +133,17 @@ struct WorkoutHeader: View {
         .clipShape(.capsule)
         .background { Color.clear.glassEffect(.powerJackBar, in: .capsule) }
         .contentShape(.capsule)
-        .gesture(TapGesture().onEnded { rest?.onTap() }, isEnabled: rest != nil)
+        .gesture(TapGesture().onEnded(tap), isEnabled: rest != nil || onTap != nil)
         .accessibilityElement(children: rest == nil ? .ignore : .combine)
         .modifier(HeartRateAccessibilityLabel(pageLabel: pageLabel, includesHeartRate: heartRate != nil, isEnabled: rest == nil))
-        .accessibilityAddTraits(rest == nil ? [] : .isButton)
+        .accessibilityAddTraits(rest == nil && onTap == nil ? [] : .isButton)
+        .accessibilityHint(rest == nil && onTap != nil ? "Shows your best weights" : "")
         .accessibilityAddTraits(.isHeader)
+        .accessibilityAction(.default, tap)
+    }
+
+    private func tap() {
+        if let rest { rest.onTap() } else { onTap?() }
     }
 }
 
