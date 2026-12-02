@@ -86,10 +86,12 @@ struct ProgramUpNext: View {
         .task { pace = SetPace(learningFrom: modelContext) }
     }
 
-    /// "About 1 hr 5 min" for the whole workout, before and during it. Nil for an empty day.
+    /// "About 1 hr 5 min" before the workout, then "About 40 min remaining" for what's left once it's
+    /// under way. Nil for an empty day.
     private var estimate: String? {
         guard workout.workoutExercises.contains(where: { !$0.isDone }) else { return nil }
-        return "About \(Workout.durationText(workout.estimatedDuration(pace: pace)))"
+        let text = "About \(Workout.durationText(workout.estimatedTimeLeft(pace: pace)))"
+        return isInProgress ? "\(text) remaining" : text
     }
 
     private func setCount(_ count: Int) -> String {
