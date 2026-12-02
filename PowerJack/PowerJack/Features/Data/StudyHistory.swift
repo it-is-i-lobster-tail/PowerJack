@@ -9,20 +9,6 @@ struct StudySet: Codable, Equatable {
     var status: Status
     var logged: Date?
     var rating: RepsInReserve?
-    /// A band set's band, by ID (see `HistoryParts.bands`), or by name for saved and imported rows.
-    var band: UUID? = nil
-    var bandName: String? = nil
-}
-
-/// A band as the Data tab reads it: its place on its list, lightest first, sets its height on a band chart.
-struct StudyBand: Codable, Equatable {
-    var id: UUID
-    var name: String
-    var color: String
-    var rank: Int
-    var category: String
-
-    var bandColor: BandColor { BandColor(rawValue: color) ?? .gray }
 }
 
 struct StudySession: Codable, Equatable {
@@ -76,6 +62,8 @@ struct StudyWorkout: Codable, Equatable {
 
 struct StudyHistory {
     var options = StudyOptions()
+    private(set) var range = ChartRange.all
+    /// The range's days, or nil for all history.
     private(set) var selectedRange: DateInterval?
     private var exerciseMuscles: [Muscle] = []
     let sessions: [StudySession]
@@ -90,8 +78,6 @@ struct StudyHistory {
     let ownLifts: [String: ExerciseSearch.Document]
     let calendar: Calendar
     let unit: WeightUnit
-    /// Every band, for band sets' names, colors and places (see `HistoryParts.bands`).
-    var bands: [StudyBand] = []
     static let legs: [Muscle] = [.quads, .glutes, .hamstrings, .calves, .adductors]
     static let arms: [Muscle] = [.biceps, .triceps, .forearms]
     static let squat = "catalog:barbell-back-squat"
@@ -102,9 +88,8 @@ struct StudyHistory {
         programs: [Program], archive: [ArchivedRow], logs: [WorkoutLog], imported: [ImportedSet] = [],
         exercises: [Exercise] = [], unit: WeightUnit, today: Date = .now, calendar: Calendar = .current
     ) {
-        let bands = programs.first?.modelContext.flatMap { try? $0.fetch(FetchDescriptor<Band>()) } ?? []
         let parts = HistoryParts(programs: programs, archive: archive, logs: logs, imported: imported,
-                                 exercises: exercises, bands: bands, calendar: calendar)
+                                 exercises: exercises, calendar: calendar)
         self.init(parts: parts, unit: unit, today: today, calendar: calendar)
     }
 
@@ -114,7 +99,6 @@ struct StudyHistory {
         self.today = today
         self.calendar = calendar
         ownLifts = parts.ownLifts
-        bands = parts.bands
         var sessions: [StudySession] = []
         var workouts: [String: StudyWorkout] = [:]
         for part in parts.workouts.values {
@@ -151,8 +135,6 @@ struct StudyHistory {
                 hasher.combine(set.load)
                 hasher.combine(set.status)
                 hasher.combine(set.rating)
-                hasher.combine(set.band)
-                hasher.combine(set.bandName)
             }
         }
         for workout in self.workouts {
@@ -175,7 +157,7 @@ struct StudyHistory {
         return [(session.date, primary, sets)] + assisting.map { (session.date, $0, sets / 2) }
     }
 
-    func configured(for options: StudyOptions) -> Self {
+    func configured(for options: StudyOptions, study: TrainingStudy) -> Self {
         var history = self
         history.options = options
         history.exerciseMuscles = []
@@ -184,28 +166,12 @@ struct StudyHistory {
             let represented = Set(sessions.filter { keys.contains($0.key) }.compactMap(\.primary))
             history.exerciseMuscles = Muscle.allCases.filter(represented.contains)
         }
-        history.selectedRange = options.period.interval(in: calendar, today: today)
+        history.range = options.range(for: study)
+        history.selectedRange = history.range.interval(today: today, calendar: calendar)
         return history
     }
 
-    var originalPeriod: Bool {
-        if case .original = options.period { return true }
-        return false
-    }
-    var asOf: Date { min(today, selectedRange?.end.addingTimeInterval(-1) ?? today) }
-    var rangeLabel: String {
-        switch options.period {
-        case .original: return ""
-        case .all: return "All recorded history"
-        case .year(let year): return String(year)
-        case .day: return selectedRange?.start.formatted(.dateTime.month(.wide).day().year()) ?? ""
-        case .month: return selectedRange?.start.formatted(.dateTime.month(.wide).year()) ?? ""
-        case .range, .recent: return options.period.label
-        }
-    }
-    func parameter(_ key: StudyParameter, _ fallback: Int) -> Int {
-        min(key.range.upperBound, max(key.range.lowerBound, options.parameters[key] ?? fallback))
-    }
+    var rangeLabel: String { range.label }
     func includes(_ date: Date) -> Bool {
         guard let selectedRange else { return true }
         return date >= selectedRange.start && date < selectedRange.end
@@ -246,63 +212,28 @@ struct StudyHistory {
         calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: end)).day ?? 0
     }
     /// The selected dates trimmed to the logged history, so an axis never runs past today or before the first log.
-    /// Nil for a chart's own default dates.
+    /// Nil for all history, so the axis follows the data.
     var chartRange: DateInterval? {
-        guard let selectedRange else {
-            if case .all = options.period { return DateInterval(start: calendar.startOfDay(for: firstDate), end: endOfToday) }
-            return nil
-        }
+        guard let selectedRange else { return nil }
         let start = max(selectedRange.start, calendar.startOfDay(for: firstDate))
         let end = min(selectedRange.end, endOfToday)
         return start < end ? DateInterval(start: start, end: end) : selectedRange
     }
+    /// The selected dates trimmed to the logged history, or all of it.
+    var span: DateInterval { chartRange ?? DateInterval(start: calendar.startOfDay(for: firstDate), end: endOfToday) }
     var endOfToday: Date { offset(calendar.startOfDay(for: today), days: 1) }
 
-    /// Weeks for the weekly charts: the last few by default, otherwise the chosen range cut into
-    /// calendar weeks, or months and quarters over long spans.
+    /// Buckets for the weekly charts: days over a week, weeks, then months and quarters over long spans.
+    /// The bucket follows the whole range, so a short history still counts weeks over 3 months.
     func weeklyTimeline(series: Int = 1) -> StudyTimeline {
-        let end = offset(calendar.startOfDay(for: asOf), days: 1)
-        let range: DateInterval
-        if originalPeriod || chartRange == nil {
-            let first = offset(week(asOf), days: -(parameter(.weeks, 6) - 1) * 7)
-            range = DateInterval(start: first, end: end)
-        } else {
-            range = chartRange!
-        }
-        let unit = originalPeriod ? .weekOfYear : StudyTimeline.unit(forWeekly: range, series: series)
-        return StudyTimeline(range: range, unit: unit, calendar: calendar)
+        StudyTimeline(range: span, unit: StudyTimeline.unit(forWeekly: selectedRange ?? span, series: series),
+                      calendar: calendar)
     }
-    var yearStart: Date {
-        selectedRange?.start
-            ?? (originalPeriod
-                ? calendar.dateInterval(of: .year, for: today)?.start ?? today : calendar.startOfDay(for: firstDate))
-    }
-    var yearEnd: Date {
-        selectedRange?.end
-            ?? (originalPeriod
-                ? calendar.date(byAdding: .year, value: 1, to: yearStart)!
-                : offset(calendar.startOfDay(for: today), days: 1))
-    }
-    var annualLabel: String { originalPeriod ? String(calendar.component(.year, from: today)) : rangeLabel }
-    func inYear(_ date: Date) -> Bool { date >= yearStart && date < yearEnd }
-    func recent(_ date: Date) -> Bool { originalPeriod ? days(date, today) < 28 : includes(date) }
-    var recentLabel: String { originalPeriod ? "last 28 days" : rangeLabel }
-    var weeksLabel: String { originalPeriod ? "last \(parameter(.weeks, 6)) weeks" : rangeLabel }
 
-    /// Compare equally long observed intervals, including a partial current month or year only up to today.
-    var comparisonWindows: (previous: DateInterval, current: DateInterval) {
-        let until = offset(calendar.startOfDay(for: asOf), days: 1)
-        let length: Int
-        if originalPeriod {
-            length = parameter(.comparisonDays, 28)
-        } else if let selectedRange {
-            length = max(1, days(selectedRange.start, until))
-        } else {
-            length = max(1, days(calendar.startOfDay(for: firstDate), until) / 2)
-        }
-        let start = selectedRange?.start ?? offset(until, days: -length)
-        let upper = max(start, until)
-        return (DateInterval(start: offset(start, days: -length), end: start), DateInterval(start: start, end: upper))
+    /// The range against the equally long span just before it, or nil for all history.
+    var comparisonWindows: (previous: DateInterval, current: DateInterval)? {
+        guard let selectedRange, let previous = range.previousInterval(today: today, calendar: calendar) else { return nil }
+        return (previous, selectedRange)
     }
 
     func isLeg(_ session: StudySession) -> Bool {
