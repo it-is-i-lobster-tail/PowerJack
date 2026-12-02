@@ -53,9 +53,12 @@ struct WorkoutSetView: View {
         self.repsOnly = repsOnly
         self.number = number ?? workoutSet.order + 1
         self.onWeightChange = onWeightChange
-        _repsText = State(initialValue: Self.text(forReps: workoutSet.reps))
+        _repsText = State(initialValue: Self.text(forReps: workoutSet.reps, timed: workoutSet.workoutExerciseValue?.isTimed == true))
         _weightText = State(initialValue: Self.text(forWeight: workoutSet.weightTenthsPounds, in: .current))
     }
+
+    /// A timed hold shows its reps as time, 5 seconds a rep, and takes time typed like a microwave.
+    private var isTimed: Bool { workoutSet.workoutExerciseValue?.isTimed == true }
 
     private var repsIsFocused: Bool {
         focusedSetField.wrappedValue == .reps(workoutSet.id)
@@ -104,9 +107,10 @@ struct WorkoutSetView: View {
         (allowsCorrections || !isReadOnly) && workoutSet.canCorrect
     }
 
-    /// Zero reps are shown as invalid and never saved.
+    /// Zero reps are shown as invalid and never saved. A time is only checked once it's typed,
+    /// since "130" starts as 0:01.
     private var repsInvalid: Bool {
-        guard let reps = Int(repsText) else { return false }
+        guard !(isTimed && repsIsFocused), let reps = Self.enteredReps(repsText, timed: isTimed) else { return false }
         return !WorkoutSet.isValidReps(reps)
     }
 
@@ -139,7 +143,7 @@ struct WorkoutSetView: View {
             return Text("\(repsLeft) left")
         }
 
-        return Text(plannedReps, format: .number)
+        return isTimed ? Text(HoldTime.text(reps: plannedReps)) : Text(plannedReps, format: .number)
     }
 
     /// Band exercises show a band box in the weight box's place.
@@ -212,7 +216,7 @@ struct WorkoutSetView: View {
                 .accessibilityLabel("\(accessibilityName) \(usesBands ? "band" : "weight")")
 
                 if showsFieldCaptions {
-                    Text("Reps")
+                    Text(isTimed ? "Time" : "Reps")
                         .frame(width: repsLabelWidth, alignment: .trailing)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -240,7 +244,14 @@ struct WorkoutSetView: View {
                     .regular.tint(fieldTint(isFocused: repsIsFocused, isInvalid: repsInvalid)),
                     in: .rect(cornerRadius: 26)
                 )
-                .accessibilityLabel("\(accessibilityName) reps")
+                .accessibilityLabel("\(accessibilityName) \(isTimed ? "time" : "reps")")
+                .toolbar {
+                    if isTimed && repsIsFocused {
+                        ToolbarItemGroup(placement: .keyboard) {
+                            TimeEntryBar(text: repsText)
+                        }
+                    }
+                }
 
                 Button(action: toggleCompletion) {
                     ZStack {
@@ -301,8 +312,12 @@ struct WorkoutSetView: View {
                     weightText = Self.text(forWeight: workoutSet.weightTenthsPounds, in: weightUnit)
                 }
                 if field != .reps(workoutSet.id) {
-                    repsText = Self.text(forReps: workoutSet.reps)
+                    repsText = Self.text(forReps: workoutSet.reps, timed: isTimed)
                 }
+            }
+            // Typed time reads back as the 5 second step it was saved as, such as 47 as 0:45.
+            if isTimed, field != .reps(workoutSet.id), !repsInvalid {
+                repsText = Self.text(forReps: workoutSet.reps, timed: true)
             }
         }
         .onChange(of: repsText) { oldValue, newValue in
@@ -313,14 +328,19 @@ struct WorkoutSetView: View {
         }
         .onChange(of: workoutSet.reps) { _, newValue in
             // Keep text in sync when the model changes elsewhere, e.g. completing with planned values.
-            if Int(repsText) != newValue, !repsInvalid {
-                repsText = Self.text(forReps: newValue)
+            // A time being typed rounds as it goes ("1" is 0:00), so it's left as typed until done.
+            if Self.enteredReps(repsText, timed: isTimed) != newValue, !repsInvalid, !(isTimed && repsIsFocused) {
+                repsText = Self.text(forReps: newValue, timed: isTimed)
             }
         }
         .onChange(of: workoutSet.weightTenthsPounds) { _, newValue in
             if enteredWeight(weightText) != newValue {
                 weightText = Self.text(forWeight: newValue, in: weightUnit)
             }
+        }
+        .onChange(of: isTimed) { _, timed in
+            // A substitute or an edit can switch the exercise between reps and time.
+            repsText = Self.text(forReps: workoutSet.reps, timed: timed)
         }
         .onChange(of: weightUnit) { _, unit in
             // Switching units in Settings mid-workout shows the same weight in the new unit.
@@ -350,13 +370,13 @@ struct WorkoutSetView: View {
 
     private func updateReps(from text: String, previous: String) {
         guard isEditable else { return }
-        let allowed = Self.repsInput(text, previous: previous)
+        let allowed = isTimed ? Self.timeInput(text, previous: previous) : Self.repsInput(text, previous: previous)
         if allowed != text {
             repsText = allowed
             return
         }
         // Zero reps are stored as nil so they can never be saved.
-        let newValue = Int(allowed)
+        let newValue = Self.enteredReps(allowed, timed: isTimed)
         guard newValue != workoutSet.reps else { return }
         if isCorrecting {
             if let newValue, WorkoutSet.isValidReps(newValue), workoutSet.correctReps(newValue) {
@@ -427,6 +447,24 @@ struct WorkoutSetView: View {
         return digits
     }
 
+    /// Keeps typed time to digits, with the colon it's shown with, up to `WorkoutSet.maxReps` (4:10);
+    /// anything else keeps `previous`. Read like a microwave: "130" is 1:30 (see `HoldTime`).
+    static func timeInput(_ text: String, previous: String) -> String {
+        guard text.allSatisfy({ $0.isNumber || $0 == ":" }), text.filter({ $0 == ":" }).count <= 1 else { return previous }
+        let digits = text.filter(\.isNumber)
+        guard !digits.isEmpty else { return "" }
+        guard String(digits.drop { $0 == "0" }).count <= 3,
+              let seconds = HoldTime.seconds(typed: digits),
+              seconds <= HoldTime.seconds(reps: WorkoutSet.maxReps)
+        else { return previous }
+        return text
+    }
+
+    /// The reps in a reps or time box: "9", or "0:45" and "45" for a timed set, rounded to the nearest 5 seconds.
+    static func enteredReps(_ text: String, timed: Bool) -> Int? {
+        timed ? HoldTime.reps(typed: text.filter(\.isNumber)) : Int(text)
+    }
+
     /// Keeps typed weight from 0 to the heaviest weight a set can log in `unit`, to one decimal;
     /// anything else keeps `previous`. A digit typed after a lone 0 replaces it, so "0" then "2" reads "2".
     static func weightInput(_ text: String, previous: String, unit: WeightUnit = .pounds) -> String {
@@ -476,12 +514,36 @@ struct WorkoutSetView: View {
         TextSelection(range: text.startIndex..<text.endIndex)
     }
 
-    private static func text(forReps reps: Int?) -> String {
-        reps.map(String.init) ?? ""
+    private static func text(forReps reps: Int?, timed: Bool) -> String {
+        reps.map { HoldTime.repsText($0, timed: timed) } ?? ""
     }
 
     private static func text(forWeight tenthsPounds: Int?, in unit: WeightUnit) -> String {
         tenthsPounds.map(unit.format(tenthsPounds:)) ?? ""
+    }
+}
+
+/// Above the number pad while a time is typed: how to type it and the time it saves, to the nearest 5 seconds.
+private struct TimeEntryBar: View {
+    let text: String
+
+    private var saved: String? {
+        HoldTime.reps(typed: text.filter(\.isNumber)).map(HoldTime.text(reps:))
+    }
+
+    var body: some View {
+        HStack {
+            Text("Type 1 3 0 for 1:30")
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(saved ?? "0:00")
+                .font(.headline)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.snappy, value: saved)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
     }
 }
 

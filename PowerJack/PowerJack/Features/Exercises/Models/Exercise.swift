@@ -64,6 +64,9 @@ final class Exercise {
     // When the lifter archived their own exercise: search and pickers hide it, its history stays.
     // Nil for every row saved before this field existed, so old stores load as not archived.
     var archivedAtValue: Date? = nil
+    // True for timed sets, such as planks: each set's reps are 5 seconds held. See `HoldTime`.
+    // Defaults to false, so older stores and older versions read every exercise as counting reps.
+    private var timedValue: Bool = false
 
     static let defaultMinReps = 5
     // No exercise can set a minimum rep target below this.
@@ -149,6 +152,11 @@ extension Exercise {
     var usesBands: Bool { equipment == .bands }
     /// The band list this exercise's sets pick from: the lifter's own band equipment, or the built-in one.
     var bandCategory: String { usesBands ? (customEquipmentName ?? "") : "" }
+    /// Counts time instead of reps: a set of 9 reps is a 0:45 hold. See `HoldTime`.
+    var isTimed: Bool {
+        get { timedValue }
+        set { timedValue = newValue }
+    }
     // Weighted pull-ups and dips: the weight is what's added to the body, and 0 is bodyweight alone.
     var addsToBodyweight: Bool { equipment == .loadableBodyweight }
     // Fatigue level
@@ -199,7 +207,8 @@ extension Exercise {
             customRestTime: customRestTimeValue,
             keepsCustomIdentity: keepsCustomIdentity ? true : nil,
             primaryIsAdductors: primaryMuscle == .adductors ? true : nil,
-            secondaryMuscleNames: secondaryMusclesInOrder.detailedGroupNames
+            secondaryMuscleNames: secondaryMusclesInOrder.detailedGroupNames,
+            timed: timedValue ? true : nil
         )
     }
 
@@ -231,6 +240,7 @@ extension Exercise {
         maxRepsValue = state.maxReps
         fatigueLevelValue = state.fatigueLevel
         customRestTimeValue = state.customRestTime
+        timedValue = state.timed == true
     }
 
     /// Points every row using `duplicate` at this exercise, so `duplicate` can be deleted.

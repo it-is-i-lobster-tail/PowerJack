@@ -43,7 +43,17 @@ struct Feedback: View {
                     )
                 }
 
-                if draft.ratesRepsInReserve {
+                if draft.ratesRepsInReserve, workoutExercise.isTimed {
+                    // A hold's reps left are 5 seconds each, so it asks for time left.
+                    FeedbackScaleSection(
+                        title: "Time Left",
+                        subheading: "How much longer could you have held your last set with good form?",
+                        selection: Binding(
+                            get: { draft.repsInReserve.map(HoldReserve.init) },
+                            set: { draft.repsInReserve = $0?.repsInReserve }
+                        )
+                    )
+                } else if draft.ratesRepsInReserve {
                     FeedbackScaleSection(
                         title: "Reps Left",
                         subheading: "How many more good reps could you have done on your last set?",
@@ -80,6 +90,27 @@ struct Feedback: View {
         modelContext.saveTraced("feedback answered")
         dismiss()
         onFinished()
+    }
+}
+
+/// Reps left on a hold, shown as time: each rep left is 5 more seconds.
+private struct HoldReserve: ScaleSelectorOption {
+    let repsInReserve: RepsInReserve
+
+    init(_ repsInReserve: RepsInReserve) { self.repsInReserve = repsInReserve }
+    init?(rawValue: Int) { guard let reps = RepsInReserve(rawValue: rawValue) else { return nil }; self.init(reps) }
+
+    static var allCases: [HoldReserve] { RepsInReserve.allCases.map(HoldReserve.init) }
+    var rawValue: Int { repsInReserve.rawValue }
+    var valueText: String {
+        HoldTime.text(reps: rawValue) + (repsInReserve == .fiveOrMore ? "+" : "")
+    }
+    var label: String {
+        switch repsInReserve {
+        case .zero: "No time left"
+        case .fiveOrMore: "\(HoldTime.text(reps: rawValue)) or more"
+        default: "\(HoldTime.text(reps: rawValue)) left"
+        }
     }
 }
 

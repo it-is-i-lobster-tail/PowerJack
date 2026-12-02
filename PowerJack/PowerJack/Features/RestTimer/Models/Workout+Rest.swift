@@ -72,7 +72,8 @@ extension Workout {
             repsLeft: nextSet.isWarmup ? nil : current.workoutExercise.rirTarget,
             weightTenthsPounds: exercise.repsOnly ? nil : weight,
             usesKilograms: WeightUnit.current == .kilograms,
-            bandName: exercise.usesBands ? nextSet.upcomingBand?.name : nil
+            bandName: exercise.usesBands ? nextSet.upcomingBand?.name : nil,
+            timed: exercise.isTimed ? true : nil
         )
     }
 
