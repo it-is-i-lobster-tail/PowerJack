@@ -201,49 +201,59 @@ extension StudyHistory {
         ("Arms", [.biceps, .triceps, .forearms]), ("Core", [.abs, .obliques]), ("Legs", legs),
     ]
 
-    static let noWeightNote = "No weight logged in these dates, so there's no weight lifted chart."
+    /// What a muscle donut splits into: each chosen muscle, or the muscle groups when nothing is chosen.
+    var muscleParts: [(name: String, muscles: [Muscle])] {
+        guard !options.muscles.isEmpty || !options.exerciseKeys.isEmpty else { return Self.muscleGroups }
+        return Muscle.displayOrder.filter(muscles(Muscle.allCases).contains).map { ($0.rawValue.capitalized, [$0]) }
+    }
 
-    /// Reps, working sets and weight lifted in the chosen dates, each split between muscle groups,
-    /// or between the chosen muscles. Each set counts once, for its lift's main muscle.
+    /// One slice for each part with a value, largest first. A part keeps its color in every donut.
+    static func musclePie(_ title: String, parts: [(name: String, muscles: [Muscle])], values: [Int], total: String,
+                          text: (Int) -> String) -> StudyPie {
+        let slices = parts.indices.filter { values[$0] > 0 }
+            .map { StudyPie.Slice(name: parts[$0].name, value: Double(values[$0]), text: text(values[$0]), color: $0) }
+            .sorted { ($0.value, $1.name) > ($1.value, $0.name) }
+        return StudyPie(title: title, slices: slices, totalText: total)
+    }
+
+    /// Weight × reps in `sessions`, split between muscles each set's lift works most. Nil when nothing had weight.
+    func liftedByMuscle(_ sessions: [StudySession]) -> StudyPie? {
+        let parts = muscleParts
+        let tenths = parts.map { part in
+            sessions.filter { $0.primary.map(part.muscles.contains) == true }.reduce(0) { $0 + TotalLifted.tenths($1) }
+        }
+        let total = tenths.reduce(0, +)
+        guard total > 0 else { return nil }
+        return Self.musclePie("By muscle", parts: parts, values: tenths, total: TotalLifted.compact(total, unit)) {
+            TotalLifted.exact($0, unit)
+        }
+    }
+
+    /// Reps and working sets in the chosen dates, each split between muscle groups, or between the
+    /// chosen muscles. Each set counts once, for its lift's main muscle.
     fileprivate func muscleVolume(_ id: TrainingStudy) -> StudyResult {
         let chosen = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty
-        let parts: [(name: String, muscles: [Muscle])] = chosen
-            ? Muscle.displayOrder.filter(muscles(Muscle.allCases).contains).map { ($0.rawValue.capitalized, [$0]) }
-            : Self.muscleGroups
+        let parts = muscleParts
         let matches = sessions.filter {
             includes($0.date) && $0.date <= today && exerciseMatches($0) && !$0.done.isEmpty
                 && $0.primary.map { muscle in parts.contains { $0.muscles.contains(muscle) } } == true
         }
         var reps: [Int] = []
         var sets: [Int] = []
-        var tenths: [Int] = []
         for part in parts {
             let own = matches.filter { $0.primary.map(part.muscles.contains) == true }
             // A hold's reps are seconds, so holds count as sets but not as reps.
             reps.append(own.filter { !$0.timed }.flatMap(\.done).compactMap(\.reps).reduce(0, +))
             sets.append(own.flatMap(\.done).count)
-            tenths.append(own.reduce(0) { $0 + TotalLifted.tenths($1) })
         }
-        func pie(_ title: String, _ values: [Int], total: String, text: (Int) -> String) -> StudyPie {
-            let slices = parts.indices.filter { values[$0] > 0 }
-                .map { StudyPie.Slice(name: parts[$0].name, value: Double(values[$0]), text: text(values[$0]), color: $0) }
-                .sorted { ($0.value, $1.name) > ($1.value, $0.name) }
-            return StudyPie(title: title, slices: slices, totalText: total)
-        }
-        let lifted = tenths.reduce(0, +)
-        var pies = [pie("Reps", reps, total: reps.reduce(0, +).formatted()) { $0.formatted() },
-                    pie("Sets", sets, total: sets.reduce(0, +).formatted()) { $0.formatted() }]
-        if lifted > 0 {
-            pies.append(pie("Weight lifted", tenths, total: TotalLifted.compact(lifted, unit)) { TotalLifted.exact($0, unit) })
-        }
-
-        let name = chosen ? muscleLabel(Muscle.allCases, "") : "All muscles"
-        let note = lifted > 0 ? nil : Self.noWeightNote
-        var result = StudyResult(id: id, scope: "\(name) · \(rangeLabel)", figure: matches.isEmpty ? nil : .pies(pies, note: note))
         let totalReps = reps.reduce(0, +)
         let totalSets = sets.reduce(0, +)
-        result.summary = "\(totalReps.formatted()) reps in \(totalSets.formatted()) working sets"
-            + (lifted > 0 ? ", \(TotalLifted.exact(lifted, unit)) lifted." : ".")
+        let pies = [Self.musclePie("Reps", parts: parts, values: reps, total: totalReps.formatted()) { $0.formatted() },
+                    Self.musclePie("Sets", parts: parts, values: sets, total: totalSets.formatted()) { $0.formatted() }]
+
+        let name = chosen ? muscleLabel(Muscle.allCases, "") : "All muscles"
+        var result = StudyResult(id: id, scope: "\(name) · \(rangeLabel)", figure: matches.isEmpty ? nil : .pies(pies, note: nil))
+        result.summary = "\(totalReps.formatted()) reps in \(totalSets.formatted()) working sets."
         if let top = pies.first, let slice = top.slices.first {
             result.headline = "\(slice.name) \(StudyPie.percent(top.share(slice)))"
         }

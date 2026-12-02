@@ -57,7 +57,7 @@ struct StudyFullscreenView: View {
             HStack(spacing: 12) {
                 ForEach(Array(study.legendLabels.enumerated()), id: \.offset) { index, label in
                     HStack(spacing: 6) {
-                        Circle().fill(WorkoutChartPalette.color(at: index, scheme: scheme)).frame(width: 8, height: 8)
+                        Circle().fill(ChartPalette.color(at: index, scheme: scheme)).frame(width: 8, height: 8)
                         Text(label).font(.caption)
                     }
                 }
