@@ -272,12 +272,36 @@ extension Workout {
             Logger.workout.warning("Can only unskip a skipped Workout.")
             return
         }
+        reopen()
+        Logger.workout.debug("Unskipped workout")
+        TraceLog.record(.workout, "Unskipped \(traceDescription)")
+    }
+    /// Undoes a program's stop (see `Program.resume`), as Restore Workout undoes a skip. A workout left partway
+    /// is paused since the stop, so the time away stays out of its time.
+    func unstopAndCascade() {
+        switch status {
+        case .stopped:
+            let stoppedAt = endedAtValue
+            reopen()
+            if status == .active { pausedAtValue = stoppedAt }
+            TraceLog.record(.workout, "Reopened stopped \(traceDescription)")
+        case .planned:
+            // A planned workout is locked, so a stop passes it by, but its exercises stop all the same.
+            for workoutExercise in workoutExercises where workoutExercise.status == .stopped {
+                workoutExercise.resetToPlanned()
+            }
+        default:
+            return
+        }
+        Logger.workout.debug("Unstopped workout")
+    }
+    private func reopen() {
         endedAtValue = nil
         if hasLoggedSets {
             statusValue = Status.active
             lockedValue = false
             for workoutExercise in workoutExercises {
-                workoutExercise.unskipWorkout()
+                workoutExercise.reopenWithWorkout()
             }
         } else {
             statusValue = Status.planned
@@ -290,8 +314,6 @@ extension Workout {
                 workoutExercise.resetToPlanned()
             }
         }
-        Logger.workout.debug("Unskipped workout")
-        TraceLog.record(.workout, "Unskipped \(traceDescription)")
     }
     func startAndCascade(at date: Date = .now, on device: String = SyncDevice.current) {
         start(at: date, on: device)
