@@ -27,7 +27,7 @@ struct WorkoutEstimateTests {
         let workout = try makeWorkout(levels.map { ($0, 2, 3) })
 
         // Squat 14 min, two Standard-rest lifts 10 min each, four Short-rest lifts 7 min each.
-        #expect(workout.estimatedDuration(pace: .defaults) == 3_720)
+        #expect(workout.estimatedTimeLeft(pace: .defaults) == 3_720)
         #expect(Workout.durationText(3_720) == "1 hr")
     }
 
@@ -43,19 +43,26 @@ struct WorkoutEstimateTests {
         let expected: [[TimeInterval]] = [[0, 150, 0, 150, 150, 0, 150, 0, 150, 0], [90, 0]]
         #expect(rests == expected)
         // Superset: setup 60 + 5 warmups + 5 working sets + 5 rests of 2:30. C: 60 + 2 sets + one 1:30 rest.
-        #expect(workout.estimatedDuration(pace: .defaults) == 1_390)
+        #expect(workout.estimatedTimeLeft(pace: .defaults) == 1_390)
     }
 
-    @Test("A workout under way is still estimated start to finish")
+    @Test("A workout under way counts only the sets left and the rests before them")
     func underWay() throws {
-        let workout = try makeWorkout([(.low, 0, 3), (.moderate, 0, 3)], started: true)
-        let before = workout.estimatedDuration(pace: .defaults)
-        let first = workout.workoutExercises[0]
-        first.completeSet(first.workingSets[0], at: start.addingTimeInterval(60))
+        let workout = try makeWorkout([(.low, 0, 3), (.moderate, 0, 3), (.low, 0, 2)], started: true)
+        // Setup 60 + 3 sets of 40 + 2 rests of 0:45, setup 60 + 3 sets of 40 + 2 rests of 1:30,
+        // setup 60 + 2 sets of 40 + 1 rest of 0:45.
+        #expect(workout.estimatedTimeLeft(pace: .defaults) == 815)
 
-        // Setup 60 + 3 sets of 40 + 2 rests of 0:45, then setup 60 + 3 sets of 40 + 2 rests of 1:30.
-        #expect(before == 630)
-        #expect(workout.estimatedDuration(pace: .defaults) == 630)
+        let first = workout.workoutExercises[0]
+        for workoutSet in first.workingSets {
+            first.completeSet(workoutSet, at: start.addingTimeInterval(60))
+        }
+        let second = workout.workoutExercises[1]
+        second.completeSet(second.workingSets[0], at: start.addingTimeInterval(300))
+
+        // The first exercise is done. The second is begun: no setup, 2 sets of 40 and the 2 rests of 1:30
+        // before them. The third is untouched: 185.
+        #expect(workout.estimatedTimeLeft(pace: .defaults) == 445)
     }
 
     @Test("A timed hold takes its planned length and the Get Set count, with no warmups")
