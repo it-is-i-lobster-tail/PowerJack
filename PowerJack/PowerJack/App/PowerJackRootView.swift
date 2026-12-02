@@ -75,6 +75,13 @@ private struct PowerJackScreens: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(AppSettings.Key.keepScreenOn) private var keepScreenOn = AppSettings.Default.keepScreenOn
+
+    /// Keep Screen On holds the iPhone awake only while a workout runs with PowerJack in front.
+    private var keepsScreenOn: Bool {
+        guard keepScreenOn, scenePhase == .active, let workout = activeProgram?.nextWorkout else { return false }
+        return workout.status == .active && !workout.isPaused
+    }
 
     private var showsWorkoutHeader: Bool {
         guard selection == .programs, case .session(let program) = router.path.last else { return false }
@@ -146,6 +153,9 @@ private struct PowerJackScreens: View {
             TraceLog.record(.screen, "Programs: \(path.isEmpty ? "My Programs" : path.map(\.traceName).joined(separator: " > "))")
         }
         .onOpenURL(perform: handleOpenURL)
+        .onChange(of: keepsScreenOn, initial: true) { _, keepsOn in
+            UIApplication.shared.isIdleTimerDisabled = keepsOn
+        }
         // Back from Wind Run, or any time PowerJack comes to the front: a cardio step's run comes in.
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
