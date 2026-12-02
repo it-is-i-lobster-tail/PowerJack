@@ -54,6 +54,7 @@ enum WorkoutPageHeader {
 
 struct WorkoutHeader: View {
     @Environment(\.workoutHeaderRest) private var rest
+    @Environment(\.workoutHeaderHold) private var hold
 
     let pages: [WorkoutPageHeader]
     let pageScroll: ExercisePageScroll
@@ -96,8 +97,19 @@ struct WorkoutHeader: View {
         }
         .overlay {
             pill.fixedSize(horizontal: false, vertical: true)
+                .opacity(hold == nil ? 1 : 0)
+                .accessibilityHidden(hold != nil)
+                .allowsHitTesting(hold == nil)
+        }
+        // A running hold takes the whole pill, in its own colors.
+        .overlay {
+            if let hold {
+                HoldPill(clock: hold)
+                    .transition(.opacity)
+            }
         }
         .animation(.easeInOut(duration: 0.18), value: rest != nil)
+        .animation(.easeInOut(duration: 0.25), value: hold)
     }
 
     private var pill: some View {

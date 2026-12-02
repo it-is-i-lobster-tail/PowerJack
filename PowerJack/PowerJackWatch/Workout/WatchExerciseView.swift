@@ -27,6 +27,16 @@ struct WatchExerciseView: View {
     private var workoutSet: WorkoutSet? { workoutExercise.nextSet }
 
     var body: some View {
+        if let workoutSet, let clock = workoutSet.holdClock {
+            WatchHoldView(clock: clock) {
+                sync.perform { $0.stopHold(on: workoutSet, of: workoutExercise) }
+            }
+        } else {
+            setScreen
+        }
+    }
+
+    private var setScreen: some View {
         VStack(spacing: 0) {
             GeometryReader { viewport in
                 ScrollView {
@@ -263,6 +273,7 @@ struct WatchExerciseView: View {
         let needsReps = entry.reps.map(WorkoutSet.isValidReps) != true
         let incomplete = needsWeight || needsReps
         let missingHint = needsWeight && needsReps ? "Enter weight and reps" : (needsWeight ? "Enter weight" : "Enter reps")
+        let startsHold = entry.timed
         return Button {
             guard workoutSet === set else { return }
             if incomplete {
@@ -270,19 +281,27 @@ struct WatchExerciseView: View {
                 if needsReps { repsAlert += 1 }
                 WKInterfaceDevice.current().play(.failure)
                 AccessibilityNotification.Announcement(missingHint).post()
+            } else if startsHold {
+                sync.perform { $0.startHold(on: set) }
             } else {
                 sync.perform { $0.log(entry, on: set, of: workoutExercise) }
                 WKInterfaceDevice.current().play(.success)
                 onSetLogged()
             }
         } label: {
-            Text("Log Set")
-                .frame(maxWidth: .infinity)
+            Group {
+                if startsHold {
+                    Label("Start Hold", systemImage: "play.fill")
+                } else {
+                    Text("Log Set")
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.glassProminent)
-        .tint(.green)
+        .tint(startsHold ? .cyan : .green)
         .opacity(incomplete ? 0.45 : 1)
-        .accessibilityLabel("Log \(workoutExercise.setText(for: set))")
+        .accessibilityLabel("\(startsHold ? "Start hold for" : "Log") \(workoutExercise.setText(for: set))")
         .accessibilityHint(incomplete ? missingHint : "")
     }
 
@@ -317,12 +336,13 @@ private enum SetField: Hashable {
     case weight, reps
 
     func title(in entry: SetEntry) -> LocalizedStringKey {
-        self == .reps ? "Reps" : entry.usesBands ? "Band" : "Weight"
+        self == .reps ? (entry.timed ? "Time" : "Reps") : entry.usesBands ? "Band" : "Weight"
     }
 
     func value(in entry: SetEntry) -> String {
         switch self {
         case .weight: entry.isBodyweight || entry.usesBands ? entry.weightText : "\(entry.weightText) \(entry.unit.symbol)"
+        case .reps where entry.timed: entry.reps.map(HoldTime.text(reps:)) ?? "—"
         case .reps: "\(entry.reps.map(String.init) ?? "—") reps"
         }
     }

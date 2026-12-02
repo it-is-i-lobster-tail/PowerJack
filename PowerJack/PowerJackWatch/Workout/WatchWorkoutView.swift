@@ -156,6 +156,14 @@ struct WatchWorkoutView: View {
         .task(id: workout.currentRest?.endsAt) {
             await RestAlert.schedule(for: workout.currentRest)
         }
+        // A hold logs itself when its time is up, then rest starts from its end.
+        .task(id: workout.runningHold?.holdClock) {
+            let workoutSet = workout.runningHold
+            await HoldAlert.run(workoutSet?.holdClock) {
+                guard let workoutSet else { return }
+                sync.perform { $0.finishHold(on: workoutSet) }
+            }
+        }
         .task {
             // Keeps the app on screen and links it to the iPhone while the workout runs.
             await WorkoutMirroring.shared.begin()

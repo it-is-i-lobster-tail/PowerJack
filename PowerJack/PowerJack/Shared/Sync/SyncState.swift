@@ -134,6 +134,8 @@ struct SetState: Codable, Equatable {
     var locked: Bool
     var completedAt: Date?
     var startedAt: Date?
+    /// When a hold was started on a timed set. Optional for older versions, which have no hold timer.
+    var holdStartedAt: Date? = nil
 }
 
 struct ExerciseState: Codable, Equatable {

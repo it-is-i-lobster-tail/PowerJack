@@ -69,6 +69,13 @@ struct WatchChange: Codable, Equatable, Identifiable {
     /// The band dialed in with an `enterSet`. Optional, so older iPhones read the rest and leave the band.
     var enteredBand: UUID? = nil
     var exerciseEdit: ExerciseEdit? = nil
+    /// A hold started or cancelled on a timed set. Sent with an empty `enterSet`, so older iPhones skip it.
+    var hold: HoldChange? = nil
+
+    enum HoldChange: Codable, Equatable {
+        case start
+        case cancel
+    }
 
     /// Counts up on each watch install, so the iPhone applies each change once and in order.
     var id: Int
