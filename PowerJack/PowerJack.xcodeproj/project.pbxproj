@@ -82,6 +82,7 @@
 				Features/Programs/Models/ProgramWeek.swift,
 				Features/Programs/Models/Progression/Lift/LiftPlanner.swift,
 				Features/Programs/Models/Progression/Lift/LiftRules.swift,
+				Features/Programs/Models/Progression/Lift/StartingWeights.swift,
 				"Features/Programs/Models/Progression/Lift/WorkoutExercise+Lift.swift",
 				Features/Programs/Models/Progression/PowerJack/PowerJackCalendar.swift,
 				"Features/Programs/Models/Progression/PowerJack/PowerJackEngine+Anchors.swift",
@@ -557,7 +558,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.157;
+				MARKETING_VERSION = 1.0.159;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stanleycloud.PowerJackv1.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -592,7 +593,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.157;
+				MARKETING_VERSION = 1.0.159;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stanleycloud.PowerJackv1.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -622,7 +623,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.157;
+				MARKETING_VERSION = 1.0.159;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stanleycloud.PowerJackTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -655,7 +656,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.157;
+				MARKETING_VERSION = 1.0.159;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stanleycloud.PowerJackv1.PowerJackWidgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -689,7 +690,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.157;
+				MARKETING_VERSION = 1.0.159;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stanleycloud.PowerJackv1.PowerJackWidgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -729,7 +730,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.157;
+				MARKETING_VERSION = 1.0.159;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stanleycloud.PowerJackv1;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -768,7 +769,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.157;
+				MARKETING_VERSION = 1.0.159;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stanleycloud.PowerJackv1;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -919,7 +920,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.157;
+				MARKETING_VERSION = 1.0.159;
 				PRODUCT_BUNDLE_IDENTIFIER = com.stanleycloud.PowerJackTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
