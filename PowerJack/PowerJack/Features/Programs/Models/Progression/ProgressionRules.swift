@@ -8,6 +8,14 @@
 import Foundation
 import OSLog
 
+/// The version of the rules the planners write sets, reps and weights with. Raise it by one in any update
+/// that changes them: on its next launch, every running program plans its workouts that haven't started
+/// again with the new rules (see `Program.updateToCurrentRules`). Later weeks need nothing, since a week
+/// is only written once the week before it ends.
+enum ProgressionRulesVersion {
+    static let current = 2
+}
+
 /// Writes a program's weeks for one template type.
 protocol WeekPlanner {
     /// Runs once when a program is created, after week 1 is copied from its template.

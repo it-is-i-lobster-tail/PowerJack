@@ -3,10 +3,11 @@
 //  PowerJack
 //
 //  Reset Progression: plans this week's workouts that haven't started again, with the program's
-//  current progression rules.
+//  current progression rules. A rules update does the same on its own after an app update.
 //
 
 import Foundation
+import SwiftData
 import OSLog
 
 extension Program {
@@ -35,6 +36,54 @@ extension Program {
         }
         TraceLog.record(.workout, "Reset Progression of \(traceDescription), \(templateType.rawValue): week \(week.order + 1), \(workoutsToReplan.count) workouts")
         templateType.weekPlanner.replan(workoutsToReplan, of: week, in: self)
+    }
+}
+
+// MARK: Rules update
+
+extension Program {
+    var rulesVersion: Int { rulesVersionValue ?? 1 }
+
+    /// A running or not yet started program whose planned workouts were written with older rules.
+    /// Travel plans and the watch's copies are left alone.
+    var needsRulesUpdate: Bool {
+        !isTravel && !isFromSnapshot
+            && (status == .active || status == .planned)
+            && rulesVersion < ProgressionRulesVersion.current
+    }
+
+    /// Plans this week's workouts that haven't started again with the current rules. Started, finished and
+    /// skipped workouts, logged sets and exercises the user changed by hand stay as they are. Later weeks
+    /// aren't written yet, so they get the new rules when they are.
+    func updateToCurrentRules() {
+        guard needsRulesUpdate else { return }
+        defer { rulesVersionValue = ProgressionRulesVersion.current }
+        let week = status == .planned
+            ? programWeeks.first
+            : ownNextWorkout.flatMap(programWeek(containing:))
+        guard let week else { return }
+        let workouts = week.workouts.filter { $0.status == .planned }
+        let planner = templateType.weekPlanner
+        guard !workouts.isEmpty, planner.canReplan(week, in: self) else { return }
+        TraceLog.record(.workout, "Rules update \(rulesVersion) → \(ProgressionRulesVersion.current) of \(traceDescription), \(templateType.rawValue): week \(week.order + 1), \(workouts.count) workouts")
+        WorkoutExercise.$keepingHandChanges.withValue(true) {
+            planner.replan(workouts, of: week, in: self)
+        }
+    }
+
+    /// Brings every program in `modelContext` that needs it to the current rules, and saves.
+    static func updateAllToCurrentRules(in modelContext: ModelContext) {
+        let programs: [Program]
+        do {
+            programs = try modelContext.fetch(FetchDescriptor<Program>())
+        } catch {
+            Logger.program.error("Could not fetch programs for a rules update: \(error.localizedDescription)")
+            return
+        }
+        let behind = programs.filter(\.needsRulesUpdate)
+        guard !behind.isEmpty else { return }
+        for program in behind { program.updateToCurrentRules() }
+        modelContext.saveTraced("rules update")
     }
 }
 
