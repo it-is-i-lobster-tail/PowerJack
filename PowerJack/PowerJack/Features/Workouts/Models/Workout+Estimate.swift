@@ -42,7 +42,7 @@ extension Workout {
                 var rest: TimeInterval = 0
                 if roundEnds {
                     if next != nil {
-                        rest = round.map { $0.workoutExercise.restDuration(after: $0.workoutSet).timeInterval }.max() ?? 0
+                        rest = round.map(\.workoutExercise.restDuration.timeInterval).max() ?? 0
                     }
                     round = []
                 }
@@ -82,6 +82,18 @@ extension Workout {
             }
         }
         return total
+    }
+
+    /// Rounded to the nearest 5 minutes, and never under 5: "45 min", "1 hr", "1 hr 15 min".
+    static func durationText(_ seconds: TimeInterval) -> String {
+        let minutes = max(5, Int((seconds / 300).rounded()) * 5)
+        let hours = minutes / 60
+        let rest = minutes % 60
+        switch (hours, rest) {
+        case (0, _): return "\(rest) min"
+        case (_, 0): return "\(hours) hr"
+        default: return "\(hours) hr \(rest) min"
+        }
     }
 
     static func cardioSeconds(_ plan: CardioPlan?) -> TimeInterval {

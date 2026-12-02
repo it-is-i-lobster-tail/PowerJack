@@ -28,7 +28,7 @@ struct WorkoutEstimateTests {
 
         // Squat 14 min, two Standard-rest lifts 10 min each, four Short-rest lifts 7 min each.
         #expect(workout.estimatedDuration(pace: .defaults) == 3_720)
-        #expect(ProgramUpNext.durationText(3_720) == "1 hr")
+        #expect(Workout.durationText(3_720) == "1 hr")
     }
 
     @Test("A superset rests once per round, for the longest rest in it, and not after its last round")
@@ -135,12 +135,32 @@ struct WorkoutEstimateTests {
         #expect(seconds == [55, 45])
     }
 
+    @Test("A template day is estimated as a program first runs it: 2 warmups and 2 working sets each")
+    func templateDay() {
+        var day = TemplateWorkoutDraft(enabled: true, order: 0, templateExercises: nil)
+        #expect(day.estimatedDuration(pace: .defaults) == nil)
+
+        let bench = Exercise(exerciseName: "Bench", exerciseEquipment: .dumbbell, primaryMuscleFocus: .chest, fatigueLevel: .moderate)
+        _ = day.addTemplateExerciseDraft(exercise: bench)
+        // Setup 60 + 2 warmups of 30 + 2 sets of 40 + 3 rests of 1:30.
+        #expect(day.estimatedDuration(pace: .defaults) == 470)
+
+        let supersetID = UUID()
+        var paired = TemplateWorkoutDraft(enabled: true, order: 0, templateExercises: nil)
+        let squat = Exercise(exerciseName: "Squat", exerciseEquipment: .barbell, primaryMuscleFocus: .quads, fatigueLevel: .high)
+        let curl = Exercise(exerciseName: "Curl", exerciseEquipment: .dumbbell, primaryMuscleFocus: .biceps, fatigueLevel: .low)
+        _ = paired.addTemplateExerciseDraft(exercise: squat, supersetID: supersetID)
+        _ = paired.addTemplateExerciseDraft(exercise: curl, supersetID: supersetID)
+        // Setup 60 + 4 rounds of two sets (2 x 60 + 2 x 80) + 3 rests of 2:30.
+        #expect(paired.estimatedDuration(pace: .defaults) == 790)
+    }
+
     @Test("Estimates read as the nearest 5 minutes, never under 5")
     func durationText() {
-        #expect(ProgramUpNext.durationText(60) == "5 min")
-        #expect(ProgramUpNext.durationText(2_700) == "45 min")
-        #expect(ProgramUpNext.durationText(3_520) == "1 hr")
-        #expect(ProgramUpNext.durationText(4_500) == "1 hr 15 min")
+        #expect(Workout.durationText(60) == "5 min")
+        #expect(Workout.durationText(2_700) == "45 min")
+        #expect(Workout.durationText(3_520) == "1 hr")
+        #expect(Workout.durationText(4_500) == "1 hr 15 min")
     }
 
     private func makeWorkout(

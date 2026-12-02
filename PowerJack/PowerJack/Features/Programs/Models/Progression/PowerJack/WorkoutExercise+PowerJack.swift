@@ -74,22 +74,17 @@ extension WorkoutExercise {
         powerJackCalibratingValue = false
     }
 
-    /// The rest after this exercise's latest set.
-    var restDuration: Duration {
-        let latest = workoutSets
-            .filter { $0.status == .complete }
-            .max { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) }
-        return restDuration(after: latest)
-    }
-
-    /// The rest after `latest`, logged or still planned. PowerJack rests by role and tag (R9.2): longest after
+    /// The rest after this exercise's latest set. PowerJack rests by role and tag (R9.2): longest after
     /// heavy main-lift sets, a minute more after a short M or S set, and a minute after a warm-up.
     /// A one-time substitute rests by its own fatigue level and rest.
-    func restDuration(after latest: WorkoutSet?) -> Duration {
+    var restDuration: Duration {
         guard let exercise = shownExercise else { return .zero }
         // Only PowerJack's planner sets a role. Reading it here, rather than the program's type,
         // keeps the rest timer from reaching up to the Program.
         guard let role = powerJackRole else { return strengthRestDuration ?? exercise.restDuration }
+        let latest = workoutSets
+            .filter { $0.status == .complete }
+            .max { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) }
         guard let latest, !latest.isWarmup else { return .seconds(PowerJackRules.minRest) }
 
         let table = switch role {
