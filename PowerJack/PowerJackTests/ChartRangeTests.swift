@@ -109,7 +109,6 @@ struct ChartRangeTests {
         let expected: [TrainingStudy: ChartRange] = [
             .strength: .all, .weeklySets: .threeMonths, .records: .all, .repRanges: .threeMonths,
             .workouts: .threeMonths, .totalLifted: .yearToDate, .changes: .month, .muscleVolume: .yearToDate,
-            .bands: .all,
         ]
         for study in TrainingStudy.allCases {
             #expect(study.defaultRange == expected[study], "\(study)")
