@@ -87,7 +87,7 @@ struct MuscleVolumeTests {
         // Core has 30 of the 90 reps.
         #expect(reps.slices.first?.name == "Core")
         #expect(result.headline == "Core 33%")
-        #expect(result.subject == "Most reps · this year")
+        #expect(result.subject == "Most reps · YTD")
         #expect(result.scope.hasPrefix("All muscles"))
         // A muscle keeps its color in every pie.
         let sets = try #require(result.pie("Sets"))

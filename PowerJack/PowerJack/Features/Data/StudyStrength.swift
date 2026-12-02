@@ -122,15 +122,13 @@ extension StudyHistory {
         var topLifts: [(name: String, tenths: Int, share: Double)] { TotalLifted.topLifts(sessions) }
     }
 
-    /// This year unless the lifter picks dates.
+    /// The totals over the chart's range.
     func liftedTotals() -> LiftedTotals {
         let (muscles, muscleName, _) = chosenMuscles
         let counted = sessions.filter {
             $0.date <= today && exerciseMatches($0) && $0.primary.map(muscles.contains) == true && EstimatedMax.estimates($0)
         }
-        let range = originalPeriod
-            ? DateInterval(start: calendar.dateInterval(of: .year, for: today)?.start ?? today, end: endOfToday)
-            : chartRange ?? DateInterval(start: calendar.startOfDay(for: firstDate), end: endOfToday)
+        let range = span
         let inRange = counted.filter { $0.date >= range.start && $0.date < range.end }
         let total = TotalLifted.tenths(inRange, from: range.start, to: range.end)
         let previousStart = range.start.addingTimeInterval(-range.duration)
@@ -142,13 +140,13 @@ extension StudyHistory {
             : options.muscles.isEmpty ? "All lifts" : muscleName
         return LiftedTotals(range: range, sessions: inRange, total: total,
                             change: covered ? TotalLifted.percentChange(total, from: previous) : nil, subject: subject,
-                            span: originalPeriod ? "this year" : rangeLabel)
+                            span: rangeLabel)
     }
 
-    /// Weight × reps over every counted working set, by month this year or by week for chosen dates.
+    /// Weight × reps over every counted working set, by month for YTD, otherwise by the weekly charts' buckets.
     private func totalLifted(_ id: TrainingStudy) -> StudyResult {
         let totals = liftedTotals()
-        let grain: Calendar.Component = originalPeriod ? .month : StudyTimeline.unit(forWeekly: totals.range)
+        let grain: Calendar.Component = self.range == .yearToDate ? .month : StudyTimeline.unit(forWeekly: selectedRange ?? totals.range)
         let timeline = StudyTimeline(range: totals.range, unit: grain, calendar: calendar)
         let byBucket = Dictionary(grouping: totals.sessions) { timeline.bucket(containing: $0.date)?.label }
         let data = timeline.buckets.map { bucket in

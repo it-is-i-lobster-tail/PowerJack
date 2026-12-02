@@ -36,7 +36,7 @@ struct DataGalleryDefaultsTests {
     @Test("Gallery tiles keep a chart's fixed name whatever it shows. Searches name what they show")
     func fixedNames() {
         let history = importedHistory()
-        let custom = history.result(for: .records, options: StudyOptions(period: .year(2026), exerciseKeys: [Self.squat]))
+        let custom = history.result(for: .records, options: StudyOptions(range: .yearToDate, exerciseKeys: [Self.squat]))
         #expect(custom.galleryName(fixed: true) == TrainingStudy.records.genericName)
         #expect(custom.galleryAccessibilityName(fixed: true) == TrainingStudy.records.genericName)
         #expect(custom.galleryName(fixed: false) == custom.galleryCaption)
@@ -105,7 +105,7 @@ struct DataGalleryDefaultsTests {
     @Test("A saved view always wins over the automatic pick")
     func savedViewWins() throws {
         let history = importedHistory()
-        let saved = StudyOptions(period: .year(2025))
+        let saved = StudyOptions(range: .week)
         let data = try SavedStudyViews(data: Data()).saving(saved, for: .records)
         let gallery = ChartSearch.gallery(history: history, saved: SavedStudyViews(data: data), interest: ChartInterest())
         #expect(gallery.cards.first { $0.id.study == .records }?.options == saved)

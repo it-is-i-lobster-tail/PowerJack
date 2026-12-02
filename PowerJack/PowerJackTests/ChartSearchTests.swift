@@ -36,7 +36,8 @@ struct ChartSearchTests {
         let results = search("arms October")
         #expect(results.cards.count > 6)
         for card in results.cards {
-            #expect(card.options.period == .month(year: 2026, month: 10))
+            // October snaps to the smallest range that reaches back to it.
+            #expect(card.options.range(for: card.id.study) == .threeMonths, "\(card.id.study)")
             if card.id.study.hasMuscleFocus {
                 #expect(card.options.muscles == [.biceps, .triceps])
             } else {
@@ -67,7 +68,7 @@ struct ChartSearchTests {
         #expect(Array(withData.prefix(2)) == [.records, .strength])
         for card in results.cards {
             #expect(card.options.exerciseKeys == [F.bench.key])
-            #expect(card.options.period == .month(year: 2026, month: 10))
+            #expect(card.options.range(for: card.id.study) == .threeMonths)
         }
     }
 

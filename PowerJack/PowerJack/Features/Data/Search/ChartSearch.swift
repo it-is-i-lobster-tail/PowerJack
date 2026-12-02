@@ -62,7 +62,7 @@ extension ChartQuery {
             ScopeChip(label: period.label, isLift: false, removed: text(replacing: positions, with: nil))
         }
         var seen: [[Int]] = []
-        for parameter in [StudyParameter.load, .sets, .reps, .sessions, .weeks, .minutes, .comparisonDays] {
+        for parameter in [StudyParameter.load, .sets, .reps, .sessions, .minutes] {
             guard let value = parameters[parameter], let positions = parameterPositions[parameter],
                   !seen.contains(positions) else { continue }
             seen.append(positions)
@@ -72,9 +72,7 @@ extension ChartQuery {
             case .sets: label = parameters[.reps].map { "\(value)×\($0)" } ?? "\(value) sets"
             case .reps: label = "\(value) reps"
             case .sessions: label = "\(value) workouts"
-            case .weeks: label = "\(value) weeks"
             case .minutes: label = "\(value) min"
-            default: label = "\(value) days"
             }
             chips.append(ScopeChip(label: label, isLift: false, removed: text(replacing: positions, with: nil)))
         }

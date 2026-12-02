@@ -23,10 +23,18 @@ struct ChartQuery: Equatable {
         let text: String
     }
 
+    /// A date phrase the search read: its dates as words, the days it covers (nil for all history), and
+    /// the chart range it names outright, such as "last month".
+    struct Period: Equatable {
+        let label: String
+        let interval: DateInterval?
+        var range: ChartRange?
+    }
+
     let text: String
     /// Every word of the search, for cues such as "how many".
     let words: [String]
-    private(set) var periods: [StudyPeriod] = []
+    private(set) var periods: [Period] = []
     private(set) var parameters: [StudyParameter: Int] = [:]
     private(set) var lifts: [Subject] = []
     private(set) var muscleGroups: [Subject] = []
@@ -42,8 +50,9 @@ struct ChartQuery: Equatable {
 
     /// A lone letter is the start of a word, not a search yet.
     var isEmpty: Bool { words.allSatisfy { $0.count < 2 } }
-    /// One period, or the span covering several, such as "2023 vs 2025".
-    private(set) var period: StudyPeriod?
+    /// The chart range the dates ask for: one named outright, else the smallest that reaches back to the
+    /// earliest date asked, such as YTD for "since March". Charts never get a span of their own.
+    private(set) var range: ChartRange?
     var exerciseKeys: [String] { lifts.flatMap(\.exerciseKeys).uniqued() }
     var muscles: [Muscle] { Muscle.allCases.filter { muscle in muscleGroups.contains { $0.muscles.contains(muscle) } } }
     var hasScope: Bool { !lifts.isEmpty || !muscleGroups.isEmpty }
@@ -79,11 +88,10 @@ struct ChartQuery: Equatable {
         words = SearchWords.tokens(self.text)
         var tokens = Tokens(words)
         (periods, periodPositions) = Self.takePeriods(from: &tokens, history: history)
-        let spans = periods.compactMap { $0.interval(in: history.calendar) }
-        if periods.count == 1 {
-            period = periods[0]
-        } else if let start = spans.map(\.start).min(), let end = spans.map(\.end).max() {
-            period = .range(start: start, end: end)
+        if periods.count == 1, let named = periods[0].range {
+            range = named
+        } else if let start = periods.map({ $0.interval?.start ?? .distantPast }).min() {
+            range = ChartRange.covering(start, today: history.today, calendar: history.calendar)
         }
         (parameters, parameterPositions) = Self.takeParameters(from: &tokens)
         tokens.words = tokens.words.map { Self.liftVerbs[$0] ?? SearchWords.singular($0) }
@@ -135,26 +143,25 @@ private struct Tokens {
 
 extension ChartQuery {
     /// Reads dates as people say them, anywhere in the text: "today", "this week", "last month",
-    /// "past 3 months", "October", "Oct 10", "March 2025", "2025", "since September" and
-    /// "between May and July". A month without a year means its most recent occurrence, so
+    /// "past 3 months", "ytd", "all time", "October", "Oct 10", "March 2025", "2025", "since September"
+    /// and "between May and July". A month without a year means its most recent occurrence, so
     /// "December" asked in November is last December.
-    private static func takePeriods(from tokens: inout Tokens, history: StudyHistory) -> ([StudyPeriod], [[Int]]) {
+    private static func takePeriods(from tokens: inout Tokens, history: StudyHistory) -> ([Period], [[Int]]) {
         let reader = PeriodReader(calendar: history.calendar, today: history.today)
-        var periods: [StudyPeriod] = []
+        var periods: [Period] = []
         var positions: [[Int]] = []
         var index = 0
         while index < tokens.count {
             let word = tokens[index]
-            var found: (period: StudyPeriod, length: Int)?
+            var found: (period: Period, length: Int)?
             if word == "since", let start = reader.period(at: index + 1, in: tokens.words),
-               let interval = start.period.interval(in: history.calendar) {
-                found = (.range(start: interval.start, end: reader.tomorrow), 1 + start.length)
+               let interval = start.period.interval {
+                found = (reader.span(interval.start, reader.tomorrow), 1 + start.length)
             } else if word == "between" || word == "from", let first = reader.period(at: index + 1, in: tokens.words),
                       ["and", "to", "through", "until"].contains(tokens.word(at: index + 1 + first.length)),
                       let second = reader.period(at: index + 2 + first.length, in: tokens.words),
-                      let start = first.period.interval(in: history.calendar)?.start,
-                      let end = second.period.interval(in: history.calendar)?.end {
-                found = (.range(start: start, end: max(start, end)), 2 + first.length + second.length)
+                      let start = first.period.interval?.start, let end = second.period.interval?.end {
+                found = (reader.span(start, end), 2 + first.length + second.length)
             } else {
                 found = reader.period(at: index, in: tokens.words)
             }
@@ -180,42 +187,88 @@ private struct PeriodReader {
         "month": .month, "months": .month, "year": .year, "years": .year,
     ]
 
-    func period(at index: Int, in tokens: [String]) -> (period: StudyPeriod, length: Int)? {
+    func period(at index: Int, in tokens: [String]) -> (period: ChartQuery.Period, length: Int)? {
         guard tokens.indices.contains(index) else { return nil }
         let word = tokens[index]
         let next = tokens.indices.contains(index + 1) ? tokens[index + 1] : ""
         let now = parts(today)
+        let recent: Set<String> = ["last", "past", "previous"]
         switch (word, next) {
         case ("today", _), ("yesterday", _):
-            let day = parts(calendar.date(byAdding: .day, value: word == "today" ? 0 : -1, to: today) ?? today)
-            return (.day(year: day.year, month: day.month, day: day.day), 1)
-        case ("this", "week"), ("last", "week"), ("previous", "week"), ("past", "week"):
-            let date = calendar.date(byAdding: .day, value: word == "this" ? 0 : -7, to: today) ?? today
-            guard let week = calendar.dateInterval(of: .weekOfYear, for: date) else { return nil }
-            return (.range(start: week.start, end: week.end), 2)
-        case ("this", "month"), ("last", "month"), ("previous", "month"):
-            let date = parts(calendar.date(byAdding: .month, value: word == "this" ? 0 : -1, to: today) ?? today)
-            return (.month(year: date.year, month: date.month), 2)
-        case ("this", "year"), ("last", "year"), ("previous", "year"):
-            return (.year(now.year - (word == "this" ? 0 : 1)), 2)
+            return self.day(calendar.date(byAdding: .day, value: word == "today" ? 0 : -1, to: today) ?? today).map { ($0, 1) }
+        case ("ytd", _): return (named(.yearToDate), 1)
+        case ("this", "year"): return (named(.yearToDate), 2)
+        case ("year", "to") where tokens.indices.contains(index + 2) && tokens[index + 2] == "date":
+            return (named(.yearToDate), 3)
+        case ("all", "time"), ("all", "history"): return (named(.all), 2)
+        case _ where recent.contains(word) && next == "week": return (named(.week), 2)
+        case _ where recent.contains(word) && next == "month": return (named(.month), 2)
+        case ("this", "week"):
+            return calendar.dateInterval(of: .weekOfYear, for: today).map { (span($0.start, $0.end), 2) }
+        case ("this", "month"):
+            return month(year: now.year, month: now.month).map { ($0, 2) }
+        case ("last", "year"), ("previous", "year"):
+            return self.year(now.year - 1).map { ($0, 2) }
         default:
             break
         }
         // "last 3 months", "past 10 days": the span ending today.
-        if ["last", "past", "previous"].contains(word), let count = Int(next), (1...999).contains(count),
+        if recent.contains(word), let count = Int(next), (1...999).contains(count),
            tokens.indices.contains(index + 2), let unit = Self.units[tokens[index + 2]],
            let start = calendar.date(byAdding: unit, value: -count, to: tomorrow) {
-            return (.range(start: start, end: tomorrow), 3)
+            switch (count, unit) {
+            case (1, .weekOfYear), (7, .day): return (named(.week), 3)
+            case (1, .month): return (named(.month), 3)
+            case (3, .month): return (named(.threeMonths), 3)
+            default: return (span(start, tomorrow), 3)
+            }
         }
-        if let year = Self.year(word) { return (.year(year), 1) }
+        if let stated = Self.year(word) { return self.year(stated).map { ($0, 1) } }
         guard let month = month(at: index, in: tokens) else { return nil }
-        let day = Int(next).flatMap { (1...31).contains($0) ? $0 : nil }
-        let yearIndex = index + (day == nil ? 1 : 2)
+        let dayOfMonth = Int(next).flatMap { (1...31).contains($0) ? $0 : nil }
+        let yearIndex = index + (dayOfMonth == nil ? 1 : 2)
         let stated = tokens.indices.contains(yearIndex) ? Self.year(tokens[yearIndex]) : nil
-        let year = stated ?? (month > now.month || (month == now.month && (day ?? 0) > now.day) ? now.year - 1 : now.year)
-        let length = 1 + (day == nil ? 0 : 1) + (stated == nil ? 0 : 1)
-        if let day { return (.day(year: year, month: month, day: day), length) }
-        return (.month(year: year, month: month), length)
+        let year = stated
+            ?? (month > now.month || (month == now.month && (dayOfMonth ?? 0) > now.day) ? now.year - 1 : now.year)
+        let length = 1 + (dayOfMonth == nil ? 0 : 1) + (stated == nil ? 0 : 1)
+        if let dayOfMonth {
+            return calendar.date(from: DateComponents(year: year, month: month, day: dayOfMonth)).flatMap(day)
+                .map { ($0, length) }
+        }
+        return self.month(year: year, month: month).map { ($0, length) }
+    }
+
+    /// A range named outright, such as "last month".
+    func named(_ range: ChartRange) -> ChartQuery.Period {
+        ChartQuery.Period(label: range.label, interval: range.interval(today: today, calendar: calendar), range: range)
+    }
+
+    /// Any span of days. `end` is excluded.
+    func span(_ start: Date, _ end: Date) -> ChartQuery.Period {
+        let end = max(start, end)
+        var style = Date.IntervalFormatStyle.interval.month(.abbreviated).day().year()
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return ChartQuery.Period(label: (start..<max(start, end.addingTimeInterval(-1))).formatted(style),
+                                 interval: DateInterval(start: start, end: end))
+    }
+
+    private var dates: Date.FormatStyle { Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone) }
+
+    private func day(_ date: Date) -> ChartQuery.Period? {
+        calendar.dateInterval(of: .day, for: date).map {
+            ChartQuery.Period(label: $0.start.formatted(dates.month(.wide).day().year()), interval: $0)
+        }
+    }
+
+    private func month(year: Int, month: Int) -> ChartQuery.Period? {
+        calendar.date(from: DateComponents(year: year, month: month, day: 1)).flatMap { calendar.dateInterval(of: .month, for: $0) }
+            .map { ChartQuery.Period(label: $0.start.formatted(dates.month(.wide).year()), interval: $0) }
+    }
+
+    private func year(_ year: Int) -> ChartQuery.Period? {
+        calendar.date(from: DateComponents(year: year, month: 1, day: 1)).flatMap { calendar.dateInterval(of: .year, for: $0) }
+            .map { ChartQuery.Period(label: String(year), interval: $0) }
     }
 
     private func parts(_ date: Date) -> (year: Int, month: Int, day: Int) {
@@ -245,7 +298,7 @@ private struct PeriodReader {
 // MARK: - Numbers
 
 extension ChartQuery {
-    /// Reads "185 lb", "80 kg", "5 reps", "3 sets", "3x5", "50 minutes", "6 weeks" and "21 days".
+    /// Reads "185 lb", "80 kg", "5 reps", "3 sets", "3x5" and "50 minutes".
     private static func takeParameters(from tokens: inout Tokens) -> ([StudyParameter: Int], [StudyParameter: [Int]]) {
         var parameters: [StudyParameter: Int] = [:]
         var positions: [StudyParameter: [Int]] = [:]
@@ -290,8 +343,7 @@ extension ChartQuery {
         for word in ["kg", "kgs", "kilo", "kilos", "kilogram", "kilograms"] { units[word] = .loadKilograms }
         let others: [(StudyParameter, [String])] = [
             (.reps, ["rep", "reps", "repetition", "repetitions"]), (.sets, ["set", "sets"]),
-            (.weeks, ["week", "weeks"]), (.sessions, ["session", "sessions", "workout", "workouts"]),
-            (.minutes, ["minute", "minutes", "min", "mins"]), (.comparisonDays, ["day", "days"]),
+            (.sessions, ["session", "sessions", "workout", "workouts"]), (.minutes, ["minute", "minutes", "min", "mins"]),
         ]
         for (parameter, words) in others {
             for word in words { units[word] = .other(parameter) }

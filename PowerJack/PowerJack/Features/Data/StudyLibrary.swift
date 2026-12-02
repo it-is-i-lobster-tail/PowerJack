@@ -2,21 +2,21 @@ import Foundation
 
 extension StudyHistory {
     func result(for id: TrainingStudy, options: StudyOptions = StudyOptions()) -> StudyResult {
-        let history = configured(for: options)
+        let history = configured(for: options, study: id)
         var result = history.makeResult(for: id)
         result.title = history.chartTitle(for: id)
         result.xRange = history.chartRange
-        if let timeline = result.timeline, timeline.unit == .month || timeline.unit == .quarter,
+        if let timeline = result.timeline, timeline.unit != .weekOfYear,
            [.weeklySets, .workouts].contains(id) {
             result.title = Self.grouped(result.title ?? StudyTitle(full: id.genericName, caption: id.genericName), timeline)
         }
-        if !history.originalPeriod && !result.scope.contains(history.rangeLabel) {
+        if history.range != id.defaultRange && !result.scope.contains(history.rangeLabel) {
             result.scope += " · " + history.rangeLabel
         }
         return result
     }
 
-    /// Long ranges group by month or quarter, and the title says so.
+    /// A week groups by day and long ranges by month or quarter, and the title says so.
     private static func grouped(_ title: StudyTitle, _ timeline: StudyTimeline) -> StudyTitle {
         let word = timeline.adjective.capitalized
         func rename(_ text: String) -> String {
@@ -77,15 +77,10 @@ extension StudyHistory {
         let chosen = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty
         return (muscles, chosen ? muscleLabel(Muscle.allCases, "") : "All muscles", chosen && muscles.count > 1)
     }
-
-    /// Within the chosen dates, or the last `days` days when none are chosen.
-    func recentOrChosen(_ date: Date, days: Int) -> Bool {
-        originalPeriod ? date <= today && self.days(date, today) < days : includes(date)
-    }
 }
 
 extension StudyHistory {
-    /// Completed working sets each week, each counted once for its lift's main muscle.
+    /// Completed working sets in each bucket, each counted once for its lift's main muscle.
     fileprivate func weeklySets(_ id: TrainingStudy) -> StudyResult {
         let (muscles, name, each) = chosenMuscles
         let timeline = weeklyTimeline(series: each ? muscles.count : 1)
@@ -109,12 +104,12 @@ extension StudyHistory {
         let total = matching.flatMap(\.done).count
         let average = Double(total) / Double(max(1, timeline.buckets.count))
         let noun = timeline.noun.lowercased()
-        var result = bars(id, "\(name) · \(weeksLabel)", timeline.noun, "Working sets", matching.isEmpty ? [] : data,
+        var result = bars(id, "\(name) · \(rangeLabel)", timeline.noun, "Working sets", matching.isEmpty ? [] : data,
                           summary: "\(total) working sets, \(average.studyNumber) a \(noun) on average.",
                           detail: StudyTable(columns: [timeline.noun, "Working sets"], rows: rows.reversed()))
         result.timeline = timeline
         result.headline = "\(average.studyNumber) a \(noun)"
-        result.subject = "\(name) · \(weeksLabel)"
+        result.subject = "\(name) · \(rangeLabel)"
         return result
     }
 
@@ -124,7 +119,7 @@ extension StudyHistory {
         let ranges: [(name: String, reps: ClosedRange<Int>)] = [("1–5", 1...5), ("6–10", 6...10), ("11–15", 11...15),
                                                                  ("16+", 16...Int.max)]
         let matching = sessions.filter {
-            recentOrChosen($0.date, days: 91) && exerciseMatches($0) && !$0.done.isEmpty
+            includes($0.date) && exerciseMatches($0) && !$0.done.isEmpty
                 && $0.primary.map(chosen.muscles.contains) == true
         }
         let byMuscle = Dictionary(grouping: matching) { $0.primary ?? .chest }
@@ -148,17 +143,16 @@ extension StudyHistory {
         }
         let all = max(1, totals.reduce(0, +))
         let top = totals.indices.max { totals[$0] < totals[$1] } ?? 0
-        let span = originalPeriod ? "last 3 months" : rangeLabel
-        var result = bars(id, "\(chosen.name) · \(span)", "Share of sets (%)", "Muscle", data,
+        var result = bars(id, "\(chosen.name) · \(rangeLabel)", "Share of sets (%)", "Muscle", data,
                           summary: zip(ranges, totals).map { "\($0.name) reps: \($1) sets" }.joined(separator: " · "),
                           detail: StudyTable(columns: ["Muscle"] + ranges.map(\.name), rows: rows))
         result.horizontalCategories = true
         result.headline = "\(100 * totals[top] / all)% \(ranges[top].name) reps"
-        result.subject = "\(chosen.name) · \(span)"
+        result.subject = "\(chosen.name) · \(rangeLabel)"
         return result
     }
 
-    /// Workouts finished each week.
+    /// Workouts finished in each bucket.
     fileprivate func workoutsPerWeek(_ id: TrainingStudy) -> StudyResult {
         let timeline = weeklyTimeline()
         let trained = sessions.filter { includes($0.date) && $0.date <= today && !$0.done.isEmpty }
@@ -168,20 +162,19 @@ extension StudyHistory {
         let total = counts.reduce(0, +)
         let average = Double(total) / Double(max(1, counts.count))
         let noun = timeline.noun.lowercased()
-        var result = bars(id, "All workouts · \(weeksLabel)", timeline.noun, "Workouts", trained.isEmpty ? [] : data,
+        var result = bars(id, "All workouts · \(rangeLabel)", timeline.noun, "Workouts", trained.isEmpty ? [] : data,
                           summary: "\(total) workouts, \(average.studyNumber) a \(noun) on average.",
                           detail: StudyTable(columns: [timeline.noun, "Workouts"],
                                              rows: zip(timeline.buckets, counts).map { [$0.label, String($1)] }.reversed()))
         result.timeline = timeline
         result.headline = "\(average.studyNumber) a \(noun)"
-        result.subject = "All workouts · \(weeksLabel)"
+        result.subject = "All workouts · \(rangeLabel)"
         return result
     }
 
-    /// Reps per lift in the chosen period against the equally long period before it.
+    /// Reps per lift in the chosen range against the equally long span before it.
     fileprivate func repChanges(_ id: TrainingStudy) -> StudyResult {
-        let windows = comparisonWindows
-        guard windows.current.duration > 0 else { return StudyResult(id: id, scope: rangeLabel) }
+        guard let windows = comparisonWindows else { return StudyResult(id: id, scope: rangeLabel) }
         let chosen = chosenMuscles
         let grouped = Dictionary(
             grouping: sessions.filter {
@@ -201,14 +194,13 @@ extension StudyHistory {
         let limit = options.exerciseKeys.isEmpty ? 10 : data.count
         let shown = data.sorted { (abs($0.value), $1.label) > (abs($1.value), $0.label) }.prefix(limit)
             .sorted { $0.value == $1.value ? $0.label < $1.label : $0.value > $1.value }
-        let length = days(windows.current.start, windows.current.end)
         let net = Int(data.reduce(0) { $0 + $1.value })
         var result = bars(
-            id, "\(chosen.name) · last \(length) days vs the \(length) before", "Change in reps", "Lift", Array(shown),
-            summary: "Reps in the last \(length) days minus reps in the \(length) days before. New and dropped lifts count.")
+            id, "\(chosen.name) · \(rangeLabel) vs \(range.before)", "Change in reps", "Lift", Array(shown),
+            summary: "Reps in \(range.phrase) minus reps in \(range.before). New and dropped lifts count.")
         result.horizontalCategories = true
         result.headline = "\(net >= 0 ? "+" : "")\(net.formatted()) reps"
-        result.subject = "\(chosen.name) · last \(length) days"
+        result.subject = "\(chosen.name) · \(rangeLabel)"
         return result
     }
 
@@ -228,7 +220,7 @@ extension StudyHistory {
             ? Muscle.displayOrder.filter(muscles(Muscle.allCases).contains).map { ($0.rawValue.capitalized, [$0]) }
             : Self.muscleGroups
         let matches = sessions.filter {
-            inYear($0.date) && exerciseMatches($0) && !$0.done.isEmpty
+            includes($0.date) && $0.date <= today && exerciseMatches($0) && !$0.done.isEmpty
                 && $0.primary.map { muscle in parts.contains { $0.muscles.contains(muscle) } } == true
         }
         var reps: [Int] = []
@@ -254,9 +246,8 @@ extension StudyHistory {
         }
 
         let name = chosen ? muscleLabel(Muscle.allCases, "") : "All muscles"
-        let span = originalPeriod ? "this year" : rangeLabel
         let note = lifted > 0 ? nil : Self.noWeightNote
-        var result = StudyResult(id: id, scope: "\(name) · \(span)", figure: matches.isEmpty ? nil : .pies(pies, note: note))
+        var result = StudyResult(id: id, scope: "\(name) · \(rangeLabel)", figure: matches.isEmpty ? nil : .pies(pies, note: note))
         let totalReps = reps.reduce(0, +)
         let totalSets = sets.reduce(0, +)
         result.summary = "\(totalReps.formatted()) reps in \(totalSets.formatted()) working sets"
@@ -264,7 +255,7 @@ extension StudyHistory {
         if let top = pies.first, let slice = top.slices.first {
             result.headline = "\(slice.name) \(StudyPie.percent(top.share(slice)))"
         }
-        result.subject = "Most reps · \(span)"
+        result.subject = "Most reps · \(rangeLabel)"
         return result
     }
 }

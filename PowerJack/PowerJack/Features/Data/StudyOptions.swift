@@ -1,113 +1,40 @@
 import Foundation
 
-enum StudyPeriod: Hashable, Codable {
-    case original, all
-    case year(Int)
-    case month(year: Int, month: Int)
-
-    case day(year: Int, month: Int, day: Int)
-    /// Any span of days, as search reads "last 3 months" or "since September". `end` is excluded.
-    case range(start: Date, end: Date)
-    /// A span that ends today and moves with it, such as the last 4 weeks.
-    case recent(StudyRecentSpan)
-
-    var usesDailyBuckets: Bool {
-        switch self {
-        case .month, .day: true
-        case let .range(start, end): end.timeIntervalSince(start) <= 62 * 24 * 60 * 60
-        case .recent(let span): span == .fourWeeks
-        default: false
-        }
-    }
-
-    var label: String {
-        switch self {
-        case .original: "Chart default"
-        case .all: "All history"
-        case .year(let year): String(year)
-        case let .day(year, month, day):
-            Calendar.current.date(from: DateComponents(year: year, month: month, day: day))?.formatted(.dateTime.month(.wide).day().year()) ?? String(year)
-        case .month(let year, let month):
-            Calendar.current.date(from: DateComponents(year: year, month: month))?.formatted(.dateTime.month(.wide).year())
-                ?? String(year)
-        case let .range(start, end):
-            (start..<max(start, end.addingTimeInterval(-1))).formatted(.interval.month(.abbreviated).day().year())
-        case .recent(let span): span.label
-        }
-    }
-}
-
-/// Spans that always end today. Saved as their name, so they keep meaning "recent" on later days.
-enum StudyRecentSpan: String, Codable, CaseIterable {
-    case fourWeeks, threeMonths
-
-    var label: String {
-        switch self {
-        case .fourWeeks: "Last 4 weeks"
-        case .threeMonths: "Last 3 months"
-        }
-    }
-
-    /// Whole days through the end of today: 28 days, or from the day after the same date three months ago.
-    func interval(today: Date, calendar: Calendar) -> DateInterval {
-        let start = calendar.startOfDay(for: today)
-        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
-        let first: Date
-        switch self {
-        case .fourWeeks: first = calendar.date(byAdding: .day, value: -27, to: start) ?? start
-        case .threeMonths:
-            let back = calendar.date(byAdding: .month, value: -3, to: start) ?? start
-            first = calendar.date(byAdding: .day, value: 1, to: back) ?? back
-        }
-        return DateInterval(start: first, end: end)
-    }
-}
-
-enum StudyParameter: String, Codable, Hashable {
-    case load, reps, sets, sessions, gapDays, minutes, goalReps, lookback, comparisonDays, weeks
-
-    var range: ClosedRange<Int> {
-        switch self {
-        case .load: 0...12000
-        case .reps: 1...WorkoutSet.maxReps
-        case .sets: 1...100
-        case .sessions, .lookback, .weeks: 1...100
-        case .gapDays, .comparisonDays: 1...365
-        case .minutes: 1...600
-        case .goalReps: 1...100000
-        }
-    }
-
-    func label(for study: TrainingStudy) -> String {
-        switch self {
-        case .load: "Working load"
-        case .reps: "Target reps"
-        case .sets: "Working sets"
-        case .sessions: "Sessions"
-        case .gapDays: "Break length in days"
-        case .minutes: "Time budget in minutes"
-        case .goalReps: "Rep goal"
-        case .lookback: "Baseline sessions"
-        case .comparisonDays: "Days per period"
-        case .weeks: "Weeks shown"
-        }
-    }
+/// A number a chart search reads, such as "185 lb", "5 reps" or "50 minutes".
+enum StudyParameter: String, Hashable {
+    case load, reps, sets, sessions, minutes
 }
 
 struct StudyOptions: Equatable, Codable {
-    var period: StudyPeriod = .original
+    /// Nil shows the chart's own default range.
+    var range: ChartRange?
     var muscles: [Muscle] = []
     var exerciseKeys: [String] = []
     var secondExercise: String?
     var transpose = false
     var presentation: StudyPresentation = .original
-    var parameters: [StudyParameter: Int] = [:]
 
     /// Keep a search phrase only while its original selection still describes the chart.
     var searchFocus: StudySearchFocus?
     var showsFullSearchTitle: Bool?
 
+    /// Saved under the dates picker's old name.
+    enum CodingKeys: String, CodingKey {
+        case range = "period"
+        case muscles, exerciseKeys, secondExercise, transpose, presentation, searchFocus, showsFullSearchTitle
+    }
+
     var horizontalLift: String { exerciseKeys.first ?? StudyHistory.squat }
+
+    /// The chosen range, or the chart's default when none is chosen or the chart can't show it.
+    func range(for study: TrainingStudy) -> ChartRange {
+        range.flatMap { study.ranges.contains($0) ? $0 : nil } ?? study.defaultRange
+    }
+
+    /// Choosing the chart's default range clears the choice, so the chart keeps following its default.
+    mutating func setRange(_ range: ChartRange, for study: TrainingStudy) {
+        self.range = range == study.defaultRange ? nil : range
+    }
 
     mutating func selectHorizontalLift(_ keys: [String]) {
         let previous = horizontalLift
@@ -119,6 +46,45 @@ struct StudyOptions: Equatable, Codable {
 }
 
 extension StudyOptions {
+    /// Reads every saved version. A range that can't be read falls back to the chart's default
+    /// rather than losing the rest of the saved choices.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        range = Self.savedRange(in: container)
+        muscles = try container.decodeIfPresent([Muscle].self, forKey: .muscles) ?? []
+        exerciseKeys = try container.decodeIfPresent([String].self, forKey: .exerciseKeys) ?? []
+        secondExercise = try container.decodeIfPresent(String.self, forKey: .secondExercise)
+        transpose = try container.decodeIfPresent(Bool.self, forKey: .transpose) ?? false
+        presentation = try container.decodeIfPresent(StudyPresentation.self, forKey: .presentation) ?? .original
+        searchFocus = try container.decodeIfPresent(StudySearchFocus.self, forKey: .searchFocus)
+        showsFullSearchTitle = try container.decodeIfPresent(Bool.self, forKey: .showsFullSearchTitle)
+    }
+
+    private static func savedRange(in container: KeyedDecodingContainer<CodingKeys>) -> ChartRange? {
+        if let name = try? container.decode(String.self, forKey: .range) { return ChartRange(rawValue: name) }
+        return (try? container.decode(OldPeriod.self, forKey: .range))?.range
+    }
+
+    /// The dates older versions saved, such as {"recent":{"_0":"fourWeeks"}}. Spans that still end today
+    /// keep their range and this year becomes YTD. Fixed dates in the past fall back to the chart's default.
+    private struct OldPeriod: Decodable {
+        enum Key: String, CodingKey { case all, recent, year, value = "_0" }
+        var range: ChartRange?
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: Key.self)
+            if container.contains(.all) {
+                range = .all
+            } else if let span = try? container.nestedContainer(keyedBy: Key.self, forKey: .recent)
+                .decode(String.self, forKey: .value) {
+                range = ["fourWeeks": .month, "threeMonths": .threeMonths][span]
+            } else if let year = try? container.nestedContainer(keyedBy: Key.self, forKey: .year)
+                .decode(Int.self, forKey: .value), year == Calendar.current.component(.year, from: .now) {
+                range = .yearToDate
+            }
+        }
+    }
+
     /// Points the chart at `newKey` wherever it showed one of `oldKeys`, such as after a merge.
     mutating func replaceExercise(_ oldKeys: [String], with newKey: String) {
         exerciseKeys = exerciseKeys.map { oldKeys.contains($0) ? newKey : $0 }.uniqued()
@@ -205,23 +171,18 @@ extension TrainingStudy {
 
     var exerciseRole: String { multipleExercises ? "Exercises" : "Exercise" }
 
-    var parameters: [(StudyParameter, Int?)] {
+    /// The range a chart shows until the lifter picks another.
+    var defaultRange: ChartRange {
         switch self {
-        case .weeklySets, .workouts: [(.weeks, 12)]
-        case .changes: [(.comparisonDays, 28)]
-        default: []
+        case .strength, .records, .bands: .all
+        case .weeklySets, .repRanges, .workouts: .threeMonths
+        case .totalLifted, .muscleVolume: .yearToDate
+        case .changes: .month
         }
     }
 
-    var defaultRangeLabel: String {
-        switch self {
-        case .muscleVolume, .totalLifted: "This year (default)"
-        case .weeklySets, .workouts: "Recent weeks"
-        case .repRanges: "Last 3 months"
-        case .changes: "Two recent periods"
-        default: "Recorded history"
-        }
-    }
+    /// Changes compares with the span before, and all history has nothing before it.
+    var ranges: [ChartRange] { self == .changes ? ChartRange.allCases.filter { $0 != .all } : ChartRange.allCases }
 
     var defaultExerciseLabel: String {
         switch self {
