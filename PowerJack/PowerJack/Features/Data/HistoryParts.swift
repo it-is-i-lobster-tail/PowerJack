@@ -171,7 +171,9 @@ extension HistoryParts {
                     name: exercise.exerciseName, planned: slot.exercise.map { $0.syncKey ?? $0.exerciseName },
                     primary: exercise.primaryMuscle, assisting: exercise.secondaryMuscles,
                     loaded: !exercise.repsOnly && !exercise.addsToBodyweight,
-                    repsOnly: exercise.repsOnly, usesBands: exercise.usesBands, targetRIR: slot.rirTarget,
+                    repsOnly: exercise.repsOnly, usesBands: exercise.usesBands,
+                    twoDumbbells: TotalLifted.countsTwoDumbbells(exercise.equipment, key: exercise.syncKey ?? exercise.exerciseName),
+                    targetRIR: slot.rirTarget,
                     sets: sets, warmups: slot.warmupSets.map { set in
                         StudySet(reps: set.reps, load: set.weightTenthsPounds, target: set.repsPlanned,
                             targetLoad: set.weightTenthsPlannedPounds, status: set.status, logged: set.completedAt)
@@ -237,6 +239,8 @@ extension HistoryParts {
                     .contains(first.equipment),
                 repsOnly: [Equipment.bodyweight.displayName, Equipment.bands.displayName].contains(first.equipment),
                 usesBands: first.equipment == Equipment.bands.displayName,
+                twoDumbbells: first.equipment == Equipment.dumbbell.displayName
+                    && !TotalLifted.singleDumbbell.contains(first.exerciseKey),
                 targetRIR: Int(first.rirTarget), sets: sets,
                 warmups: rows.filter { $0.setType == "Warmup" }.map { row in
                     StudySet(reps: row.reps, load: row.weightTenthsPounds, target: row.targetReps,
@@ -294,6 +298,7 @@ extension HistoryParts {
                     primary: exercise?.primaryMuscle ?? Muscle(rawValue: first.muscle),
                     assisting: exercise?.secondaryMuscles, loaded: loaded, repsOnly: exercise?.repsOnly ?? !loaded,
                     usesBands: exercise?.usesBands ?? false,
+                    twoDumbbells: exercise.map { TotalLifted.countsTwoDumbbells($0.equipment, key: first.exerciseKey) } ?? false,
                     sets: rows.map { row in
                         // A band exercise imports reps only.
                         StudySet(reps: row.reps, load: exercise?.usesBands == true ? nil : row.weightTenthsPounds, status: .complete)
