@@ -69,6 +69,39 @@ struct WorkoutHeaderTests {
         #expect(!textProbe.truncated.contains(true))
     }
 
+    @Test("The pill keeps its size as the heart rate changes and drops out")
+    func steadyAsHeartRateChanges() async throws {
+        let heartRate = WorkoutHeartRate.shared
+        defer { heartRate.clear() }
+        let screen = try await HostedView(
+            WorkoutHeader(pages: [.exercise(bench)], pageScroll: ExercisePageScroll(), showsHeartRate: true)
+        )
+        defer { screen.close() }
+        let name = "Bench, \(Equipment.barbell.displayName)"
+
+        func pill(_ bpm: Int?) async throws -> CGRect {
+            await screen.settle()
+            let label = [name, bpm.map { "Heart rate, \($0) beats per minute" }].compactMap(\.self).joined(separator: ", ")
+            return try #require(screen.frame(of: label), "\(screen.labels)")
+        }
+
+        heartRate.receive([HeartRateSample(id: UUID(), date: .now, bpm: 61)])
+        let low = try await pill(61)
+        heartRate.receive([HeartRateSample(id: UUID(), date: .now, bpm: 199)])
+        // The average moves on the next display tick.
+        #expect(await screen.waitUntil(timeout: .seconds(3)) { heartRate.bpm == 130 })
+        let high = try await pill(130)
+        #expect(high == low)
+
+        // Every reading expires at once: the slot stays, so the pill doesn't shrink.
+        heartRate.clear()
+        heartRate.receive([HeartRateSample(id: UUID(), date: .now.addingTimeInterval(-9.7), bpm: 140)])
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(heartRate.bpm == nil)
+        #expect(heartRate.hasReading)
+        #expect(try await pill(nil) == low)
+    }
+
     @Test("The pill stays centered on screen when the bars fade", arguments: [nil, 61.0, 142.0])
     func centeredWhenIdle(bpm: Double?) async throws {
         let container = PowerJackSeed.makeInMemoryContainer()
