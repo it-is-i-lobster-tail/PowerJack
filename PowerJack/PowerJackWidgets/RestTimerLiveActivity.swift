@@ -5,7 +5,8 @@
 //  The active workout in the Dynamic Island and on the Lock Screen: the current set, its weight and reps,
 //  and a check to log it as entered. Between sets of an exercise the rest counts down on its own;
 //  once the activity goes stale (the end of the rest) it shows "Start set" instead.
-//  Tapping anywhere else opens PowerJack on the current exercise. On Apple Watch it has its own
+//  Once every set is done it asks for Review until the workout is finished.
+//  Tapping anywhere else opens PowerJack on the current exercise, or Review. On Apple Watch it has its own
 //  smaller layout, and tapping it opens the watch app.
 //
 
@@ -36,7 +37,7 @@ struct RestTimerLiveActivity: Widget {
                     RestStatus(phase: phase)
                         .font(phase == .ready ? .headline : .system(size: 30, weight: .semibold, design: .rounded))
                         // Room for "9:59" next to a long exercise name.
-                        .frame(width: phase == .none ? 0 : 84, alignment: .trailing)
+                        .frame(width: phase == .none || phase == .done ? 0 : 84, alignment: .trailing)
                         .padding(.trailing, 4)
                         .frame(maxHeight: .infinity)
                 }
@@ -44,8 +45,10 @@ struct RestTimerLiveActivity: Widget {
                     SetHeading(state: state)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    SetTargets(state: state)
-                        .padding(.horizontal, 4)
+                    if phase != .done {
+                        SetTargets(state: state)
+                            .padding(.horizontal, 4)
+                    }
                 }
             } compactLeading: {
                 VStack(alignment: .leading, spacing: 0) {
@@ -85,9 +88,13 @@ private enum RestPhase: Equatable {
     case resting(ClosedRange<Date>)
     /// The rest ran out and the set is waiting.
     case ready
+    /// Every set is done; the workout waits on Review.
+    case done
 
     init(_ context: ActivityViewContext<RestActivityAttributes>) {
-        if let rest = context.state.rest {
+        if context.state.allSetsDone == true {
+            self = .done
+        } else if let rest = context.state.rest {
             self = context.isStale || rest.upperBound <= .now ? .ready : .resting(rest)
         } else {
             self = .none
@@ -100,7 +107,7 @@ private enum RestPalette {
         switch phase {
         case .none: .white
         case .resting: .orange
-        case .ready: .green
+        case .ready, .done: .green
         }
     }
 }
@@ -184,7 +191,9 @@ private struct WorkoutLockScreenView: View {
                     .frame(maxWidth: 120, alignment: .trailing)
             }
 
-            SetTargets(state: state)
+            if phase != .done {
+                SetTargets(state: state)
+            }
         }
         .padding(16)
         .foregroundStyle(.white)
@@ -223,6 +232,11 @@ private struct CompactRestStatus: View {
             ready
         case .none:
             PowerJackMark().frame(height: 16)
+        case .done:
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.green)
+                .accessibilityHidden(true)
         }
     }
 
@@ -441,7 +455,7 @@ private struct RestStatus: View {
     var body: some View {
         Group {
             switch phase {
-            case .none:
+            case .none, .done:
                 EmptyView()
             case .resting(let rest):
                 Text(timerInterval: rest, countsDown: true, showsHours: false)
@@ -484,7 +498,7 @@ private struct ActivityBadge: View {
                 }
                 .progressViewStyle(.circular)
                 .tint(RestPalette.tint(for: phase))
-            case .ready:
+            case .ready, .done:
                 Circle()
                     .fill(RestPalette.tint(for: phase).opacity(0.25))
             }
@@ -506,6 +520,11 @@ private struct ActivityBadge: View {
                 .foregroundStyle(.white)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Heart rate, \(bpm) beats per minute")
+            } else if phase == .done {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(RestPalette.tint(for: phase))
+                    .accessibilityHidden(true)
             } else {
                 PowerJackMark()
                     .scaleEffect(0.5)
@@ -555,6 +574,8 @@ private extension WorkoutActivityState {
         canCompleteAtTarget: false,
         rest: nil
     )
+
+    static let allSetsDone = WorkoutActivityState.allSetsDone(workoutID: nil)
 }
 
 #Preview("Lock Screen", as: .content, using: RestActivityAttributes.preview) {
@@ -563,6 +584,7 @@ private extension WorkoutActivityState {
     WorkoutActivityState.resting
     WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
+    WorkoutActivityState.allSetsDone
 }
 
 #Preview("Island Compact", as: .dynamicIsland(.compact), using: RestActivityAttributes.preview) {
@@ -571,6 +593,7 @@ private extension WorkoutActivityState {
     WorkoutActivityState.resting
     WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
+    WorkoutActivityState.allSetsDone
 }
 
 #Preview("Island Expanded", as: .dynamicIsland(.expanded), using: RestActivityAttributes.preview) {
@@ -579,6 +602,7 @@ private extension WorkoutActivityState {
     WorkoutActivityState.resting
     WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
+    WorkoutActivityState.allSetsDone
 }
 
 #Preview("Island Minimal", as: .dynamicIsland(.minimal), using: RestActivityAttributes.preview) {
@@ -587,4 +611,5 @@ private extension WorkoutActivityState {
     WorkoutActivityState.resting
     WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
+    WorkoutActivityState.allSetsDone
 }
