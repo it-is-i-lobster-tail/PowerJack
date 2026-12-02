@@ -250,14 +250,14 @@ private struct HypertrophyChart: View {
 private struct StrengthChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowStep(title: "3 warmups, then 3 × 5", detail: "Warmups climb to the working weight: 85% of your max, the same on all 3 sets.")
+            FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max. Odd blocks add a set of 5 a week up to 5; even blocks add a set of 3 at 90%, up to 3.")
             FlowArrow()
             FlowQuestion(title: "Reps left on your last set?", detail: "Counted as extra reps on that set")
             FlowOutcome(tone: .hold, when: "0 or 1", title: "About the same weight", detail: "Your max holds, so next week stays close.")
             FlowOutcome(tone: .stepUp, when: "2 or more", title: "Heavier next week", detail: "Your max goes up: about 5 lb, or 10 lb with lots left.")
             FlowOutcome(tone: .easeOff, when: "Reps short", title: "Lighter next week", detail: "Your max comes down with them.")
             FlowArrow()
-            FlowStep(title: "Next week", detail: "Your new max is the average of your 3 working sets, and the weight is 85% of it. Lighter weeks run at 70% and don't change it.")
+            FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, and the weight is 85% of it. Lighter weeks run 3 × 5 at 70% and don't change it.")
         }
     }
 }
@@ -269,9 +269,9 @@ private struct PowerJackChart: View {
             FlowQuestion(title: "Is it a main lift?", detail: "Up to four big lifts, like squats, deadlifts and presses")
             FlowOutcome(tone: .info, when: "No", title: "Reps first, then weight", detail: "Like in Hypertrophy programs. Big lifts like rows add sets faster than smaller ones.")
             FlowArrow(label: "Yes")
-            FlowStep(title: "3 warmups, then 3 × 5", detail: "At 85% of your max, the first time you train it each week. A second time that week builds muscle instead.")
+            FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max, building through the block, the first time you train it each week. A second time that week builds muscle instead.")
             FlowArrow()
-            FlowStep(title: "Next week", detail: "Your new max is the average of your 3 working sets, with the reps you had left counted on the last one.")
+            FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, with the reps you had left counted on the last one.")
         }
     }
 }

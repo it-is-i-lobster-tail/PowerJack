@@ -3,7 +3,7 @@
 //  PowerJack
 //
 //  Strength and PowerJack programs: every lift is Strength, Hypertrophy focus or Hypertrophy non focus.
-//  Strength lifts run 3 warmups and 3 × 5 at 85% of the lift's one-rep max. Everything else follows
+//  Strength lifts run 3 warmups and sets of 5 (and 3) from the lift's one-rep max. Everything else follows
 //  Build's rules. See the "Strength and Hypertrophy Progression Redesign" doc.
 //
 
@@ -11,7 +11,7 @@ import Foundation
 
 /// The job a lift has in its program week.
 enum LiftKind: String {
-    /// A strength lift: 3 × 5 from its one-rep max.
+    /// A strength lift: sets of 5 (and 3) from its one-rep max.
     case strength
     /// Hypertrophy that grows its sets after one clean week.
     case focus
@@ -19,19 +19,46 @@ enum LiftKind: String {
     case other
 }
 
+/// A week's place in its program's blocks.
+struct LiftDay: Equatable {
+    var block: Int
+    var week: Int
+    var deload: Bool
+}
+
 enum LiftRules {
-    static let workingSets = 3
     static let workingReps = 5
-    /// Share of the one-rep max for working sets, and for a deload week's.
+    /// Heavier sets of 3 that even blocks add.
+    static let heavyReps = 3
+    /// Share of the one-rep max for sets of 5, sets of 3, and a deload week's sets of 5.
     static let workingShare = 0.85
+    static let heavyShare = 0.90
     static let deloadShare = 0.70
+    /// The most working sets a strength lift's plan writes: 3 × 5 and 3 × 3 late in an even block.
+    static let maxStrengthSets = 6
     /// Ramp warmups as shares of the working weight, with their reps.
     static let warmups: [(share: Double, reps: Int)] = [(0.5, 5), (0.7, 3), (0.85, 2)]
     /// Reps the working weight should leave on the last set, and a deload's.
     static let rirTarget = 1
     static let deloadRIRTarget = 3
-    /// Hypertrophy deload weeks keep this many sets.
-    static let deloadHypertrophySets = 2
+    /// Hypertrophy deload weeks drop this many sets, keeping at least `deloadMinimumSets`.
+    static let deloadSetDrop = 2
+    static let deloadMinimumSets = 2
+
+    /// A hypertrophy lift's deload sets after a week of `lastSets`: 2 fewer, at least 2, but one stays one
+    /// (the planner never writes one set, so the lifter chose it).
+    static func deloadHypertrophySets(after lastSets: Int) -> Int {
+        lastSets <= 1 ? lastSets : max(deloadMinimumSets, lastSets - deloadSetDrop)
+    }
+
+    /// A strength lift's working sets at `day`. Odd blocks add a set of 5 each week, from 3 to 5. Even blocks keep
+    /// 3 × 5 and add a set of 3 each week, up to 3. Deloads go back to 3 × 5.
+    static func scheme(at day: LiftDay) -> (fives: Int, threes: Int, fiveShare: Double) {
+        if day.deload { return (3, 0, deloadShare) }
+        let added = max(0, day.week - 1)
+        return day.block % 2 == 1 ? (min(3 + added, 5), 0, workingShare) : (3, min(added, 3), workingShare)
+    }
+
     /// Set estimates use reps up to this many; past it the formula overshoots.
     static let maxEstimateReps = 12
     /// History older than this doesn't set a new program's starting max.
