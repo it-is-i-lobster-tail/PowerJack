@@ -186,6 +186,16 @@ extension WorkoutSet {
         descriptor.fetchLimit = 1
         return (try? context.fetch(descriptor))?.first?.completedAt
     }
+
+    /// Up to `limit` logged sets from any program, the latest first.
+    static func latestLogged(limit: Int, in context: ModelContext) -> [WorkoutSet] {
+        var descriptor = FetchDescriptor<WorkoutSet>(
+            predicate: #Predicate { $0.completedAtValue != nil },
+            sortBy: [SortDescriptor(\.completedAtValue, order: .reverse)]
+        )
+        descriptor.fetchLimit = limit
+        return (try? context.fetch(descriptor)) ?? []
+    }
     /// Weights above `maxWeightPounds` can never be logged. A weight of 0 is only kept on a loadable bodyweight
     /// exercise, where it means bodyweight alone (see `addsToBodyweight`).
     static func isValidWeightTenthsPounds(_ weightTenthsPounds: Int) -> Bool {

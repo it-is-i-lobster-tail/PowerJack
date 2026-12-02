@@ -5,10 +5,15 @@
 //  The workout the lifter does next: where it sits in the program, its exercises, and Start or Resume.
 //
 
+import SwiftData
 import SwiftUI
 
 struct ProgramUpNext: View {
     @Environment(ProgramsRouter.self) private var router
+    @Environment(\.modelContext) private var modelContext
+
+    /// Learned once the card appears; the defaults until then.
+    @State private var pace = SetPace.defaults
 
     let program: Program
     let workout: Workout
@@ -31,8 +36,16 @@ struct ProgramUpNext: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isInProgress ? .green : .secondary)
 
-            Text(title)
-                .font(.title2.bold())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.title2.bold())
+
+                if let estimate {
+                    Label(estimate, systemImage: "clock")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
 
             VStack(spacing: 6) {
                 ForEach(workout.workoutExercises) { workoutExercise in
@@ -70,6 +83,13 @@ struct ProgramUpNext: View {
         .padding(LayoutMetrics.sectionSpacing)
         .frame(maxWidth: .infinity, alignment: .leading)
         .powerJackGlassPanel()
+        .task { pace = SetPace(learningFrom: modelContext) }
+    }
+
+    /// "About 1 hr 5 min" for the whole workout, before and during it. Nil for an empty day.
+    private var estimate: String? {
+        guard workout.workoutExercises.contains(where: { !$0.isDone }) else { return nil }
+        return "About \(Workout.durationText(workout.estimatedDuration(pace: pace)))"
     }
 
     private func setCount(_ count: Int) -> String {
