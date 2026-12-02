@@ -73,7 +73,9 @@ final class WatchSync {
             }
             let current = try currentWorkout(in: context)
             if current?.isPaused == true || (wasTraining && current?.status != .active) {
-                WorkoutMirroring.shared.end()
+                // Finished on the iPhone: the watch measured it, so the watch saves it to Health.
+                let finished = previous.map { !$0.isDeleted && $0.status == .complete } ?? false
+                WorkoutMirroring.shared.end(finished: finished)
             } else if wasPaused, current?.status == .active {
                 Task { await WorkoutMirroring.shared.begin() }
             }

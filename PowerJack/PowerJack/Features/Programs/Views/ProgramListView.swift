@@ -14,6 +14,7 @@ struct ProgramListView: View {
     @Environment(ProgramsRouter.self) private var router
     @Environment(\.modelContext) private var modelContext
     @State private var programPendingDelete: Program?
+    @State private var showsActiveDeleteAlert = false
     @State private var saveErrorMessage: String?
     /// Years the user opened or closed. Others use their default.
     @State private var expandedYears: [Int?: Bool] = [:]
@@ -87,6 +88,10 @@ struct ProgramListView: View {
         } message: { _ in
             Text("Its workouts will be deleted, but your saved training history stays in Data. This can't be undone.")
         }
+        .alert("Cannot delete active program", isPresented: $showsActiveDeleteAlert) {
+            Button("Okay") {}
+                .keyboardShortcut(.defaultAction)
+        }
         .saveErrorAlert($saveErrorMessage)
     }
 
@@ -150,12 +155,15 @@ struct ProgramListView: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             // No destructive role: it removes the row before the user confirms.
             Button {
-                programPendingDelete = program
+                if program.status == .active {
+                    showsActiveDeleteAlert = true
+                } else {
+                    programPendingDelete = program
+                }
             } label: {
                 SwipeActionLabel("Delete", systemImage: "trash")
             }
             .tint(program.status == .active ? .gray : .red)
-            .disabled(program.status == .active)
         }
     }
 

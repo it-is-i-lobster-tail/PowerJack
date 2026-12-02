@@ -52,6 +52,12 @@ nonisolated enum Hints {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
             Tips.hideAllTipsForTesting()
         }
+        // TipKit only forgets what was seen before it's configured, so Reset Hints waits for a launch.
+        if UserDefaults.standard.bool(forKey: AppSettings.Key.resetHintsOnLaunch) {
+            UserDefaults.standard.removeObject(forKey: AppSettings.Key.resetHintsOnLaunch)
+            UserDefaults.standard.set(true, forKey: AppSettings.Key.hints)
+            try? Tips.resetDatastore()
+        }
         isEnabled = UserDefaults.standard.object(forKey: AppSettings.Key.hints) as? Bool ?? AppSettings.Default.hints
         try? Tips.configure()
     }
