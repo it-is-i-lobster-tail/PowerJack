@@ -59,6 +59,21 @@ enum LiftRules {
         return day.block % 2 == 1 ? (min(3 + added, 5), 0, workingShare) : (3, min(added, maxHeavySets), workingShare)
     }
 
+    /// A strength lift's working sets in short, under its Working Sets heading: "3×5 @ 85% of 1 rep max",
+    /// "3×5 @ 85%, 1×3 @ 90% of 1 rep max" or a deload's "3×5 @ 70% of 1 rep max". With no max (`byFeel`),
+    /// the reps to leave stand in for the share: "3×5, work up to 1 rep left".
+    static func schemeText(at day: LiftDay, byFeel: Bool) -> String {
+        let scheme = scheme(at: day)
+        if byFeel {
+            if day.deload { return "3×\(workingReps), at least \(deloadRIRTarget) reps left" }
+            let threes = scheme.threes > 0 ? ", \(scheme.threes)×\(heavyReps)" : ""
+            return "\(scheme.fives)×\(workingReps)\(threes), work up to \(rirTarget) rep left"
+        }
+        func percent(_ share: Double) -> String { "\(Int((share * 100).rounded()))%" }
+        let threes = scheme.threes > 0 ? ", \(scheme.threes)×\(heavyReps) @ \(percent(heavyShare))" : ""
+        return "\(scheme.fives)×\(workingReps) @ \(percent(scheme.fiveShare))\(threes) of 1 rep max"
+    }
+
     /// Set estimates use reps up to this many; past it the formula overshoots.
     static let maxEstimateReps = 12
     /// History older than this doesn't set a new program's starting max.
