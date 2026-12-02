@@ -14,14 +14,18 @@ struct ChartSearchResults {
 }
 
 /// Which tiles the Data tab shows. The gallery shows only charts with data. A search shows its best
-/// charts first, and lists the ones with no data for it apart.
+/// charts first, and lists the ones with no data for it apart. A chart the lifter starred moves to
+/// Favorites, so the gallery leaves it out of All charts until it is unstarred. A search still lists it.
 struct GalleryLayout {
     let shown: [GalleryCard]
     let filledCount: Int
     let empty: [GalleryCard]
 
-    init(results: ChartSearchResults, searching: Bool, showsAll: Bool, limit: Int) {
-        let filled = results.cards.filter { $0.result.figure != nil }
+    init(results: ChartSearchResults, searching: Bool, showsAll: Bool, limit: Int,
+         favorites: Set<TrainingStudy> = []) {
+        let filled = results.cards.filter { card in
+            card.result.figure != nil && (searching || !favorites.contains(card.id.study))
+        }
         filledCount = filled.count
         shown = searching && !showsAll ? Array(filled.prefix(limit)) : filled
         empty = searching ? results.cards.filter { $0.result.figure == nil } : []
