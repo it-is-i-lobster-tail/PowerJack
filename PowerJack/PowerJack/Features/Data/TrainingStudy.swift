@@ -19,7 +19,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     /// The chart's plain name.
     var caption: String {
         switch self {
-        case .strength: "Strength"
+        case .strength: "Estimated 1RM"
         case .weeklySets: "Weekly Sets"
         case .records: "Records"
         case .repRanges: "Rep Ranges"
@@ -36,7 +36,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     /// One plain sentence on what the chart shows, counting each `grain`, such as "day".
     func explanation(each grain: String) -> String {
         switch self {
-        case .strength: "Your estimated one-rep max for each lift over time, or your best set's reps for lifts without weight."
+        case .strength: "Your estimated one-rep max from each day's best set, or that set's reps for lifts without weight."
         case .weeklySets: "Completed working sets each \(grain), counted once for each lift's main muscle."
         case .records: "The heaviest weight you've lifted for each number of reps."
         case .repRanges: "How your working sets split between heavy, moderate and high-rep work."

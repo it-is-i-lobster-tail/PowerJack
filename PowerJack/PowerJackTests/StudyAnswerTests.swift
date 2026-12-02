@@ -6,7 +6,8 @@ import Testing
 struct StudyAnswerTests {
     private let date = Date(timeIntervalSince1970: 1_750_000_000)
 
-    private func history(key: String, workouts: [[[Int?]]], bodyweight: Bool = false) -> StudyHistory {
+    private func history(key: String, workouts: [[[Int?]]], bodyweight: Bool = false,
+                         imported: [ImportedSet] = []) -> StudyHistory {
         let program = UUID()
         let batch = UUID()
         var records: [HistoryRecord] = []
@@ -35,10 +36,11 @@ struct StudyAnswerTests {
                 }
             }
         }
-        return StudyHistory(programs: [], archive: records.map(\.archived), logs: [], unit: .pounds, today: date)
+        return StudyHistory(programs: [], archive: records.map(\.archived), logs: [], imported: imported, unit: .pounds,
+                            today: date)
     }
 
-    @Test("A bodyweight lift's strength line is its best set's reps in each workout")
+    @Test("A bodyweight lift's strength line is its best set's reps each day")
     func pushupRows() {
         let source = history(key: "catalog:push-up", workouts: [[[3, 4], [5]], [[7, 8, 9]]], bodyweight: true)
         let result = source.result(for: .strength)
@@ -46,9 +48,30 @@ struct StudyAnswerTests {
             Issue.record("Expected a push-up panel")
             return
         }
-        #expect(series.first?.points.map(\.y).sorted() == [5, 9])
+        // Both workouts fall on the same day, so the day's best set wins.
+        #expect(series.first?.points.map(\.y) == [9])
         #expect(result.yLabel == "Best set reps")
         #expect(result.headline?.hasSuffix("reps") == true)
+    }
+
+    @Test("Estimated 1RM takes each day's best set, from workouts and imported days alike")
+    func estimatedMaxEachDay() {
+        let imported = ImportedSet()
+        imported.trainingDay = "2025-06-01"
+        imported.exerciseKey = StudyHistory.squat
+        imported.exerciseName = "Squat"
+        imported.weightTenthsPounds = 2000
+        imported.reps = 5
+        // Two workouts on one day: the first's only set is rated too easy to estimate, the second's best is 185 × 6.
+        let source = history(key: StudyHistory.squat, workouts: [[[5]], [[3, 6]]], imported: [imported])
+        let result = source.result(for: .strength)
+        #expect(result.displayTitle == "Estimated 1RM")
+        guard case .liftPanels(let series) = result.figure else {
+            Issue.record("Expected a squat panel")
+            return
+        }
+        #expect(series.first?.points.map(\.y) == [225, 214.8])
+        #expect(result.detail?.rows.count == 2)
     }
 
     @Test("Total lifted adds weight × reps, and rep ranges count working sets")

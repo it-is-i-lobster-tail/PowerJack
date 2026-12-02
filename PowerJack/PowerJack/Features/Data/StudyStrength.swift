@@ -38,23 +38,28 @@ extension StudyHistory {
         for key in keys {
             let lift = sessions.filter { $0.key == key && includes($0.date) && charted($0) && !$0.done.isEmpty }
             guard let name = lift.last?.name else { continue }
+            // One point a day, from that day's best set, so imported days count the same as workouts.
+            let days = Dictionary(grouping: lift) { calendar.startOfDay(for: $0.date) }.values
             if lift.contains(where: { EstimatedMax.estimates($0) }) {
                 weighted += 1
-                series.append(StudySeries(name: name, points: estimatePoints(lift.filter { EstimatedMax.estimates($0) }),
-                                          exerciseKey: key))
-                for session in lift {
-                    guard let best = session.best,
+                var points: [StudyPoint] = []
+                for sessions in days {
+                    let estimated = sessions.filter { EstimatedMax.estimates($0) }
+                    guard let best = ProgramExerciseHistory.MaxEstimate.best(in: estimated.compactMap(\.best)),
+                          let session = estimated.first(where: { $0.best?.tenthsPounds == best.tenthsPounds }),
                           let set = session.done.first(where: {
                               ProgramExerciseHistory.estimate(load: $0.load, reps: $0.reps, rating: $0.rating)?.tenthsPounds
                                   == best.tenthsPounds
                           })
                     else { continue }
+                    points.append(StudyPoint(session.date.timeIntervalSince1970, weight(best.tenthsPounds)))
                     rows.append([day(session.date), name, set.load.map(loadText) ?? "—", set.reps.map(String.init) ?? "—",
                                  loadText(best.tenthsPounds)])
                 }
+                series.append(StudySeries(name: name, points: points.sorted { $0.x < $1.x }, exerciseKey: key))
             } else {
                 let timed = lift.contains(where: \.timed)
-                let points = Dictionary(grouping: lift, by: \.workout).values.compactMap { workout -> StudyPoint? in
+                let points = days.compactMap { workout -> StudyPoint? in
                     guard let date = workout.first?.date, let best = workout.flatMap(\.done).compactMap(\.reps).max()
                     else { return nil }
                     rows.append([day(date), name, "—", HoldTime.repsText(best, timed: timed), "—"])
@@ -65,14 +70,14 @@ extension StudyHistory {
             }
         }
         let holds = series.filter(\.seconds).count
-        let yLabel = weighted == series.count ? "Estimated max (\(unit.symbol))"
+        let yLabel = weighted == series.count ? "Estimated 1RM (\(unit.symbol))"
             : holds == series.count ? "Longest hold"
             : weighted == 0 ? (holds == 0 ? "Best set reps" : "Best set reps or longest hold")
-            : "Estimated max (\(unit.symbol)) or reps"
+            : "Estimated 1RM (\(unit.symbol)) or reps"
         let names = series.map(\.name)
         var result = traces(
-            id, names.isEmpty ? "Top lifts" : shortNames(names), "Workout date", yLabel, series, dates: true,
-            summary: "Each lift's best estimated one-rep max in each workout.",
+            id, names.isEmpty ? "Estimated 1RM" : shortNames(names), "Date", yLabel, series, dates: true,
+            summary: "Each lift's estimated one-rep max from its best set each day.",
             detail: StudyTable(columns: ["Date", "Lift", "Load", "Reps", "Estimate"], rows: rows.sorted { $0[0] > $1[0] }))
         if case .traces(let eligible, _) = result.figure { result.figure = .liftPanels(eligible) }
         if let first = series.first, let last = first.points.last {
@@ -80,7 +85,7 @@ extension StudyHistory {
             result.headline = first.seconds ? HoldTime.text(seconds: Int(last.y))
                 : reps ? "\(Int(last.y)) reps" : "\(Int(last.y.rounded())) \(unit.symbol)"
             result.subject = "\(shortName(Self.liftName(first.name))) · "
-                + (first.seconds ? Self.longestHold : reps ? "best set" : "est. max")
+                + (first.seconds ? Self.longestHold : reps ? "best set" : "est. 1RM")
         }
         return result
     }
