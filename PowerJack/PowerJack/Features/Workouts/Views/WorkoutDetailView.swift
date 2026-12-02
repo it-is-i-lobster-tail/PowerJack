@@ -57,6 +57,8 @@ struct WorkoutDetailView: View {
     @Environment(IdleControls.self) private var idleControls: IdleControls?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.safetyDisclaimer) private var safetyDisclaimer
+    @AppStorage(AppSettings.Key.fadeIdleControls)
+    private var fadesWhenIdle = AppSettings.Default.fadeIdleControls
 
     @Bindable var workout: Workout
     let onWorkoutFinished: () -> Void
@@ -112,7 +114,7 @@ struct WorkoutDetailView: View {
 
     /// The bars fade while a live workout sits idle. VoiceOver needs them in place.
     private var fadesIdleControls: Bool {
-        !isReadOnly && !voiceOverEnabled
+        fadesWhenIdle && !isReadOnly && !voiceOverEnabled
     }
 
     private var controlsHidden: Bool {
