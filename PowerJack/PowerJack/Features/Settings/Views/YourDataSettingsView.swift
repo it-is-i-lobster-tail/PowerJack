@@ -2,9 +2,10 @@
 //  YourDataSettingsView.swift
 //  PowerJack
 //
-//  Where your training is kept: iCloud Backup, exporting and importing your history, and the Data tab's local cache.
+//  Where your training is kept: iCloud Backup, Apple Health, exporting and importing your history, and the Data tab's local cache.
 //
 
+import HealthKit
 import SwiftData
 import SwiftUI
 
@@ -21,6 +22,8 @@ struct YourDataSettingsView: View {
     @State private var isSharingHistory = false
     @State private var showsExportError = false
     @State private var clearedCache = false
+    @AppStorage(AppSettings.Key.saveToHealth) private var saveToHealth = AppSettings.Default.saveToHealth
+    @State private var healthTurnedOff = false
 
     var body: some View {
         content.traceScreen("Your Data")
@@ -43,6 +46,20 @@ struct YourDataSettingsView: View {
                     Text("Deleting your iCloud copy…")
                 } else if store.syncsWithICloud, !iCloudAvailable {
                     Text("Sign in to iCloud in iOS Settings to start backing up.")
+                }
+            }
+
+            Section {
+                Toggle(isOn: $saveToHealth) {
+                    SettingsRowLabel(
+                        systemImage: "heart",
+                        title: "Save to Apple Health",
+                        detail: "Each finished workout goes to Health with its time, heart rate and calories, so it shows in Fitness. Your sets and weights stay in PowerJack."
+                    )
+                }
+            } footer: {
+                if saveToHealth, healthTurnedOff {
+                    Text("Health doesn't let PowerJack save workouts. Turn it on in the Health app's settings for PowerJack.")
                 }
             }
 
@@ -128,6 +145,18 @@ struct YourDataSettingsView: View {
         }
         .task {
             iCloudAvailable = await store.iCloudAccountAvailable()
+        }
+        .task(id: saveToHealth) {
+            guard HealthAccess.isAvailable else { return }
+            healthTurnedOff = HKHealthStore().authorizationStatus(for: .workoutType()) == .sharingDenied
+        }
+        // Turning it on asks Health for what saving needs, if it hasn't been asked yet.
+        .onChange(of: saveToHealth) { _, isOn in
+            guard isOn, HealthAccess.isAvailable else { return }
+            Task {
+                try? await HealthAccess.request()
+                healthTurnedOff = HKHealthStore().authorizationStatus(for: .workoutType()) == .sharingDenied
+            }
         }
     }
 

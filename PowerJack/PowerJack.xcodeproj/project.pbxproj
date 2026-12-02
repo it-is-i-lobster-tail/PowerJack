@@ -173,6 +173,7 @@
 				Shared/Persistence/SettingsSync.swift,
 				Shared/Persistence/TemplateCatalog.swift,
 				Shared/Sync/DeviceLink.swift,
+				Shared/Sync/HealthAccess.swift,
 				Shared/Sync/PowerJackRun.swift,
 				Shared/Sync/ProgramSnapshot.swift,
 				Shared/Sync/SetReceipt.swift,
