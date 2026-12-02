@@ -214,9 +214,18 @@ struct WorkoutActionsMenu: View {
         static let restoreExercise = "Brings back its sets"
         static let skipWorkout = "Ends this workout early"
 
+        // The +/- set menus.
+        static let addSet = "One more working set"
+        static let removeSet = "One fewer working set"
+        static let addWarmup = "One more warmup set"
+        static let removeWarmup = "One fewer warmup set"
+        static let skipWarmups = "Only for this workout"
+        static let turnOffWarmups = "Now and every week after"
+
         static let all = [
             changeExercise, substitute, undoSubstitute, note, editExercise, turnOnWarmups, addToSuperset,
             editSuperset, skipExercise, restoreExercise, skipWorkout,
+            addSet, removeSet, addWarmup, removeWarmup, skipWarmups, turnOffWarmups,
         ]
     }
 
