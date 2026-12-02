@@ -39,6 +39,54 @@ struct StartingWeightsTests {
         #expect(warmups == warmups.sorted() && warmups.allSatisfy { $0 < plan.working && $0 % 50 == 0 })
     }
 
+    @Test("A 10 lb barbell load step: working and warmups land on 45 lb plus whole 10 lb steps")
+    func plannedOnTenPoundSteps() throws {
+        let row = try exercise("barbell-row")
+        try StrengthLoadSteps.$pinned.withValue([.barbell: 10]) {
+            let plan = StartingWeights.plan(maxPounds: 250, exercise: row)
+            let raw = StartingWeights.workingPounds(maxPounds: 250, reps: row.repRange.lowerBound)
+            #expect(plan.working == Int((45 + ((raw - 45) / 10).rounded() * 10) * 10))
+            let weights = plan.warmups.compactMap { $0 } + [plan.working]
+            #expect(weights.count == 3)
+            #expect(weights.allSatisfy { ($0 - 450) % 100 == 0 })
+
+            // The same rule on the program's own week 1.
+            try importSet("barbell-row", pounds: 185, reps: 8)
+            let slot = try slot("barbell-row", in: try makeProgram(.hypertrophy))
+            let planned = (slot.warmupSets + slot.workingSets).compactMap(\.weightTenthsPlannedPounds)
+            #expect(!planned.isEmpty && planned.allSatisfy { ($0 - 450) % 100 == 0 })
+        }
+    }
+
+    @Test("Only the dumbbells listed in My Gym: the working weight is the nearest, warmups the one at or under")
+    func plannedOnOwnedWeights() throws {
+        let curl = try exercise("dumbbell-curl")
+        let owned = [15.0, 25, 35, 50]
+        OwnedLoads.$pinned.withValue([.dumbbell: owned]) {
+            let raw = StartingWeights.workingPounds(maxPounds: 70, reps: curl.repRange.lowerBound)
+            let plan = StartingWeights.plan(maxPounds: 70, exercise: curl)
+            let nearest = owned.min { abs($0 - raw) < abs($1 - raw) } ?? 0
+            #expect(plan.working == Int(nearest * 10))
+            let warmups = plan.warmups.compactMap { $0 }
+            #expect(!warmups.isEmpty)
+            #expect(warmups.allSatisfy { owned.contains(Double($0) / 10) && $0 < plan.working })
+        }
+    }
+
+    @Test("Lifting in kilograms: suggestions land on the 2.5 kg barbell step")
+    func plannedOnKilogramSteps() throws {
+        let row = try exercise("barbell-row")
+        WeightUnit.$pinned.withValue(.kilograms) {
+            let plan = StartingWeights.plan(maxPounds: 250, exercise: row)
+            let weights = plan.warmups.compactMap { $0 } + [plan.working]
+            #expect(weights.count == 3)
+            for tenths in weights {
+                let kilograms = WeightUnit.kilograms(fromTenthsPounds: tenths)
+                #expect(abs((kilograms / 2.5).rounded() * 2.5 - kilograms) < 0.05)
+            }
+        }
+    }
+
     @Test("Week 1 of a strength program: hypertrophy lifts with history get weights, the rest only the line")
     func strengthProgramWeekOne() throws {
         try importSet("barbell-row", pounds: 185, reps: 8)
