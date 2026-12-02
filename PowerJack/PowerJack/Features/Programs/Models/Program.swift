@@ -44,6 +44,9 @@ final class Program {
     // The lifter's notes on exercises, each for one day of the program (see `ExerciseNote`).
     @Relationship(deleteRule: .cascade, inverse: \ExerciseNote.programValue)
     var exerciseNotesValue: [ExerciseNote]? = []
+    // The rules version (`ProgressionRulesVersion`) its planned workouts were written with.
+    // Nil on rows saved before it existed, which read as version 1.
+    var rulesVersionValue: Int? = nil
 
     private static let programWeekValueMax = 12
 
@@ -62,6 +65,7 @@ final class Program {
         self.programWeeksValue = []
         self.lockedValue = false
         self.syncIDValue = UUID()
+        self.rulesVersionValue = ProgressionRulesVersion.current
         buildInitialProgramWeeks()
         setupInitialProgramWeek()
         if let firstWeek = programWeeks.first {
