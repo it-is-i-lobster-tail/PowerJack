@@ -67,7 +67,8 @@ struct RestTimerLiveActivity: Widget {
                 }
                 .padding(.trailing, 7)
             } minimal: {
-                ActivityBadge(phase: phase)
+                // With another Live Activity running, such as Apple's workout, iOS shows only this.
+                ActivityBadge(phase: phase, bpm: state.heartRateBPM)
             }
             .widgetURL(RestActivityAttributes.currentExerciseURL)
             .keylineTint(RestPalette.tint(for: phase))
@@ -304,7 +305,8 @@ private struct SetHeading: View {
     }
 }
 
-/// A pink heart and the live beats per minute, read as one label.
+/// A pink heart and the live beats per minute, read as one label. Always sized for three digits,
+/// so a new reading never shifts what sits beside it.
 private struct HeartRate: View {
     let bpm: Int
     var showsUnit = true
@@ -314,9 +316,13 @@ private struct HeartRate: View {
             Image(systemName: "heart")
                 .foregroundStyle(.pink)
                 .frame(width: 14)
-            Text(showsUnit ? "\(bpm) BPM" : "\(bpm)")
+            Text(showsUnit ? "888 BPM" : "888")
+                .hidden()
+                .overlay(alignment: .leading) {
+                    Text(showsUnit ? "\(bpm) BPM" : "\(bpm)")
+                        .foregroundStyle(.secondary)
+                }
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
         }
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
@@ -459,8 +465,10 @@ private struct PowerJackMark: View {
 }
 
 /// The PJ mark, ringed by the rest's progress while resting and on a green disc once it is over.
+/// Given a heart rate (the minimal Dynamic Island), the live beats per minute take the mark's place.
 private struct ActivityBadge: View {
     let phase: RestPhase
+    var bpm: Int?
 
     var body: some View {
         Group {
@@ -482,8 +490,26 @@ private struct ActivityBadge: View {
             }
         }
         .overlay {
-            PowerJackMark()
-                .scaleEffect(0.5)
+            if let bpm {
+                VStack(spacing: 0) {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 7, weight: .bold))
+                        .foregroundStyle(.pink)
+                    // Sized for three digits, so the number never moves as it changes.
+                    Text("888")
+                        .hidden()
+                        .overlay { Text("\(bpm)") }
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .minimumScaleFactor(0.6)
+                }
+                .foregroundStyle(.white)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Heart rate, \(bpm) beats per minute")
+            } else {
+                PowerJackMark()
+                    .scaleEffect(0.5)
+            }
         }
     }
 }
