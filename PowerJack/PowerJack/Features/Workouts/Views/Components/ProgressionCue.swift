@@ -31,13 +31,15 @@ struct ProgressionCue: View {
 
     private var aim: String? {
         guard let target = workoutExercise.rirTarget else { return nil }
+        // A hold's reps left are time left: 2 reps is 0:10.
+        let timed = workoutExercise.isTimed
+        let reps = HoldTime.countText(target, timed: timed)
         if workoutExercise.programWeek?.weekKind == .deload {
-            return "Aim: at least \(target) reps left on every set"
+            return "Aim: at least \(timed ? reps : "\(target) reps") left on every set"
         }
         if target == 0 {
             return "Last set: to failure (optional)"
         }
-        let reps = "\(target) \(target == 1 ? "rep" : "reps")"
         // A Strengthen top set carries the aim; its back-offs follow from how it went.
         if workoutExercise.strengthRole != nil, workoutExercise.topSets > 0 {
             return "Aim: \(reps) left on your top set"

@@ -66,7 +66,7 @@ struct LiftPage: View {
                         Text(DataFormat.day(workout.date, today: lift.today, calendar: lift.calendar))
                             .foregroundStyle(.secondary)
                             .frame(minWidth: 56, alignment: .leading)
-                        Text(DataFormat.sets(workout.groups, unit: unit)).monospacedDigit()
+                        Text(DataFormat.sets(workout.groups, unit: unit, timed: lift.timed)).monospacedDigit()
                         Spacer(minLength: 0)
                     }
                     .padding(.vertical, 10)

@@ -65,8 +65,8 @@ struct WorkoutActionsMenu: View {
                     }
                 }
 
-                // Hidden warmups come back from here, since their heading and menu are gone.
-                if !selectedWorkoutExercise.showsWarmups {
+                // Hidden warmups come back from here, since their heading and menu are gone. Holds have none.
+                if !selectedWorkoutExercise.showsWarmups, !selectedWorkoutExercise.isTimed {
                     Button {
                         withAnimation {
                             selectedWorkoutExercise.enableWarmups()

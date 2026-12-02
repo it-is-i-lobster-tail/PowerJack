@@ -21,6 +21,8 @@ struct SetComparisonChart: View {
 
     var metric: Metric = .reps
     var unit: WeightUnit = .pounds
+    /// A hold: reps show as time, 5 seconds a rep.
+    var timed = false
 
     private enum TargetComparison {
         case atTarget
@@ -172,14 +174,15 @@ struct SetComparisonChart: View {
     }
 
     private func axisTick(_ value: Double) -> some View {
-        Text(value, format: .number.precision(.fractionLength(0)))
+        Text(metric == .reps && timed ? HoldTime.text(reps: Int(value.rounded()))
+             : value.formatted(.number.precision(.fractionLength(0))))
             .font(.caption2.monospacedDigit())
             .foregroundStyle(.secondary)
             .fixedSize()
     }
 
     private func display(_ raw: Int) -> String {
-        metric == .reps ? "\(raw) reps" : "\(unit.format(tenthsPounds: raw)) \(unit.symbol)"
+        metric == .reps ? HoldTime.countText(raw, timed: timed) : "\(unit.format(tenthsPounds: raw)) \(unit.symbol)"
     }
 
     private func legendItem(_ title: String, color: Color, diameter: CGFloat) -> some View {

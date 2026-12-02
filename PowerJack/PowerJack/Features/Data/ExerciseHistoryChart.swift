@@ -12,7 +12,7 @@ struct ExerciseHistoryChart: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
                     ForEach(SetComparisonChart.Metric.allCases, id: \.self) { page in
-                        SetComparisonChart(sets: exercise.sets, metric: page, unit: unit)
+                        SetComparisonChart(sets: exercise.sets, metric: page, unit: unit, timed: exercise.timed)
                             .frame(maxHeight: .infinity)
                             .containerRelativeFrame(.horizontal)
                             .scrollTransition(reduceMotion ? .identity : .interactive, axis: .horizontal) { plot, phase in
@@ -105,7 +105,7 @@ struct WorkoutSetsDetail: View {
 
     private func prescription(load: Int?, reps: Int?) -> String {
         let weight = load.map { "\(unit.format(tenthsPounds: $0)) \(unit.symbol)" }
-        let reps = reps.map { "\($0) reps" }
+        let reps = reps.map { HoldTime.countText($0, timed: exercise.timed) }
         let value = [weight, reps].compactMap { $0 }.joined(separator: " × ")
         return value.isEmpty ? "—" : value
     }

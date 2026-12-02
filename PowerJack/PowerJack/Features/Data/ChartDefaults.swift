@@ -41,7 +41,7 @@ struct ChartDefaults {
             }
             var lift = lifts[session.key] ?? Subject(key: session.key)
             count(&lift)
-            lift.loaded = lift.loaded || session.loaded
+            lift.loaded = lift.loaded || (session.loaded && !session.timed)
             lift.repsOnly = lift.repsOnly || session.repsOnly
             lifts[session.key] = lift
             if let muscle = session.primary { count(&muscles[muscle.rawValue, default: Subject(key: muscle.rawValue)]) }

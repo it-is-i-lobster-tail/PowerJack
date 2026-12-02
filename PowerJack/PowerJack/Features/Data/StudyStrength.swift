@@ -20,7 +20,8 @@ extension StudyHistory {
         }
     }
 
-    /// Each lift's estimated max over time. A lift without weight shows its best set's reps instead.
+    /// Each lift's estimated max over time. A lift without weight shows its best set's reps instead,
+    /// and a hold its longest set.
     private func strengthTrend(_ id: TrainingStudy) -> StudyResult {
         let charted: (StudySession) -> Bool = { !$0.usesBands && ($0.repsOnly || EstimatedMax.estimates($0)) }
         let keys: [String]
@@ -52,17 +53,22 @@ extension StudyHistory {
                                  loadText(best.tenthsPounds)])
                 }
             } else {
+                let timed = lift.contains(where: \.timed)
                 let points = Dictionary(grouping: lift, by: \.workout).values.compactMap { workout -> StudyPoint? in
                     guard let date = workout.first?.date, let best = workout.flatMap(\.done).compactMap(\.reps).max()
                     else { return nil }
-                    rows.append([day(date), name, "—", String(best), "—"])
-                    return StudyPoint(date.timeIntervalSince1970, Double(best))
+                    rows.append([day(date), name, "—", HoldTime.repsText(best, timed: timed), "—"])
+                    return StudyPoint(date.timeIntervalSince1970, Double(timed ? HoldTime.seconds(reps: best) : best))
                 }.sorted { $0.x < $1.x }
-                series.append(StudySeries(name: "\(name) · best set reps", points: points, exerciseKey: key))
+                series.append(StudySeries(name: "\(name) · \(timed ? Self.longestHold : Self.bestSetReps)", points: points,
+                                          exerciseKey: key, seconds: timed))
             }
         }
+        let holds = series.filter(\.seconds).count
         let yLabel = weighted == series.count ? "Estimated max (\(unit.symbol))"
-            : weighted == 0 ? "Best set reps" : "Estimated max (\(unit.symbol)) or reps"
+            : holds == series.count ? "Longest hold"
+            : weighted == 0 ? (holds == 0 ? "Best set reps" : "Best set reps or longest hold")
+            : "Estimated max (\(unit.symbol)) or reps"
         let names = series.map(\.name)
         var result = traces(
             id, names.isEmpty ? "Top lifts" : shortNames(names), "Workout date", yLabel, series, dates: true,
@@ -70,12 +76,21 @@ extension StudyHistory {
             detail: StudyTable(columns: ["Date", "Lift", "Load", "Reps", "Estimate"], rows: rows.sorted { $0[0] > $1[0] }))
         if case .traces(let eligible, _) = result.figure { result.figure = .liftPanels(eligible) }
         if let first = series.first, let last = first.points.last {
-            let reps = first.name.hasSuffix("best set reps")
-            result.headline = reps ? "\(Int(last.y)) reps" : "\(Int(last.y.rounded())) \(unit.symbol)"
-            result.subject = "\(shortName(first.name.replacingOccurrences(of: " · best set reps", with: ""))) · "
-                + (reps ? "best set" : "est. max")
+            let reps = first.name.hasSuffix(Self.bestSetReps)
+            result.headline = first.seconds ? HoldTime.text(seconds: Int(last.y))
+                : reps ? "\(Int(last.y)) reps" : "\(Int(last.y.rounded())) \(unit.symbol)"
+            result.subject = "\(shortName(Self.liftName(first.name))) · "
+                + (first.seconds ? Self.longestHold : reps ? "best set" : "est. max")
         }
         return result
+    }
+
+    private static let bestSetReps = "best set reps"
+    private static let longestHold = "longest hold"
+
+    /// A series' lift name, without what it charts.
+    private static func liftName(_ series: String) -> String {
+        series.replacingOccurrences(of: " · \(bestSetReps)", with: "").replacingOccurrences(of: " · \(longestHold)", with: "")
     }
 
     /// The heaviest load at each rep count for one lift.
@@ -179,7 +194,7 @@ extension StudyHistory {
     }
 
     private func shortNames(_ names: [String]) -> String {
-        let short = names.map { shortName($0.replacingOccurrences(of: " · best set reps", with: "")) }
+        let short = names.map { shortName(Self.liftName($0)) }
         return short.count <= 2 ? short.joined(separator: " and ") : short.prefix(2).joined(separator: ", ") + " +\(short.count - 2)"
     }
 }

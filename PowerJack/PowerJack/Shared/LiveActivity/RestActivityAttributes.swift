@@ -96,9 +96,11 @@ nonisolated struct ActivitySet: Codable, Hashable {
     var usesKilograms: Bool?
     /// A band set's band name, shown in the weight's place. Optional, so activities from older versions still read.
     var band: String? = nil
+    /// A timed hold's reps show as time, such as 0:45. Optional, so activities from older versions still read.
+    var timed: Bool? = nil
 
     var repsText: String {
-        reps.map(String.init) ?? "–"
+        reps.map { HoldTime.repsText($0, timed: timed == true) } ?? "–"
     }
 
     func weightText(repsOnly: Bool) -> String {
