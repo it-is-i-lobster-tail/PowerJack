@@ -290,11 +290,10 @@ enum LiftMax {
     /// After a strength session, the average of its three set estimates, with the reps left counted on the last
     /// set. Pain of moderate or worse holds the max. Before the first one, the best set of the last 12 weeks in any
     /// program or import, or Strengthen's record. Deload weeks never count. Nil when there's nothing to go on.
+    /// A max the lifter entered wins until a strength session started after it.
     static func current(for exercise: Exercise, excluding slot: WorkoutExercise? = nil, now: Date = .now) -> Double? {
-        let sessions = (exercise.workoutExercisesValue ?? [])
-            .filter { $0 !== slot && $0.programWeek?.weekKind != .deload }
-            .compactMap(session)
-            .sorted { $0.date < $1.date }
+        let sessions = sessions(of: exercise, excluding: slot)
+        if let entered = entered(for: exercise, sessions: sessions) { return entered }
 
         if let last = sessions.last, last.row.liftKind == .strength {
             guard let estimate = LiftRules.oneRepMax(sets: last.sets, repsLeftOnLast: last.repsLeft) else { return last.row.liftMaxPounds }
@@ -321,6 +320,25 @@ enum LiftMax {
         return best
     }
 
+    /// The max the lifter entered, while it still holds: until a strength session started after it.
+    static func entered(for exercise: Exercise) -> Double? {
+        entered(for: exercise, sessions: sessions(of: exercise, excluding: nil))
+    }
+
+    private static func entered(for exercise: Exercise, sessions: [Session]) -> Double? {
+        guard let pounds = exercise.enteredMaxPoundsValue, let date = exercise.enteredMaxAtValue,
+              !sessions.contains(where: { $0.row.liftKind == .strength && $0.started > date })
+        else { return nil }
+        return pounds
+    }
+
+    private static func sessions(of exercise: Exercise, excluding slot: WorkoutExercise?) -> [Session] {
+        (exercise.workoutExercisesValue ?? [])
+            .filter { $0 !== slot && $0.programWeek?.weekKind != .deload }
+            .compactMap(session)
+            .sorted { $0.date < $1.date }
+    }
+
     /// The best set estimate among imported sets (such as from FitNotes) on or after `date`.
     private static func importedBest(for exercise: Exercise, since date: Date) -> Double? {
         guard let context = exercise.modelContext, let key = exercise.syncKey else { return nil }
@@ -337,6 +355,8 @@ enum LiftMax {
     private struct Session {
         var row: WorkoutExercise
         var date: Date
+        /// When its first set was logged.
+        var started: Date
         var sets: [(pounds: Double, reps: Int)]
         var repsLeft: Int?
     }
@@ -347,7 +367,8 @@ enum LiftMax {
             guard let tenths = set.progressionWeightTenthsPounds, tenths > 0, let reps = set.progressionReps, reps > 0 else { return nil }
             return (Double(tenths) / 10, reps)
         }
-        guard !sets.isEmpty, let date = done.compactMap(\.completedAt).max() else { return nil }
-        return Session(row: row, date: date, sets: sets, repsLeft: row.feedback?.repsInReserve?.rawValue)
+        let dates = done.compactMap(\.completedAt)
+        guard !sets.isEmpty, let date = dates.max(), let started = dates.min() else { return nil }
+        return Session(row: row, date: date, started: started, sets: sets, repsLeft: row.feedback?.repsInReserve?.rawValue)
     }
 }
