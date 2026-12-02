@@ -52,36 +52,16 @@ extension Workout {
         }
     }
 
-    /// The whole workout, start to finish.
+    /// The whole workout, start to finish, even once it's under way.
     func estimatedDuration(pace: SetPace) -> TimeInterval {
-        estimate(pace: pace, remainingOnly: false)
-    }
-
-    /// The sets still to do, plus setup for exercises not started yet.
-    func estimatedTimeLeft(pace: SetPace) -> TimeInterval {
-        estimate(pace: pace, remainingOnly: true)
-    }
-
-    private func estimate(pace: SetPace, remainingOnly: Bool) -> TimeInterval {
-        var total: TimeInterval = 0
-        for (group, steps) in zip(exerciseGroups, steps) {
+        zip(exerciseGroups, steps).reduce(0) { total, item in
+            let (group, steps) = item
             if let cardio = group.first, cardio.isCardio {
-                if !(remainingOnly && cardio.isDone) {
-                    total += Self.cardioSeconds(cardio.cardioPlan)
-                }
-                continue
+                return total + Self.cardioSeconds(cardio.cardioPlan)
             }
-            let todo = remainingOnly ? steps.filter { !$0.workoutSet.isDone } : steps
-            guard !todo.isEmpty else { continue }
-            let started = steps.contains { $0.workoutSet.status == .complete }
-            if !(remainingOnly && started) {
-                total += Self.setupSeconds
-            }
-            for step in todo {
-                total += pace.seconds(for: step) + step.restAfter
-            }
+            guard !steps.isEmpty else { return total }
+            return steps.reduce(total + Self.setupSeconds) { $0 + pace.seconds(for: $1) + $1.restAfter }
         }
-        return total
     }
 
     /// Rounded to the nearest 5 minutes, and never under 5: "45 min", "1 hr", "1 hr 15 min".
