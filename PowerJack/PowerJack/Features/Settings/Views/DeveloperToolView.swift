@@ -37,9 +37,9 @@ struct DeveloperToolView: View {
     private var content: some View {
         Form {
             Section {
-                Toggle("Enable Developer Tools", isOn: $developerToolsEnabled)
+                Toggle(Setting.developerTools.title, isOn: $developerToolsEnabled)
             } footer: {
-                Text("Unlock additional settings and menu options for development work and testing.")
+                Text(Setting.developerTools.detail)
             }
 
             Group {
@@ -82,7 +82,7 @@ struct DeveloperToolView: View {
         Section {
             Button(action: sendReminder) {
                 HStack {
-                    Text("Send Workout Reminder Now")
+                    Text(Setting.sendReminder.title)
                     Spacer()
                     if isSendingReminder {
                         ProgressView()
@@ -128,7 +128,7 @@ struct DeveloperToolView: View {
     private var traceSections: some View {
         Section {
             Toggle(isOn: tracing) {
-                Text("Trace Logging")
+                Text(Setting.traceLogging.title)
                     .foregroundStyle(developerToolsEnabled ? .primary : .secondary)
             }
         } footer: {

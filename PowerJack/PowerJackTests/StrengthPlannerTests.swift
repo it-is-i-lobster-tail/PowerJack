@@ -520,13 +520,13 @@ struct StrengthPlannerTests {
         }
     }
 
-    @Test("Priority lifts rest 3:00 and their close variants 2:15; other exercises keep their own rest (5.6)")
+    @Test("Priority lifts, close variants and accessories all rest the exercise's own rest")
     func restDefaults() throws {
         let program = try makeProgram()
-        #expect(try slot("barbell-back-squat", day: 0, in: program).restDuration == .seconds(180))
-        #expect(try slot("barbell-front-squat", day: 1, in: program).restDuration == .seconds(135))
-        let curl = try slot("dumbbell-curl", day: 1, in: program)
-        #expect(curl.restDuration == curl.exercise?.restDuration)
+        for (catalogID, day) in [("barbell-back-squat", 0), ("barbell-front-squat", 1), ("dumbbell-curl", 1)] {
+            let workoutExercise = try slot(catalogID, day: day, in: program)
+            #expect(workoutExercise.restDuration == workoutExercise.exercise?.restDuration)
+        }
     }
 
     @Test("Reset Progression plans this week's unstarted workouts again from the same lift records")

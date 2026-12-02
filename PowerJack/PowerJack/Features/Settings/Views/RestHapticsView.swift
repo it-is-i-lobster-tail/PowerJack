@@ -30,8 +30,8 @@ struct RestHapticsView: View {
     private var content: some View {
         Form {
             Section {
-                Toggle("iPhone", systemImage: "iphone", isOn: $onPhone.animation())
-                Toggle("Apple Watch", systemImage: "applewatch", isOn: $onWatch.animation())
+                Toggle(isOn: $onPhone.animation()) { Label(.hapticsOnPhone) }
+                Toggle(isOn: $onWatch.animation()) { Label(.hapticsOnWatch) }
             } header: {
                 Text("Buzz On")
             } footer: {
@@ -40,7 +40,7 @@ struct RestHapticsView: View {
 
             if onPhone || onWatch {
                 Section {
-                    Toggle("Heads-Up", isOn: $headsUp.animation())
+                    Toggle(Setting.headsUp.title, isOn: $headsUp.animation())
                     if headsUp {
                         Picker("When", selection: $headsUpLead) {
                             ForEach(RestHapticSettings.headsUpLeads, id: \.self) { seconds in
@@ -49,7 +49,7 @@ struct RestHapticsView: View {
                         }
                     }
                 } footer: {
-                    Text("A buzz shortly before your rest ends, so you can get set.")
+                    Text(Setting.headsUp.detail)
                 }
 
                 if headsUp {
@@ -61,7 +61,7 @@ struct RestHapticsView: View {
                 Section {
                     HapticPatternPicker(selection: $liftPattern)
                 } header: {
-                    Text("Time to Lift")
+                    Text(Setting.liftPattern.title)
                 } footer: {
                     Text("Tap a pattern to feel it.")
                 }

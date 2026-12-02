@@ -162,6 +162,29 @@ struct AppScreenTests {
         }
     }
 
+    @Test("Settings search lists settings above FAQ questions, and a result opens its page")
+    func settingsSearch() async throws {
+        let screen = try await HostedView(
+            NavigationStack { SettingsView() }
+                .modelContainer(container)
+                .environment(PowerJackStore(inMemory: true))
+        )
+        defer { screen.close() }
+
+        let question = try #require(await FAQSearch.shared.questions(for: "rest").first)
+        #expect(await screen.typeIntoFirstField("rest"))
+        #expect(await screen.waitUntil(timeout: .seconds(10)) {
+            screen.label(startingWith: "Rest Between Sets") != nil && screen.contains(question)
+        }, "\(screen.labels)")
+        let setting = try #require(screen.label(startingWith: "Rest Between Sets"))
+        let settingY = try #require(screen.frame(of: setting)?.minY)
+        let questionY = try #require(screen.frame(of: question)?.minY)
+        #expect(settingY < questionY, "settings come before the FAQ")
+
+        #expect(await screen.tap(setting, settleFor: .milliseconds(600)))
+        #expect(screen.label(startingWith: "Standard") != nil, "\(screen.labels)")
+    }
+
     @Test("Your Data opens an Import Data page that lists FitNotes")
     func importDataSources() async throws {
         let screen = try await HostedView(

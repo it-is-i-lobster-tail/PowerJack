@@ -21,7 +21,7 @@ struct AppearanceSettingsView: View {
     private var content: some View {
         Form {
             Section {
-                Picker("Appearance", selection: $appearance) {
+                Picker(Setting.appearance.title, selection: $appearance) {
                     ForEach(Appearance.allCases) { appearance in
                         Text(appearance.name).tag(appearance)
                     }
@@ -29,16 +29,12 @@ struct AppearanceSettingsView: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } footer: {
-                Text("System switches between light and dark with your iPhone.")
+                Text(Setting.appearance.detail)
             }
 
             Section {
                 Toggle(isOn: $fadesIdleControls) {
-                    SettingsRowLabel(
-                        systemImage: "eye.slash",
-                        title: "Fade Controls When Idle",
-                        detail: "During a workout, the top and bottom bars fade after a few seconds so your sets have the screen. Tap anywhere to bring them back."
-                    )
+                    SettingsRowLabel(.fadeIdleControls)
                 }
             }
         }
