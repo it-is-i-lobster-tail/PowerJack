@@ -59,6 +59,7 @@ enum SettingsPage: String {
 enum Setting: String, CaseIterable {
     case appearance, fadeIdleControls, keepScreenOn
     case weightUnit, equipment, customExercises, archivedExercises
+    case liftingLevel
     case inAppTimer, restLiveActivity, haptics, voice, restBetweenSets
     case workoutReminders, eveningReminder, hints
     case hapticsOnPhone, hapticsOnWatch, headsUp, liftPattern
@@ -84,6 +85,9 @@ enum Setting: String, CaseIterable {
             ("My Custom Exercises", "See and edit the exercises you added or imported.", "figure.strengthtraining.traditional", .myGym)
         case .archivedExercises:
             ("Archived Exercises", "Hidden from search. Their history stays.", "archivebox", .myGym)
+
+        case .liftingLevel:
+            ("Lifting Level", "Sets how fast your strength lifts get heavier. Until you pick one, it comes from your lifting history.", "chart.line.uptrend.xyaxis", .personalization)
 
         case .inAppTimer:
             ("In-App Timer", "An island-style countdown at the top of the screen while PowerJack is open.", "timer", .personalization)
@@ -152,6 +156,7 @@ enum Setting: String, CaseIterable {
         case .haptics, .headsUp, .liftPattern: "rest vibrate vibration buzz"
         case .voice: "rest speak spoken callout"
         case .restBetweenSets: "timer"
+        case .liftingLevel: "experience beginner intermediate advanced novice years max progression"
         default: ""
         }
     }

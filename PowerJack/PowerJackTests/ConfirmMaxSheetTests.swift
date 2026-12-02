@@ -19,7 +19,24 @@ struct ConfirmMaxSheetTests {
 
     init() throws {
         UserDefaults.standard.set(WeightUnit.pounds.rawValue, forKey: AppSettings.Key.weightUnit)
+        UserDefaults.standard.removeObject(forKey: AppSettings.Key.healthStrengthSince)
+        LiftingLevel.choose(.intermediate)
         try ExerciseCatalog.seed(in: context)
+    }
+
+    @Test("With no lifting history, it asks how long they've lifted once, then shows the max")
+    func asksLevelFirst() async throws {
+        UserDefaults.standard.removeObject(forKey: AppSettings.Key.liftingSince)
+        defer { LiftingLevel.choose(.intermediate) }
+        let deadlift = try startedDeadlift(recordPounds: 300)
+        let screen = try await HostedView(ConfirmMaxSheet(workoutExercise: deadlift, onConfirmed: {}).modelContainer(container))
+        defer { screen.close() }
+
+        #expect(screen.contains("How long have you been lifting?"), "\(screen.labels)")
+        #expect(await screen.tap("3+ years"), "\(screen.labels)")
+        #expect(await screen.waitUntil { screen.contains("Use 300 lb") }, "\(screen.labels)")
+        #expect(LiftingLevel.current(in: context) == .advanced)
+        #expect(LiftingLevel.isKnown(in: context))
     }
 
     @Test("Use confirms the max on screen, and a step up replans today's sets")
