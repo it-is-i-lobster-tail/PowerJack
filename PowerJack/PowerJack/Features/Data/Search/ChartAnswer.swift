@@ -24,7 +24,7 @@ enum AnswerMetric: String, Codable, CaseIterable {
         switch self {
         case .workingSets: "Working sets"
         case .totalReps: "Total reps"
-        case .volumeLoad: "Total lifted (\(unit))"
+        case .volumeLoad: "Weight moved (\(unit))"
         case .maximumLoad: "Heaviest load (\(unit))"
         case .maximumReps: "Most reps in one set"
         case .peakEstimate: "Best estimated max (\(unit))"
