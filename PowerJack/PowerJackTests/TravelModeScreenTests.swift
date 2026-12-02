@@ -98,7 +98,7 @@ struct TravelModeScreenTests {
     @Test("A travel plan asks for equipment, time and days, shows the built days, and Turn On starts it")
     func sheetTurnsOnATravelPlan() async throws {
         let store = PowerJackStore(inMemory: true)
-        let program = try makeStartedProgram(in: store)
+        let program = try makeStartedProgram(in: store, workoutsPerWeek: 3)
         let container = try #require(store.container)
 
         let screen = try await HostedView(TravelModeSheet(program: program).modelContainer(container))
@@ -118,9 +118,10 @@ struct TravelModeScreenTests {
         #expect(await screen.tap("Continue", settleFor: .milliseconds(600)), "\(screen.labels)")
 
         #expect(screen.contains("Your travel plan"), "\(screen.labels)")
-        #expect(screen.contains("Day 1") && screen.contains("Day 3") && screen.contains("Rebuild"), "\(screen.labels)")
-        #expect(screen.contains("\(WorkoutExercise.initialSets) sets"), "\(screen.labels)")
-        #expect(await screen.tap("Rebuild"), "\(screen.labels)")
+        // Each day is one card to tap, read as its day, exercises and sets.
+        let dayOne = try #require(screen.label(startingWith: "Day 1, "), "\(screen.labels)")
+        #expect(screen.label(startingWith: "Day 3, ") != nil && screen.contains("Edit") && !screen.contains("Rebuild"), "\(screen.labels)")
+        #expect(dayOne.contains("\(WorkoutExercise.initialSets) sets"), "\(dayOne)")
         #expect(await screen.tap("Turn On", settleFor: .milliseconds(600)), "\(screen.labels)")
 
         let trip = try #require(program.currentTrip())
@@ -129,10 +130,48 @@ struct TravelModeScreenTests {
         #expect(travel.workoutsPerWeek == 3 && program.workoutToStart() === travel.ownNextWorkout)
     }
 
+    @Test("Days a week stop at the program's own days, and Edit or a Day card opens that day in the template editor")
+    func editTravelPlanDays() async throws {
+        let store = PowerJackStore(inMemory: true)
+        let program = try makeStartedProgram(in: store)
+        let container = try #require(store.container)
+
+        let screen = try await HostedView(TravelModeSheet(program: program, windRunInstalled: false).modelContainer(container))
+        defer { screen.close() }
+
+        #expect(await screen.tap("Continue"), "\(screen.labels)")
+        #expect(await screen.tap("Continue"), "\(screen.labels)")
+        #expect(await screen.tap("Yes, use a short travel plan"), "\(screen.labels)")
+        let hotel = try #require(screen.label(startingWith: "Hotel gym"), "\(screen.labels)")
+        #expect(await screen.tap(hotel), "\(screen.labels)")
+        // A two-day program trains at most two days a week away.
+        let three = await screen.selectSegment("3"), four = await screen.selectSegment("4")
+        #expect(!three && !four)
+        #expect(await screen.selectSegment("2"))
+        #expect(await screen.tap("Continue", settleFor: .milliseconds(600)), "\(screen.labels)")
+
+        let dayTwo = try #require(screen.label(startingWith: "Day 2"), "\(screen.labels)")
+        #expect(screen.label(startingWith: "Day 3") == nil, "\(screen.labels)")
+        #expect(screen.contains("Edit") && !screen.contains("Rebuild"), "\(screen.labels)")
+        let dayOne = try #require(screen.label(startingWith: "Day 1"), "\(screen.labels)")
+        let firstOfDayOne = try #require(dayOne.components(separatedBy: ", ").dropFirst().first)
+        let firstOfDayTwo = try #require(dayTwo.components(separatedBy: ", ").dropFirst().first)
+
+        // A Day card opens the template editor on that day.
+        #expect(await screen.tap(dayTwo, settleFor: .milliseconds(800)), "\(screen.labels)")
+        #expect(screen.contains("Copy Day") && screen.contains("Add"), "\(screen.labels)")
+        #expect(screen.contains(firstOfDayTwo) && !screen.contains(firstOfDayOne), "\(screen.labels)")
+        #expect(await screen.goBack(), "\(screen.labels)")
+
+        // Edit opens it on Day 1.
+        #expect(await screen.tap("Edit", settleFor: .milliseconds(800)), "\(screen.labels)")
+        #expect(screen.contains(firstOfDayOne) && !screen.contains(firstOfDayTwo), "\(screen.labels)")
+    }
+
     @Test("Add a run? shows with Wind Run and 30 minutes or more, and the review ends run days with the run")
     func runToggle() async throws {
         let store = PowerJackStore(inMemory: true)
-        let program = try makeStartedProgram(in: store)
+        let program = try makeStartedProgram(in: store, workoutsPerWeek: 3)
         let container = try #require(store.container)
 
         for installed in [false, true] {
@@ -153,8 +192,7 @@ struct TravelModeScreenTests {
             #expect(toggle.contains("20 min in Wind Run at the end of 2 days a week"), "\(toggle)")
             #expect(await screen.tap(toggle), "\(screen.labels)")
             #expect(await screen.tap("Continue", settleFor: .milliseconds(600)), "\(screen.labels)")
-            #expect(screen.labels.count { $0.hasPrefix("Run") } == 2, "\(screen.labels)")
-            #expect(screen.contains("20 min"), "\(screen.labels)")
+            #expect(screen.labels.count { $0.hasPrefix("Day ") && $0.hasSuffix(", Run, 20 min") } == 2, "\(screen.labels)")
         }
     }
 
@@ -191,15 +229,16 @@ struct TravelModeScreenTests {
         }
     }
 
-    private func makeStartedProgram(in store: PowerJackStore) throws -> Program {
+    private func makeStartedProgram(in store: PowerJackStore, workoutsPerWeek: Int = 2) throws -> Program {
         let context = try #require(store.container?.mainContext)
         // Travel plans build from the built-in exercises.
         try ExerciseCatalog.seed(in: context)
         let exercise = Exercise(exerciseName: "Bench", exerciseEquipment: .barbell, primaryMuscleFocus: .chest)
         context.insert(exercise)
-        let template = TemplateProgram(templateName: "Travel Test", workoutsPerWeek: 2, templateMuscleFocus: [.chest])
-        template.addTemplateWorkout().addTemplateExercise(exercise: exercise)
-        template.addTemplateWorkout().addTemplateExercise(exercise: exercise)
+        let template = TemplateProgram(templateName: "Travel Test", workoutsPerWeek: workoutsPerWeek, templateMuscleFocus: [.chest])
+        for _ in 0..<workoutsPerWeek {
+            template.addTemplateWorkout().addTemplateExercise(exercise: exercise)
+        }
         context.insert(template)
         let program = Program(programLengthWeeks: 3, templateProgram: template)
         try context.insertAndSave(program)
