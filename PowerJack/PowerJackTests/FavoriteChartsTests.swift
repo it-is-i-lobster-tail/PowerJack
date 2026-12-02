@@ -6,8 +6,7 @@ import Testing
 /// Starred charts are kept on this device with their exact choices, and bad data never breaks them.
 @MainActor
 struct FavoriteChartsTests {
-    let bench = StudyOptions(period: .year(2026), exerciseKeys: [StudyHistory.bench], presentation: .original,
-                             parameters: [.reps: 5])
+    let bench = StudyOptions(range: .yearToDate, exerciseKeys: [StudyHistory.bench], presentation: .original)
 
     @Test("Starring saves the chart with its choices, newest first, and starring again removes it")
     func toggle() throws {
@@ -24,12 +23,13 @@ struct FavoriteChartsTests {
         #expect(FavoriteCharts(data: try removed.removing(id)).charts.isEmpty)
     }
 
-    @Test("A range of days from search round-trips")
-    func rangePeriod() throws {
-        let start = Date(timeIntervalSince1970: 1_780_000_000)
-        let options = StudyOptions(period: .range(start: start, end: start.addingTimeInterval(86_400 * 30)))
-        let data = try FavoriteCharts(data: Data()).toggling(.muscleVolume, options: options, name: "Reps")
-        #expect(FavoriteCharts(data: data).charts.first?.options == options)
+    @Test("Every range round-trips")
+    func ranges() throws {
+        for range in ChartRange.allCases {
+            let options = StudyOptions(range: range)
+            let data = try FavoriteCharts(data: Data()).toggling(.muscleVolume, options: options, name: "Reps")
+            #expect(FavoriteCharts(data: data).charts.first?.options == options)
+        }
     }
 
     @Test("Garbage, another version, or one broken entry never loses the readable favorites", arguments: [
@@ -51,12 +51,12 @@ struct FavoriteChartsTests {
 
     @Test("One graph of a several-graph page is narrowed to its lift and keeps the page's other choices")
     func narrowedGraph() throws {
-        let page = StudyOptions(period: .year(2026), muscles: [.quads], presentation: .scatter,
+        let page = StudyOptions(range: .yearToDate, muscles: [.quads], presentation: .scatter,
                                 searchFocus: StudySearchFocus(name: "legs", muscles: [.quads], exercises: []))
         let graph = page.narrowed(to: StudyHistory.squat)
         #expect(graph.exerciseKeys == [StudyHistory.squat])
         #expect(graph.muscles.isEmpty && graph.searchFocus == nil)
-        #expect(graph.period == page.period && graph.presentation == page.presentation && graph.parameters == page.parameters)
+        #expect(graph.range == page.range && graph.presentation == page.presentation)
 
         let history = ChartSearchSampleHistoryTests.history
         let legs = history.result(for: .strength)
@@ -73,7 +73,7 @@ struct FavoriteChartsTests {
     @Test("Starring one graph saves it as its own favorite, apart from the whole page, and shows in Favorites")
     func graphToggle() throws {
         let history = ChartSearchSampleHistoryTests.history
-        let page = StudyOptions(period: .all)
+        let page = StudyOptions(range: .all)
         let keys = history.result(for: .strength, options: page).graphKeys
         let key = try #require(keys.first)
 
@@ -100,7 +100,7 @@ struct FavoriteChartsTests {
         let old = #"{"version":1,"charts":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","study":\#(TrainingStudy.strength.rawValue),"name":"Leg lifts","options":{"period":{"all":{}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"original","parameters":[]}}]}"#
         let saved = FavoriteCharts(data: Data(old.utf8))
         #expect(saved.charts.map(\.name) == ["Leg lifts"])
-        #expect(saved.charts.first?.options.period == .all)
+        #expect(saved.charts.first?.options.range == .all)
     }
 
     @Test("A favorite or saved view of the retired Bands chart is dropped and the rest stay")

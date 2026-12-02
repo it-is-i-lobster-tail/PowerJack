@@ -265,7 +265,7 @@ extension FAQ {
             Entry(
                 question: "What does the Data tab show?",
                 answer: [
-                    "Charts of your training: strength trends, records, sets by muscle, how often you train and more. Tap a chart to open it. Use Dates to pick a range, like Last 4 weeks, Last 3 months, a year or all history, and Chart view to see it another way.",
+                    "Charts of your training: strength trends, records, sets by muscle, how often you train and more. Tap a chart to open it. Use Dates to pick Last week, Last month, Last 3 months, YTD or All history, and Chart view to see it another way.",
                     "Each graph has its own expand button to see it full screen and share it. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
                 ]
             ),

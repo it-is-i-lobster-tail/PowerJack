@@ -5,14 +5,14 @@ import SwiftUI
 struct LiftPage: View {
     let lift: LiftSummary
     let unit: WeightUnit
-    @State private var range = DataRange.sixMonths
+    @State private var range = ChartRange.threeMonths
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if lift.estimates {
-                    RangePicker(range: $range)
+                    ChartRangePicker(range: $range)
                     EstimatedMaxCard(points: lift.trend(range), change: lift.change(range), range: range, unit: unit)
                     if !lift.bestSets.isEmpty { bestSets }
                 }
@@ -77,24 +77,10 @@ struct LiftPage: View {
     }
 }
 
-/// 3M / 6M / 1Y / All.
-struct RangePicker: View {
-    @Binding var range: DataRange
-
-    var body: some View {
-        Picker("Range", selection: $range) {
-            ForEach(DataRange.allCases) { range in
-                Text(range.rawValue).tag(range).accessibilityLabel(range.accessibilityName)
-            }
-        }
-        .pickerStyle(.segmented)
-    }
-}
-
 private struct EstimatedMaxCard: View {
     let points: [MaxPoint]
     let change: MaxChange?
-    let range: DataRange
+    let range: ChartRange
     let unit: WeightUnit
     @State private var selected: Date?
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 220
@@ -128,11 +114,11 @@ private struct EstimatedMaxCard: View {
         } else if let change {
             VStack(alignment: .leading, spacing: 2) {
                 BigNumber(value: DataFormat.estimate(change.now, unit), unit: unit.symbol)
-                DataFormat.change(change, span: range.span, unit: unit).font(.subheadline.weight(.medium))
+                DataFormat.change(change, span: range.changeSpan, unit: unit).font(.subheadline.weight(.medium))
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Estimated max \(DataFormat.estimate(change.now, unit)) \(unit.name.lowercased()). "
-                                + DataFormat.spokenChange(change, span: range.span, unit: unit))
+                                + DataFormat.spokenChange(change, span: range.changeSpan, unit: unit))
         }
     }
 
@@ -187,7 +173,7 @@ struct MusclePage: View {
     let sessions: [StudySession]
     let today: Date
     let calendar: Calendar
-    @State private var range = DataRange.sixMonths
+    @State private var range = ChartRange.threeMonths
     @State private var selected: Date?
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 200
 
@@ -195,7 +181,7 @@ struct MusclePage: View {
         let summary = MuscleSummary(muscle: muscle, sessions: sessions, range: range, today: today, calendar: calendar)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                RangePicker(range: $range)
+                ChartRangePicker(range: $range)
                 DataCard(caption: "Weekly working sets", chevron: false) {
                     VStack(alignment: .leading, spacing: 12) {
                         header(summary)
@@ -289,4 +275,9 @@ struct MusclePage: View {
             }
         }
     }
+}
+
+private extension ChartRange {
+    /// "in the last month" or "this year so far", after a change in estimated max.
+    var changeSpan: String { self == .yearToDate ? phrase : "in " + phrase }
 }

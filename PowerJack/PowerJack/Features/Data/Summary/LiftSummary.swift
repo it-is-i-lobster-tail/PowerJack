@@ -1,43 +1,5 @@
 import Foundation
 
-/// How far back a lift or muscle page looks.
-enum DataRange: String, CaseIterable, Identifiable {
-    case threeMonths = "3M", sixMonths = "6M", year = "1Y", all = "All"
-
-    var id: Self { self }
-
-    /// The first day shown, or nil for all history.
-    func start(before today: Date, calendar: Calendar) -> Date? {
-        let months: Int
-        switch self {
-        case .threeMonths: months = 3
-        case .sixMonths: months = 6
-        case .year: months = 12
-        case .all: return nil
-        }
-        return calendar.date(byAdding: .month, value: -months, to: calendar.startOfDay(for: today))
-    }
-
-    /// "in 6 months", for a change over the range.
-    var span: String {
-        switch self {
-        case .threeMonths: "in 3 months"
-        case .sixMonths: "in 6 months"
-        case .year: "in a year"
-        case .all: "in all"
-        }
-    }
-
-    var accessibilityName: String {
-        switch self {
-        case .threeMonths: "3 months"
-        case .sixMonths: "6 months"
-        case .year: "1 year"
-        case .all: "All history"
-        }
-    }
-}
-
 /// One lift's history for its page: estimated max over time, best sets, recent workouts.
 struct LiftSummary {
     struct BestSet: Identifiable, Equatable {
@@ -84,13 +46,13 @@ struct LiftSummary {
     var lastTrained: Date? { sessions.last?.date }
 
     /// Each week's best estimate in the range, oldest first.
-    func trend(_ range: DataRange) -> [MaxPoint] {
-        let start = range.start(before: today, calendar: calendar) ?? .distantPast
+    func trend(_ range: ChartRange) -> [MaxPoint] {
+        let start = range.interval(today: today, calendar: calendar)?.start ?? .distantPast
         return EstimatedMax.weekly(sessions, from: start, weeks: TrainingWeeks(calendar: calendar))
     }
 
     /// The best estimate of the last 4 trained weeks against the best of the range's first 4 weeks.
-    func change(_ range: DataRange) -> MaxChange? {
+    func change(_ range: ChartRange) -> MaxChange? {
         let points = trend(range)
         guard let first = points.first, let last = points.last else { return nil }
         func plus(_ days: Int, _ date: Date) -> Date { calendar.date(byAdding: .day, value: days, to: date) ?? date }
@@ -155,10 +117,10 @@ struct MuscleSummary {
     let usual: Double?
     let lifts: [LiftSets]
 
-    init(muscle: Muscle, sessions all: [StudySession], range: DataRange, today: Date, calendar: Calendar) {
+    init(muscle: Muscle, sessions all: [StudySession], range: ChartRange, today: Date, calendar: Calendar) {
         let trainingWeeks = TrainingWeeks(calendar: calendar)
         let trained = all.filter { !$0.done.isEmpty && $0.date <= today }
-        let start = range.start(before: today, calendar: calendar) ?? trained.first?.date ?? today
+        let start = range.interval(today: today, calendar: calendar)?.start ?? trained.first?.date ?? today
         let inRange = trained.filter { $0.date >= start && $0.primary == muscle }
         var perWeek: [Date: Int] = [:]
         for session in inRange { perWeek[trainingWeeks.start(of: session.date), default: 0] += session.done.count }

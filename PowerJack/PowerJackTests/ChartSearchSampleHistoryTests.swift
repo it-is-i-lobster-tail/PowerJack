@@ -72,10 +72,9 @@ struct ChartSearchSampleHistoryTests {
 
     @Test("A muscle search with a month narrows every chart, and most of them have data")
     func scopeOnly() {
-        let month = history.calendar.dateComponents([.year, .month], from: history.today)
         let cards = search("legs this month").cards
         #expect(cards.count >= 5)
-        #expect(cards.allSatisfy { $0.options.period == .month(year: month.year!, month: month.month!) })
+        #expect(cards.allSatisfy { $0.options.range(for: $0.id.study) == .month })
         #expect(cards.filter { $0.result.figure != nil }.count > cards.count / 2)
     }
 
