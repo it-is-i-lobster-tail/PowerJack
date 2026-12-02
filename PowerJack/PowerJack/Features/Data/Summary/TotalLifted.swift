@@ -3,8 +3,20 @@ import Foundation
 /// All the weight moved in working sets: weight × reps, added up.
 ///
 /// Only lifts with a weight count. Bodyweight, reps-only and band sets are left out, warmups and skipped
-/// sets too. A per-side lift counts as logged. Sums are in tenths of a pound, like every saved weight.
+/// sets too. A dumbbell lift logs one dumbbell, so it counts twice: both hands, or both sides of a
+/// one-arm lift. Sums are in tenths of a pound, like every saved weight.
 enum TotalLifted {
+    /// Dumbbell lifts held as one dumbbell in both hands, which count once.
+    static let singleDumbbell: Set<String> = [
+        "catalog:dumbbell-goblet-squat", "catalog:dumbbell-sumo-squat", "catalog:dumbbell-pullover",
+        "catalog:dumbbell-hip-thrust", "catalog:dumbbell-triceps-extension",
+    ]
+
+    /// Whether a lift's logged weight is one dumbbell of two.
+    static func countsTwoDumbbells(_ equipment: Equipment, key: String) -> Bool {
+        equipment == .dumbbell && !singleDumbbell.contains(key)
+    }
+
     /// One set's weight × reps, or nothing for a set that doesn't count.
     static func tenths(_ set: StudySet) -> Int {
         guard set.status == .complete, let load = set.load, load > 0, let reps = set.reps, reps > 0 else { return 0 }
@@ -13,7 +25,7 @@ enum TotalLifted {
 
     static func tenths(_ session: StudySession) -> Int {
         guard EstimatedMax.estimates(session) else { return 0 }
-        return session.sets.reduce(0) { $0 + tenths($1) }
+        return session.sets.reduce(0) { $0 + tenths($1) } * (session.twoDumbbells ? 2 : 1)
     }
 
     /// The total for sessions dated from `start` up to but not including `end`.

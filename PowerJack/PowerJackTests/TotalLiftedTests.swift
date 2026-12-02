@@ -37,6 +37,21 @@ struct TotalLiftedTests {
         #expect([bodyweight, added, bands].allSatisfy { TotalLifted.tenths($0) == 0 })
     }
 
+    @Test("A dumbbell lift counts both dumbbells, unless it's one dumbbell held in both hands")
+    func dumbbells() {
+        var curl = Self.session(Self.today, [Self.set(10, 30)])
+        #expect(TotalLifted.tenths(curl) == 10 * 300)
+        curl.twoDumbbells = true
+        #expect(TotalLifted.tenths(curl) == 2 * 10 * 300)
+
+        #expect(TotalLifted.countsTwoDumbbells(.dumbbell, key: "catalog:dumbbell-curl"))
+        #expect(TotalLifted.countsTwoDumbbells(.dumbbell, key: "catalog:one-arm-dumbbell-row"))
+        #expect(TotalLifted.countsTwoDumbbells(.dumbbell, key: "own:\(UUID().uuidString)"))
+        #expect(!TotalLifted.countsTwoDumbbells(.dumbbell, key: "catalog:dumbbell-goblet-squat"))
+        #expect(!TotalLifted.countsTwoDumbbells(.barbell, key: "catalog:barbell-back-squat"))
+        #expect(!TotalLifted.countsTwoDumbbells(.kettlebell, key: "catalog:kettlebell-swing"))
+    }
+
     @Test("Totals show in the lifter's unit, exact on the page and compact on the tile")
     func units() {
         let tenths = 12_143_500

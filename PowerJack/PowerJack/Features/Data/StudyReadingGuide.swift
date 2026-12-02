@@ -72,7 +72,7 @@ extension TrainingStudy {
         case .workouts:
             "Workouts with at least one completed working set, counted once each, imported ones too."
         case .totalLifted:
-            "Weight × reps for every completed working set, added up. Bodyweight, band and warmup sets are left out. The donut splits it by each lift's main muscle."
+            "Weight × reps for every completed working set, added up. Dumbbell lifts count both dumbbells, or both sides of a one-arm lift. Bodyweight, band and warmup sets are left out. The donut splits it by each lift's main muscle."
         case .changes:
             "Reps in completed working sets in the chosen period minus reps in the equally long period before it."
         case .muscleVolume:
