@@ -25,12 +25,8 @@ struct MyGymSettingsView: View {
             Section {
                 // A trailing menu, so changing the unit takes a deliberate pick, never one stray tap.
                 HStack {
-                    SettingsRowLabel(
-                        systemImage: "scalemass",
-                        title: "Weight Unit",
-                        detail: "Weights show and are typed in this unit. Logged weights convert."
-                    )
-                    Picker("Weight Unit", selection: $weightUnit) {
+                    SettingsRowLabel(.weightUnit)
+                    Picker(Setting.weightUnit.title, selection: $weightUnit) {
                         ForEach(WeightUnit.allCases) { unit in
                             Text(unit.name).tag(unit)
                         }
@@ -43,15 +39,13 @@ struct MyGymSettingsView: View {
                 NavigationLink {
                     EquipmentList()
                 } label: {
-                    SettingsRowLabel(systemImage: "dumbbell", title: "Equipment",
-                                     detail: "Add equipment and set its load steps.")
+                    SettingsRowLabel(.equipment)
                 }
 
                 NavigationLink {
                     CustomExerciseList()
                 } label: {
-                    SettingsRowLabel(systemImage: "figure.strengthtraining.traditional", title: "My Custom Exercises",
-                                     detail: "See and edit the exercises you added or imported.")
+                    SettingsRowLabel(.customExercises)
                 }
 
                 // Only once something is archived, so it's there to find when needed.
@@ -59,8 +53,7 @@ struct MyGymSettingsView: View {
                     NavigationLink {
                         ArchivedExerciseList()
                     } label: {
-                        SettingsRowLabel(systemImage: "archivebox", title: "Archived Exercises",
-                                         detail: "Hidden from search. Their history stays.")
+                        SettingsRowLabel(.archivedExercises)
                     }
                 }
             }
