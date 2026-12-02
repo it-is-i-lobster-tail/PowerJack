@@ -56,7 +56,7 @@ struct RepMaxesTests {
         #expect(maxes.rows.isEmpty)
     }
 
-    @Test("Imported sets count, and reps-only exercises have no rep maxes")
+    @Test("Imported sets from the last 180 days count, and reps-only exercises have no rep maxes")
     func importedSets() throws {
         let container = PowerJackSeed.makeInMemoryContainer()
         let context = container.mainContext
@@ -64,7 +64,13 @@ struct RepMaxesTests {
         let deadlift = try #require(try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.catalogID == "barbell-deadlift" })).first)
         let set = ImportedSet()
         set.exerciseKey = try #require(deadlift.syncKey)
-        set.trainingDay = "2020-01-01"
+        set.trainingDay = Self.day(daysAgo: 30)
+        let old = ImportedSet()
+        old.exerciseKey = set.exerciseKey
+        old.trainingDay = Self.day(daysAgo: 200)
+        old.reps = 3
+        old.weightTenthsPounds = 4050
+        context.insert(old)
         set.reps = 3
         set.weightTenthsPounds = 3150
         context.insert(set)
@@ -77,5 +83,11 @@ struct RepMaxesTests {
 
         let pushUp = try #require(try context.fetch(FetchDescriptor<Exercise>()).first { $0.repsOnly })
         #expect(!RepMaxes.applies(to: pushUp))
+    }
+
+    private static func day(daysAgo: Int) -> String {
+        let date = Date.now.addingTimeInterval(-Double(daysAgo) * 86_400)
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 }

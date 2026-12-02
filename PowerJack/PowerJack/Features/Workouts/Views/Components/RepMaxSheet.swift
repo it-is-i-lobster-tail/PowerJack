@@ -65,9 +65,8 @@ struct RepMaxSheet: View {
             } header: {
                 Text("Best by Reps")
             } footer: {
-                if maxes.hasEstimates {
-                    Text("Est. weights are estimated from your 1 rep max.")
-                }
+                Text("Your best set for each rep count from the last \(RepMaxes.historyDays) days of training."
+                     + (maxes.hasEstimates ? " Est. weights are estimated from your 1 rep max." : ""))
             }
         }
         .contentMargins(.top, 0, for: .scrollContent)
