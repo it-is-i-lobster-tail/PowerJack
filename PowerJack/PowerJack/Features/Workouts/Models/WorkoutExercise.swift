@@ -583,6 +583,18 @@ extension WorkoutExercise {
         progressionNoteValue = note
         TraceLog.record(.workout, "Progression for \(traceDescription): \(code ?? "no code"), reps left target \(rirTarget.map(String.init) ?? "none")")
     }
+    /// Records a strength lift's one-rep max and plan lines once the lifter confirms the max, which can be
+    /// during the workout, before any set is logged (see `WorkoutExercise+Lift`).
+    func setConfirmedLiftPlan(maxPounds: Double?, code: String, note: String?) {
+        guard !hasLoggedSets, !isFinished else {
+            Logger.workoutExercise.warning("Can only confirm the max of a lift with nothing logged.")
+            return
+        }
+        progressionCodeValue = code
+        progressionNoteValue = note
+        powerJackLoadTargetValue = maxPounds
+        TraceLog.record(.workout, "Confirmed max for \(traceDescription): \(maxPounds.map { "\(Int($0)) lb" } ?? "by feel")")
+    }
     /// Records Strengthen's slot targets on a planned exercise. A priority lift's first working set is its top set,
     /// rated on its own like a PowerJack TOP set, so it shares those fields.
     func setStrengthTargets(role: StrengthRole, reps: Int?, repOffset: Int?, intendedLoadKg: Double?, topSets: Int = 0) {
