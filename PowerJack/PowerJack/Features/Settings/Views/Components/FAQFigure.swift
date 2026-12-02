@@ -250,7 +250,7 @@ private struct HypertrophyChart: View {
 private struct StrengthChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max. Odd blocks add a set of 5 a week up to 5; even blocks add a set of 3 at 90%, up to 3.")
+            FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max. Odd blocks add a set of 5 a week up to 5; even blocks add a set of 3 at 90%, up to 2.")
             FlowArrow()
             FlowQuestion(title: "Reps left on your last set?", detail: "Counted as extra reps on that set")
             FlowOutcome(tone: .hold, when: "0 or 1", title: "About the same weight", detail: "Your max holds, so next week stays close.")
