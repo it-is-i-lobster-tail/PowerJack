@@ -2,8 +2,8 @@
 //  DeveloperToolView.swift
 //  PowerJack
 //
-//  Sends the next workout's reminder on demand, and turns the trace on and off, and lists, opens,
-//  deletes and shares its files (see `TraceLog`).
+//  Sends the next workout's reminder on demand, shows every hint again from the next launch, and turns the
+//  trace on and off, and lists, opens, deletes and shares its files (see `TraceLog`).
 //
 
 import CoreTransferable
@@ -21,6 +21,8 @@ struct DeveloperToolView: View {
     @State private var isConfirmingOff = false
     @State private var isSendingReminder = false
     @State private var reminderProblem: String?
+    @State private var isConfirmingHintReset = false
+    @AppStorage(AppSettings.Key.resetHintsOnLaunch) private var hintsResetPending = false
 
     init(traceLog: TraceLog = .shared) {
         self.traceLog = traceLog
@@ -42,6 +44,7 @@ struct DeveloperToolView: View {
 
             Group {
                 reminderSection
+                hintsSection
                 traceSections
             }
             .disabled(!developerToolsEnabled)
@@ -61,6 +64,12 @@ struct DeveloperToolView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Every trace file on this iPhone will be deleted.")
+        }
+        .alert("Reset Hints?", isPresented: $isConfirmingHintReset) {
+            Button("Reset") { hintsResetPending = true }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Every hint shows again, as it does for someone new, the next time PowerJack opens. Close PowerJack from the app switcher, then open it again.")
         }
         .alert("Reminder Not Sent", isPresented: isShowingReminderProblem) {
             Button("OK", role: .cancel) {}
@@ -83,6 +92,17 @@ struct DeveloperToolView: View {
             .disabled(isSendingReminder)
         } footer: {
             Text("Sends the reminder for your next workout in a moment, written the way the scheduled one would be.")
+        }
+    }
+
+    private var hintsSection: some View {
+        Section {
+            Button("Reset Hints") { isConfirmingHintReset = true }
+                .disabled(hintsResetPending)
+        } footer: {
+            Text(hintsResetPending
+                 ? "Hints reset the next time PowerJack opens. Close it from the app switcher, then open it again."
+                 : "Shows every hint again, as a new lifter sees them, and turns Hints on.")
         }
     }
 

@@ -25,6 +25,8 @@ enum AppSettings {
         static let appearance = "settings.appearance"
         static let fadeIdleControls = "settings.fadeIdleControls"
         static let developerTools = "developer.toolsEnabled"
+        /// Set by Reset Hints; the next launch shows every hint again (see `Hints.configure`).
+        static let resetHintsOnLaunch = "developer.resetHintsOnLaunch"
     }
 
     enum Default {

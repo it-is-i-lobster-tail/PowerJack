@@ -60,6 +60,18 @@ enum HistoryArchive {
         try save(program, as: .deleted, in: context)
     }
 
+    /// Call when an ended program runs again (see `Program.resume`). Its saved rows go: while it runs they'd
+    /// only repeat it, and once saved a program is never saved again, so its next end couldn't add what's
+    /// logged from now on. The program itself keeps every set.
+    static func programWillResume(_ program: Program, in context: ModelContext) throws {
+        guard let programID = program.syncID else { return }
+        let id: UUID? = programID
+        try records(of: programID, in: context).forEach(context.delete)
+        try programs(of: programID, in: context).forEach(context.delete)
+        try context.fetch(FetchDescriptor<HistoryExercise>(predicate: #Predicate { $0.programIDValue == id }))
+            .forEach(context.delete)
+    }
+
     /// Saves every ended program that isn't saved yet, up to `limit` of them, then saves the store.
     /// After an update this keeps all the history from before the long view existed.
     /// - Returns: How many were saved. Fewer than `limit` means none are left.
