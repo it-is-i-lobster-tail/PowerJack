@@ -359,7 +359,7 @@ struct WatchWorkoutView: View {
         }
         afterDismiss = nil
         sync.perform { $0.finish(workout, in: program) }
-        WorkoutMirroring.shared.end()
+        WorkoutMirroring.shared.end(finished: true)
         Task { await RestAlert.schedule(for: nil) }
         onFinished()
     }
