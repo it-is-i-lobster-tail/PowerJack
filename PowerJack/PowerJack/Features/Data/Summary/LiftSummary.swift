@@ -51,14 +51,15 @@ struct LiftSummary {
         return EstimatedMax.weekly(sessions, from: start, weeks: TrainingWeeks(calendar: calendar))
     }
 
-    /// The best estimate of the last 4 trained weeks against the best of the range's first 4 weeks.
+    /// The latest trained week's estimate, the same point the chart's line ends on, against where the
+    /// lift stood coming into the range: the last trained week before it, or the range's first week
+    /// when there's nothing earlier.
     func change(_ range: ChartRange) -> MaxChange? {
         let points = trend(range)
         guard let first = points.first, let last = points.last else { return nil }
-        func plus(_ days: Int, _ date: Date) -> Date { calendar.date(byAdding: .day, value: days, to: date) ?? date }
-        let now = points.filter { $0.date > plus(-28, last.date) }.map(\.tenths).max() ?? last.tenths
-        let then = points.filter { $0.date < plus(28, first.date) }.map(\.tenths).max() ?? first.tenths
-        return MaxChange(now: now, then: then)
+        let before = EstimatedMax.weekly(sessions, from: .distantPast, weeks: TrainingWeeks(calendar: calendar))
+            .last { $0.date < first.date }
+        return MaxChange(now: last.tenths, then: (before ?? first).tenths)
     }
 
     /// The heaviest load at each listed rep count the lift has logged, with when it was first lifted.
