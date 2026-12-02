@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftData
+import SwiftUI
 import Testing
 @testable import PowerJack
 
@@ -74,5 +75,33 @@ struct GymEquipmentTests {
                                             mode: .change(try exercise("hack-squat")), gym: gym,
                                             allowedLifts: [StrengthLifts.key(for: beltSquat)])
         #expect(allowed.matches.contains(beltSquat))
+    }
+
+    @Test("The Equipment page's check turns a piece off and on, and machines have no Machine row")
+    func equipmentPage() async throws {
+        UserDefaults.standard.removeObject(forKey: EquipmentChoice.storageKey)
+        defer { UserDefaults.standard.removeObject(forKey: EquipmentChoice.storageKey) }
+        let screen = try await HostedView(NavigationStack { EquipmentList() }.modelContainer(container))
+        defer { screen.close() }
+        #expect(!screen.contains("Use Machine"), "\(screen.labels)")
+        #expect(await screen.tap("Use Barbell"))
+        #expect(!EquipmentChoice(stored: UserDefaults.standard.string(forKey: EquipmentChoice.storageKey) ?? "").isOn(.barbell))
+        #expect(await screen.tap("Use Barbell"))
+        #expect(EquipmentChoice(stored: UserDefaults.standard.string(forKey: EquipmentChoice.storageKey) ?? "").isOn(.barbell))
+    }
+
+    @Test("With machines off, turning one machine on leaves the others off")
+    func oneMachineBackOn() async throws {
+        var off = EquipmentChoice()
+        off.toggle(.machine)
+        UserDefaults.standard.set(off.stored, forKey: EquipmentChoice.storageKey)
+        defer { UserDefaults.standard.removeObject(forKey: EquipmentChoice.storageKey) }
+        let screen = try await HostedView(NavigationStack { EquipmentList() }.modelContainer(container))
+        defer { screen.close() }
+        await screen.scrollToBottom()
+        #expect(await screen.tap("Use Hack Squat"), "\(screen.labels)")
+        let gym = EquipmentChoice(stored: UserDefaults.standard.string(forKey: EquipmentChoice.storageKey) ?? "")
+        #expect(gym.isOn(.machine) && gym.isOn(piece: "Hack Squat"))
+        #expect(!gym.isOn(piece: "Belt Squat"))
     }
 }
