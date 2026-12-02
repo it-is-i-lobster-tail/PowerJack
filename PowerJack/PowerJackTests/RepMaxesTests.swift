@@ -15,7 +15,7 @@ import Testing
 struct RepMaxesTests {
     @Test("A set counts for every rep count up to its reps, and the rest are estimated from the max")
     func bestAndEstimated() {
-        let maxes = RepMaxes(sets: [(225, 5), (185, 8), (200, 3)], oneRepMax: 270, topReps: 10)
+        let maxes = RepMaxes(sets: [(225, 5), (185, 8), (200, 3)], oneRepMax: 270, repRange: 1...10)
         #expect(maxes.rows.map(\.reps) == Array(1...10))
         #expect(maxes.rows.prefix(8).map(\.pounds) == [225, 225, 225, 225, 225, 185, 185, 185])
         #expect(maxes.rows.prefix(8).allSatisfy { !$0.isEstimated })
@@ -27,7 +27,7 @@ struct RepMaxesTests {
 
     @Test("Estimates round to the nearest 5 lb")
     func estimatesRound() {
-        let maxes = RepMaxes(sets: [], oneRepMax: 300, topReps: 5)
+        let maxes = RepMaxes(sets: [], oneRepMax: 300, repRange: 1...5)
         // 300, 300/1.0667 = 281.3, 300/1.1 = 272.7, 300/1.1333 = 264.7, 300/1.1667 = 257.1
         #expect(maxes.rows.map(\.pounds) == [300, 280, 275, 265, 255])
         #expect(maxes.rows.allSatisfy { $0.isEstimated })
@@ -36,13 +36,22 @@ struct RepMaxesTests {
 
     @Test("With no recent max the best set ever sets it, and the max is never below the heaviest lift")
     func fallbackMax() {
-        #expect(RepMaxes(sets: [(200, 5)], oneRepMax: nil, topReps: 5).oneRepMax == 235)
-        #expect(RepMaxes(sets: [(320, 1)], oneRepMax: 300, topReps: 3).oneRepMax == 320)
+        #expect(RepMaxes(sets: [(200, 5)], oneRepMax: nil, repRange: 1...5).oneRepMax == 235)
+        #expect(RepMaxes(sets: [(320, 1)], oneRepMax: 300, repRange: 1...3).oneRepMax == 320)
+    }
+
+    @Test("Only the rep range shows, though counts below it still cap the estimates")
+    func onlyRepRange() {
+        let maxes = RepMaxes(sets: [(185, 8)], oneRepMax: 270, repRange: 8...12)
+        #expect(maxes.rows.map(\.reps) == Array(8...12))
+        #expect(maxes.rows.first == RepMaxes.Row(reps: 8, pounds: 185, isEstimated: false))
+        #expect(maxes.rows.dropFirst().allSatisfy { $0.isEstimated && $0.pounds <= 185 })
+        #expect(maxes.oneRepMax == 270)
     }
 
     @Test("Nothing logged shows no rows")
     func empty() {
-        let maxes = RepMaxes(sets: [], oneRepMax: nil, topReps: 12)
+        let maxes = RepMaxes(sets: [], oneRepMax: nil, repRange: 1...12)
         #expect(maxes.oneRepMax == nil)
         #expect(maxes.rows.isEmpty)
     }
@@ -61,9 +70,9 @@ struct RepMaxesTests {
         context.insert(set)
 
         let maxes = RepMaxes(for: deadlift, unit: .pounds)
-        #expect(maxes.rows.first == RepMaxes.Row(reps: 1, pounds: 315, isEstimated: false))
-        #expect(maxes.rows[2] == RepMaxes.Row(reps: 3, pounds: 315, isEstimated: false))
-        #expect(maxes.rows[3].isEstimated)
+        #expect(maxes.rows.map(\.reps) == Array(deadlift.repRange))
+        #expect(maxes.rows.allSatisfy { $0.reps <= 3 ? ($0.pounds == 315 && !$0.isEstimated) : $0.isEstimated })
+        #expect(maxes.oneRepMax == 345)
         #expect(RepMaxes.applies(to: deadlift))
 
         let pushUp = try #require(try context.fetch(FetchDescriptor<Exercise>()).first { $0.repsOnly })

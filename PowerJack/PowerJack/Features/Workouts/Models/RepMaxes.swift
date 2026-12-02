@@ -2,7 +2,7 @@
 //  RepMaxes.swift
 //  PowerJack
 //
-//  An exercise's best weight for each rep count, from 1 up to the top of its rep range, with its one-rep max.
+//  An exercise's best weight for each rep count in its rep range, with its one-rep max.
 //  Rep counts never logged are estimated from that max (see `LiftRules`).
 //
 
@@ -31,19 +31,19 @@ struct RepMaxes {
     init(for exercise: Exercise, unit: WeightUnit = .current, now: Date = .now) {
         self.init(sets: Self.loggedSets(of: exercise),
                   oneRepMax: LiftMax.current(for: exercise, now: now),
-                  topReps: exercise.repRange.upperBound,
+                  repRange: exercise.repRange,
                   roundingTo: unit == .pounds ? 5 : 2.5 / WeightUnit.kilogramsPerPound)
     }
 
     /// `sets` as pounds and reps done. A set counts for every rep count up to its reps: 225 × 8 is also
     /// the best 5 when nothing heavier was done for 5. Estimates round to `step` pounds (5 lb, or 2.5 kg).
-    init(sets: [(pounds: Double, reps: Int)], oneRepMax: Double?, topReps: Int, roundingTo step: Double = 5) {
+    init(sets: [(pounds: Double, reps: Int)], oneRepMax: Double?, repRange: ClosedRange<Int>, roundingTo step: Double = 5) {
         func rounded(_ pounds: Double) -> Double { (pounds / step).rounded() * step }
         let sets = sets.filter { $0.pounds > 0 && $0.reps > 0 }
         // With no recent max, fall back to the best set ever logged.
         let max = oneRepMax ?? sets.compactMap { LiftRules.oneRepMax(pounds: $0.pounds, reps: $0.reps) }.max()
         var rows: [Row] = []
-        for reps in 1...Swift.max(1, topReps) {
+        for reps in 1...Swift.max(1, repRange.upperBound) {
             if let best = sets.filter({ $0.reps >= reps }).map(\.pounds).max() {
                 rows.append(Row(reps: reps, pounds: best, isEstimated: false))
             } else if let max {
@@ -52,9 +52,10 @@ struct RepMaxes {
                 rows.append(Row(reps: reps, pounds: Swift.min(estimate, rows.last?.pounds ?? estimate), isEstimated: true))
             }
         }
-        self.rows = rows
         // Never below the heaviest weight actually lifted.
         let heaviest = rows.first { !$0.isEstimated }?.pounds
+        // Every count from 1 is worked out so estimates never pass a lower count, but only the rep range shows.
+        self.rows = rows.filter { repRange.contains($0.reps) }
         self.oneRepMax = [max.map(rounded), heaviest].compactMap(\.self).max()
     }
 
