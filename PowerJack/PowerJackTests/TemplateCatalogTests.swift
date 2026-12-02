@@ -125,9 +125,10 @@ struct TemplateCatalogTests {
             #expect(exercises.count == template.templateWorkouts.flatMap(\.templateExercises).count, "\(template.templateName)")
             for exercise in exercises {
                 #expect(!exercise.workingSets.isEmpty, "\(template.templateName)")
-                // Build programs and Strengthen accessories progress each set's reps with no reps-left target (rule 14.6).
-                if template.templateType != .hypertrophy && exercise.strengthRole != .accessory {
-                    #expect(exercise.rirTarget != nil, "\(template.templateName)")
+                // Strength lifts aim at reps left; hypertrophy lifts progress each set's reps with no target.
+                if template.templateType != .hypertrophy {
+                    #expect(exercise.liftKind != nil, "\(template.templateName)")
+                    #expect((exercise.rirTarget != nil) == (exercise.liftKind == .strength), "\(template.templateName)")
                 }
             }
         }
