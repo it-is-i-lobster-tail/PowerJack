@@ -32,7 +32,7 @@ struct RepMaxes {
     }
 
     init(for exercise: Exercise, unit: WeightUnit = .current, now: Date = .now) {
-        self.init(sets: Self.loggedSets(of: exercise, since: now.addingTimeInterval(-Double(historyDays) * 86_400)),
+        self.init(sets: Self.loggedSets(of: exercise, since: now.addingTimeInterval(-Double(Self.historyDays) * 86_400)),
                   oneRepMax: LiftMax.current(for: exercise, now: now),
                   repRange: exercise.repRange,
                   roundingTo: unit == .pounds ? 5 : 2.5 / WeightUnit.kilogramsPerPound)
