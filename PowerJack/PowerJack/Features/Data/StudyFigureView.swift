@@ -126,6 +126,10 @@ struct StudyFigureView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: compact ? .infinity : nil, alignment: .leading)
+        case .bars where study.usesRepRangeBars:
+            // Draws in once per launch on the chart page. Full screen shows it finished and without links.
+            RepRangeBars(rows: study.repRangeRows, compact: compact, drawKey: fillsScreen ? nil : "repRanges",
+                         opensLinks: !fillsScreen)
         case .bars(let bars):
             StudyCategoryPlot(study: study, bars: bars, compact: compact)
         case .matrix(let cols, let rows, let values):

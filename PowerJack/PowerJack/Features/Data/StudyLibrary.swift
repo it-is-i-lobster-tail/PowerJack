@@ -116,32 +116,20 @@ extension StudyHistory {
     /// Each muscle's working sets split by rep range, as shares.
     fileprivate func repRanges(_ id: TrainingStudy) -> StudyResult {
         let chosen = chosenMuscles
-        let ranges: [(name: String, reps: ClosedRange<Int>)] = [("1–5", 1...5), ("6–10", 6...10), ("11–15", 11...15),
-                                                                 ("16+", 16...Int.max)]
-        // A hold's reps are seconds, not a rep range.
-        let matching = sessions.filter {
-            !$0.timed && includes($0.date) && exerciseMatches($0) && !$0.done.isEmpty
-                && $0.primary.map(chosen.muscles.contains) == true
-        }
-        let byMuscle = Dictionary(grouping: matching) { $0.primary ?? .chest }
-        func sets(_ muscle: Muscle) -> Int { byMuscle[muscle]?.flatMap(\.done).count ?? 0 }
+        let ranges = RepRangeSplit.ranges
+        let ranked = repRangeMuscleRows(muscles: chosen.muscles)
         // Without a choice, the six muscles with the most sets.
-        let ranked = byMuscle.keys.sorted { (sets($0), $1.rawValue) > (sets($1), $0.rawValue) }
         let shown = options.muscles.isEmpty && options.exerciseKeys.isEmpty ? Array(ranked.prefix(6)) : ranked
         var data: [StudyBar] = []
-        var rows: [[String]] = []
         var totals = Array(repeating: 0, count: ranges.count)
-        for muscle in shown {
-            let reps = (byMuscle[muscle] ?? []).flatMap(\.done).compactMap(\.reps)
-            guard !reps.isEmpty else { continue }
-            let counts = ranges.map { range in reps.filter(range.reps.contains).count }
-            for (index, count) in counts.enumerated() {
+        for row in shown {
+            for (index, count) in row.split.counts.enumerated() {
                 totals[index] += count
-                data.append(StudyBar(label: muscle.rawValue.capitalized, value: 100 * Double(count) / Double(reps.count),
+                data.append(StudyBar(label: row.name, value: 100 * row.split.fractions[index],
                                      group: ranges[index].name + " reps"))
             }
-            rows.append([muscle.rawValue.capitalized] + counts.map(String.init))
         }
+        let rows = shown.map { [$0.name] + $0.split.counts.map(String.init) }
         let all = max(1, totals.reduce(0, +))
         let top = totals.indices.max { totals[$0] < totals[$1] } ?? 0
         var result = bars(id, "\(chosen.name) · \(rangeLabel)", "Share of sets (%)", "Muscle", data,
@@ -150,6 +138,7 @@ extension StudyHistory {
         result.horizontalCategories = true
         result.headline = "\(100 * totals[top] / all)% \(ranges[top].name) reps"
         result.subject = "\(chosen.name) · \(rangeLabel)"
+        result.repRangeRows = shown
         return result
     }
 
