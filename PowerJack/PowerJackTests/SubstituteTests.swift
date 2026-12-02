@@ -185,7 +185,8 @@ struct SubstituteTests {
         // The fly works chest and shoulders only, while bench press would add triceps.
         #expect(workout.loggedSetsByMuscle[.triceps] == nil)
         #expect(workout.loggedSetsByMuscle[.shoulders] == 1)
-        #expect(workout.activityState()?.exerciseName == nil || workout.activityState()?.exerciseName == fly.exerciseName)
+        let activity = workout.activityState()
+        #expect(activity?.allSetsDone == true || activity?.exerciseName == fly.exerciseName)
     }
 
     // MARK: Progression
