@@ -2,7 +2,7 @@
 //  AppearanceSettingsView.swift
 //  PowerJack
 //
-//  Light, dark, or following the iPhone, and whether the screen stays on during a workout.
+//  Light, dark, or following the iPhone, and how a workout's screen behaves while idle.
 //
 
 import SwiftUI
@@ -10,6 +10,8 @@ import SwiftUI
 struct AppearanceSettingsView: View {
     @AppStorage(AppSettings.Key.appearance)
     private var appearance = AppSettings.Default.appearance
+    @AppStorage(AppSettings.Key.fadeIdleControls)
+    private var fadesIdleControls = AppSettings.Default.fadeIdleControls
     @AppStorage(AppSettings.Key.keepScreenOn)
     private var keepScreenOn = AppSettings.Default.keepScreenOn
 
@@ -21,7 +23,7 @@ struct AppearanceSettingsView: View {
     private var content: some View {
         Form {
             Section {
-                Picker("Appearance", selection: $appearance) {
+                Picker(Setting.appearance.title, selection: $appearance) {
                     ForEach(Appearance.allCases) { appearance in
                         Text(appearance.name).tag(appearance)
                     }
@@ -29,13 +31,19 @@ struct AppearanceSettingsView: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } footer: {
-                Text("System switches between light and dark with your iPhone.")
+                Text(Setting.appearance.detail)
             }
 
             Section {
-                Toggle("Keep Screen On", isOn: $keepScreenOn)
-            } footer: {
-                Text("During a workout, your iPhone stays lit until you pause, finish, or leave PowerJack. Apple Watch can't stay lit: it dims when you lower your wrist and shows your workout again when you raise it.")
+                Toggle(isOn: $fadesIdleControls) {
+                    SettingsRowLabel(.fadeIdleControls)
+                }
+            }
+
+            Section {
+                Toggle(isOn: $keepScreenOn) {
+                    SettingsRowLabel(.keepScreenOn)
+                }
             }
         }
         .navigationTitle("Appearance")
