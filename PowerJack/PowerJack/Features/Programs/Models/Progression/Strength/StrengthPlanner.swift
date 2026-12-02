@@ -537,17 +537,3 @@ extension StrengthPlanner {
         return Double(backPlanned) / Double(topPlanned)
     }
 }
-
-extension WorkoutExercise {
-    /// Strengthen rests 3:00 after priority lift sets and 2:15 after their close variants (5.6), unless the
-    /// exercise has its own rest. Keyed off the slot's role, which only StrengthPlanner sets, so the rest
-    /// timer never reaches up to the Program.
-    var strengthRestDuration: Duration? {
-        guard shownExercise?.customRestTime == nil else { return nil }
-        switch strengthRole {
-        case .primary: return .seconds(StrengthRules.restPrimarySeconds)
-        case .secondary: return .seconds(StrengthRules.restSecondarySeconds)
-        case .accessory, nil: return nil
-        }
-    }
-}
