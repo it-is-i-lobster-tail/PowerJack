@@ -69,6 +69,13 @@ struct WorkoutExerciseView: View {
                 }
 
                 groupHeader(.working, isDone: workoutExercise.allSetsDone())
+                if let nextSet = workoutExercise.liftNextSetText {
+                    Text(nextSet)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, LayoutMetrics.compactSpacing * 2)
+                        .frame(width: screenWidth * 0.84, alignment: .leading)
+                }
                 setRows(workoutExercise.workingSets)
                     .padding(.top, LayoutMetrics.compactSpacing)
             }
