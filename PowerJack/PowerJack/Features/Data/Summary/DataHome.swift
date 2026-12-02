@@ -1,4 +1,5 @@
 import Charts
+import SwiftData
 import SwiftUI
 
 /// The Data tab's first screen: a few cards that answer "am I getting stronger, and am I training enough?",
@@ -99,6 +100,12 @@ private struct StrengthCard: View {
     let others: [DataSummary.Lift]
     let unit: WeightUnit
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.modelContext) private var modelContext
+    @State private var plannedMaxes: [String: Int] = [:]
+
+    /// The estimate from logged sets, or the running program's max for the lift while that's higher,
+    /// so the card matches the max the workout plans from.
+    private func shownMax(_ lift: DataSummary.Lift) -> Int { max(lift.now, plannedMaxes[lift.key] ?? 0) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -110,7 +117,7 @@ private struct StrengthCard: View {
                     layout {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(top.name).font(.headline).lineLimit(2)
-                            BigNumber(value: DataFormat.estimate(top.now, unit), unit: "\(unit.symbol) est. max")
+                            BigNumber(value: DataFormat.estimate(shownMax(top), unit), unit: "\(unit.symbol) est. max")
                             if let change = top.change {
                                 DataFormat.change(change, span: "in 8 weeks", unit: unit).font(.subheadline.weight(.medium))
                             }
@@ -127,7 +134,7 @@ private struct StrengthCard: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Strength. \(top.name), \(DataFormat.estimate(top.now, unit)) \(unit.name.lowercased()) estimated max"
+            .accessibilityLabel("Strength. \(top.name), \(DataFormat.estimate(shownMax(top), unit)) \(unit.name.lowercased()) estimated max"
                                 + (top.change.map { ". " + DataFormat.spokenChange($0, span: "in 8 weeks", unit: unit) } ?? ""))
             .accessibilityHint("Opens the lift.")
             .accessibilityIdentifier("data.home.strength")
@@ -138,7 +145,7 @@ private struct StrengthCard: View {
                         NavigationLink(value: DataRoute.lift(lift.key)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(lift.name).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                                Text("\(DataFormat.estimate(lift.now, unit)) \(unit.symbol)")
+                                Text("\(DataFormat.estimate(shownMax(lift), unit)) \(unit.symbol)")
                                     .font(.headline).monospacedDigit()
                                 if let change = lift.change {
                                     DataFormat.change(change, span: "", unit: unit).font(.caption.weight(.medium))
@@ -150,13 +157,20 @@ private struct StrengthCard: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel("\(lift.name), \(DataFormat.estimate(lift.now, unit)) \(unit.name.lowercased()) estimated max"
+                        .accessibilityLabel("\(lift.name), \(DataFormat.estimate(shownMax(lift), unit)) \(unit.name.lowercased()) estimated max"
                                             + (lift.change.map { ". " + DataFormat.spokenChange($0, span: "in 8 weeks", unit: unit) } ?? ""))
                     }
                 }
             }
         }
         .powerJackGroupedCard()
+        .task(id: ([top] + others).map(\.key)) {
+            var found: [String: Int] = [:]
+            for lift in [top] + others {
+                found[lift.key] = PlannedMax.tenthsPounds(forKey: lift.key, in: modelContext)
+            }
+            plannedMaxes = found
+        }
     }
 }
 
