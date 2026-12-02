@@ -288,7 +288,7 @@ enum LiftPlanner: WeekPlanner {
 /// A lift's one-rep max, from every program's logs.
 enum LiftMax {
     /// After a strength session, the average of its set estimates with the reps left counted on every set, rising
-    /// at most 1% and never dropping when the plan was met (`LiftRules.nextMax`). Pain of moderate or worse holds the max. Before the first one, the best set of the last 12 weeks in any
+    /// at most the lifting level allows and never dropping when the plan was met (`LiftRules.nextMax`). Pain of moderate or worse holds the max. Before the first one, the best set of the last 12 weeks in any
     /// program or import, or Strengthen's record. Deload weeks never count. Nil when there's nothing to go on.
     static func current(for exercise: Exercise, excluding slot: WorkoutExercise? = nil, now: Date = .now) -> Double? {
         let sessions = (exercise.workoutExercisesValue ?? [])
@@ -298,7 +298,7 @@ enum LiftMax {
 
         if let last = sessions.last, last.row.liftKind == .strength {
             let planned = last.row.liftMaxPounds
-            guard let estimate = LiftRules.nextMax(planned: planned, sets: last.sets, repsLeft: last.repsLeft, metPlan: last.metPlan) else { return nil }
+            guard let estimate = LiftRules.nextMax(planned: planned, sets: last.sets, repsLeft: last.repsLeft, metPlan: last.metPlan, level: LiftingLevel.current(in: exercise.modelContext, now: now)) else { return nil }
             if last.row.feedback?.levelOfPain.rawValue ?? 0 >= LevelOfPain.moderate.rawValue, let planned {
                 return min(estimate, planned)
             }
