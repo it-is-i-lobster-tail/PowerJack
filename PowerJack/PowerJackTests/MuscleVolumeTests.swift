@@ -115,12 +115,44 @@ struct MuscleVolumeTests {
         #expect(note == StudyHistory.noWeightNote)
     }
 
+    @Test("A group opens into its muscles, a muscle into its lifts, and a split into one slice is skipped")
+    func drillIn() throws {
+        let entries: [(key: String, muscle: String, tenths: Int?, reps: Int)] = [
+            ("curl", "Biceps", 300, 12), ("hammer", "Biceps", 300, 8), ("pushdown", "Triceps", 400, 15),
+            ("bench", "Chest", 1850, 5),
+        ]
+        let reps = try #require(history(entries).result(for: .muscleVolume).pie("Reps"))
+        let arms = try #require(reps.slice(named: "Arms"))
+        let muscles = reps.drilled(into: arms)
+        #expect(muscles.title == "Reps" && muscles.total == 35 && muscles.totalText == "35")
+        #expect(muscles.slices.map(\.name) == ["Biceps", "Triceps"])
+        #expect(muscles.slices[0].parts.map(\.name) == ["curl", "hammer"])
+        #expect(muscles.slices[0].parts.map(\.color) == [0, 1])
+        // Triceps has one lift and Chest one muscle with one lift, so neither opens further.
+        #expect(muscles.slices[1].parts.isEmpty)
+        #expect(try #require(reps.slice(named: "Chest")).parts.isEmpty)
+    }
+
+    @Test("Picking a slice in Other lights Other, and picking Other lights its rows")
+    func pickInsideOther() throws {
+        let pie = StudyPie(title: "Reps", slices: [
+            .init(name: "Legs", value: 96, text: "96", color: 5), .init(name: "Arms", value: 2, text: "2", color: 3),
+            .init(name: "Core", value: 2, text: "2", color: 4),
+        ])
+        let other = try #require(pie.slice(named: StudyPie.other))
+        #expect(other.text == "4" && other.parts.map(\.name) == ["Arms", "Core"])
+        #expect(pie.isPicked(other, by: "Core"))
+        #expect(pie.isPicked(pie.slices[1], by: StudyPie.other))
+        #expect(!pie.isPicked(pie.slices[0], by: StudyPie.other))
+        #expect(pie.slice(atTurn: 0.5)?.name == "Legs" && pie.slice(atTurn: 0.99)?.name == StudyPie.other)
+    }
+
     @Test("Small slices join Other in the pie but stay in the table")
     func otherSlice() {
         let pie = StudyPie(title: "Reps", slices: [
             .init(name: "Legs", value: 96, text: "96", color: 5), .init(name: "Arms", value: 2, text: "2", color: 3),
             .init(name: "Core", value: 2, text: "2", color: 4),
-        ], totalText: "100")
+        ])
         #expect(pie.drawn.map(\.name) == ["Legs", "Other"])
         #expect(pie.drawn.last?.value == 4 && pie.drawn.last?.color == nil)
         #expect(pie.slices.count == 3)
