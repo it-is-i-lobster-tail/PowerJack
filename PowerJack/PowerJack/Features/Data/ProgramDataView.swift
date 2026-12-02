@@ -119,6 +119,9 @@ private struct StudyGallery: View {
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
             }
             .scrollDismissesKeyboard(.interactively)
+            // The soft edge stops above the search field, so cards showed through it. A hard edge reaches
+            // below the field, keeping it pinned under the title with the cards passing beneath.
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .overlay {
                 if !starting, searching, results.isEmpty, results.note == nil, results.suggestion == nil, results.scope.isEmpty {
                     ContentUnavailableView.search(text: appliedQuery)
