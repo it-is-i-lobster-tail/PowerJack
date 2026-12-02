@@ -2,9 +2,9 @@
 //  LiftPlanner.swift
 //  PowerJack
 //
-//  Writes Strength and PowerJack weeks. Strength lifts run 3 × 5 from their one-rep max; every other lift
-//  progresses by Build's rules, as focus or non focus. Blocks end in deload weeks: strength at 70%,
-//  hypertrophy at 2 sets.
+//  Writes Strength and PowerJack weeks. Strength lifts run sets of 5 from their one-rep max, building through
+//  each block; every other lift progresses by Build's rules, as focus or non focus. Deloads: strength 3 × 5 at 70%,
+//  hypertrophy 2 fewer sets.
 //
 
 import Foundation
@@ -23,7 +23,7 @@ enum LiftPlanner: WeekPlanner {
             for workoutExercise in workout.liftExercises {
                 guard let kind = kinds[ObjectIdentifier(workoutExercise)] else { continue }
                 if kind == .strength {
-                    planStrength(workoutExercise, in: program, deload: week.weekKind == .deload)
+                    planStrength(workoutExercise, in: program)
                 } else {
                     // Week 1 keeps the template's sets, as Build does.
                     workoutExercise.setProgression(rirTarget: nil, code: code(for: kind, deload: false), note: nil)
@@ -50,7 +50,7 @@ enum LiftPlanner: WeekPlanner {
         for workoutExercise in workout.liftExercises where workoutExercise.liftKind == .strength && workoutExercise.status == .planned {
             let ask = workoutExercise.progressionCode == WorkoutExercise.LiftCode.ask
             workoutExercise.clearPlannedProgression()
-            planStrength(workoutExercise, in: program, deload: workoutExercise.programWeek?.weekKind == .deload, ask: ask, at: date)
+            planStrength(workoutExercise, in: program, ask: ask, at: date)
         }
     }
 
@@ -125,7 +125,7 @@ enum LiftPlanner: WeekPlanner {
     ) {
         let deload = program.programWeeks[weekIndex].weekKind == .deload
         if kind == .strength {
-            planStrength(workoutExercise, in: program, deload: deload)
+            planStrength(workoutExercise, in: program)
             return
         }
         // Hypertrophy progresses from the last build week, so a deload in between doesn't count.
@@ -134,9 +134,10 @@ enum LiftPlanner: WeekPlanner {
         if let match {
             let (lastExercise, lastWorkout) = match
             if deload {
-                // A deload keeps last week's weights and reps on 2 sets.
+                // A deload keeps last week's weights and reps on 2 fewer sets.
+                let sets = LiftRules.deloadHypertrophySets(after: lastExercise.workingSets.count)
                 workoutExercise.replacePlannedWarmups(lastExercise.warmupSets.map(done))
-                workoutExercise.replacePlannedWorkingSets(Array(lastExercise.workingSets.prefix(LiftRules.deloadHypertrophySets).map(done)))
+                workoutExercise.replacePlannedWorkingSets(Array(lastExercise.workingSets.prefix(sets).map(done)))
             } else if let exercise = lastExercise.exercise {
                 let focus: Set<Muscle> = kind == .focus ? [exercise.primaryMuscle] : []
                 ProgressionPlanner.plan(
@@ -157,22 +158,24 @@ enum LiftPlanner: WeekPlanner {
         workoutExercise.setProgression(
             rirTarget: deload ? LiftRules.deloadRIRTarget : nil,
             code: code(for: kind, deload: deload),
-            note: deload ? "Lighter week: 2 sets, no extra reps." : nil
+            note: deload ? "Lighter week: fewer sets, no extra reps." : nil
         )
     }
 
     /// Writes a strength lift's sets from its newest max. The first time a program reaches the lift, the lifter
     /// is asked to confirm that max (see `WorkoutExercise.needsLiftMaxConfirmation`).
-    private static func planStrength(_ workoutExercise: WorkoutExercise, in program: Program, deload: Bool, ask: Bool? = nil, at date: Date = .now) {
+    private static func planStrength(_ workoutExercise: WorkoutExercise, in program: Program, ask: Bool? = nil, at date: Date = .now) {
         guard let exercise = workoutExercise.exercise else { return }
+        let day = position(of: workoutExercise.programWeek, in: program)
+        let deload = day.deload
         let max = LiftMax.current(for: exercise, excluding: workoutExercise, now: date)
         let settled = ask == false || program.programWeeks
             .flatMap(\.workouts)
             .flatMap(\.liftExercises)
             .contains { $0 !== workoutExercise && $0.exercise === exercise && $0.settledLiftMax }
-        let plan = strengthPlan(maxPounds: max, deload: deload, exercise: exercise)
+        let plan = strengthPlan(maxPounds: max, at: day, exercise: exercise)
         workoutExercise.replacePlannedWarmups(plan.warmups)
-        workoutExercise.replacePlannedWorkingSets(plan.working)
+        workoutExercise.replacePlannedWorkingSets(plan.working, maxWorkingSets: LiftRules.maxStrengthSets)
         let code: String
         if deload {
             code = WorkoutExercise.LiftCode.strengthDeload
@@ -185,35 +188,63 @@ enum LiftPlanner: WeekPlanner {
         workoutExercise.powerJackLoadTargetValue = max
     }
 
-    /// A strength lift's sets: 3 ramp warmups, then 3 × 5 at 85% of `maxPounds`, or 70% on a deload,
-    /// on the exercise's load steps. With no max, the weights are left for the lifter to work up to.
-    static func strengthPlan(maxPounds: Double?, deload: Bool, exercise: Exercise) -> (warmups: [PlannedSet], working: [PlannedSet], note: String?) {
-        let reps = LiftRules.workingReps
+    /// A strength lift's sets at `day`'s place in its block: ramp warmups, then the block's sets of 5 at 85% of
+    /// `maxPounds` and sets of 3 at 90%, or 3 × 5 at 70% on a deload, on the exercise's load steps. With no max,
+    /// the weights are left for the lifter to work up to.
+    static func strengthPlan(maxPounds: Double?, at day: LiftDay, exercise: Exercise) -> (warmups: [PlannedSet], working: [PlannedSet], note: String?) {
+        let scheme = LiftRules.scheme(at: day)
         guard let maxPounds else {
-            let note = "Work up in sets of 5 to a weight that leaves about 1 rep, then do all 3 sets there."
+            let threes = scheme.threes > 0 ? ", then the 3s a little heavier" : ""
+            let note = "Work up in sets of 5 to a weight that leaves about 1 rep. Do your 5s there\(threes)."
             let warmups: [PlannedSet] = LiftRules.warmups.map { ($0.reps, nil) }
-            let working: PlannedSet = (reps, nil)
-            return (warmups, Array(repeating: working, count: LiftRules.workingSets), note)
+            let fives: [PlannedSet] = Array(repeating: (LiftRules.workingReps, nil), count: scheme.fives)
+            let threeSets: [PlannedSet] = Array(repeating: (LiftRules.heavyReps, nil), count: scheme.threes)
+            return (warmups, fives + threeSets, note)
         }
         let grid = LoadGrid(exercise: exercise)
-        let share = deload ? LiftRules.deloadShare : LiftRules.workingShare
-        let workingKg = grid.map { $0.nearest(maxPounds * share * WeightUnit.kilogramsPerPound) } ?? maxPounds * share * WeightUnit.kilogramsPerPound
-        let working = WeightUnit.tenthsPounds(fromKilograms: workingKg)
+        func load(_ share: Double) -> Double {
+            let kilograms = maxPounds * share * WeightUnit.kilogramsPerPound
+            return grid.map { $0.nearest(kilograms) } ?? kilograms
+        }
+        let fiveKg = load(scheme.fiveShare)
+        let five = WeightUnit.tenthsPounds(fromKilograms: fiveKg)
+        let three = WeightUnit.tenthsPounds(fromKilograms: load(LiftRules.heavyShare))
         var warmups: [PlannedSet] = []
         for warmup in LiftRules.warmups {
-            var kilograms = workingKg * warmup.share
+            var kilograms = fiveKg * warmup.share
             if let grid { kilograms = max(grid.share(kilograms), grid.minimumKilograms) }
             let tenths = WeightUnit.tenthsPounds(fromKilograms: kilograms)
             // A warmup as heavy as the working sets, or the same as the one before, is left out.
-            guard tenths < working, tenths != warmups.last?.weightTenthsPounds else { continue }
+            guard tenths < five, tenths != warmups.last?.weightTenthsPounds else { continue }
             warmups.append((warmup.reps, tenths))
         }
         let maxText = "\(Int(maxPounds.rounded())) lb"
-        let note = deload
-            ? "Lighter week: 3 × 5 at 70% of your \(maxText) max."
-            : "3 × 5 at 85% of your \(maxText) max."
-        let set: PlannedSet = (reps, working)
-        return (warmups, Array(repeating: set, count: LiftRules.workingSets), note)
+        let note: String
+        if day.deload {
+            note = "Lighter week: 3 × 5 at 70% of your \(maxText) max."
+        } else if scheme.threes > 0 {
+            note = "3 × 5 at 85% and \(scheme.threes) × 3 at 90% of your \(maxText) max."
+        } else {
+            note = "\(scheme.fives) × 5 at 85% of your \(maxText) max."
+        }
+        let fives: [PlannedSet] = Array(repeating: (LiftRules.workingReps, five), count: scheme.fives)
+        let threeSets: [PlannedSet] = Array(repeating: (LiftRules.heavyReps, three), count: scheme.threes)
+        return (warmups, fives + threeSets, note)
+    }
+
+    /// Where `week` sits in its program's blocks: which block, which week of it, and whether it's the deload.
+    static func position(of week: ProgramWeek?, in program: Program) -> LiftDay {
+        guard let week, let index = program.programWeeks.firstIndex(where: { $0 === week }) else {
+            return LiftDay(block: 1, week: 1, deload: false)
+        }
+        let layout = ProgramBlocks.layout(weeks: program.programLengthWeeks, carry: 0)
+        guard layout.indices.contains(index) else { return LiftDay(block: 1, week: index + 1, deload: false) }
+        let lastDeload = layout[..<index].lastIndex(of: .deload)
+        return LiftDay(
+            block: layout[..<index].filter { $0 == .deload }.count + 1,
+            week: index - (lastDeload.map { $0 + 1 } ?? 0) + 1,
+            deload: layout[index] == .deload
+        )
     }
 
     // MARK: Helpers
@@ -226,8 +257,7 @@ enum LiftPlanner: WeekPlanner {
             return
         }
         let lastDeload = layout[..<index].lastIndex(of: .deload)
-        let blockWeek = index - (lastDeload.map { $0 + 1 } ?? 0) + 1
-        week.setBlock(kind: layout[index], blockWeek: blockWeek)
+        week.setBlock(kind: layout[index], blockWeek: index - (lastDeload.map { $0 + 1 } ?? 0) + 1)
     }
 
     private static func code(for kind: LiftKind, deload: Bool) -> String {

@@ -88,13 +88,14 @@ struct LiftPlannerTests {
         let program = try makeProgram(.strength)
         try finishWeek(of: program, repsLeft: 2)
         let next = try slot("barbell-deadlift", in: program, week: 1)
-        #expect(next.workingSets.map { $0.weightTenthsPlannedPounds.map { $0 / 10 } } == [260, 260, 260])
+        // Block 1 adds a set of 5 each week.
+        #expect(next.workingSets.map { $0.weightTenthsPlannedPounds.map { $0 / 10 } } == [260, 260, 260, 260])
         // Logged once, the max is settled: no question again this program.
         #expect(!next.needsLiftMaxConfirmation)
 
         try finishWeek(of: program, repsLeft: 0)
         let third = try slot("barbell-deadlift", in: program, week: 2)
-        #expect(third.workingSets.first?.weightTenthsPlannedPounds == 2600)
+        #expect(third.workingSets.map(\.weightTenthsPlannedPounds) == Array(repeating: 2600, count: 5))
     }
 
     @Test("Moderate pain holds the max even with reps left")
@@ -118,7 +119,9 @@ struct LiftPlannerTests {
         let deloadLoad = try #require(deload.workingSets.first?.weightTenthsPlannedPounds)
         #expect(abs(Double(deloadLoad) / 10 - buildMax * 0.7) <= 5)
         #expect(deload.rirTarget == LiftRules.deloadRIRTarget)
-        #expect(try slot("dumbbell-curl", in: program, week: 4).workingSets.count == 2)
+        let lastCurls = try slot("dumbbell-curl", in: program, week: 3).workingSets.count
+        #expect(try slot("dumbbell-curl", in: program, week: 4).workingSets.count == LiftRules.deloadHypertrophySets(after: lastCurls))
+        #expect(deload.workingSets.count == 3)
 
         // Easy deload sets with lots left don't move the max.
         try finishWeek(of: program, repsLeft: 5)
@@ -127,6 +130,31 @@ struct LiftPlannerTests {
         let expected = LiftMax.current(for: try #require(lastBuild.exercise), excluding: after)
         #expect(after.liftMaxPounds == expected)
         #expect(after.workingSets.first?.weightTenthsPlannedPounds ?? 0 > deloadLoad)
+        // Block 2 keeps 3 × 5 and adds a heavier set of 3 each week, up to 3.
+        #expect(after.workingSets.map(\.repsPlanned) == [5, 5, 5])
+        for _ in 0..<3 { try finishWeek(of: program, repsLeft: 1) }
+        let lateBlockTwo = try slot("barbell-deadlift", in: program, week: 8)
+        #expect(lateBlockTwo.workingSets.map(\.repsPlanned) == [5, 5, 5, 3, 3, 3])
+        let five = try #require(lateBlockTwo.workingSets.first?.weightTenthsPlannedPounds)
+        let three = try #require(lateBlockTwo.workingSets.last?.weightTenthsPlannedPounds)
+        #expect(three > five)
+    }
+
+    @Test("Odd blocks add a set of 5 a week up to 5; even blocks add a set of 3 a week up to 3; deloads are 3 × 5")
+    func schemes() {
+        func sets(_ block: Int, _ week: Int, deload: Bool = false) -> String {
+            let scheme = LiftRules.scheme(at: LiftDay(block: block, week: week, deload: deload))
+            return "\(scheme.fives)x5+\(scheme.threes)x3"
+        }
+        #expect((1...5).map { sets(1, $0) } == ["3x5+0x3", "4x5+0x3", "5x5+0x3", "5x5+0x3", "5x5+0x3"])
+        #expect((1...5).map { sets(2, $0) } == ["3x5+0x3", "3x5+1x3", "3x5+2x3", "3x5+3x3", "3x5+3x3"])
+        #expect(sets(3, 2) == "4x5+0x3")
+        #expect(sets(2, 4, deload: true) == "3x5+0x3")
+    }
+
+    @Test("A hypertrophy deload drops 2 sets, keeps at least 2, and keeps a lifter's lone set")
+    func hypertrophyDeloadSets() {
+        #expect([1, 2, 3, 4, 5].map(LiftRules.deloadHypertrophySets) == [1, 2, 2, 2, 3])
     }
 
     // MARK: PowerJack

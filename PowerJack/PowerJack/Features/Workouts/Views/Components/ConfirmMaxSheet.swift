@@ -33,12 +33,24 @@ struct ConfirmMaxSheet: View {
         Double(unit.tenthsPounds(from: maxValue)) / 10
     }
 
-    /// Today's working weight from the max on screen.
+    /// Today's working sets from the max on screen, such as "3 sets of 5 at 255 lb".
     private var workingText: String {
-        guard let exercise = workoutExercise.exercise,
-              let tenths = LiftPlanner.strengthPlan(maxPounds: maxPounds, deload: false, exercise: exercise).working.first?.weightTenthsPounds
-        else { return "" }
-        return "\(unit.format(tenthsPounds: tenths)) \(unit.symbol)"
+        guard let exercise = workoutExercise.exercise else { return "" }
+        let day = workoutExercise.programWeek?.programValue.map { LiftPlanner.position(of: workoutExercise.programWeek, in: $0) }
+            ?? LiftDay(block: 1, week: 1, deload: false)
+        let sets = LiftPlanner.strengthPlan(maxPounds: maxPounds, at: day, exercise: exercise).working
+        var groups: [(reps: Int?, tenths: Int?, count: Int)] = []
+        for set in sets {
+            if let last = groups.last, last.reps == set.reps, last.tenths == set.weightTenthsPounds {
+                groups[groups.count - 1].count += 1
+            } else {
+                groups.append((set.reps, set.weightTenthsPounds, 1))
+            }
+        }
+        return groups.map { group in
+            let weight = group.tenths.map { "\(unit.format(tenthsPounds: $0)) \(unit.symbol)" } ?? ""
+            return "\(group.count) \(group.count == 1 ? "set" : "sets") of \(group.reps ?? 0) at \(weight)"
+        }.joined(separator: ", ")
     }
 
     var body: some View {
@@ -83,7 +95,7 @@ struct ConfirmMaxSheet: View {
                 adjust(by: direction == .increment ? step : -step)
             }
 
-            Text("Today: 3 sets of 5 at \(workingText)")
+            Text("Today: \(workingText)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 

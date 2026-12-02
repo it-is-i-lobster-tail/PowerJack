@@ -331,7 +331,7 @@ extension FAQ {
                 answer: [
                     "Strength and PowerJack programs group weeks into blocks. Each block has a few hard weeks that ask a little more of you each time, then a lighter week to recover. Here's a block from a 10-week program:",
                     .figure(.block),
-                    "In the lighter week, your strength lifts drop to 70% of your max and everything else drops to 2 sets, with at least 3 reps left on every set. It's when your body catches up on the work, so it's worth doing.",
+                    "In the lighter week, your strength lifts drop to 3 sets of 5 at 70% of your max, and everything else does 2 fewer sets (never fewer than 2), with at least 3 reps left on every set. It's when your body catches up on the work, so it's worth doing.",
                     "The lighter week never changes your max. The next block picks up from the weights you finished on.",
                 ]
             ),
@@ -362,7 +362,8 @@ extension FAQ {
             Entry(
                 question: "How do Strength programs progress?",
                 answer: [
-                    "Your strength lifts, up to four, like the squat, bench press, deadlift and the first big lift of each day, run 3 warmups, then 3 sets of 5 at 85% of your max.",
+                    "Your strength lifts, up to four, like the squat, bench press, deadlift and the first big lift of each day, run 3 warmups, then sets of 5 at 85% of your max.",
+                    "The sets build through each block. In odd blocks you add a set of 5 each week, from 3 up to 5. In even blocks you keep 3 sets of 5 and add a heavier set of 3 at 90% each week, up to 3.",
                     .figure(.strength),
                     "Weights round to what each piece of equipment can load, set in Settings > My Gym > Equipment. Close variants of your main lifts, like a front squat, build muscle and add sets faster. Your other exercises add reps first, then weight, like in Hypertrophy programs.",
                 ]
@@ -370,7 +371,7 @@ extension FAQ {
             Entry(
                 question: "How do PowerJack programs progress?",
                 answer: [
-                    "Strength and muscle together. Your main lifts run 3 sets of 5 from your max, and everything else builds muscle.",
+                    "Strength and muscle together. Your main lifts run sets of 5 from your max, building through each block like in Strength programs, and everything else builds muscle.",
                     .figure(.powerJack),
                 ]
             ),
@@ -386,7 +387,7 @@ extension FAQ {
             Entry(
                 question: "What changes in a lighter week?",
                 answer: [
-                    "Strength lifts keep 3 sets of 5, at 70% of your max instead of 85%. Everything else keeps last week's weights and reps on 2 sets.",
+                    "Strength lifts go back to 3 sets of 5, at 70% of your max instead of 85%. Everything else keeps last week's weights and reps on 2 fewer sets, never fewer than 2.",
                     "For example, a 300 lb deadlift max means 3 sets of 5 at 210 lb, and four sets of eight curls at 30 lb become two sets of eight at 30 lb.",
                 ]
             ),
