@@ -52,15 +52,20 @@ extension Workout {
         }
     }
 
-    /// The whole workout, start to finish, even once it's under way.
-    func estimatedDuration(pace: SetPace) -> TimeInterval {
+    /// What's left to do: each set not logged yet with the rest before it, plus setup for an exercise not
+    /// begun. Before the workout starts, that's the whole workout.
+    func estimatedTimeLeft(pace: SetPace) -> TimeInterval {
         zip(exerciseGroups, steps).reduce(0) { total, item in
             let (group, steps) = item
             if let cardio = group.first, cardio.isCardio {
-                return total + Self.cardioSeconds(cardio.cardioPlan)
+                return cardio.isFinished ? total : total + Self.cardioSeconds(cardio.cardioPlan)
             }
-            guard !steps.isEmpty else { return total }
-            return steps.reduce(total + Self.setupSeconds) { $0 + pace.seconds(for: $1) + $1.restAfter }
+            guard steps.contains(where: { !$0.workoutSet.isDone }) else { return total }
+            var seconds: TimeInterval = steps.contains(where: \.workoutSet.isDone) ? 0 : Self.setupSeconds
+            for (index, step) in steps.enumerated() where !step.workoutSet.isDone {
+                seconds += pace.seconds(for: step) + (index > 0 ? steps[index - 1].restAfter : 0)
+            }
+            return total + seconds
         }
     }
 
