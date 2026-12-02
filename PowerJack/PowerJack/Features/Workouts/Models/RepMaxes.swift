@@ -17,8 +17,10 @@ struct RepMaxes {
         var id: Int { reps }
     }
 
-    /// Estimated one-rep max in pounds. Nil when nothing weighted has been logged.
+    /// Estimated one-rep max in pounds, or the one the lifter entered. Nil when there's nothing to go on.
     let oneRepMax: Double?
+    /// The lifter entered `oneRepMax` themselves, so it shows as they set it.
+    let isEntered: Bool
     let rows: [Row]
 
     var hasEstimates: Bool { rows.contains(where: \.isEstimated) }
@@ -31,16 +33,20 @@ struct RepMaxes {
         !exercise.repsOnly && !exercise.isTimed && !exercise.isCardio
     }
 
-    init(for exercise: Exercise, unit: WeightUnit = .current, now: Date = .now) {
+    /// `plannedMax` is the max today's weights came from, for when there's no other.
+    init(for exercise: Exercise, plannedMax: Double? = nil, unit: WeightUnit = .current, now: Date = .now) {
+        let entered = LiftMax.entered(for: exercise)
         self.init(sets: Self.loggedSets(of: exercise, since: now.addingTimeInterval(-Double(Self.historyDays) * 86_400)),
-                  oneRepMax: LiftMax.current(for: exercise, now: now),
+                  oneRepMax: entered ?? LiftMax.current(for: exercise, now: now) ?? plannedMax,
+                  isEntered: entered != nil,
                   repRange: exercise.repRange,
                   roundingTo: unit == .pounds ? 5 : 2.5 / WeightUnit.kilogramsPerPound)
     }
 
     /// `sets` as pounds and reps done. A set counts for every rep count up to its reps: 225 × 8 is also
     /// the best 5 when nothing heavier was done for 5. Estimates round to `step` pounds (5 lb, or 2.5 kg).
-    init(sets: [(pounds: Double, reps: Int)], oneRepMax: Double?, repRange: ClosedRange<Int>, roundingTo step: Double = 5) {
+    /// An entered max shows as entered, even below a heavier set.
+    init(sets: [(pounds: Double, reps: Int)], oneRepMax: Double?, isEntered: Bool = false, repRange: ClosedRange<Int>, roundingTo step: Double = 5) {
         func rounded(_ pounds: Double) -> Double { (pounds / step).rounded() * step }
         let sets = sets.filter { $0.pounds > 0 && $0.reps > 0 }
         // With no recent max, fall back to the best set here.
@@ -59,7 +65,8 @@ struct RepMaxes {
         let heaviest = rows.first { !$0.isEstimated }?.pounds
         // Every count from 1 is worked out so estimates never pass a lower count, but only the rep range shows.
         self.rows = rows.filter { repRange.contains($0.reps) }
-        self.oneRepMax = [max.map(rounded), heaviest].compactMap(\.self).max()
+        self.oneRepMax = isEntered ? oneRepMax : [max.map(rounded), heaviest].compactMap(\.self).max()
+        self.isEntered = isEntered && oneRepMax != nil
     }
 
     /// Every completed working set of `exercise` on or after `date`, logged here or imported. A one-time
