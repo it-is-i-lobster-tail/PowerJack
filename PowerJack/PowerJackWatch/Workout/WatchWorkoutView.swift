@@ -49,9 +49,12 @@ struct WatchWorkoutView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @Environment(\.scenePhase) private var scenePhase
     @State private var scrollPosition: CGFloat?
     @State private var page: Int
     @State private var sheet: WorkoutSheet?
+    /// The sheet actually on screen, to notice one watchOS dropped (see `StuckSheet`).
+    @State private var sheetShown: WorkoutSheet?
     @State private var menuExercise: WorkoutExercise?
     @State private var isPresentingMenu = false
     /// Opening another sheet waits until watchOS has dismissed the current one.
@@ -125,29 +128,11 @@ struct WatchWorkoutView: View {
             }
         }
         .sheet(item: $sheet, onDismiss: sheetDismissed) { presented in
-            switch presented {
-            case .overview:
-                WatchFinishView(
-                    workout: workout,
-                    selectedExercise: exerciseOnScreen,
-                    onSelectExercise: { index in
-                        afterDismiss = .select(index)
-                        sheet = nil
-                    },
-                    onSkipWarmups: { exercise in
-                        if exercise.nextSet?.isWarmup == true, !exercise.checkInPending {
-                            WKInterfaceDevice.current().play(.click)
-                            sync.perform { $0.skipWarmups(of: exercise) }
-                        }
-                        sheet = nil
-                    },
-                    onFinish: finish
-                )
-            case .feedback(let workoutExercise):
-                WatchFeedbackView(workoutExercise: workoutExercise) { finishedSheet() }
-            case .checkIn(let workoutExercise):
-                WatchCheckInView(workoutExercise: workoutExercise) { finishedSheet() }
-            }
+            sheetContent(presented)
+                .onAppear { sheetShown = presented }
+                .onDisappear {
+                    if sheetShown == presented { sheetShown = nil }
+                }
         }
         .onAppear(perform: presentSheetIfNeeded)
         .onChange(of: workout.allExercisesFinished, initial: true) { _, finished in
@@ -167,6 +152,16 @@ struct WatchWorkoutView: View {
         .onChange(of: sheet?.isAnswered == true) { _, isAnswered in
             if isAnswered { finishedSheet() }
         }
+        // A sheet asked for while the app was covered comes back on wake.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { checkSheet() }
+        }
+        // Gives a sheet a moment to appear, then asks again if watchOS dropped it.
+        .task(id: sheet) {
+            guard sheet != nil else { return }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            if scenePhase == .active { checkSheet() }
+        }
         .task(id: workout.currentRest?.endsAt) {
             await RestAlert.schedule(for: workout.currentRest)
         }
@@ -181,6 +176,32 @@ struct WatchWorkoutView: View {
         .task {
             // Keeps the app on screen and links it to the iPhone while the workout runs.
             await WorkoutMirroring.shared.begin()
+        }
+    }
+
+    @ViewBuilder private func sheetContent(_ presented: WorkoutSheet) -> some View {
+        switch presented {
+        case .overview:
+            WatchFinishView(
+                workout: workout,
+                selectedExercise: exerciseOnScreen,
+                onSelectExercise: { index in
+                    afterDismiss = .select(index)
+                    sheet = nil
+                },
+                onSkipWarmups: { exercise in
+                    if exercise.nextSet?.isWarmup == true, !exercise.checkInPending {
+                        WKInterfaceDevice.current().play(.click)
+                        sync.perform { $0.skipWarmups(of: exercise) }
+                    }
+                    sheet = nil
+                },
+                onFinish: finish
+            )
+        case .feedback(let workoutExercise):
+            WatchFeedbackView(workoutExercise: workoutExercise) { finishedSheet() }
+        case .checkIn(let workoutExercise):
+            WatchCheckInView(workoutExercise: workoutExercise) { finishedSheet() }
         }
     }
 
@@ -318,6 +339,28 @@ struct WatchWorkoutView: View {
             sheet = .feedback(exerciseOnScreen)
         } else if exerciseOnScreen.checkInPending {
             sheet = .checkIn(exerciseOnScreen)
+        }
+    }
+
+    private func checkSheet() {
+        switch StuckSheet.check(requested: sheet, shown: sheetShown, menuIsUp: isPresentingMenu) {
+        case .none: break
+        case .presentIfNeeded: presentSheetIfNeeded()
+        case .recover: recoverStuckSheet()
+        }
+    }
+
+    /// Clears a sheet watchOS never showed, then carries on as if it had closed, which asks for it again.
+    private func recoverStuckSheet() {
+        TraceLog.record(.watch, "Workout sheet was set but never appeared; asking again")
+        if sheet == .overview, afterDismiss == nil {
+            afterDismiss = .overview
+        }
+        sheet = nil
+        Task {
+            // onDismiss may already have run for the dropped sheet and asked for the next one.
+            guard sheet == nil else { return }
+            sheetDismissed()
         }
     }
 
