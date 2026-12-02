@@ -52,6 +52,7 @@ private struct ExampleBars: View {
     let title: String
     let unit: String
     let rows: [(label: String, value: Double)]
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -62,7 +63,7 @@ private struct ExampleBars: View {
                         .font(.caption)
                     Chart {
                         BarMark(x: .value(unit, row.value))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(ChartPalette.primary(scheme))
                     }
                     .chartXScale(domain: 0...(rows.map(\.value).max() ?? 1))
                     .chartXAxis(.hidden)
