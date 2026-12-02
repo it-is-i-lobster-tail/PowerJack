@@ -44,6 +44,23 @@ nonisolated struct WorkoutActivityState: Codable, Hashable {
     /// `nil` when no rest is running, e.g. at the start of a workout or of a new exercise.
     var rest: ClosedRange<Date>?
     var heartRateBPM: Int?
+    /// Every set is done and the workout waits on Review to be finished. Optional, so activities from older versions still read.
+    var allSetsDone: Bool? = nil
+
+    /// Shown once the last set is done, until the workout is finished or discarded. A tap opens Review.
+    static func allSetsDone(workoutID: String?) -> WorkoutActivityState {
+        WorkoutActivityState(
+            exerciseName: "All sets done",
+            setText: "Tap to review",
+            exerciseOrder: 0,
+            setOrder: 0,
+            workoutID: workoutID,
+            sets: [],
+            repsOnly: false,
+            canCompleteAtTarget: false,
+            allSetsDone: true
+        )
+    }
 
     var compactSetText: String {
         setText
