@@ -82,6 +82,9 @@ final class WorkoutExercise {
     var cardioRunIDValue: UUID?
     var cardioSecondsValue: Int?
     var cardioDistanceMetersValue: Double?
+    // True once the user changes this exercise's sets by hand before its workout starts (see `noteHandChange`).
+    // A rules update leaves it as it is. False on every row saved before it existed.
+    private var changedByHandValue: Bool = false
 
     /// Working sets only. Warmups don't count toward this.
     static let maxSets = 5
@@ -614,12 +617,24 @@ extension WorkoutExercise {
             return
         }
         clearPlan()
+        changedByHandValue = false
         if checkInValue == .pending {
             checkInValue = .none
             checkInSourcePainValue = nil
             lockedValue = false
         }
     }
+    /// Records a change the user made by hand to an exercise whose workout hasn't started: sets added or
+    /// removed, warmups turned off or on, the exercise changed or subbed.
+    func noteHandChange() {
+        guard status == .planned else { return }
+        changedByHandValue = true
+    }
+    /// True during a rules update (see `Program.updateToCurrentRules`): planners then skip exercises the
+    /// user changed by hand. Reset Progression runs without it and replans them too.
+    @TaskLocal static var keepingHandChanges = false
+    /// Whether a planner replanning this exercise's week should leave it as it is.
+    var keepsHandChanges: Bool { changedByHandValue && Self.keepingHandChanges }
     /// Forgets what a planner wrote for this slot: its effort target, reason line, and Strengthen and PowerJack targets.
     private func clearPlan() {
         rirTargetValue = nil

@@ -81,6 +81,7 @@ struct WorkoutActionsMenu: View {
                     Button {
                         withAnimation {
                             selectedWorkoutExercise.enableWarmups()
+                            selectedWorkoutExercise.noteHandChange()
                             modelContext.saveTraced("warmups turned on")
                         }
                     } label: {
@@ -132,6 +133,7 @@ struct WorkoutActionsMenu: View {
             if let selectedWorkoutExercise {
                 SubstitutePicker(workoutExercise: selectedWorkoutExercise) { exercise in
                     selectedWorkoutExercise.substitute(with: exercise)
+                    selectedWorkoutExercise.noteHandChange()
                     modelContext.saveTraced("substitute picked")
                 }
             }

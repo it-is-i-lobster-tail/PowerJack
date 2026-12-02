@@ -239,6 +239,7 @@ struct WorkoutDetailView: View {
                             mode: .change(selectedWorkoutExercise.exercise),
                             onSelect: { exercise in
                                 selectedWorkoutExercise.changeExercise(newExercise: exercise)
+                                selectedWorkoutExercise.noteHandChange()
                                 save()
                             }
                         )
