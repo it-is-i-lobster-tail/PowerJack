@@ -39,6 +39,18 @@ struct TravelPlanBuilder {
     /// Ends some days with a run in Wind Run. Sessions under 30 minutes have no run.
     var addsRun = false
 
+    // MARK: - Days a week
+
+    /// No trip trains more than four days a week.
+    static let mostDaysPerWeek = 4
+
+    /// The most days a week a trip from `date` to `end` can train: no more than the program's own days,
+    /// the days away (not counting today or the day back), or four. Zero when there's no day between.
+    static func mostDaysPerWeek(workoutsPerWeek: Int, from date: Date, to end: Date, calendar: Calendar = .current) -> Int {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: end)).day ?? 0
+        return max(0, min(workoutsPerWeek, days - 1, mostDaysPerWeek))
+    }
+
     // MARK: - Runs
 
     /// The shortest session with a run.
@@ -204,28 +216,54 @@ struct TravelPlanBuilder {
     }
 }
 
+// MARK: - Editing by hand
+
+extension TravelPlan {
+    /// The plan in the template editor's draft, so its days can be changed by hand: each day's exercises,
+    /// a run day ending with its run.
+    @MainActor
+    func draft(in context: ModelContext) -> TemplateProgramDraft {
+        var draft = TemplateProgramDraft(templateType: .hypertrophy)
+        draft.templateName = Program.travelPlanName
+        draft.templateMuscleFocus = focus
+        draft.workoutsPerWeek = days.count
+        for (index, day) in days.enumerated() where draft.templateWorkoutDraftsValue.indices.contains(index) {
+            for exercise in day {
+                draft.templateWorkoutDraftsValue[index].addTemplateExerciseDraft(exercise: exercise)
+            }
+            if runDays.contains(index) {
+                draft.templateWorkoutDraftsValue[index].addTemplateExerciseDraft(
+                    exercise: ExerciseCatalog.cardio(in: context), cardio: .time(minutes: runMinutes))
+            }
+        }
+        return draft
+    }
+}
+
 // MARK: - Turning it on
 
 extension Program {
     static let travelPlanName = "Travel"
 
     /// Starts a training trip: pauses this program like a break, and makes the trip's travel plan, a
-    /// hidden Hypertrophy program as many weeks long as the trip, running from today.
+    /// hidden Hypertrophy program as many weeks long as the trip, running from today. `days` holds the
+    /// plan's days as the lifter changed them by hand, if they did.
     @MainActor @discardableResult
-    func startTrainingTrip(until end: Date, skipRestOfWeek: Bool, plan: TravelPlan, equipment: TravelEquipment,
-                           minutes: Int, at date: Date = .now, calendar: Calendar = .current) -> Trip? {
-        guard let context = modelContext, !plan.days.isEmpty,
+    func startTrainingTrip(until end: Date, skipRestOfWeek: Bool, plan: TravelPlan, days: TemplateProgramDraft? = nil,
+                           equipment: TravelEquipment, minutes: Int, at date: Date = .now,
+                           calendar: Calendar = .current) -> Trip? {
+        guard let context = modelContext else { return nil }
+        let layout = (days ?? plan.draft(in: context)).templateWorkoutDrafts
+        guard !layout.isEmpty, layout.allSatisfy({ !$0.templateExerciseDrafts.isEmpty }),
               let trip = startTrip(until: end, skipRestOfWeek: skipRestOfWeek, at: date, calendar: calendar) else { return nil }
 
-        let template = TemplateProgram(templateName: Self.travelPlanName, workoutsPerWeek: plan.days.count,
+        let template = TemplateProgram(templateName: Self.travelPlanName, workoutsPerWeek: layout.count,
                                        templateMuscleFocus: plan.focus, templateType: .hypertrophy)
         template.hiddenValue = true
-        for (index, day) in plan.days.enumerated() {
+        for day in layout {
             let workout = template.addTemplateWorkout()
-            for exercise in day { workout.addTemplateExercise(exercise: exercise) }
-            // A run day ends with a timed run in Wind Run.
-            if plan.runDays.contains(index) {
-                workout.addTemplateExercise(exercise: ExerciseCatalog.cardio(in: context)).cardioPlan = .time(minutes: plan.runMinutes)
+            for exercise in day.templateExerciseDrafts {
+                workout.addTemplateExercise(exercise: exercise.exercise, supersetID: exercise.supersetID).cardioPlan = exercise.cardio
             }
         }
         context.insert(template)
@@ -233,7 +271,8 @@ extension Program {
         let travel = Program(programLengthWeeks: trip.weeks(from: date, calendar: calendar), templateProgram: template)
         travel.isTravelValue = true
         context.insert(travel)
-        trip.train(on: travel, equipment: equipment, minutes: minutes, daysPerWeek: plan.days.count, runs: !plan.runDays.isEmpty)
+        let runs = layout.contains { $0.templateExerciseDrafts.contains(where: \.exercise.isCardio) }
+        trip.train(on: travel, equipment: equipment, minutes: minutes, daysPerWeek: layout.count, runs: runs)
         travel.start()
         travel.seedStartingWeights()
         TraceLog.record(.workout, "Started a training trip in \(traceDescription)")
