@@ -76,6 +76,7 @@ extension WorkoutExercise {
         let day = workoutValue?.programWeekValue?.programValue.map { LiftPlanner.position(of: programWeek, in: $0) } ?? LiftDay(block: 1, week: 1, deload: false)
         let plan = LiftPlanner.strengthPlan(maxPounds: pounds, at: day, exercise: exercise)
         setConfirmedLiftPlan(maxPounds: pounds, code: pounds == nil ? LiftCode.feel : LiftCode.strength, note: plan.note)
+        exercise.enterMax(pounds: pounds)
         let planned = status == .planned
         for (workoutSet, set) in zip(warmupSets, plan.warmups) {
             if planned { workoutSet.weightTenthsPlannedPounds = set.weightTenthsPounds } else { workoutSet.weightTenthsPounds = set.weightTenthsPounds }
@@ -83,5 +84,15 @@ extension WorkoutExercise {
         for (workoutSet, set) in zip(workingSets, plan.working) {
             if planned { workoutSet.weightTenthsPlannedPounds = set.weightTenthsPounds } else { workoutSet.weightTenthsPounds = set.weightTenthsPounds }
         }
+    }
+}
+
+extension Exercise {
+    /// Records `pounds` as the lifter's own max, or forgets it (nil) when they say they don't know. It's the
+    /// lift's max until a strength session started after it (see `LiftMax`).
+    func enterMax(pounds: Double?, at date: Date = .now) {
+        enteredMaxPoundsValue = pounds
+        enteredMaxAtValue = pounds == nil ? nil : date
+        TraceLog.record(.workout, "Entered max for \(exerciseName): \(pounds.map { "\(Int($0)) lb" } ?? "cleared")")
     }
 }

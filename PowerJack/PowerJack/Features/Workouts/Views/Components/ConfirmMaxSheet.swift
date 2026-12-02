@@ -18,38 +18,14 @@ struct ConfirmMaxSheet: View {
     @State private var steps: Int
     @State private var showsHowTo = false
 
-    private let unit = WeightUnit.current
-    /// The exercise's load step from My Gym, such as 10 lb for a barbell, so every choice is one it can plan with.
-    private let step: Double
+    private let scale: MaxWheel.Scale
 
     init(workoutExercise: WorkoutExercise, onConfirmed: @escaping () -> Void) {
         self.workoutExercise = workoutExercise
         self.onConfirmed = onConfirmed
-        let unit = WeightUnit.current
-        let step = Self.loadStep(for: workoutExercise.exercise, in: unit)
-        self.step = step
-        let start = workoutExercise.liftMaxPounds.map { unit.value(fromTenthsPounds: Int($0 * 10)) } ?? (unit == .pounds ? 135 : 60)
-        _steps = State(initialValue: min(max(Int((start / step).rounded()), 1), Self.stepCount(step, in: unit)))
-    }
-
-    /// The equipment's load step, or 5 lb / 2.5 kg for equipment without one.
-    static func loadStep(for exercise: Exercise?, in unit: WeightUnit) -> Double {
-        exercise.flatMap { StrengthLoadSteps.step(for: $0.equipment, in: unit) } ?? (unit == .pounds ? 5 : 2.5)
-    }
-
-    /// How many steps fit under the heaviest weight a set can log.
-    private static func stepCount(_ step: Double, in unit: WeightUnit) -> Int {
-        Int((unit.maxEntry / step).rounded(.down))
-    }
-
-    private var maxValue: Double { Double(steps) * step }
-
-    private var maxText: String {
-        "\(maxValue.formatted(.number.precision(.fractionLength(0...2)))) \(unit.symbol)"
-    }
-
-    private var maxPounds: Double {
-        Double(unit.tenthsPounds(from: maxValue)) / 10
+        let scale = MaxWheel.Scale(for: workoutExercise.exercise)
+        self.scale = scale
+        _steps = State(initialValue: scale.steps(nearest: workoutExercise.liftMaxPounds))
     }
 
     var body: some View {
@@ -78,21 +54,12 @@ struct ConfirmMaxSheet: View {
 
     private var picker: some View {
         VStack(spacing: LayoutMetrics.sectionSpacing) {
-            Picker("Max", selection: $steps) {
-                ForEach(1...Self.stepCount(step, in: unit), id: \.self) { count in
-                    Text("\((Double(count) * step).formatted(.number.precision(.fractionLength(0...2)))) \(unit.symbol)")
-                        .font(.title2.bold())
-                        .monospacedDigit()
-                        .tag(count)
-                }
-            }
-            .pickerStyle(.wheel)
-            .frame(height: 150)
+            MaxWheel(steps: $steps, scale: scale)
 
             Button {
-                confirm(maxPounds)
+                confirm(scale.pounds(steps))
             } label: {
-                Text("Use \(maxText)")
+                Text("Use \(scale.text(steps))")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
