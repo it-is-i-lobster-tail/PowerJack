@@ -72,7 +72,7 @@ actor FAQSearch {
     func settings(for query: String) -> [Setting] {
         if settingDocuments.isEmpty {
             settingDocuments = Setting.allCases.map { setting in
-                let title = Set(words(in: setting.title).flatMap(\.forms))
+                let title = Set(words(in: setting.title + " " + setting.searchWords).flatMap(\.forms))
                 let detail = Set(words(in: setting.detail + " " + setting.page.path).flatMap(\.forms))
                 return Document(question: setting.rawValue, title: title, answer: detail.subtracting(title))
             }
