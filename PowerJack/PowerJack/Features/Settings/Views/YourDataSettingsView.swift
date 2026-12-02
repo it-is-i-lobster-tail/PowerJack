@@ -34,11 +34,7 @@ struct YourDataSettingsView: View {
         Form {
             Section {
                 Toggle(isOn: iCloudBackup) {
-                    SettingsRowLabel(
-                        systemImage: "icloud",
-                        title: "iCloud Backup",
-                        detail: "Keeps your programs, templates and workout history in your private iCloud, so a new iPhone or a reinstall picks up where you left off. Only you can see it."
-                    )
+                    SettingsRowLabel(.iCloudBackup)
                 }
                 .disabled(isDeletingICloudCopy)
             } footer: {
@@ -68,32 +64,20 @@ struct YourDataSettingsView: View {
                 Button {
                     isConfirmingExport = true
                 } label: {
-                    SettingsRowLabel(
-                        systemImage: "square.and.arrow.up",
-                        title: "Export Workout History",
-                        detail: "Every set you've logged, as a spreadsheet file (CSV)."
-                    )
+                    SettingsRowLabel(.exportHistory)
                 }
                 .foregroundStyle(.primary)
 
                 NavigationLink {
                     ImportDataView()
                 } label: {
-                    SettingsRowLabel(
-                        systemImage: "square.and.arrow.down",
-                        title: "Import Data",
-                        detail: "Bring in your past sets from another app."
-                    )
+                    SettingsRowLabel(.importData)
                 }
 
                 NavigationLink {
                     ImportedDataView()
                 } label: {
-                    SettingsRowLabel(
-                        systemImage: "tray.full",
-                        title: "View Imported Data",
-                        detail: "Sets you've brought in from another app. Search them, or delete the ones you don't want."
-                    )
+                    SettingsRowLabel(.importedData)
                 }
             }
 
@@ -101,11 +85,8 @@ struct YourDataSettingsView: View {
             Section {
                 Button(action: clearLocalCache) {
                     SettingsRowLabel(
-                        systemImage: "arrow.clockwise",
-                        title: "Clear Local Cache",
-                        detail: clearedCache
-                            ? "Cleared. Data builds its charts again the next time you open it."
-                            : "Data keeps its charts on this iPhone so they open fast. Your workouts aren't touched."
+                        .clearLocalCache,
+                        detail: clearedCache ? "Cleared. Data builds its charts again the next time you open it." : nil
                     )
                 }
                 .foregroundStyle(.primary)
