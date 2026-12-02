@@ -320,10 +320,10 @@ extension WorkoutExercise {
             workoutSet.skip()
         }
     }
-    /// Undoes Skip Workout. Skip Workout locks the exercises it skips, so one skipped earlier with Skip Exercise
-    /// (still open) stays skipped. Warmups passed over by a logged working set stay skipped too.
-    func unskipWorkout() {
-        guard statusValue == .skipped, lockedValue else { return }
+    /// Undoes Skip Workout or a program's stop. Both lock the exercises they end, so one skipped earlier with
+    /// Skip Exercise (still open) stays skipped. Warmups passed over by a logged working set stay skipped too.
+    func reopenWithWorkout() {
+        guard statusValue == .skipped || statusValue == .stopped, lockedValue else { return }
         statusValue = Status.active
         lockedValue = false
         unskipSets()

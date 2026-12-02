@@ -32,6 +32,8 @@ struct StudySession: Codable, Equatable {
     var usesBands = false
     /// A hold, whose reps are 5 seconds each (see `HoldTime`). Set from `HistoryParts.timedKeys`.
     var timed = false
+    /// Logs one dumbbell of two, so Weight Moved counts it twice (see `TotalLifted`).
+    var twoDumbbells = false
     var targetRIR: Int?
     var sets: [StudySet]
     var warmups: [StudySet] = []

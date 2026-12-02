@@ -94,6 +94,36 @@ struct SyncTidyUpTests {
         #expect(merged.workoutExerciseValue?.workoutValue?.status == .active)
     }
 
+    @Test("A workout open on the watch while its copy folds into the iPhone's row shows that row, with its logs")
+    func openWorkoutFollowsFoldedCopy() throws {
+        let devices = try TwoDevices()
+        try devices.sendProgram()
+        let copy = try devices.watchProgram
+        let shown = try #require(copy.nextWorkout)
+        let workoutExercise = shown.workoutExercises[0]
+        let workoutSet = try #require(workoutExercise.workingSets.first)
+        devices.onWatch { actions in
+            actions.start(shown, in: copy, at: morning)
+            var entry = SetEntry(for: workoutSet, unit: .pounds)
+            entry.weight = 95
+            entry.reps = 7
+            actions.log(entry, on: workoutSet, of: workoutExercise, at: morning.addingTimeInterval(60))
+        }
+        let syncID = shown.syncID
+
+        // iCloud brings the iPhone's own rows while the workout screen still holds the watch's copy.
+        try ICloud.bring(devices.phoneProgram, into: devices.watchContext, asSnapshotCopies: false)
+        try devices.onWatch { _ in try SyncTidyUp.run(in: devices.watchContext, running: devices.replica.runningOnIPhone) }
+        #expect(shown.isGone)
+
+        let current = try #require(Workout.current(shown, syncID: syncID, in: try devices.watchProgram))
+        #expect(!current.isGone)
+        #expect(current.status == .active)
+        #expect(current.completedWorkingSets == 1)
+        let phoneWorkout = try #require(try devices.phoneProgram.programWeeks[0].workouts.first)
+        #expect(current.workoutExercises.count == phoneWorkout.workoutExercises.count)
+    }
+
     @Test("The watch's copies that iCloud brings to the iPhone fold into its own rows, keeping the watch's logs")
     func copiesOnPhoneFold() throws {
         let devices = try TwoDevices()
