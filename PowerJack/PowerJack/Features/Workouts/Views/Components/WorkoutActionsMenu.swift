@@ -22,6 +22,7 @@ struct WorkoutActionsMenu: View {
     @Environment(\.modelContext) private var modelContext
     @State private var isConfirmingSkipWorkout = false
     @State private var isPickingSubstitute = false
+    @State private var isEditingNote = false
 
     private var selectedWorkoutExercise: WorkoutExercise? {
         guard let selectedExerciseIndex,
@@ -55,6 +56,16 @@ struct WorkoutActionsMenu: View {
                 .disabled(!canModifySelectedExercise || selectedWorkoutExercise.isDone)
 
                 substituteButtons(for: selectedWorkoutExercise)
+
+                if selectedWorkoutExercise.canEditNote {
+                    let hasNote = selectedWorkoutExercise.note != nil
+                    Button {
+                        isEditingNote = true
+                    } label: {
+                        Label(hasNote ? "Edit Note" : "Add Note", systemImage: hasNote ? "note.text" : "note.text.badge.plus")
+                        Text(Hint.note)
+                    }
+                }
 
                 if let exercise = selectedWorkoutExercise.shownExercise {
                     Button {
@@ -125,6 +136,11 @@ struct WorkoutActionsMenu: View {
                 }
             }
         }
+        .sheet(isPresented: $isEditingNote) {
+            if let selectedWorkoutExercise {
+                ExerciseNoteSheet(workoutExercise: selectedWorkoutExercise)
+            }
+        }
         .confirmationDialog(
             "Skip the rest of this workout?",
             isPresented: $isConfirmingSkipWorkout,
@@ -189,6 +205,7 @@ struct WorkoutActionsMenu: View {
         static let changeExercise = "Replaces it from now on"
         static let substitute = "Only for this workout"
         static let undoSubstitute = "Back to the original"
+        static let note = "On this day every week"
         static let editExercise = "Rep range, rest and more"
         static let turnOnWarmups = "Adds warmup sets back"
         static let addToSuperset = "Start or join a superset"
@@ -198,7 +215,7 @@ struct WorkoutActionsMenu: View {
         static let skipWorkout = "Ends this workout early"
 
         static let all = [
-            changeExercise, substitute, undoSubstitute, editExercise, turnOnWarmups, addToSuperset,
+            changeExercise, substitute, undoSubstitute, note, editExercise, turnOnWarmups, addToSuperset,
             editSuperset, skipExercise, restoreExercise, skipWorkout,
         ]
     }

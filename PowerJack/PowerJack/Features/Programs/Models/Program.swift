@@ -41,6 +41,9 @@ final class Program {
     var isTravelValue: Bool = false
     // The trip this travel plan is for (inverse of `Trip.travelProgramValue`).
     var travelTripValue: Trip?
+    // The lifter's notes on exercises, each for one day of the program (see `ExerciseNote`).
+    @Relationship(deleteRule: .cascade, inverse: \ExerciseNote.programValue)
+    var exerciseNotesValue: [ExerciseNote]? = []
 
     private static let programWeekValueMax = 12
 
