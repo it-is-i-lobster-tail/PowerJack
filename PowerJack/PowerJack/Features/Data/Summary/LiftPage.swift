@@ -9,16 +9,12 @@ struct LiftPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if lift.estimates {
-                    ChartRangePicker(range: $range, segmented: true)
-                    EstimatedMaxCard(points: lift.trend(range), change: lift.change(range), range: range, unit: unit)
-                    if !lift.bestSets.isEmpty { bestSets }
-                }
-                if !lift.recent.isEmpty { recentWorkouts }
+        ChartPage(range: lift.estimates ? $range : nil) {
+            if lift.estimates {
+                EstimatedMaxCard(points: lift.trend(range), change: lift.change(range), range: range, unit: unit)
+                if !lift.bestSets.isEmpty { bestSets }
             }
-            .padding(16)
+            if !lift.recent.isEmpty { recentWorkouts }
         }
         .navigationTitle(lift.name)
         .navigationSubtitle(lift.lastTrained.map {
@@ -179,21 +175,17 @@ struct MusclePage: View {
 
     var body: some View {
         let summary = MuscleSummary(muscle: muscle, sessions: sessions, range: range, today: today, calendar: calendar)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                ChartRangePicker(range: $range, segmented: true)
-                DataCard(caption: "Weekly working sets", chevron: false) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        header(summary)
-                        chart(summary).frame(height: height)
-                        if summary.usual != nil {
-                            Text("Line = your usual week").font(.caption).foregroundStyle(.secondary)
-                        }
+        ChartPage(range: $range) {
+            DataCard(caption: "Weekly working sets", chevron: false) {
+                VStack(alignment: .leading, spacing: 12) {
+                    header(summary)
+                    chart(summary).frame(height: height)
+                    if summary.usual != nil {
+                        Text("Line = your usual week").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                if !summary.lifts.isEmpty { lifts(summary) }
             }
-            .padding(16)
+            if !summary.lifts.isEmpty { lifts(summary) }
         }
         .navigationTitle(DataFormat.muscle(muscle))
         .navigationSubtitle("Sets where it's the main muscle")
