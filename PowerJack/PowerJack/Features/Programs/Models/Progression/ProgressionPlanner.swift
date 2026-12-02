@@ -23,6 +23,15 @@ enum ProgressionPlanner {
         Logger.program.info("Built ProgramWeek \(weekIndex + 1) from week \(weekIndex)")
     }
 
+    /// Week 1 is copied from the template, so its lifts start from weights suggested from their history.
+    static func setUpFirstWeek(_ week: ProgramWeek, in program: Program) {
+        for workout in week.workouts {
+            for workoutExercise in workout.liftExercises {
+                workoutExercise.suggestStartingWeights()
+            }
+        }
+    }
+
     /// Week 1 is copied from the template, so there's no week before it to progress from.
     static func canReplan(_ week: ProgramWeek, in program: Program) -> Bool {
         week.order > 0
