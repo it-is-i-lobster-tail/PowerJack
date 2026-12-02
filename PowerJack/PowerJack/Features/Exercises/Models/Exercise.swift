@@ -67,6 +67,10 @@ final class Exercise {
     // True for timed sets, such as planks: each set's reps are 5 seconds held. See `HoldTime`.
     // Defaults to false, so older stores and older versions read every exercise as counting reps.
     private var timedValue: Bool = false
+    // The one-rep max (pounds) the lifter entered, and when. It's the lift's max until a strength session
+    // started after it (see `LiftMax`). Nil for every row saved before these fields existed.
+    var enteredMaxPoundsValue: Double? = nil
+    var enteredMaxAtValue: Date? = nil
 
     static let defaultMinReps = 5
     // No exercise can set a minimum rep target below this.
@@ -245,6 +249,10 @@ extension Exercise {
 
     /// Points every row using `duplicate` at this exercise, so `duplicate` can be deleted.
     func takeOverRows(of duplicate: Exercise) {
+        if let date = duplicate.enteredMaxAtValue, date > enteredMaxAtValue ?? .distantPast {
+            enteredMaxPoundsValue = duplicate.enteredMaxPoundsValue
+            enteredMaxAtValue = date
+        }
         for action in duplicate.jointActions ?? [] {
             action.exercise = self
         }

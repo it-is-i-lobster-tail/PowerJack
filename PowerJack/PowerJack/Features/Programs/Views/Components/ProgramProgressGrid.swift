@@ -19,6 +19,8 @@ struct ProgramProgressGrid: View {
     @State private var highlightedWeek: GridWeek?
     /// The skipped workout whose Restore prompt is showing.
     @State private var workoutToRestore: Workout?
+    /// The day whose summary sheet is showing.
+    @State private var shownDay: ProgramDay?
 
     /// A row's label the current-week pill can sit on: a program week, or a travel plan's week.
     private enum GridWeek: Hashable {
@@ -76,8 +78,11 @@ struct ProgramProgressGrid: View {
                             if index < program.workoutsPerWeek {
                                 let workout = workouts.indices.contains(index) ? workouts[index] : nil
                                 cell(
-                                    for: workout,
-                                    isNext: workout != nil && workout === nextWorkout,
+                                    for: ProgramDay(
+                                        title: "Week \(week) · Day \(index + 1)", plan: program, week: week,
+                                        dayIndex: index, workout: workout,
+                                        isNext: workout != nil && workout === nextWorkout
+                                    ),
                                     label: "Week \(week), Day \(index + 1)"
                                 )
                             } else {
@@ -112,6 +117,9 @@ struct ProgramProgressGrid: View {
         .padding(LayoutMetrics.sectionSpacing)
         .frame(maxWidth: .infinity, alignment: .leading)
         .powerJackGlassPanel()
+        .sheet(item: $shownDay) { day in
+            ProgramDaySummary(program: program, day: day)
+        }
         .onAppear { slideHighlight(to: currentWeek, animated: highlightedWeek != nil) }
         .onChange(of: currentWeek) { _, week in slideHighlight(to: week, animated: true) }
     }
@@ -155,8 +163,11 @@ struct ProgramProgressGrid: View {
                             // nothing, so nothing reads as missed.
                             if index < travel.workoutsPerWeek, travel.status.isOpen || workout?.status == .complete {
                                 cell(
-                                    for: workout,
-                                    isNext: workout != nil && workout === nextWorkout,
+                                    for: ProgramDay(
+                                        title: "Travel Week \(week) · Day \(index + 1)", plan: travel, week: week,
+                                        dayIndex: index, workout: workout,
+                                        isNext: workout != nil && workout === nextWorkout
+                                    ),
                                     label: "Travel week \(week), Day \(index + 1)"
                                 )
                             } else {
@@ -194,17 +205,23 @@ struct ProgramProgressGrid: View {
         }
     }
 
-    /// Only the workout underway or one already completed has anything to show.
-    /// A skipped workout that can still come back offers Restore.
+    /// The workout underway resumes. A skipped workout that can still come back offers Restore. Any other
+    /// day, done or still to come, shows its summary.
     @ViewBuilder
-    private func cell(for workout: Workout?, isNext: Bool, label: String) -> some View {
-        let dot = ProgramProgressDot(status: workout?.status ?? .planned, isNext: isNext)
+    private func cell(for day: ProgramDay, label: String) -> some View {
+        let workout = day.workout
+        let dot = ProgramProgressDot(status: workout?.status ?? .planned, isNext: day.isNext)
 
-        if let workout, workout.status == .active || workout.status == .complete {
+        if let workout, workout.status == .active {
             Button { router.showWorkout(workout, in: program) } label: { dot }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(label), \(dot.statusDescription)")
-                .accessibilityHint(workout.status == .active ? "Resumes the workout" : "Shows the workout")
+                .accessibilityHint("Resumes the workout")
+        } else if workout == nil || workout?.status == .complete || workout?.status == .planned {
+            Button { shownDay = day } label: { dot }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(label), \(dot.statusDescription)")
+                .accessibilityHint("Shows the day's summary")
         } else if let workout, program.canRestoreWorkout(workout) {
             Button { workoutToRestore = workout } label: { dot }
                 .buttonStyle(.plain)
