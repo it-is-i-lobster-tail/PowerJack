@@ -19,6 +19,7 @@ struct TravelModeSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var exercises: [Exercise]
     @AppStorage(EquipmentChoice.storageKey) private var storedGym = ""
+    @AppStorage(AllowedLifts.storageKey) private var storedAllowedLifts = ""
     @AppStorage(AppSettings.Key.weightUnit) private var weightUnit = WeightUnit.deviceDefault
     @State private var page = Page.intro
     @State private var endDay = Calendar.current.date(byAdding: .weekOfYear, value: 1, to: Calendar.current.startOfDay(for: .now)) ?? .now
@@ -284,7 +285,8 @@ struct TravelModeSheet: View {
 
     private var builder: TravelPlanBuilder {
         TravelPlanBuilder(program: program, equipment: equipment ?? .hotel, minutes: minutes, daysPerWeek: daysPerWeek,
-                          exercises: exercises, gym: EquipmentChoice(stored: storedGym), addsRun: offersRun && addsRun)
+                          exercises: exercises, gym: EquipmentChoice(stored: storedGym),
+                          allowedLifts: AllowedLifts.read(storedAllowedLifts), addsRun: offersRun && addsRun)
     }
 
     /// A run needs Wind Run and 30 minutes or more.
