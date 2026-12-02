@@ -166,6 +166,8 @@ private struct PowerJackScreens: View {
             // A trip whose end day came picks the program up again.
             activeProgram?.endFinishedTrips()
             if modelContext.hasChanges { modelContext.saveTraced("trip ended") }
+            // After an app update with new progression rules, workouts not started yet take them.
+            Program.updateAllToCurrentRules(in: modelContext)
         }
         // A workout started, a cardio step added, skipped or left undone at the finish: Wind Run hears at once.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave, object: modelContext)) { _ in
