@@ -125,7 +125,42 @@ struct RestTimerTests {
         #expect(workout.activityState(at: start.addingTimeInterval(150))?.rest == nil)
 
         workout.workoutExercises[0].workoutSets[1].complete(at: start.addingTimeInterval(200))
-        #expect(workout.activityState(at: start) == nil)
+        #expect(workout.activityState(at: start)?.allSetsDone == true)
+    }
+
+    @Test("Once every set is done the Live Activity asks for Review, and ends when the workout does")
+    func activityAsksForReview() throws {
+        let workout = try makeWorkout([(.high, 1), (.low, 1)])
+        workout.workoutExercises[0].workoutSets[0].complete(at: start)
+        #expect(workout.activityState(at: start)?.allSetsDone == nil)
+
+        workout.workoutExercises[1].workoutSets[0].complete(at: start.addingTimeInterval(200))
+        let review = try #require(workout.activityState(at: start.addingTimeInterval(200)))
+        #expect(review.allSetsDone == true)
+        #expect(review.exerciseName == "All sets done")
+        #expect(review.sets.isEmpty)
+        #expect(!review.canCompleteAtTarget)
+        #expect(review.rest == nil)
+        #expect(review.workoutID == workout.syncID?.uuidString)
+
+        // Pausing still ends it; resuming brings the Review prompt back.
+        workout.pause(at: start.addingTimeInterval(300))
+        #expect(workout.activityState(at: start.addingTimeInterval(300)) == nil)
+        workout.resume(at: start.addingTimeInterval(360))
+        #expect(workout.activityState(at: start.addingTimeInterval(360))?.allSetsDone == true)
+
+        workout.completeAndCascade()
+        #expect(workout.activityState() == nil)
+    }
+
+    @Test("Skipping the rest of the workout from Review ends the Live Activity")
+    func activityEndsWhenSkipped() throws {
+        let workout = try makeWorkout([(.high, 1)])
+        workout.workoutExercises[0].workoutSets[0].complete(at: start)
+        #expect(workout.activityState(at: start)?.allSetsDone == true)
+
+        workout.skipAndCascade()
+        #expect(workout.activityState() == nil)
     }
 
     @Test("The Live Activity shows the set before the current one and the next two, with the rest as dots")
