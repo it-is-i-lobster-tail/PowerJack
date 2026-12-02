@@ -622,11 +622,15 @@ private struct StudyDetail: View {
                 } else if !study.summary.isEmpty {
                     Text(study.summary).font(.body)
                 }
-                if study.id == .totalLifted, study.question == nil {
-                    TotalLiftedHeader(totals: history.configured(for: options, study: .totalLifted).liftedTotals(), unit: history.unit)
-                }
+                let lifted = study.id == .totalLifted && study.question == nil
+                    ? history.configured(for: options, study: .totalLifted) : nil
+                let totals = lifted?.liftedTotals()
+                if let totals { TotalLiftedHeader(totals: totals, unit: history.unit) }
                 if study.question == nil { quickControls }
                 if study.question == nil || study.figure != nil { chart }
+                if let totals, let byMuscle = lifted?.liftedByMuscle(totals.sessions) {
+                    StudyPiesView(pies: [byMuscle], note: nil, compact: false).padding(.top, 10)
+                }
                 if let data = underlyingValues {
                     DisclosureGroup("Values (\(data.rows.count))") {
                         StudyTableView(table: data).padding(.top, 8)
@@ -819,7 +823,7 @@ extension StudyResult {
     }
 }
 
-/// Total Lifted's exact total for the chosen dates, its change, and the lifts behind it.
+/// Weight Moved's exact total for the chosen dates, its change, and the lifts behind it.
 private struct TotalLiftedHeader: View {
     let totals: StudyHistory.LiftedTotals
     let unit: WeightUnit
