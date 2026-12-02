@@ -257,6 +257,25 @@ struct StrengthPlannerTests {
         #expect(try context.fetchCount(FetchDescriptor<StrengthLog>()) == 1)
     }
 
+    @Test("Resuming a stopped program takes back its stopped week's log, so the week folds in once when it ends")
+    func resumedWeekClosesOnce() throws {
+        let program = try makeProgram()
+        let load: (String) -> (pounds: Double?, reps: Int?) = { id in id == "dumbbell-curl" ? (25, 10) : (300, nil) }
+        try log(try #require(program.nextWorkout), in: program, load: load)
+        program.stop()
+        program.stopAndCascade()
+        #expect(try context.fetchCount(FetchDescriptor<StrengthLog>()) == 1)
+
+        program.resume()
+        #expect(try context.fetchCount(FetchDescriptor<StrengthLog>()) == 0)
+
+        try log(try #require(program.nextWorkout), in: program, load: load)
+        let logs = try context.fetch(FetchDescriptor<StrengthLog>())
+        #expect(logs.count == 1)
+        #expect(logs.first?.state?.clock.trainedWeeks == 1)
+        #expect(program.programWeeks[1].status == .active)
+    }
+
     @Test("Rotating the strength log keeps only the newest logs, and the latest records stay the same")
     func strengthLogRotation() throws {
         let start = Date(timeIntervalSince1970: 1_800_000_000)

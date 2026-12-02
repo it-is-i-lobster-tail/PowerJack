@@ -44,6 +44,8 @@ struct WatchWorkoutView: View {
     let program: Program
     @Bindable var workout: Workout
     let onFinished: () -> Void
+    /// Syncing deleted `workout`, the watch's copy of the day, once iCloud brought the iPhone's own row.
+    let onGone: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
@@ -55,10 +57,11 @@ struct WatchWorkoutView: View {
     /// Opening another sheet waits until watchOS has dismissed the current one.
     @State private var afterDismiss: AfterDismiss?
 
-    init(program: Program, workout: Workout, onFinished: @escaping () -> Void) {
+    init(program: Program, workout: Workout, onFinished: @escaping () -> Void, onGone: @escaping () -> Void) {
         self.program = program
         self.workout = workout
         self.onFinished = onFinished
+        self.onGone = onGone
         _page = State(initialValue: workout.currentExerciseIndex)
     }
 
@@ -69,6 +72,15 @@ struct WatchWorkoutView: View {
     }
 
     var body: some View {
+        // A deleted row can't be read, so nothing is drawn from it until the surviving row takes its place.
+        if workout.isGone {
+            Color.clear.onAppear(perform: onGone)
+        } else {
+            workoutPages
+        }
+    }
+
+    private var workoutPages: some View {
         TabView(selection: $page) {
             ForEach(Array(exercises.enumerated()), id: \.element.id) { index, workoutExercise in
                 WatchExerciseView(workoutExercise: workoutExercise, onSetLogged: { setLogged(on: workoutExercise) })
@@ -173,6 +185,7 @@ struct WatchWorkoutView: View {
     }
 
     @ViewBuilder private var equipmentPill: some View {
+        let exercises = exercises
         if !exercises.isEmpty {
             let position = min(max(0, reduceMotion ? CGFloat(page) : scrollPosition ?? CGFloat(page)), CGFloat(exercises.count - 1))
             let from = Int(position)
@@ -190,10 +203,10 @@ struct WatchWorkoutView: View {
                     menuExercise = exerciseOnScreen
                 } label: {
                     SwipeWidthLayout(progress: progress) {
-                        equipmentLabel(at: Int(position.rounded())).opacity(sliding ? 0 : 1)
+                        equipmentLabel(of: exercises, at: Int(position.rounded())).opacity(sliding ? 0 : 1)
                         if sliding {
-                            equipmentLabel(at: from)
-                            equipmentLabel(at: from + 1)
+                            equipmentLabel(of: exercises, at: from)
+                            equipmentLabel(of: exercises, at: from + 1)
                         }
                     }
                     .clipShape(.capsule)
@@ -223,8 +236,8 @@ struct WatchWorkoutView: View {
         }
     }
 
-    private func equipmentLabel(at index: Int) -> some View {
-        Text(exercises[index].shownExercise?.watchEquipmentName ?? "")
+    private func equipmentLabel(of exercises: [WorkoutExercise], at index: Int) -> some View {
+        Text(exercises.indices.contains(index) ? exercises[index].shownExercise?.watchEquipmentName ?? "" : "")
             .font(.caption.weight(.medium))
             .lineLimit(1)
             .minimumScaleFactor(0.4)
