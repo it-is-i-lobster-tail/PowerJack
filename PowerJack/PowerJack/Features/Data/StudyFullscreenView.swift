@@ -19,7 +19,7 @@ struct StudyFullscreenView: View {
         }) {
             VStack(alignment: .leading, spacing: 10) {
                 figure.modifier(ExportableChart())
-                if study.legendLabels.count > 1 { legend }
+                if study.legendLabels.count > 1 && !study.usesRepRangeBars { legend }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
@@ -31,6 +31,8 @@ struct StudyFullscreenView: View {
         case .table(let table):
             ScrollView { StudyTableView(table: table) }
         case .matrix:
+            ScrollView { view }
+        case .bars where study.usesRepRangeBars:
             ScrollView { view }
         case .attempts:
             ScrollView([.horizontal, .vertical]) { view }
