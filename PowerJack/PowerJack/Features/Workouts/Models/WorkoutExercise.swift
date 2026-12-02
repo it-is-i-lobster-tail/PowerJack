@@ -436,12 +436,11 @@ extension WorkoutExercise {
     func addPlannedSet(
         type: SetType = .working,
         plannedReps: Int?,
-        plannedWeightTenthsPounds: Int?,
-        maxWorkingSets: Int = WorkoutExercise.maxSets
+        plannedWeightTenthsPounds: Int?
     ) -> WorkoutSet? {
         guard
             status == .planned,
-            type == .working ? workingSets.count < maxWorkingSets : canAddSet(type: type)
+            canAddSet(type: type)
         else {
             Logger.workoutExercise.warning("Unable to add planned WorkoutSet. Max sets exceeded or WorkoutExercise already started.")
             return nil
@@ -647,8 +646,7 @@ extension WorkoutExercise {
         }
     }
     /// Replaces a planned exercise's working sets. Warmups stay.
-    /// A planner can write up to `maxWorkingSets`; a strength lift's planned sets go past the usual cap.
-    func replacePlannedWorkingSets(_ sets: [(reps: Int?, weightTenthsPounds: Int?)], maxWorkingSets: Int = WorkoutExercise.maxSets) {
+    func replacePlannedWorkingSets(_ sets: [(reps: Int?, weightTenthsPounds: Int?)]) {
         guard status == .planned else {
             Logger.workoutExercise.warning("Can only replace the sets of a planned WorkoutExercise.")
             TraceLog.record(.workout, "Refused new sets for \(traceDescription): not planned")
@@ -661,7 +659,7 @@ extension WorkoutExercise {
             deleteSet(workingSet)
         }
         for set in sets {
-            addPlannedSet(plannedReps: set.reps, plannedWeightTenthsPounds: set.weightTenthsPounds, maxWorkingSets: maxWorkingSets)
+            addPlannedSet(plannedReps: set.reps, plannedWeightTenthsPounds: set.weightTenthsPounds)
         }
     }
     /// Holds this planned exercise behind a manual check-in (pain was severe last time).
