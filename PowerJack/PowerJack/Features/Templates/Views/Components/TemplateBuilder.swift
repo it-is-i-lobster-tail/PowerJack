@@ -27,6 +27,8 @@ struct TemplateBuilder: View {
     @State private var isShowingWorkoutExerciseSheet = false
     @State private var isShowingWorkoutExerciseEditSheet = false
     @State private var exerciseToEdit: Exercise?
+    /// Learned from logged sets once the builder appears; the defaults until then.
+    @State private var pace = SetPace.defaults
     // One at a time: the superset hint waits for the first to go.
     @State private var hints = TipGroup(.ordered) {
         TemplateBuilderHint()
@@ -96,6 +98,15 @@ struct TemplateBuilder: View {
                 
                 Divider()
                     .padding(.horizontal, LayoutMetrics.sectionSpacing)
+
+                if lockedDays[selection.index] == nil,
+                   let seconds = draft.templateWorkoutDraftsValue[selection.index].estimatedDuration(pace: pace) {
+                    Label("About \(Workout.durationText(seconds))", systemImage: "clock")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, LayoutMetrics.sectionSpacing)
+                }
 
                 if let hint {
                     HintView(hint)
@@ -190,6 +201,7 @@ struct TemplateBuilder: View {
             addExercise
             #endif
         }
+        .task { pace = SetPace(learningFrom: modelContext) }
     }
 }
 

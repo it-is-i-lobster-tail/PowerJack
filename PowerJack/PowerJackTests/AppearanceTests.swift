@@ -26,6 +26,11 @@ struct AppearanceTests {
         #expect(Appearance.dark.userInterfaceStyle == .dark)
     }
 
+    @Test("Keep Screen On starts off, so upgrading leaves the screen to sleep as before")
+    func keepScreenOnDefault() {
+        #expect(AppSettings.Default.keepScreenOn == false)
+    }
+
     @Test("A saved choice is used at launch")
     func savedChoiceAtLaunch() async throws {
         let saved = defaults.object(forKey: key)

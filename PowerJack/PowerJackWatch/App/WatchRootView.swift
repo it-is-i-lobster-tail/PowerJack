@@ -55,13 +55,10 @@ private struct ProgramHomeView: View {
     /// which is then found by its sync ID.
     private var shownWorkout: Binding<Workout?> {
         Binding {
-            guard let openedWorkout else { return nil }
-            if openedWorkout.modelContext != nil, !openedWorkout.isDeleted {
-                return openedWorkout.status == .active ? openedWorkout : nil
-            }
-            return openedWorkoutID.flatMap { id in
-                program.programWeeks.flatMap(\.workouts).first { $0.syncID == id && $0.status == .active }
-            }
+            guard let openedWorkout,
+                  let current = Workout.current(openedWorkout, syncID: openedWorkoutID, in: program)
+            else { return nil }
+            return current.status == .active ? current : nil
         } set: {
             openedWorkout = $0
             openedWorkoutID = $0?.syncID
@@ -167,6 +164,9 @@ private struct ProgramHomeView: View {
         .navigationDestination(item: shownWorkout) { workout in
             WatchWorkoutView(program: program, workout: workout) {
                 shownWorkout.wrappedValue = nil
+            } onGone: {
+                // Syncing deleted the copy on screen: show the row it folded into.
+                shownWorkout.wrappedValue = shownWorkout.wrappedValue
             }
             // A new copy of the workout starts the screen over, from where its sets say the lifter is.
             .id(workout.persistentModelID)
