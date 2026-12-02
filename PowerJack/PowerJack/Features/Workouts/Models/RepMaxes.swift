@@ -23,13 +23,16 @@ struct RepMaxes {
 
     var hasEstimates: Bool { rows.contains(where: \.isEstimated) }
 
+    /// Only sets from this many days back count.
+    static let historyDays = 180
+
     /// Only exercises that log a weight have rep maxes.
     static func applies(to exercise: Exercise) -> Bool {
         !exercise.repsOnly && !exercise.isTimed && !exercise.isCardio
     }
 
     init(for exercise: Exercise, unit: WeightUnit = .current, now: Date = .now) {
-        self.init(sets: Self.loggedSets(of: exercise),
+        self.init(sets: Self.loggedSets(of: exercise, since: now.addingTimeInterval(-Double(historyDays) * 86_400)),
                   oneRepMax: LiftMax.current(for: exercise, now: now),
                   repRange: exercise.repRange,
                   roundingTo: unit == .pounds ? 5 : 2.5 / WeightUnit.kilogramsPerPound)
@@ -40,7 +43,7 @@ struct RepMaxes {
     init(sets: [(pounds: Double, reps: Int)], oneRepMax: Double?, repRange: ClosedRange<Int>, roundingTo step: Double = 5) {
         func rounded(_ pounds: Double) -> Double { (pounds / step).rounded() * step }
         let sets = sets.filter { $0.pounds > 0 && $0.reps > 0 }
-        // With no recent max, fall back to the best set ever logged.
+        // With no recent max, fall back to the best set here.
         let max = oneRepMax ?? sets.compactMap { LiftRules.oneRepMax(pounds: $0.pounds, reps: $0.reps) }.max()
         var rows: [Row] = []
         for reps in 1...Swift.max(1, repRange.upperBound) {
@@ -59,19 +62,22 @@ struct RepMaxes {
         self.oneRepMax = [max.map(rounded), heaviest].compactMap(\.self).max()
     }
 
-    /// Every completed working set of `exercise`, logged here or imported. A one-time substitute's
-    /// sets count for the exercise actually done.
-    private static func loggedSets(of exercise: Exercise) -> [(pounds: Double, reps: Int)] {
+    /// Every completed working set of `exercise` on or after `date`, logged here or imported. A one-time
+    /// substitute's sets count for the exercise actually done.
+    private static func loggedSets(of exercise: Exercise, since date: Date) -> [(pounds: Double, reps: Int)] {
         let rows = (exercise.workoutExercisesValue ?? []).filter { $0.substitute == nil }
             + (exercise.substitutedWorkoutExercisesValue ?? [])
         let logged = rows.flatMap(\.workingSets).compactMap { set -> (pounds: Double, reps: Int)? in
-            guard set.status == .complete, let tenths = set.weightTenthsPounds, let reps = set.reps else { return nil }
+            guard set.status == .complete, let done = set.completedAt, done >= date, let tenths = set.weightTenthsPounds, let reps = set.reps else { return nil }
             return (Double(tenths) / 10, reps)
         }
         guard let context = exercise.modelContext, let key = exercise.syncKey else { return logged }
+        // Training days are stored as "yyyy-MM-dd", which sort like dates.
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        let first = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
         let imported = (try? context.fetch(FetchDescriptor<ImportedSet>(predicate: #Predicate { $0.exerciseKey == key }))) ?? []
         return logged + imported.compactMap { set in
-            guard let tenths = set.weightTenthsPounds, let reps = set.reps else { return nil }
+            guard set.trainingDay >= first, let tenths = set.weightTenthsPounds, let reps = set.reps else { return nil }
             return (Double(tenths) / 10, reps)
         }
     }
