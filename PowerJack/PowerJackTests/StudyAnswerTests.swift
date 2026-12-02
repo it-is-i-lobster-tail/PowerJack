@@ -62,7 +62,8 @@ struct StudyAnswerTests {
         imported.exerciseName = "Squat"
         imported.weightTenthsPounds = 2000
         imported.reps = 5
-        // Two workouts on one day: the first's only set is rated too easy to estimate, the second's best is 185 × 6.
+        // Two workouts on one day give one point from the best set, 185 × 6, even though the first was rated easy.
+        // Epley: 185 × (1 + 6/30) = 222, and the imported 200 × 5 = 233.3.
         let source = history(key: StudyHistory.squat, workouts: [[[5]], [[3, 6]]], imported: [imported])
         let result = source.result(for: .strength)
         #expect(result.displayTitle == "Estimated 1RM")
@@ -70,8 +71,18 @@ struct StudyAnswerTests {
             Issue.record("Expected a squat panel")
             return
         }
-        #expect(series.first?.points.map(\.y) == [225, 214.8])
+        #expect(series.first?.points.map(\.y) == [233.3, 222])
         #expect(result.detail?.rows.count == 2)
+    }
+
+    @Test("Estimated 1RM counts high-rep sets too, by Epley capped at 12 reps")
+    func estimatedMaxHighReps() {
+        let source = history(key: StudyHistory.squat, workouts: [[[15]]])
+        guard case .liftPanels(let series) = source.result(for: .strength).figure else {
+            Issue.record("Expected a squat panel")
+            return
+        }
+        #expect(series.first?.points.map(\.y) == [259])
     }
 
     @Test("Total lifted adds weight × reps, and rep ranges count working sets")

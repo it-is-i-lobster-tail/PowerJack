@@ -44,17 +44,13 @@ extension StudyHistory {
                 weighted += 1
                 var points: [StudyPoint] = []
                 for sessions in days {
-                    let estimated = sessions.filter { EstimatedMax.estimates($0) }
-                    guard let best = ProgramExerciseHistory.MaxEstimate.best(in: estimated.compactMap(\.best)),
-                          let session = estimated.first(where: { $0.best?.tenthsPounds == best.tenthsPounds }),
-                          let set = session.done.first(where: {
-                              ProgramExerciseHistory.estimate(load: $0.load, reps: $0.reps, rating: $0.rating)?.tenthsPounds
-                                  == best.tenthsPounds
-                          })
-                    else { continue }
-                    points.append(StudyPoint(session.date.timeIntervalSince1970, weight(best.tenthsPounds)))
-                    rows.append([day(session.date), name, set.load.map(loadText) ?? "—", set.reps.map(String.init) ?? "—",
-                                 loadText(best.tenthsPounds)])
+                    let sets = sessions.filter { EstimatedMax.estimates($0) }.flatMap { session in
+                        session.done.compactMap { set in Self.oneRepMax(set).map { (session.date, set, $0) } }
+                    }
+                    guard let (date, set, best) = sets.max(by: { $0.2 < $1.2 }) else { continue }
+                    points.append(StudyPoint(date.timeIntervalSince1970, weight(best)))
+                    rows.append([day(date), name, set.load.map(loadText) ?? "—", set.reps.map(String.init) ?? "—",
+                                 loadText(best)])
                 }
                 series.append(StudySeries(name: name, points: points.sorted { $0.x < $1.x }, exerciseKey: key))
             } else {
@@ -88,6 +84,14 @@ extension StudyHistory {
                 + (first.seconds ? Self.longestHold : reps ? "best set" : "est. 1RM")
         }
         return result
+    }
+
+    /// A set's one-rep max in tenths of a pound, by the same Epley formula the planner uses. Any set with weight
+    /// and reps counts, however many reps or reps left, so every day with a weighted set gets a point.
+    static func oneRepMax(_ set: StudySet) -> Int? {
+        guard let load = set.load, let reps = set.reps,
+              let pounds = LiftRules.oneRepMax(pounds: Double(load) / 10, reps: reps) else { return nil }
+        return Int((pounds * 10).rounded())
     }
 
     private static let bestSetReps = "best set reps"
