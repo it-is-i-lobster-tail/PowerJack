@@ -17,14 +17,17 @@ final class HistoryChanges {
     @ObservationIgnored private var trainingStores: Set<URL> = []
 
     private init() {
+        // Subscribed here rather than inside the tasks, so a save made before the tasks first run still counts.
+        let saves = NotificationCenter.default.notifications(named: ModelContext.didSave)
+        let imports = NotificationCenter.default.notifications(named: .NSPersistentStoreRemoteChange)
         Task { [weak self] in
-            for await notification in NotificationCenter.default.notifications(named: ModelContext.didSave) {
+            for await notification in saves {
                 guard Self.counts(Self.changed(in: notification)) else { continue }
                 self?.changed()
             }
         }
         Task { [weak self] in
-            for await notification in NotificationCenter.default.notifications(named: .NSPersistentStoreRemoteChange) {
+            for await notification in imports {
                 guard let self, self.counts(notification.userInfo?[NSPersistentStoreURLKey] as? URL) else { continue }
                 self.changed()
             }
