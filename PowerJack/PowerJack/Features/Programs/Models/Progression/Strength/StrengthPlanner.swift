@@ -51,6 +51,19 @@ enum StrengthPlanner: WeekPlanner {
         close(week, in: program, at: currentDate ?? .now)
     }
 
+    /// A stopped program's week closed when it stopped. Resuming takes that log back, so the records and the
+    /// block clock stand where they did before it, and the week folds in once, when it really ends.
+    static func reopen(_ week: ProgramWeek, in program: Program) {
+        guard let weekID = week.syncID, let context = program.modelContext else { return }
+        do {
+            for log in try StrengthLog.written(for: weekID, in: context) {
+                context.delete(log)
+            }
+        } catch {
+            Logger.program.error("Could not take back a resumed week's strength log: \(error.localizedDescription)")
+        }
+    }
+
     /// Folds a finished week into the lift records and logs them (the weekly loop, steps 1-4).
     @discardableResult
     private static func close(_ week: ProgramWeek, in program: Program, at now: Date) -> StrengthState {
