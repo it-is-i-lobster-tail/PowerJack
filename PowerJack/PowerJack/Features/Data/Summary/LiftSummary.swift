@@ -44,6 +44,8 @@ struct LiftSummary {
     }
 
     var lastTrained: Date? { sessions.last?.date }
+    /// A hold: its reps show as time.
+    var timed: Bool { sessions.contains(where: \.timed) }
 
     /// Each week's best estimate in the range, oldest first.
     func trend(_ range: ChartRange) -> [MaxPoint] {

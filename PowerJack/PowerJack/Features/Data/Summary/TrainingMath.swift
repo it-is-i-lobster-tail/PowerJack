@@ -67,7 +67,7 @@ struct MaxPoint: Equatable, Identifiable {
 enum EstimatedMax {
     /// A lift whose sets carry a weight, so a max can be estimated from them.
     static func estimates(_ session: StudySession) -> Bool {
-        session.loaded && !session.repsOnly && !session.usesBands
+        session.loaded && !session.repsOnly && !session.usesBands && !session.timed
     }
 
     /// The best estimate in sessions dated from `start` up to but not including `end`.
