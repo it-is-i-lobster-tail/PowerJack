@@ -656,7 +656,7 @@ private struct StudyDetail: View {
         }
         .navigationDestination(for: RepRangeRow.Link.self) { link in
             if case .muscle(let muscle) = link {
-                RepRangeMusclePage(muscle: muscle, history: history.configured(for: options))
+                RepRangeMusclePage(muscle: muscle, history: history.configured(for: options, study: study.id))
             }
         }
         .fullScreenCover(item: $expanded) { graph in
