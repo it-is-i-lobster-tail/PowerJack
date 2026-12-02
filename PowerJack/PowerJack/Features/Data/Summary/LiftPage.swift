@@ -5,7 +5,7 @@ import SwiftUI
 struct LiftPage: View {
     let lift: LiftSummary
     let unit: WeightUnit
-    @State private var range = ChartRange.threeMonths
+    @AppStorage(ChartRange.pageStorageKey) private var range = ChartRange.pageDefault
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -173,7 +173,7 @@ struct MusclePage: View {
     let sessions: [StudySession]
     let today: Date
     let calendar: Calendar
-    @State private var range = ChartRange.threeMonths
+    @AppStorage(ChartRange.pageStorageKey) private var range = ChartRange.pageDefault
     @State private var selected: Date?
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 200
 

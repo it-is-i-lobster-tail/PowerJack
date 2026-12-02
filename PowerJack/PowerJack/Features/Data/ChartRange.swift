@@ -71,6 +71,11 @@ enum ChartRange: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// Saves the one range the muscle and lift pages share, so drilling from a muscle into one of
+    /// its lifts keeps the range, and changing it on either page changes both.
+    static let pageStorageKey = "data.pageRange"
+    static let pageDefault = ChartRange.threeMonths
+
     /// The smallest range that reaches back to `date`, such as YTD for "since March".
     static func covering(_ date: Date, today: Date, calendar: Calendar) -> ChartRange {
         let start = { (range: ChartRange) in range.interval(today: today, calendar: calendar)?.start ?? .distantPast }
