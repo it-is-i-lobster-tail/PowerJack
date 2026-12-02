@@ -133,6 +133,7 @@
 				"Features/Workouts/Models/Workout+Superset.swift",
 				"Features/Workouts/Models/Workout+SupersetEditing.swift",
 				Features/Workouts/Models/Workout.swift,
+				"Features/Workouts/Models/WorkoutExercise+Aim.swift",
 				"Features/Workouts/Models/WorkoutExercise+Bands.swift",
 				"Features/Workouts/Models/WorkoutExercise+Substitute.swift",
 				Features/Workouts/Models/WorkoutExercise.swift,
