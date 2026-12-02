@@ -129,6 +129,19 @@ struct LiftPlannerTests {
         #expect(!deadlift.needsLiftMaxConfirmation)
     }
 
+    @Test("Data's strength card reads the max the running program plans from, and nothing when it's by feel")
+    func plannedMaxForData() throws {
+        let program = try makeProgram(.strength)
+        let workout = try #require(program.nextWorkout)
+        program.prepareToStart(workout)
+        workout.startAndCascade()
+        let deadlift = try slot("barbell-deadlift", in: program)
+        let key = try #require(deadlift.exercise?.syncKey)
+        #expect(PlannedMax.tenthsPounds(forKey: key, in: context) == nil)
+        deadlift.confirmLiftMax(pounds: 400)
+        #expect(PlannedMax.tenthsPounds(forKey: key, in: context) == 4000)
+    }
+
     // MARK: Week to week
 
     @Test("Two reps left on the last set lifts next week's 255 to 260; none holds it")
