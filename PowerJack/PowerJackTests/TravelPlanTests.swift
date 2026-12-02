@@ -376,6 +376,76 @@ struct TravelPlanTests {
         #expect(next.workoutExercises.last?.cardioPlan == .time(minutes: 15))
     }
 
+    // MARK: - Days a week
+
+    @Test("Days a week stop at the program's own days, the days away not counting today or the day back, and four")
+    func mostDaysPerWeek() {
+        func most(_ workoutsPerWeek: Int, backOn end: Int, from start: Date? = nil) -> Int {
+            TravelPlanBuilder.mostDaysPerWeek(workoutsPerWeek: workoutsPerWeek, from: start ?? dec3, to: day(end), calendar: calendar)
+        }
+        // Back tomorrow: no day between to train.
+        #expect(most(3, backOn: 4) == 0)
+        // Back in two days leaves one, in four days three.
+        #expect(most(3, backOn: 5) == 1)
+        #expect(most(5, backOn: 7) == 3)
+        // A week away: the program's own days, up to four.
+        #expect(most(2, backOn: 10) == 2)
+        #expect(most(3, backOn: 10) == 3)
+        #expect(most(6, backOn: 10) == 4)
+        #expect(most(6, backOn: 31) == TravelPlanBuilder.mostDaysPerWeek)
+        // The time of day doesn't count: late tonight is still today.
+        #expect(most(6, backOn: 6, from: day(3, hour: 23)) == 2)
+        // An end day before today never goes below zero.
+        #expect(most(3, backOn: 2) == 0)
+    }
+
+    // MARK: - Editing by hand
+
+    @Test("The plan's draft holds each day's exercises in order, with the run last on run days")
+    func planDraft() throws {
+        let program = try makeProgram()
+        var builder = try builder(for: program, equipment: .hotel, minutes: 30, days: 3)
+        builder.addsRun = true
+        let plan = try #require(builder.build())
+        let draft = plan.draft(in: context)
+
+        #expect(draft.workoutsPerWeek == plan.days.count)
+        for (index, day) in draft.templateWorkoutDrafts.enumerated() {
+            let lifts = day.templateExerciseDrafts.filter { !$0.exercise.isCardio }
+            #expect(lifts.map(\.exercise.persistentModelID) == plan.days[index].map(\.persistentModelID))
+            let run = day.templateExerciseDrafts.last.flatMap { $0.exercise.isCardio ? $0.cardio : nil }
+            #expect(run == (plan.runDays.contains(index) ? .time(minutes: plan.runMinutes) : nil))
+        }
+    }
+
+    @Test("Turn On keeps the days as they were changed by hand, supersets and all")
+    func handEditedDays() throws {
+        let program = try makeProgram()
+        let plan = try #require(try builder(for: program, equipment: .hotel, minutes: 45, days: 2).build())
+        var days = plan.draft(in: context)
+        let curl = try catalog("dumbbell-curl")
+        // Day 1 loses its first exercise and gains a curl stacked with its new first one. Day 2 is left alone.
+        days.templateWorkoutDraftsValue[0].removeTemplateExercises(at: IndexSet(integer: 0))
+        let addedDraft = days.templateWorkoutDraftsValue[0].addTemplateExerciseDraft(exercise: curl)
+        let added = try #require(addedDraft)
+        let first = try #require(days.templateWorkoutDraftsValue[0].blocks.first)
+        days.templateWorkoutDraftsValue[0].startSuperset(with: first)
+        let superset = try #require(days.templateWorkoutDraftsValue[0].supersets.first)
+        let curlBlock = try #require(days.templateWorkoutDraftsValue[0].blocks.first { $0.id == added.id })
+        days.templateWorkoutDraftsValue[0].add(curlBlock, to: superset)
+
+        let trip = try #require(program.startTrainingTrip(until: day(17), skipRestOfWeek: false, plan: plan, days: days,
+                                                          equipment: .hotel, minutes: 45, at: dec3, calendar: calendar))
+        let travel = try #require(trip.travelProgram)
+        let week = travel.programWeeks[0].workouts
+        #expect(trip.daysPerWeek == 2 && week.count == 2)
+        let edited = days.templateWorkoutDrafts.map { $0.templateExerciseDrafts.map(\.exercise.persistentModelID) }
+        #expect(week.map { $0.workoutExercises.compactMap { $0.exercise?.persistentModelID } } == edited)
+        let stacked = week[0].workoutExercises.filter { $0.supersetID != nil }
+        #expect(stacked.count == 2 && Set(stacked.map(\.supersetID)).count == 1)
+        #expect(stacked.contains { $0.exercise?.catalogID == "dumbbell-curl" })
+    }
+
     // MARK: - Helpers
 
     private var context: ModelContext { container.mainContext }
