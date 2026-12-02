@@ -3,7 +3,7 @@
 //  PowerJackTests
 //
 //  Strength and PowerJack programs: strength lifts run 3 warmups and 3 × 5 at 85% of their max, the max
-//  updates from the average of the 3 working sets, deloads drop to 70% (strength) or 2 sets (hypertrophy).
+//  updates from the average of the working sets (reps left counted on each, rising at most 1% a session), deloads drop to 70% (strength) or 2 sets (hypertrophy).
 //  Weights are in pounds on 5 lb barbell steps.
 //
 
@@ -24,12 +24,37 @@ struct LiftPlannerTests {
 
     // MARK: Max and week 1
 
-    @Test("Epley's max averages the three sets, with reps left counted on the last one")
-    func averageOfThree() {
-        let sets = Array(repeating: (pounds: 255.0, reps: 5), count: 3)
-        #expect(LiftRules.oneRepMax(sets: sets, repsLeftOnLast: 0).map { $0.rounded() } == 298)
-        #expect(LiftRules.oneRepMax(sets: sets, repsLeftOnLast: 2).map { $0.rounded() } == 303)
-        #expect(LiftRules.oneRepMax(sets: sets, repsLeftOnLast: 5).map { $0.rounded() } == 312)
+    @Test("Epley's max averages every set, with the reps left (3 at most) counted on each")
+    func averageOfSets() {
+        let sets = [(pounds: 255.0, reps: 5), (pounds: 255.0, reps: 5), (pounds: 270.0, reps: 3)]
+        #expect(LiftRules.oneRepMax(sets: sets, repsLeft: 0).map { $0.rounded() } == 297)
+        #expect(LiftRules.oneRepMax(sets: sets, repsLeft: 1).map { $0.rounded() } == 306)
+        // 5+ left counts as 3.
+        #expect(LiftRules.oneRepMax(sets: sets, repsLeft: 5) == LiftRules.oneRepMax(sets: sets, repsLeft: 3))
+    }
+
+    @Test("A session raises the max at most 1%, never drops it when the plan was met, and drops it when reps were missed")
+    func nextMaxLimits() {
+        let fives = Array(repeating: (pounds: 255.0, reps: 5), count: 3)
+        #expect(LiftRules.nextMax(planned: 300, sets: fives, repsLeft: 5, metPlan: true) == 303)
+        // 255 × 5 with nothing left reads as about 297.5; doing the plan holds 300.
+        #expect(LiftRules.nextMax(planned: 300, sets: fives, repsLeft: 0, metPlan: true) == 300)
+        let short = Array(repeating: (pounds: 255.0, reps: 3), count: 3)
+        #expect(LiftRules.nextMax(planned: 300, sets: short, repsLeft: 0, metPlan: false).map { $0.rounded() } == 281)
+        // With no planned max, the session's estimate stands.
+        #expect(LiftRules.nextMax(planned: nil, sets: fives, repsLeft: 1, metPlan: true).map { $0.rounded() } == 306)
+    }
+
+    @Test("From 100 to 400 lb, four sessions with any answers raise the max at most about 4%")
+    func fourSessionCeiling() {
+        for start in stride(from: 100.0, through: 400, by: 5) {
+            var max = start
+            for _ in 0..<4 {
+                let sets = Array(repeating: (pounds: (max * 0.85 / 5).rounded() * 5, reps: 5), count: 5)
+                max = LiftRules.nextMax(planned: max, sets: sets, repsLeft: 5, metPlan: true) ?? max
+            }
+            #expect(max <= start * 1.0407, "start \(start)")
+        }
     }
 
     @Test("Week 1 of a strength program plans the deadlift from its record: 3 warmups, 3 × 5 at 85%, asks to confirm")
@@ -117,7 +142,7 @@ struct LiftPlannerTests {
 
     // MARK: Week to week
 
-    @Test("Two reps left on the last set lifts next week's 255 to 260; none holds it")
+    @Test("Two reps left lifts next week's 255 to 260; none holds it")
     func weeklyUpdate() throws {
         logRecord("barbell-deadlift", pounds: 300)
         let program = try makeProgram(.strength)
