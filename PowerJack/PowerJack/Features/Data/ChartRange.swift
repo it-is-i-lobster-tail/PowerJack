@@ -17,7 +17,7 @@ enum ChartRange: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// "3M", for the segmented bar on the muscle and lift pages. VoiceOver reads `label`.
+    /// "3M", for the segmented bar on chart pages. VoiceOver reads `label`.
     var shortLabel: String {
         switch self {
         case .week: "1W"
@@ -94,8 +94,8 @@ enum ChartRange: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// The one range picker every chart uses: a menu, or a segmented bar of short labels on the
-/// muscle and lift pages.
+/// The one range picker every chart uses: a segmented bar of short labels on chart pages
+/// (see `ChartPage`), or a menu inside a form.
 struct ChartRangePicker: View {
     @Binding var range: ChartRange
     var choices = ChartRange.allCases
