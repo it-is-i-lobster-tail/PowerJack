@@ -28,12 +28,29 @@ struct ConfirmMaxSheetTests {
         let screen = try await HostedView(ConfirmMaxSheet(workoutExercise: deadlift, onConfirmed: {}).modelContainer(container))
         defer { screen.close() }
 
-        #expect(screen.contains("Today: 3 sets of 5 at 255 lb"), "\(screen.labels)")
+        #expect(!screen.labels.contains { $0.hasPrefix("Today") }, "\(screen.labels)")
+        #expect(screen.contains("Use 300 lb"), "\(screen.labels)")
+        #expect(await screen.waitUntil { screen.hasAdjustable }, "\(screen.labels)")
         #expect(await screen.adjust(at: 0, increment: true), "\(screen.labels)")
         #expect(await screen.tap("Use 305 lb"), "\(screen.labels)")
         #expect(deadlift.liftMaxPounds == 305)
         #expect(deadlift.workingSets.map(\.weightTenthsPounds) == [2600, 2600, 2600])
         #expect(!deadlift.needsLiftMaxConfirmation)
+    }
+
+    @Test("The wheel moves in the equipment's load step, starting from the max snapped to it")
+    func wheelUsesLoadStep() async throws {
+        try await StrengthLoadSteps.$pinned.withValue([.barbell: 10]) {
+            let deadlift = try startedDeadlift(recordPounds: 296)
+            let screen = try await HostedView(ConfirmMaxSheet(workoutExercise: deadlift, onConfirmed: {}).modelContainer(container))
+            defer { screen.close() }
+
+            #expect(screen.contains("Use 300 lb"), "\(screen.labels)")
+            #expect(await screen.waitUntil { screen.hasAdjustable }, "\(screen.labels)")
+            #expect(await screen.adjust(at: 0, increment: true), "\(screen.labels)")
+            #expect(await screen.tap("Use 310 lb"), "\(screen.labels)")
+            #expect(deadlift.liftMaxPounds == 310)
+        }
     }
 
     @Test("I Don't Know explains how to work up, then plans the lift by feel")
@@ -71,3 +88,4 @@ struct ConfirmMaxSheetTests {
         return slot
     }
 }
+
