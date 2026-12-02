@@ -69,8 +69,8 @@ struct WorkoutExerciseView: View {
                 }
 
                 groupHeader(.working, isDone: workoutExercise.allSetsDone())
-                if let scheme = workoutExercise.liftSchemeText {
-                    Text(scheme)
+                if let nextSet = workoutExercise.liftNextSetText {
+                    Text(nextSet)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.leading, LayoutMetrics.compactSpacing * 2)
