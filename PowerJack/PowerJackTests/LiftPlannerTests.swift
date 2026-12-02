@@ -1,0 +1,276 @@
+//
+//  LiftPlannerTests.swift
+//  PowerJackTests
+//
+//  Strength and PowerJack programs: strength lifts run 3 warmups and 3 × 5 at 85% of their max, the max
+//  updates from the average of the 3 working sets, deloads drop to 70% (strength) or 2 sets (hypertrophy).
+//  Weights are in pounds on 5 lb barbell steps.
+//
+
+import Foundation
+import SwiftData
+import Testing
+@testable import PowerJack
+
+@MainActor
+struct LiftPlannerTests {
+    private let container = PowerJackSeed.makeInMemoryContainer()
+    private var context: ModelContext { container.mainContext }
+
+    init() throws {
+        UserDefaults.standard.set(WeightUnit.pounds.rawValue, forKey: AppSettings.Key.weightUnit)
+        try ExerciseCatalog.seed(in: container.mainContext)
+    }
+
+    // MARK: Max and week 1
+
+    @Test("Epley's max averages the three sets, with reps left counted on the last one")
+    func averageOfThree() {
+        let sets = Array(repeating: (pounds: 255.0, reps: 5), count: 3)
+        #expect(LiftRules.oneRepMax(sets: sets, repsLeftOnLast: 0).map { $0.rounded() } == 298)
+        #expect(LiftRules.oneRepMax(sets: sets, repsLeftOnLast: 2).map { $0.rounded() } == 303)
+        #expect(LiftRules.oneRepMax(sets: sets, repsLeftOnLast: 5).map { $0.rounded() } == 312)
+    }
+
+    @Test("Week 1 of a strength program plans the deadlift from its record: 3 warmups, 3 × 5 at 85%, asks to confirm")
+    func firstWeekFromRecord() throws {
+        logRecord("barbell-deadlift", pounds: 300)
+        let program = try makeProgram(.strength)
+        let deadlift = try slot("barbell-deadlift", in: program)
+        #expect(deadlift.liftKind == .strength)
+        #expect(deadlift.workingSets.map { $0.weightTenthsPlannedPounds.map { $0 / 10 } } == [255, 255, 255])
+        #expect(deadlift.workingSets.allSatisfy { $0.repsPlanned == 5 })
+        #expect(deadlift.warmupSets.map(\.repsPlanned) == [5, 3, 2])
+        #expect(deadlift.warmupSets.map { $0.weightTenthsPlannedPounds.map { $0 / 10 } } == [125, 180, 215])
+        #expect(deadlift.topSets == 0)
+        #expect(deadlift.needsLiftMaxConfirmation)
+        #expect(deadlift.progressionNote == "3 × 5 at 85% of your 300 lb max.")
+    }
+
+    @Test("Everything that isn't a strength lift is hypertrophy: big lifts focus, the rest non focus")
+    func hypertrophyKinds() throws {
+        let program = try makeProgram(.strength)
+        #expect(try slot("barbell-row", in: program).liftKind == .other)
+        #expect(try slot("dumbbell-curl", in: program).liftKind == .other)
+        #expect(try slot("dumbbell-curl", in: program).workingSets.count == 2)
+    }
+
+    @Test("Imported sets from the last 12 weeks set the starting max; older ones don't")
+    func importedHistory() throws {
+        let deadlift = try exercise("barbell-deadlift")
+        let recent = ImportedSet()
+        recent.exerciseKey = try #require(deadlift.syncKey)
+        recent.trainingDay = Self.day(daysAgo: 21)
+        recent.reps = 5
+        recent.weightTenthsPounds = 2700
+        let old = ImportedSet()
+        old.exerciseKey = recent.exerciseKey
+        old.trainingDay = Self.day(daysAgo: 120)
+        old.reps = 5
+        old.weightTenthsPounds = 4000
+        context.insert(recent)
+        context.insert(old)
+        let program = try makeProgram(.strength)
+        // 270 × 5 is a 315 lb max (Epley); 85% is 267.75, so 270.
+        let slot = try slot("barbell-deadlift", in: program)
+        #expect(slot.liftMaxPounds == 315)
+        #expect(slot.workingSets.first?.weightTenthsPlannedPounds == 2700)
+    }
+
+    @Test("With no history the lift plans by feel and still asks; I don't know keeps it by feel")
+    func noHistory() throws {
+        let program = try makeProgram(.strength)
+        let deadlift = try slot("barbell-deadlift", in: program)
+        #expect(deadlift.liftMaxPounds == nil)
+        #expect(deadlift.workingSets.allSatisfy { $0.weightTenthsPlannedPounds == nil })
+        #expect(deadlift.needsLiftMaxConfirmation)
+        deadlift.confirmLiftMax(pounds: nil)
+        #expect(!deadlift.needsLiftMaxConfirmation)
+        #expect(deadlift.progressionCode == WorkoutExercise.LiftCode.feel)
+    }
+
+    @Test("Confirming a max during the workout sets every unlogged set's weight from it")
+    func confirmDuringWorkout() throws {
+        let program = try makeProgram(.strength)
+        let workout = try #require(program.nextWorkout)
+        program.prepareToStart(workout)
+        workout.startAndCascade()
+        let deadlift = try slot("barbell-deadlift", in: program)
+        deadlift.confirmLiftMax(pounds: 400)
+        #expect(deadlift.liftMaxPounds == 400)
+        #expect(deadlift.workingSets.map(\.weightTenthsPounds) == [3400, 3400, 3400])
+        #expect(!deadlift.needsLiftMaxConfirmation)
+    }
+
+    // MARK: Week to week
+
+    @Test("Two reps left on the last set lifts next week's 255 to 260; none holds it")
+    func weeklyUpdate() throws {
+        logRecord("barbell-deadlift", pounds: 300)
+        let program = try makeProgram(.strength)
+        try finishWeek(of: program, repsLeft: 2)
+        let next = try slot("barbell-deadlift", in: program, week: 1)
+        // Block 1 adds a set of 5 each week.
+        #expect(next.workingSets.map { $0.weightTenthsPlannedPounds.map { $0 / 10 } } == [260, 260, 260, 260])
+        // Logged once, the max is settled: no question again this program.
+        #expect(!next.needsLiftMaxConfirmation)
+
+        try finishWeek(of: program, repsLeft: 0)
+        let third = try slot("barbell-deadlift", in: program, week: 2)
+        #expect(third.workingSets.map(\.weightTenthsPlannedPounds) == Array(repeating: 2600, count: 5))
+    }
+
+    @Test("Moderate pain holds the max even with reps left")
+    func painHolds() throws {
+        logRecord("barbell-deadlift", pounds: 300)
+        let program = try makeProgram(.strength)
+        try finishWeek(of: program, repsLeft: 5, pain: .moderate)
+        let next = try slot("barbell-deadlift", in: program, week: 1)
+        #expect(next.workingSets.first?.weightTenthsPlannedPounds == 2550)
+    }
+
+    @Test("Deload weeks: strength at 70% of the max, hypertrophy on 2 sets; the week after uses the max from before")
+    func deloads() throws {
+        logRecord("barbell-deadlift", pounds: 300)
+        let program = try makeProgram(.strength, weeks: 10)
+        #expect(ProgramBlocks.layout(weeks: 10, carry: 0) == [.build, .build, .build, .build, .deload, .build, .build, .build, .build, .deload])
+        for _ in 0..<4 { try finishWeek(of: program, repsLeft: 1) }
+        let buildMax = try #require(try slot("barbell-deadlift", in: program, week: 3).liftMaxPounds)
+
+        let deload = try slot("barbell-deadlift", in: program, week: 4)
+        let deloadLoad = try #require(deload.workingSets.first?.weightTenthsPlannedPounds)
+        #expect(abs(Double(deloadLoad) / 10 - buildMax * 0.7) <= 5)
+        #expect(deload.rirTarget == LiftRules.deloadRIRTarget)
+        let lastCurls = try slot("dumbbell-curl", in: program, week: 3).workingSets.count
+        #expect(try slot("dumbbell-curl", in: program, week: 4).workingSets.count == LiftRules.deloadHypertrophySets(after: lastCurls))
+        #expect(deload.workingSets.count == 3)
+
+        // Easy deload sets with lots left don't move the max.
+        try finishWeek(of: program, repsLeft: 5)
+        let after = try slot("barbell-deadlift", in: program, week: 5)
+        let lastBuild = try slot("barbell-deadlift", in: program, week: 3)
+        let expected = LiftMax.current(for: try #require(lastBuild.exercise), excluding: after)
+        #expect(after.liftMaxPounds == expected)
+        #expect(after.workingSets.first?.weightTenthsPlannedPounds ?? 0 > deloadLoad)
+        // Block 2 keeps 3 × 5 and adds a heavier set of 3 each week, up to 2.
+        #expect(after.workingSets.map(\.repsPlanned) == [5, 5, 5])
+        for _ in 0..<3 { try finishWeek(of: program, repsLeft: 1) }
+        let lateBlockTwo = try slot("barbell-deadlift", in: program, week: 8)
+        #expect(lateBlockTwo.workingSets.map(\.repsPlanned) == [5, 5, 5, 3, 3])
+        let five = try #require(lateBlockTwo.workingSets.first?.weightTenthsPlannedPounds)
+        let three = try #require(lateBlockTwo.workingSets.last?.weightTenthsPlannedPounds)
+        #expect(three > five)
+    }
+
+    @Test("Odd blocks add a set of 5 a week up to 5; even blocks add a set of 3 a week up to 2; deloads are 3 × 5")
+    func schemes() {
+        func sets(_ block: Int, _ week: Int, deload: Bool = false) -> String {
+            let scheme = LiftRules.scheme(at: LiftDay(block: block, week: week, deload: deload))
+            return "\(scheme.fives)x5+\(scheme.threes)x3"
+        }
+        #expect((1...5).map { sets(1, $0) } == ["3x5+0x3", "4x5+0x3", "5x5+0x3", "5x5+0x3", "5x5+0x3"])
+        #expect((1...5).map { sets(2, $0) } == ["3x5+0x3", "3x5+1x3", "3x5+2x3", "3x5+2x3", "3x5+2x3"])
+        #expect(sets(3, 2) == "4x5+0x3")
+        #expect(sets(2, 4, deload: true) == "3x5+0x3")
+    }
+
+    @Test("A hypertrophy deload drops 2 sets, keeps at least 2, and keeps a lifter's lone set")
+    func hypertrophyDeloadSets() {
+        #expect([1, 2, 3, 4, 5].map(LiftRules.deloadHypertrophySets) == [1, 2, 2, 2, 3])
+    }
+
+    // MARK: PowerJack
+
+    @Test("PowerJack: a main lift's second time in the week is hypertrophy focus, big pulls are focus")
+    func powerJackKinds() throws {
+        let template = TemplateProgram(templateName: "Jack", workoutsPerWeek: 2, templateMuscleFocus: [], templateType: .powerJack)
+        let dayOne = template.addTemplateWorkout()
+        for id in ["barbell-back-squat", "barbell-row", "dumbbell-curl"] { dayOne.addTemplateExercise(exercise: try exercise(id)) }
+        let dayTwo = template.addTemplateWorkout()
+        dayTwo.addTemplateExercise(exercise: try exercise("barbell-back-squat"))
+        context.insert(template)
+        let program = Program(programLengthWeeks: 4, templateProgram: template)
+        try context.insertAndSave(program)
+        program.start()
+
+        #expect(try slot("barbell-back-squat", in: program).liftKind == .strength)
+        #expect(try slot("barbell-row", in: program).liftKind == .focus)
+        #expect(try slot("dumbbell-curl", in: program).liftKind == .other)
+        #expect(try slot("barbell-back-squat", day: 1, in: program).liftKind == .focus)
+    }
+
+    @Test("Strength programs run a lift trained twice a week as strength both times")
+    func strengthTwiceAWeek() throws {
+        let template = TemplateProgram(templateName: "Strong", workoutsPerWeek: 2, templateMuscleFocus: [], templateType: .strength)
+        template.addTemplateWorkout().addTemplateExercise(exercise: try exercise("barbell-back-squat"))
+        template.addTemplateWorkout().addTemplateExercise(exercise: try exercise("barbell-back-squat"))
+        context.insert(template)
+        let program = Program(programLengthWeeks: 4, templateProgram: template)
+        try context.insertAndSave(program)
+        program.start()
+        #expect(try slot("barbell-back-squat", day: 0, in: program).liftKind == .strength)
+        #expect(try slot("barbell-back-squat", day: 1, in: program).liftKind == .strength)
+    }
+
+    // MARK: Helpers
+
+    private func makeProgram(_ type: TemplateType, weeks: Int = 4) throws -> Program {
+        let template = TemplateProgram(templateName: "Pull", workoutsPerWeek: 1, templateMuscleFocus: [], templateType: type)
+        let day = template.addTemplateWorkout()
+        for id in ["barbell-deadlift", "barbell-row", "dumbbell-curl"] {
+            day.addTemplateExercise(exercise: try exercise(id))
+        }
+        context.insert(template)
+        let program = Program(programLengthWeeks: weeks, templateProgram: template)
+        try context.insertAndSave(program)
+        program.start()
+        return program
+    }
+
+    private static func day(daysAgo: Int) -> String {
+        let date = Date.now.addingTimeInterval(-Double(daysAgo) * 86_400)
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    private func logRecord(_ id: String, pounds: Double) {
+        var record = StrengthLiftRecord(e1rmKg: pounds * WeightUnit.kilogramsPerPound, calibrationWeeksLeft: 0)
+        record.lastTrained = .now.addingTimeInterval(-3 * 86_400)
+        var state = StrengthState()
+        state[id] = record
+        context.insert(StrengthLog(date: .now.addingTimeInterval(-86_400), state: state))
+    }
+
+    private func exercise(_ id: String) throws -> Exercise {
+        try #require(try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.catalogID == id })).first)
+    }
+
+    private func slot(_ id: String, day: Int = 0, in program: Program, week: Int = 0) throws -> WorkoutExercise {
+        let workout = try #require(program.programWeeks[week].workouts.first { $0.order == day })
+        return try #require(workout.workoutExercises.first { $0.exercise?.catalogID == id })
+    }
+
+    /// Logs every workout of the current week at its planned weights (30 lb when none), every planned rep, and
+    /// `repsLeft` on each exercise's feedback.
+    private func finishWeek(of program: Program, repsLeft: Int, pain: LevelOfPain = .none) throws {
+        let week = try #require(program.nextWorkout.flatMap { program.programWeek(containing: $0) })
+        while let workout = program.nextWorkout, program.programWeek(containing: workout) === week {
+            program.prepareToStart(workout)
+            workout.startAndCascade()
+            for workoutExercise in workout.workoutExercises {
+                if workoutExercise.needsLiftMaxConfirmation {
+                    workoutExercise.confirmLiftMax(pounds: workoutExercise.liftMaxPounds)
+                }
+                for set in workoutExercise.workingSets {
+                    set.weightTenthsPounds = set.weightTenthsPounds ?? set.weightTenthsPlannedPounds ?? 300
+                    set.reps = set.repsPlanned ?? 8
+                    workoutExercise.completeSet(set)
+                }
+                let left = try #require(RepsInReserve(rawValue: repsLeft))
+                workoutExercise.addFeedback(feedback: ExerciseFeedback(repsInReserve: left, levelOfPain: pain))
+            }
+            program.finishWorkout(workout)
+            try context.save()
+        }
+    }
+}

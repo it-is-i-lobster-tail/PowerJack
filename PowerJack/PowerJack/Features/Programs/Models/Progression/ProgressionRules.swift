@@ -13,7 +13,7 @@ import OSLog
 /// again with the new rules (see `Program.updateToCurrentRules`). Later weeks need nothing, since a week
 /// is only written once the week before it ends.
 enum ProgressionRulesVersion {
-    static let current = 1
+    static let current = 2
 }
 
 /// Writes a program's weeks for one template type.
@@ -97,10 +97,9 @@ extension TemplateType {
         switch self {
         case .hypertrophy:
             ProgressionPlanner.self
-        case .strength:
-            StrengthPlanner.self
-        case .powerJack:
-            PowerJackPlanner.self
+        case .strength, .powerJack:
+            // Strength lifts run 3 × 5 from their max; everything else progresses by Build's rules.
+            LiftPlanner.self
         }
     }
 

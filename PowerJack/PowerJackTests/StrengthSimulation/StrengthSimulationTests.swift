@@ -22,6 +22,7 @@ import Testing
 @testable import PowerJack
 
 @MainActor
+@Suite(.disabled("Strength and PowerJack programs use LiftPlanner since Dec 2026; this engine is no longer wired to programs."))
 struct StrengthSimulationTests {
     @Test("Every kind of lifter trains half a year of Strengthen programs without breaking a rule", arguments: StrengthSimProfile.archetypes.map(\.name))
     func archetype(_ name: String) throws {
