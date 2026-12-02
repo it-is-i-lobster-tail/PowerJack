@@ -19,6 +19,8 @@ struct LiftPlannerTests {
 
     init() throws {
         UserDefaults.standard.set(WeightUnit.pounds.rawValue, forKey: AppSettings.Key.weightUnit)
+        UserDefaults.standard.removeObject(forKey: AppSettings.Key.healthStrengthSince)
+        LiftingLevel.choose(.intermediate)
         try ExerciseCatalog.seed(in: container.mainContext)
     }
 
@@ -33,28 +35,73 @@ struct LiftPlannerTests {
         #expect(LiftRules.oneRepMax(sets: sets, repsLeft: 5) == LiftRules.oneRepMax(sets: sets, repsLeft: 3))
     }
 
-    @Test("A session raises the max at most 1%, never drops it when the plan was met, and drops it when reps were missed")
+    @Test("A session raises the max by the level's cap, never drops it when the plan was met, and drops it when reps were missed")
     func nextMaxLimits() {
         let fives = Array(repeating: (pounds: 255.0, reps: 5), count: 3)
-        #expect(LiftRules.nextMax(planned: 300, sets: fives, repsLeft: 5, metPlan: true) == 303)
+        #expect(LiftRules.nextMax(planned: 300, sets: fives, repsLeft: 5, metPlan: true, level: .beginner) == 309)
+        #expect(LiftRules.nextMax(planned: 300, sets: fives, repsLeft: 5, metPlan: true, level: .intermediate) == 306)
+        #expect(LiftRules.nextMax(planned: 300, sets: fives, repsLeft: 5, metPlan: true, level: .advanced) == 303)
         // 255 × 5 with nothing left reads as about 297.5; doing the plan holds 300.
-        #expect(LiftRules.nextMax(planned: 300, sets: fives, repsLeft: 0, metPlan: true) == 300)
+        #expect(LiftRules.nextMax(planned: 300, sets: fives, repsLeft: 0, metPlan: true, level: .advanced) == 300)
         let short = Array(repeating: (pounds: 255.0, reps: 3), count: 3)
-        #expect(LiftRules.nextMax(planned: 300, sets: short, repsLeft: 0, metPlan: false).map { $0.rounded() } == 281)
+        #expect(LiftRules.nextMax(planned: 300, sets: short, repsLeft: 0, metPlan: false, level: .advanced).map { $0.rounded() } == 281)
         // With no planned max, the session's estimate stands.
-        #expect(LiftRules.nextMax(planned: nil, sets: fives, repsLeft: 1, metPlan: true).map { $0.rounded() } == 306)
+        #expect(LiftRules.nextMax(planned: nil, sets: fives, repsLeft: 1, metPlan: true, level: .advanced).map { $0.rounded() } == 306)
     }
 
-    @Test("From 100 to 400 lb, four sessions with any answers raise the max at most about 4%")
+    @Test("From 100 to 400 lb, four sessions with any answers stay under each level's ceiling")
     func fourSessionCeiling() {
-        for start in stride(from: 100.0, through: 400, by: 5) {
-            var max = start
-            for _ in 0..<4 {
-                let sets = Array(repeating: (pounds: (max * 0.85 / 5).rounded() * 5, reps: 5), count: 5)
-                max = LiftRules.nextMax(planned: max, sets: sets, repsLeft: 5, metPlan: true) ?? max
+        for level in LiftingLevel.allCases {
+            let ceiling = pow(1 + level.maxRiseShare, 4) + 0.0001
+            for start in stride(from: 100.0, through: 400, by: 5) {
+                var max = start
+                for _ in 0..<4 {
+                    let sets = Array(repeating: (pounds: (max * 0.85 / 5).rounded() * 5, reps: 5), count: 5)
+                    max = LiftRules.nextMax(planned: max, sets: sets, repsLeft: 5, metPlan: true, level: level) ?? max
+                }
+                #expect(max <= start * ceiling, "\(level) from \(start)")
             }
-            #expect(max <= start * 1.0407, "start \(start)")
         }
+    }
+
+    // MARK: Lifting level
+
+    @Test("A chosen level grows with time: a beginner is intermediate a year later, advanced after 3")
+    func levelGrows() throws {
+        let defaults = try #require(UserDefaults(suiteName: "LiftingLevelTests"))
+        defer { defaults.removePersistentDomain(forName: "LiftingLevelTests") }
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        LiftingLevel.choose(.beginner, now: start, defaults: defaults)
+        #expect(LiftingLevel.current(in: nil, now: start, defaults: defaults) == .beginner)
+        #expect(LiftingLevel.current(in: nil, now: start.addingTimeInterval(366 * 86_400), defaults: defaults) == .intermediate)
+        #expect(LiftingLevel.current(in: nil, now: start.addingTimeInterval(3 * 366 * 86_400), defaults: defaults) == .advanced)
+    }
+
+    @Test("History a year or more back sets the level without asking; less than a year asks, and unknown plans as intermediate")
+    func levelFromHistory() throws {
+        let defaults = try #require(UserDefaults(suiteName: "LiftingLevelHistoryTests"))
+        defer { defaults.removePersistentDomain(forName: "LiftingLevelHistoryTests") }
+        let now = Date.now
+        #expect(!LiftingLevel.isKnown(in: context, now: now, defaults: defaults))
+        #expect(LiftingLevel.current(in: context, now: now, defaults: defaults) == .intermediate)
+
+        defaults.set(now.addingTimeInterval(-200 * 86_400).timeIntervalSince1970, forKey: AppSettings.Key.healthStrengthSince)
+        #expect(!LiftingLevel.isKnown(in: context, now: now, defaults: defaults))
+
+        // A FitNotes set from 4 years ago makes them advanced.
+        let old = now.addingTimeInterval(-4 * 366 * 86_400)
+        let day = old.formatted(.iso8601.year().month().day())
+        let imported = ImportedSet()
+        imported.trainingDay = day
+        imported.exerciseKey = "barbell-deadlift"
+        context.insert(imported)
+        try context.save()
+        #expect(LiftingLevel.isKnown(in: context, now: now, defaults: defaults))
+        #expect(LiftingLevel.current(in: context, now: now, defaults: defaults) == .advanced)
+
+        // A choice wins over history.
+        LiftingLevel.choose(.beginner, now: now, defaults: defaults)
+        #expect(LiftingLevel.current(in: context, now: now, defaults: defaults) == .beginner)
     }
 
     @Test("Week 1 of a strength program plans the deadlift from its record: 3 warmups, 3 × 5 at 85%, asks to confirm")

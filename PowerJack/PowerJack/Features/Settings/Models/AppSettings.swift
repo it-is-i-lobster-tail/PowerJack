@@ -26,6 +26,10 @@ enum AppSettings {
         static let appearance = "settings.appearance"
         static let fadeIdleControls = "settings.fadeIdleControls"
         static let keepScreenOn = "settings.keepScreenOn"
+        /// When lifting started, chosen as a `LiftingLevel` (seconds since 1970).
+        static let liftingSince = "settings.liftingSince"
+        /// The earliest strength workout found in Apple Health (seconds since 1970).
+        static let healthStrengthSince = "settings.healthStrengthSince"
         static let developerTools = "developer.toolsEnabled"
         /// Set by Reset Hints; the next launch shows every hint again (see `Hints.configure`).
         static let resetHintsOnLaunch = "developer.resetHintsOnLaunch"
