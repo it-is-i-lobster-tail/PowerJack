@@ -181,6 +181,7 @@ extension FAQ {
                     "Every set is filled in with its target weight and reps, and each exercise shows its aim: how many reps to leave in the tank.",
                     "Warmup sets come first and don't count toward your progress. For each working set, tap the circle when you're done. If you lifted a different weight or did different reps, change the numbers first, so next week is planned from what really happened.",
                     "A rest timer counts down between sets. It can show in the Dynamic Island and on your Lock Screen too.",
+                    "To keep your iPhone lit during a workout, turn on Keep Screen On in Settings, Appearance. It stays on until you pause, finish, or leave PowerJack. Apple Watch can't stay lit: it dims when you lower your wrist and shows your workout again when you raise it.",
                     "After an exercise's last set, rate it: how many more good reps you could have done, and whether anything hurt. It takes a few seconds, and it's what your next week is planned from.",
                     "After the last exercise, you'll see the whole workout. Tap any exercise to go back to it, or tap Finish Workout to see your summary.",
                 ]

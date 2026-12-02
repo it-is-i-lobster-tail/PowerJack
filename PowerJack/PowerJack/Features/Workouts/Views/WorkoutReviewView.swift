@@ -3,7 +3,7 @@
 //  PowerJack
 //
 //  The last page of a workout: the workout timer, every exercise with a check once it's done
-//  and how long it and its sets took, and the button that finishes the workout.
+//  and how long it took, and the button that finishes the workout.
 //
 
 import SwiftData
@@ -116,13 +116,6 @@ private struct ReviewRow: View {
         return "\(label) · \(duration.elapsedText)"
     }
 
-    /// Each logged set's time in order, e.g. "Sets 2:01 · 3:12", or `nil` before any is timed.
-    private func setTimes(_ title: String, of sets: [WorkoutSet]) -> String? {
-        let times = sets.compactMap(\.duration)
-        guard !times.isEmpty else { return nil }
-        return "\(title) " + times.map(\.elapsedText).joined(separator: " · ")
-    }
-
     /// Green check when done, a grey skip mark when skipped, an empty circle while sets are waiting.
     private var status: (symbol: String, color: Color, label: String) {
         if workoutExercise.status == .skipped && workoutExercise.isDone {
@@ -144,19 +137,6 @@ private struct ReviewRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-
-                ForEach(
-                    [
-                        setTimes("Warmups", of: workoutExercise.warmupSets),
-                        setTimes("Sets", of: workoutExercise.workingSets),
-                    ].compactMap { $0 },
-                    id: \.self
-                ) { line in
-                    Text(line)
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .monospacedDigit()
-                }
             }
 
             Spacer()
