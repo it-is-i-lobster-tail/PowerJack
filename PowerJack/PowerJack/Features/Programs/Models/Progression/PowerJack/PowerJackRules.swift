@@ -123,20 +123,6 @@ enum PowerJackRules {
     static let anchorMaxRisePct = 7.5
     static let historyMaxAgeWeeks = 12
 
-    // R9 Rest, in seconds
-    static let heavyRest = 240
-    static let volumeRest = 180
-    static let secondaryRest = 150
-    static func accessoryRest(_ fatigue: FatigueLevel) -> Int {
-        switch fatigue {
-        case .low: 90
-        case .moderate: 120
-        case .high: 150
-        }
-    }
-    static let minRest = 60
-    static let missRestExtra = 60
-
     // R10 Pain
     static let painRIRFloor = 2
     static let painCutPct = 10.0

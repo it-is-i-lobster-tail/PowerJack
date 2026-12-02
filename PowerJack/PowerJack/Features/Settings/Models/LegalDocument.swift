@@ -20,7 +20,7 @@ struct LegalDocument: Hashable {
 extension LegalDocument {
     static let privacyPolicy = LegalDocument(
         title: "Privacy Policy",
-        lastUpdated: "October 19, 2026",
+        lastUpdated: "December 1, 2026",
         sections: [
             Section(
                 heading: "The Short Version",
@@ -41,6 +41,10 @@ extension LegalDocument {
             Section(
                 heading: "Apple Watch",
                 body: "PowerJack on Apple Watch gets your workouts through iCloud Backup, from the same private iCloud database, and your settings straight from your paired iPhone. Its rest alerts are scheduled on the watch. Nothing about it goes anywhere else."
+            ),
+            Section(
+                heading: "Apple Health",
+                body: "PowerJack reads your heart rate from Apple Health during a workout to show it live. With Save to Apple Health on (Settings, Your Data), each finished workout is saved to Health as strength training, with its time, heart rate and calories, so it shows in Fitness. Your sets, weights and programs are never written to Health. Health data stays in Apple's Health app under your control, and PowerJack never sends it anywhere else."
             ),
             Section(
                 heading: "Third Parties",
