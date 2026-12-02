@@ -102,12 +102,12 @@ extension TrainingStudy {
              "training frequency and consistency", "how many times did I go to the gym", "workout history"]
         case .totalLifted:
             ["How much weight did I lift in total?", "total weight lifted", "tonnage", "volume load",
-             "weight times reps added up", "pounds moved"]
+             "weight times reps added up", "pounds moved", "weight moved", "tonnage by muscle"]
         case .changes:
             ["Which exercises gained or lost reps?", "change in reps between two periods", "did my reps go up or down"]
         case .muscleVolume:
             ["How is my training split between muscles?", "muscle volume", "volume", "pie chart split by muscle",
-             "total reps by muscle", "sets by muscle", "tonnage by muscle", "rep count per muscle",
+             "total reps by muscle", "sets by muscle", "rep count per muscle",
              "which muscle gets the most work"]
         }
     }
