@@ -75,13 +75,23 @@ enum LiftRules {
         reps <= 1 ? oneRepMax : oneRepMax / (1 + Double(reps) / 30)
     }
 
-    /// The new one-rep max from a strength session's working sets, each as weight and reps done.
-    /// The reps left on the last set count as reps on it. Every set's estimate is averaged.
-    static func oneRepMax(sets: [(pounds: Double, reps: Int)], repsLeftOnLast: Int?) -> Double? {
-        let estimates = sets.enumerated().compactMap { index, set in
-            oneRepMax(pounds: set.pounds, reps: set.reps + (index == sets.count - 1 ? repsLeftOnLast ?? 0 : 0))
-        }
+    /// Reps left beyond this count as this many: lifters judge 0–3 well and guess past that.
+    static let maxRepsLeftCounted = 3
+    /// The one-rep max from a strength session's working sets, each as weight and reps done. The reps left
+    /// (at most 3) count as extra reps on every set. Every set's estimate is averaged.
+    static func oneRepMax(sets: [(pounds: Double, reps: Int)], repsLeft: Int?) -> Double? {
+        let left = min(repsLeft ?? 0, maxRepsLeftCounted)
+        let estimates = sets.compactMap { oneRepMax(pounds: $0.pounds, reps: $0.reps + left) }
         guard !estimates.isEmpty else { return nil }
         return estimates.reduce(0, +) / Double(estimates.count)
+    }
+
+    /// The max after a strength session planned from `planned`: the session's estimate, rising at most the
+    /// lifting level's share (3%, 2% or 1%). When every planned set was done at its weight and reps, it never drops.
+    static func nextMax(planned: Double?, sets: [(pounds: Double, reps: Int)], repsLeft: Int?, metPlan: Bool, level: LiftingLevel) -> Double? {
+        guard let estimate = oneRepMax(sets: sets, repsLeft: repsLeft) else { return planned }
+        guard let planned else { return estimate }
+        let capped = min(estimate, planned * (1 + level.maxRiseShare))
+        return metPlan ? max(capped, planned) : capped
     }
 }

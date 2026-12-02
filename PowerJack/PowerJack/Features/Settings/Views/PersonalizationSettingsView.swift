@@ -2,16 +2,21 @@
 //  PersonalizationSettingsView.swift
 //  PowerJack
 //
-//  How PowerJack behaves for you: the rest timer, how long rests last, and hints.
+//  How PowerJack behaves for you: your lifting level, the rest timer, how long rests last, and hints.
 //
 
 import ActivityKit
+import SwiftData
 import SwiftUI
 import UserNotifications
 
 struct PersonalizationSettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.modelContext) private var modelContext
+
+    /// Read so the level redraws when it's chosen here or on the watch's copy of the settings.
+    @AppStorage(AppSettings.Key.liftingSince) private var liftingSince: Double?
 
     @AppStorage(AppSettings.Key.inAppRestTimer)
     private var showsInAppRestTimer = AppSettings.Default.inAppRestTimer
@@ -38,6 +43,26 @@ struct PersonalizationSettingsView: View {
     @ViewBuilder
     private var content: some View {
         Form {
+            Section {
+                Picker(Setting.liftingLevel.title, selection: liftingLevel) {
+                    ForEach(LiftingLevel.allCases) { level in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(level.title)
+                            Text(level.note)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .tag(level)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text(Setting.liftingLevel.title)
+            } footer: {
+                Text(Setting.liftingLevel.detail)
+            }
+
             Section {
                 Toggle(isOn: $showsInAppRestTimer) {
                     SettingsRowLabel(.inAppTimer)
@@ -125,6 +150,15 @@ struct PersonalizationSettingsView: View {
             for await enabled in ActivityAuthorizationInfo().activityEnablementUpdates {
                 liveActivitiesAllowed = enabled
             }
+        }
+    }
+
+    private var liftingLevel: Binding<LiftingLevel> {
+        Binding {
+            _ = liftingSince
+            return LiftingLevel.current(in: modelContext)
+        } set: { level in
+            LiftingLevel.choose(level)
         }
     }
 
