@@ -46,15 +46,16 @@ struct WorkoutEstimateTests {
         #expect(workout.estimatedDuration(pace: .defaults) == 1_390)
     }
 
-    @Test("Time left counts the sets still to do, and setup only for exercises not started")
-    func timeLeft() throws {
+    @Test("A workout under way is still estimated start to finish")
+    func underWay() throws {
         let workout = try makeWorkout([(.low, 0, 3), (.moderate, 0, 3)], started: true)
+        let before = workout.estimatedDuration(pace: .defaults)
         let first = workout.workoutExercises[0]
         first.completeSet(first.workingSets[0], at: start.addingTimeInterval(60))
 
-        // First: two sets and the rest between them. Second: setup, three sets, two rests.
-        // (40 + 45 + 40) + (60 + 120 + 180)
-        #expect(workout.estimatedTimeLeft(pace: .defaults) == 485)
+        // Setup 60 + 3 sets of 40 + 2 rests of 0:45, then setup 60 + 3 sets of 40 + 2 rests of 1:30.
+        #expect(before == 630)
+        #expect(workout.estimatedDuration(pace: .defaults) == 630)
     }
 
     @Test("A timed hold takes its planned length and the Get Set count, with no warmups")
