@@ -67,7 +67,8 @@ enum LiftPlanner: WeekPlanner {
         let kinds = kinds(in: source, of: program)
         for workout in workouts {
             guard let sourceWorkout = source.workouts.first(where: { $0.order == workout.order }) else { continue }
-            for (workoutExercise, sourceExercise) in workout.slotPairs(with: sourceWorkout) {
+            for (workoutExercise, sourceExercise) in workout.slotPairs(with: sourceWorkout)
+            where !workoutExercise.keepsHandChanges {
                 guard let kind = kinds[ObjectIdentifier(sourceExercise)] else { continue }
                 workoutExercise.clearPlannedProgression()
                 plan(workoutExercise, as: kind, like: sourceExercise, in: sourceWorkout, weekIndex: index, program: program)

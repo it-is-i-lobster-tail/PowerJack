@@ -54,7 +54,8 @@ enum ProgressionPlanner {
         let focus = Set(program.templateMuscleFocus)
         for workout in workouts {
             guard let sourceWorkout = sourceWeek.workouts.first(where: { $0.order == workout.order }) else { continue }
-            for (workoutExercise, sourceExercise) in workout.slotPairs(with: sourceWorkout) {
+            for (workoutExercise, sourceExercise) in workout.slotPairs(with: sourceWorkout)
+            where !workoutExercise.keepsHandChanges {
                 workoutExercise.clearPlannedProgression()
                 plan(workoutExercise, from: sourceExercise, in: sourceWorkout, weeks: earlierWeeks, focusMuscles: focus, credits: credits, program: program)
             }
