@@ -19,7 +19,7 @@ struct AppearanceSettingsView: View {
     private var content: some View {
         Form {
             Section {
-                Picker("Appearance", selection: $appearance) {
+                Picker(Setting.appearance.title, selection: $appearance) {
                     ForEach(Appearance.allCases) { appearance in
                         Text(appearance.name).tag(appearance)
                     }
@@ -27,7 +27,7 @@ struct AppearanceSettingsView: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } footer: {
-                Text("System switches between light and dark with your iPhone.")
+                Text(Setting.appearance.detail)
             }
         }
         .navigationTitle("Appearance")

@@ -62,4 +62,17 @@ struct FAQSearchTests {
         let lifting = await FAQSearch.shared.questions(for: "lifting")
         #expect(!lifting.isEmpty)
     }
+
+    @Test("Every setting is found by its own name, and by words on its page or in what it does")
+    func settingsSearch() async {
+        for setting in Setting.allCases {
+            let found = await FAQSearch.shared.settings(for: setting.title)
+            #expect(found.contains(setting), "\(setting.title): \(found)")
+        }
+        #expect(await FAQSearch.shared.settings(for: "watch").first == .hapticsOnWatch)
+        #expect(await FAQSearch.shared.settings(for: "dark") == [.appearance])
+        #expect(await FAQSearch.shared.settings(for: "unit").first == .weightUnit)
+        #expect(await FAQSearch.shared.settings(for: "wieght unit").first == .weightUnit)
+        #expect(await FAQSearch.shared.settings(for: "zzzz").isEmpty)
+    }
 }
