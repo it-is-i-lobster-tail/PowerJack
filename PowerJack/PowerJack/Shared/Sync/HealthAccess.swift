@@ -27,13 +27,13 @@ enum HealthAccess {
         UserDefaults.standard.object(forKey: AppSettings.Key.saveToHealth) as? Bool ?? AppSettings.Default.saveToHealth
     }
 
-    /// Asks for what PowerJack uses. Health only shows the sheet for what hasn't been answered yet.
+    /// Asks for what PowerJack uses. Reading workouts lets past strength training set the lifting level. Health only shows the sheet for what hasn't been answered yet.
     static func request(_ healthStore: HKHealthStore = HKHealthStore()) async throws {
         var share: Set<HKSampleType> = [HKObjectType.workoutType()]
         if savesWorkouts {
             share.formUnion([HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)])
         }
-        try await healthStore.requestAuthorization(toShare: share, read: [HKQuantityType(.heartRate)])
+        try await healthStore.requestAuthorization(toShare: share, read: [HKQuantityType(.heartRate), HKObjectType.workoutType()])
     }
 
     /// Ends a workout session's collection, then saves the workout to Health or throws it away.

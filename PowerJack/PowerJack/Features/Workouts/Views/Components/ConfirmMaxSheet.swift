@@ -3,9 +3,11 @@
 //  PowerJack
 //
 //  The first time a program reaches a strength lift, the lifter confirms the max its weights come from,
-//  or works up by feel when they don't know it.
+//  or works up by feel when they don't know it. With no lifting history to go on, it first asks how long
+//  they've been lifting (see `LiftingLevel`), once.
 //
 
+import SwiftData
 import SwiftUI
 
 struct ConfirmMaxSheet: View {
@@ -17,18 +19,58 @@ struct ConfirmMaxSheet: View {
     /// The max on screen, counted in load steps.
     @State private var steps: Int
     @State private var showsHowTo = false
+    /// Asked once, before the max, when nothing says how long they've been lifting.
+    @State private var asksLevel: Bool
 
     private let scale: MaxWheel.Scale
 
     init(workoutExercise: WorkoutExercise, onConfirmed: @escaping () -> Void) {
         self.workoutExercise = workoutExercise
         self.onConfirmed = onConfirmed
+        _asksLevel = State(initialValue: !LiftingLevel.isKnown(in: workoutExercise.exercise?.modelContext))
         let scale = MaxWheel.Scale(for: workoutExercise.exercise)
         self.scale = scale
         _steps = State(initialValue: scale.steps(nearest: workoutExercise.liftMaxPounds))
     }
 
     var body: some View {
+        if asksLevel {
+            levelQuestion
+        } else {
+            maxQuestion
+        }
+    }
+
+    private var levelQuestion: some View {
+        VStack(spacing: LayoutMetrics.sectionSpacing) {
+            VStack(spacing: 4) {
+                Text("How long have you been lifting?")
+                    .font(.title2.bold())
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Sets how fast your strength lifts get heavier.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            VStack(spacing: LayoutMetrics.compactSpacing) {
+                ForEach(LiftingLevel.allCases) { level in
+                    Button {
+                        LiftingLevel.choose(level)
+                        withAnimation { asksLevel = false }
+                    } label: {
+                        Text(level.howLong)
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.glass)
+                }
+            }
+        }
+        .padding(.vertical, 28)
+    }
+
+    private var maxQuestion: some View {
         VStack(spacing: LayoutMetrics.sectionSpacing) {
             VStack(spacing: 4) {
                 Text(workoutExercise.exercise?.exerciseName ?? "Strength Lift")
