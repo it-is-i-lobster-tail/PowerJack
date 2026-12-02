@@ -48,6 +48,7 @@ struct WatchWorkoutView: View {
     let onGone: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     @State private var scrollPosition: CGFloat?
     @State private var page: Int
     @State private var sheet: WorkoutSheet?
@@ -105,6 +106,7 @@ struct WatchWorkoutView: View {
                 HStack(spacing: 1) {
                     navigationButton("Back", symbol: "chevron.backward") { dismiss() }
                         .foregroundStyle(.tint)
+                        .opacity(isLuminanceReduced ? 0 : 1)
                     equipmentPill
                         .frame(maxWidth: .infinity)
                 }
