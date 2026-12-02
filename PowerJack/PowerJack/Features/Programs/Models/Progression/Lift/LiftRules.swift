@@ -70,6 +70,11 @@ enum LiftRules {
         return pounds * (1 + Double(min(reps, maxEstimateReps)) / 30)
     }
 
+    /// The weight for `reps` from a one-rep max: Epley's formula turned around. One rep is the max itself.
+    static func weight(forReps reps: Int, oneRepMax: Double) -> Double {
+        reps <= 1 ? oneRepMax : oneRepMax / (1 + Double(reps) / 30)
+    }
+
     /// The new one-rep max from a strength session's working sets, each as weight and reps done.
     /// The reps left on the last set count as reps on it. Every set's estimate is averaged.
     static func oneRepMax(sets: [(pounds: Double, reps: Int)], repsLeftOnLast: Int?) -> Double? {
