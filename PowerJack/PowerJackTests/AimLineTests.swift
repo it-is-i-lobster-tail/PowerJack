@@ -46,9 +46,9 @@ struct AimLineTests {
         #expect(added.aimText == "Aim: 2 reps left on your last set")
     }
 
-    @Test("Build and travel days have an aim")
+    @Test("Build and travel days aim at 2 reps left on every set")
     func buildDay() throws {
-        #expect(try firstExercise(of: .hypertrophy).aimText == "Aim: 2 reps left on your last set")
+        #expect(try firstExercise(of: .hypertrophy).aimText == "Aim: 2 reps left on every set")
     }
 
     @Test("A lighter week without a planned aim asks for at least 3 reps left")
