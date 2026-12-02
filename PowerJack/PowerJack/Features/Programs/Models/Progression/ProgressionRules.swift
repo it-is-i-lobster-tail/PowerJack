@@ -89,10 +89,9 @@ extension TemplateType {
         switch self {
         case .hypertrophy:
             ProgressionPlanner.self
-        case .strength:
-            StrengthPlanner.self
-        case .powerJack:
-            PowerJackPlanner.self
+        case .strength, .powerJack:
+            // Strength lifts run 3 × 5 from their max; everything else progresses by Build's rules.
+            LiftPlanner.self
         }
     }
 

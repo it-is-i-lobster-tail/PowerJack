@@ -187,7 +187,7 @@ struct OwnedWeightsTests {
 
     // MARK: Strength and PowerJack
 
-    @Test("Strengthen plans the next week onto owned barbells: top set to the nearest, back-offs and warm-ups down")
+    @Test("Strength programs plan the next week onto owned barbells: working sets to the nearest, warm-ups down")
     func strengthSnapsToOwnedBarbells() throws {
         let context = container.mainContext
         try ExerciseCatalog.seed(in: context)
@@ -217,9 +217,9 @@ struct OwnedWeightsTests {
                 let warmups = squat.warmupSets.compactMap(\.weightTenthsPlannedPounds)
                 #expect(!working.isEmpty)
                 #expect(Set(working + warmups).isSubset(of: owned), "\(working) \(warmups)")
-                // 333.9 lb planned goes to 315, back-offs at 90% (283.5) down to 275, and warm-ups at
-                // 50/70/85% down to 135, 185 and 225.
-                #expect(working == [3150, 2750, 2750, 2750])
+                // 300 × 5 × 3 with 3 left averages a 360 lb max; 85% (306) goes to the nearest owned 315, and
+                // warm-ups at 50/70/85% of it down to 135, 185 and 225.
+                #expect(working == [3150, 3150, 3150])
                 #expect(warmups == [1350, 1850, 2250])
             }
         }
