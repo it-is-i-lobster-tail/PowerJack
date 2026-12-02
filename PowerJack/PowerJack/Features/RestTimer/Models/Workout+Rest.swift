@@ -101,3 +101,11 @@ extension Workout {
         return latest
     }
 }
+
+extension WorkoutExercise {
+    /// The rest after this exercise's sets: its own custom rest, or the rest its fatigue level gives.
+    /// Every program uses this one rule, so the timer always matches the exercise's Rest Between Sets.
+    var restDuration: Duration {
+        shownExercise?.restDuration ?? .zero
+    }
+}
