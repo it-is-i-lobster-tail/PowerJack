@@ -4,15 +4,33 @@ import SwiftUI
 struct EquipmentList: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \CustomEquipment.name) private var allCustom: [CustomEquipment]
+    /// What's turned off, shared with Build for Me and Travel Mode.
+    @AppStorage(EquipmentChoice.storageKey) private var storedGym = ""
     var title = "Equipment"
     /// Custom equipment to leave out, by name, like the equipment being replaced.
     var excluding: String? = nil
-    /// Picks equipment instead of opening it. Without it, rows open their details.
+    /// Picks equipment instead of opening it. Without it, rows open their details and can be turned off.
     var onSelect: ((Equipment, String?) -> Void)? = nil
 
     @State private var creating = false
     @State private var created: CustomEquipment?
     @State private var deleting: CustomEquipment?
+
+    /// One row of the list.
+    private enum Row: Hashable {
+        case builtIn(ExerciseCatalog.EquipmentOption)
+        case custom(CustomEquipment)
+        case setup(ExerciseFilters.Setup)
+
+        var name: String {
+            switch self {
+            // The plain machine row is every machine: its load step is theirs, and it turns them all off.
+            case .builtIn(let option): option.base == .machine && option.name == nil ? "All Machines" : option.displayName
+            case .custom(let item): item.name
+            case .setup(let setup): EquipmentItem.setup(setup).name
+            }
+        }
+    }
 
     /// Own equipment, minus any that matches a built-in option.
     private var custom: [CustomEquipment] {
@@ -22,21 +40,37 @@ struct EquipmentList: View {
         }
     }
 
+    private static let sectionTitles: [Equipment: String] = [.barbell: "Bars", .machine: "Machines"]
+
+    /// Sections A to Z, and rows A to Z after the row that turns a whole type on or off.
+    private var sections: [(title: String, rows: [Row])] {
+        func byName(_ rows: [Row]) -> [Row] {
+            rows.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+        var sections = ExerciseCatalog.equipmentOptionsByType.map { group in
+            (title: Self.sectionTitles[group.base] ?? group.base.displayName,
+             rows: group.options.filter { $0.name == nil }.map(Row.builtIn)
+                + byName(group.options.filter { $0.name != nil }.map(Row.builtIn)))
+        }
+        if !custom.isEmpty { sections.append((title: "Your equipment", rows: byName(custom.map(Row.custom)))) }
+        if onSelect == nil {
+            sections.append((title: "Bench and Bar", rows: byName(ExerciseFilters.Setup.allCases.map(Row.setup))))
+        }
+        return sections.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
     var body: some View {
         List {
-            Button("Create equipment", systemImage: "plus") { creating = true }
-            if !custom.isEmpty {
-                Section("Your equipment") {
-                    ForEach(custom) { item in
-                        customRow(item)
-                    }
+            Section {
+                Button("Create equipment", systemImage: "plus") { creating = true }
+            } footer: {
+                if onSelect == nil {
+                    Text("Uncheck what you don\u{2019}t want to use. PowerJack won\u{2019}t suggest exercises that need it.")
                 }
             }
-            ForEach(ExerciseCatalog.equipmentOptionsByType, id: \.base) { group in
-                Section(group.base.displayName) {
-                    ForEach(group.options, id: \.self) { option in
-                        builtInRow(option)
-                    }
+            ForEach(sections, id: \.title) { section in
+                Section(section.title) {
+                    ForEach(section.rows, id: \.self) { row($0) }
                 }
             }
         }
@@ -53,35 +87,99 @@ struct EquipmentList: View {
     }
 
     @ViewBuilder
-    private func customRow(_ item: CustomEquipment) -> some View {
+    private func row(_ row: Row) -> some View {
         if onSelect != nil {
-            Button(item.name) { select(item.kind, name: item.name) }
+            switch row {
+            case .builtIn(let option): Button(option.displayName) { select(option.base, name: option.name) }
+            case .custom(let item): Button(item.name) { select(item.kind, name: item.name) }
+            case .setup: EmptyView()
+            }
         } else {
-            NavigationLink(item.name) { EquipmentDetail(custom: item) }
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    // No destructive role: it removes the row before the user confirms.
-                    Button(swipeAction: "Delete", systemImage: "trash") { deleting = item }
-                        .tint(.red)
+            let state = toggleState(row)
+            HStack(spacing: 12) {
+                EquipmentCheck(name: row.name, isOn: state.isOn) { toggle(row) }
+                    .disabled(!state.canToggle)
+                Group {
+                    switch row {
+                    case .custom(let item):
+                        NavigationLink(item.name) { EquipmentDetail(custom: item) }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                // No destructive role: it removes the row before the user confirms.
+                                Button(swipeAction: "Delete", systemImage: "trash") { deleting = item }
+                                    .tint(.red)
+                            }
+                    case .builtIn(let option) where option.base.hasLoadStep || option.base == .bands:
+                        NavigationLink(row.name) { EquipmentDetail(base: option.base, name: option.name) }
+                    default:
+                        // Bodyweight types, the bench and the bar have nothing to set.
+                        Text(row.name)
+                    }
                 }
+                .foregroundStyle(state.isOn ? .primary : .secondary)
+            }
         }
     }
 
-    @ViewBuilder
-    private func builtInRow(_ option: ExerciseCatalog.EquipmentOption) -> some View {
-        if onSelect != nil {
-            Button(option.displayName) { select(option.base, name: option.name) }
-        } else if option.base.hasLoadStep || option.base == .bands {
-            NavigationLink(option.displayName) { EquipmentDetail(base: option.base, name: option.name) }
-        } else {
-            // Bodyweight types have nothing to set.
-            Text(option.displayName)
+    // MARK: Turning equipment on and off
+
+    /// The type a row's piece belongs to, which turns the whole piece off with it.
+    private func parentKind(_ row: Row) -> Equipment? {
+        switch row {
+        case .builtIn(let option): option.name == nil ? (option.base == .loadableBodyweight ? .bodyweight : nil) : option.base
+        case .custom(let item): item.kind
+        case .setup: nil
         }
+    }
+
+    private func toggleState(_ row: Row) -> (isOn: Bool, canToggle: Bool) {
+        let gym = EquipmentChoice(stored: storedGym)
+        let parentOn = parentKind(row).map(gym.isOn) ?? true
+        let ownOn = switch row {
+        case .builtIn(let option): option.name.map { gym.isOn(piece: $0) } ?? gym.isOn(option.base)
+        case .custom(let item): gym.isOn(piece: item.name)
+        case .setup(let setup): gym.isOn(setup)
+        }
+        return (parentOn && ownOn, parentOn)
+    }
+
+    private func toggle(_ row: Row) {
+        var gym = EquipmentChoice(stored: storedGym)
+        switch row {
+        case .builtIn(let option):
+            if let name = option.name { gym.toggle(piece: name) } else { gym.toggle(option.base) }
+        case .custom(let item): gym.toggle(piece: item.name)
+        case .setup(let setup): gym.toggle(setup)
+        }
+        storedGym = gym.stored
     }
 
     private func select(_ base: Equipment, name: String?) {
         guard let onSelect else { return }
         onSelect(base, name)
         dismiss()
+    }
+}
+
+/// The round check that turns a piece of equipment on or off, apart from the row's link.
+private struct EquipmentCheck: View {
+    let name: String
+    let isOn: Bool
+    let action: () -> Void
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                .font(.title3)
+                .foregroundStyle(isOn ? Color.accentColor : Color.secondary)
+                .opacity(isEnabled ? 1 : 0.4)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(name)
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityAddTraits(.isToggle)
     }
 }
 
