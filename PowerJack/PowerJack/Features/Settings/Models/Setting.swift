@@ -57,7 +57,7 @@ enum SettingsPage: String {
 }
 
 enum Setting: String, CaseIterable {
-    case appearance, fadeIdleControls
+    case appearance, fadeIdleControls, keepScreenOn
     case weightUnit, equipment, customExercises, archivedExercises
     case inAppTimer, restLiveActivity, haptics, voice, restBetweenSets
     case workoutReminders, eveningReminder, hints
@@ -73,6 +73,8 @@ enum Setting: String, CaseIterable {
             ("Appearance", "System switches between light and dark with your iPhone.", "circle.lefthalf.filled", .appearance)
         case .fadeIdleControls:
             ("Fade Controls When Idle", "During a workout, the top and bottom bars fade after a few seconds so your sets have the screen. Tap anywhere to bring them back.", "eye.slash", .appearance)
+        case .keepScreenOn:
+            ("Keep Screen On", "During a workout, your iPhone stays lit until you pause, finish, or leave PowerJack. Apple Watch can't stay lit: it dims when you lower your wrist and shows your workout again when you raise it.", "sun.max", .appearance)
 
         case .weightUnit:
             ("Weight Unit", "Weights show and are typed in this unit. Logged weights convert.", "scalemass", .myGym)
