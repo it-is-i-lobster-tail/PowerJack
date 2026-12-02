@@ -71,6 +71,7 @@ struct WorkoutDetailView: View {
     @FocusState private var focusedSetField: FocusedSetField?
     @State private var selectedExerciseIndex: Int?
     @State private var isShowingWorkoutExerciseSheet = false
+    @State private var repMaxExercise: Exercise?
     @State private var presentedSheet: WorkoutSheet?
     @State private var exerciseToEdit: Exercise?
     @State private var supersetSheet: SupersetSheet?
@@ -121,6 +122,16 @@ struct WorkoutDetailView: View {
 
     private var controlsHidden: Bool {
         idleControls?.isHidden == true
+    }
+
+    /// Tapping the header pill opens the page exercise's rep maxes, for exercises that log a weight.
+    private var repMaxTap: (() -> Void)? {
+        guard let exercise = selectedWorkoutExercise?.shownExercise, RepMaxes.applies(to: exercise) else { return nil }
+        return { repMaxExercise = exercise }
+    }
+
+    private var isShowingRepMaxes: Binding<Bool> {
+        Binding(get: { repMaxExercise != nil }, set: { if !$0 { repMaxExercise = nil } })
     }
 
     private var selectedWorkoutExercise: WorkoutExercise? {
@@ -195,7 +206,8 @@ struct WorkoutDetailView: View {
                             pages: exercises.map { .exercise($0.shownExercise, superset: WorkoutPageSuperset($0)) }
                                 + (isReadOnly ? [] : [.review]),
                             pageScroll: pageScroll,
-                            showsHeartRate: !isReadOnly
+                            showsHeartRate: !isReadOnly,
+                            onTap: repMaxTap
                         )
                     }
 
@@ -232,6 +244,13 @@ struct WorkoutDetailView: View {
                         )
                         .presentationDetents([.large])
                         .presentationDragIndicator(.visible)
+                    }
+                }
+                .sheet(isPresented: isShowingRepMaxes) {
+                    if let repMaxExercise {
+                        RepMaxSheet(exercise: repMaxExercise)
+                            .presentationDetents([.large])
+                            .presentationDragIndicator(.visible)
                     }
                 }
                 .sheet(item: $supersetSheet) { sheet in
