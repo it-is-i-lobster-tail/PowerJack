@@ -120,9 +120,8 @@ struct TravelModeScreenTests {
         #expect(screen.contains("Your travel plan"), "\(screen.labels)")
         // Each day is one card to tap, read as its day, exercises and sets.
         let dayOne = try #require(screen.label(startingWith: "Day 1, "), "\(screen.labels)")
-        #expect(screen.label(startingWith: "Day 3, ") != nil && screen.contains("Rebuild"), "\(screen.labels)")
+        #expect(screen.label(startingWith: "Day 3, ") != nil && screen.contains("Edit") && !screen.contains("Rebuild"), "\(screen.labels)")
         #expect(dayOne.contains("\(WorkoutExercise.initialSets) sets"), "\(dayOne)")
-        #expect(await screen.tap("Rebuild"), "\(screen.labels)")
         #expect(await screen.tap("Turn On", settleFor: .milliseconds(600)), "\(screen.labels)")
 
         let trip = try #require(program.currentTrip())
@@ -153,7 +152,7 @@ struct TravelModeScreenTests {
 
         let dayTwo = try #require(screen.label(startingWith: "Day 2"), "\(screen.labels)")
         #expect(screen.label(startingWith: "Day 3") == nil, "\(screen.labels)")
-        #expect(screen.contains("Edit") && screen.contains("Rebuild"), "\(screen.labels)")
+        #expect(screen.contains("Edit") && !screen.contains("Rebuild"), "\(screen.labels)")
         let dayOne = try #require(screen.label(startingWith: "Day 1"), "\(screen.labels)")
         let firstOfDayOne = try #require(dayOne.components(separatedBy: ", ").dropFirst().first)
         let firstOfDayTwo = try #require(dayTwo.components(separatedBy: ", ").dropFirst().first)
