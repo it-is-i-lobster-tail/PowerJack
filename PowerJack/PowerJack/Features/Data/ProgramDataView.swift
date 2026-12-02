@@ -742,7 +742,7 @@ private struct StudyDetail: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), alignment: .leading)], alignment: .leading, spacing: 6) {
             ForEach(Array(labels.enumerated()), id: \.offset) { i, label in
                 HStack(spacing: 6) {
-                    Circle().fill(WorkoutChartPalette.color(at: i, scheme: scheme)).frame(width: 8, height: 8)
+                    Circle().fill(ChartPalette.color(at: i, scheme: scheme)).frame(width: 8, height: 8)
                     Text(label).font(.caption)
                 }
             }
