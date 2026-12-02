@@ -25,6 +25,7 @@ enum AppSettings {
         static let weightUnit = "settings.weightUnit"
         static let appearance = "settings.appearance"
         static let fadeIdleControls = "settings.fadeIdleControls"
+        static let keepScreenOn = "settings.keepScreenOn"
         static let developerTools = "developer.toolsEnabled"
         /// Set by Reset Hints; the next launch shows every hint again (see `Hints.configure`).
         static let resetHintsOnLaunch = "developer.resetHintsOnLaunch"
@@ -45,6 +46,7 @@ enum AppSettings {
         static let saveToHealth = true
         static let hints = true
         static let fadeIdleControls = false
+        static let keepScreenOn = false
         static let developerTools = false
     }
 }
