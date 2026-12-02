@@ -6,7 +6,8 @@
 //  mirrored session sends readings (see `WorkoutMirroring`). Without it, the iPhone runs its own
 //  strength training session, which reads heart rate from AirPods Pro 3 or Powerbeats Pro 2.
 //  While that gives nothing, recent heart rate samples any source writes to Health, such as a
-//  chest strap's app, fill in. Nothing is saved to Health: the iPhone's workout is discarded.
+//  chest strap's app, fill in. With Save to Apple Health on, a workout finished on the iPhone
+//  that no watch joined is saved to Health from the iPhone's session (see `HealthAccess`).
 //
 
 import Foundation
@@ -59,22 +60,19 @@ final class PhoneHeartRate: NSObject {
     /// Set when the session can't start or fails, so it isn't retried until the workout starts again.
     private var sessionIsUnavailable = false
     private var lastReading: Date?
+    /// Set once a watch session mirrors here while the workout runs: the watch then saves it to Health.
+    private var watchJoined = false
     private var watchWait: Task<Void, Never>?
     private var freshness: Task<Void, Never>?
     private var samplesQuery: Task<Void, Never>?
 
-    /// Previews and unit tests never start a workout session or ask for Health.
-    private static var isPreviewOrTest: Bool {
-        let environment = ProcessInfo.processInfo.environment
-        return environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" || environment["XCTestConfigurationFilePath"] != nil
-    }
-
     /// Starts or stops heart rate to follow the active program's workout.
     func follow(_ workout: Workout?) {
-        guard HKHealthStore.isHealthDataAvailable(), !Self.isPreviewOrTest else { return }
+        guard HealthAccess.isAvailable else { return }
         let isRunning = workout?.measuresHeartRate == true
         guard isRunning != sources.workoutIsRunning else { return }
         if isRunning {
+            watchJoined = sources.watchIsMirroring
             let waitsForWatch = DeviceLink.shared.hasWatchApp && !sources.watchIsMirroring
             sources = HeartRateSources(workoutIsRunning: true, watchIsMirroring: sources.watchIsMirroring,
                                        isWaitingForWatch: waitsForWatch)
@@ -98,12 +96,21 @@ final class PhoneHeartRate: NSObject {
 
     /// A watch session mirrored here, or ended. The watch's readings come first.
     func watchIsMirroring(_ isMirroring: Bool) {
-        if isMirroring { watchWait?.cancel() }
+        if isMirroring {
+            watchWait?.cancel()
+            watchJoined = true
+        }
         var sources = sources
         sources.isWaitingForWatch = false
         sources.watchIsMirroring = isMirroring
         sources.phoneHasFreshReading = false
         self.sources = sources
+    }
+
+    /// The workout was finished on the iPhone. Without a watch, the iPhone's session goes to Health.
+    func finish() {
+        endSession(saving: !watchJoined && HealthAccess.savesWorkouts)
+        stop()
     }
 
     /// Stops measuring: the workout was paused, finished or left for Wind Run, or PowerJack is closing.
@@ -124,13 +131,12 @@ final class PhoneHeartRate: NSObject {
         if sources.readsHealthSamples { readHealthSamples() } else { stopReadingHealthSamples() }
     }
 
-    /// Asks once, the first time the iPhone measures heart rate itself. Watch users never see this.
+    /// Asks once, the first time the iPhone measures heart rate itself, in case Start Workout didn't (it was started on the watch).
     private func askForHealth() {
         guard askingForHealth == nil else { return }
         askingForHealth = Task {
             do {
-                try await healthStore.requestAuthorization(toShare: [HKObjectType.workoutType()],
-                                                           read: [HKQuantityType(.heartRate)])
+                try await HealthAccess.request(healthStore)
             } catch {
                 Logger.sync.info("Health permission not asked: \(error.localizedDescription)")
             }
@@ -176,18 +182,15 @@ final class PhoneHeartRate: NSObject {
     }
 
     /// Leaves `sources` alone, since `apply()` calls it.
-    private func endSession() {
+    private func endSession(saving: Bool = false) {
         freshness?.cancel()
         guard let session, let builder else { return }
         self.session = nil
         self.builder = nil
         lastReading = nil
         session.end()
-        Task {
-            try? await builder.endCollection(at: .now)
-            builder.discardWorkout()
-            TraceLog.record(.watch, "Ended the iPhone's workout session; nothing saved to Health")
-        }
+        TraceLog.record(.watch, "Ended the iPhone's workout session")
+        Task { await HealthAccess.close(builder, saving: saving) }
     }
 
     private func received(bpm: Double, at date: Date, from builder: HKLiveWorkoutBuilder) {
