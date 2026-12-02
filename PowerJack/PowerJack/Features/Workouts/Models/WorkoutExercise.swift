@@ -592,6 +592,12 @@ extension WorkoutExercise {
         powerJackLoadTargetValue = maxPounds
         TraceLog.record(.workout, "Confirmed max for \(traceDescription): \(maxPounds.map { "\(Int($0)) lb" } ?? "by feel")")
     }
+    /// The line that says where a new lift's suggested weights came from (see `StartingWeights`). It can be
+    /// written during the workout, for an exercise added or changed before anything is logged.
+    func setStartingNote(_ note: String?) {
+        guard !hasLoggedSets, !isFinished else { return }
+        progressionNoteValue = note
+    }
     /// Records Strengthen's slot targets on a planned exercise. A priority lift's first working set is its top set,
     /// rated on its own like a PowerJack TOP set, so it shares those fields.
     func setStrengthTargets(role: StrengthRole, reps: Int?, repOffset: Int?, intendedLoadKg: Double?, topSets: Int = 0) {
@@ -745,6 +751,7 @@ extension WorkoutExercise {
         clearPlan()
         deleteAllSets()
         addInitialSets()
+        suggestStartingWeights()
     }
     /// Adds the warmups and working sets every exercise starts with.
     func addInitialSets() {
