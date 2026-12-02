@@ -62,7 +62,7 @@ enum Setting: String, CaseIterable {
     case inAppTimer, restLiveActivity, haptics, voice, restBetweenSets
     case workoutReminders, eveningReminder, hints
     case hapticsOnPhone, hapticsOnWatch, headsUp, liftPattern
-    case iCloudBackup, exportHistory, importData, importedData, clearLocalCache
+    case iCloudBackup, saveToHealth, exportHistory, importData, importedData, clearLocalCache
     case fitNotes
     case privacyPolicy, termsAndConditions
     case developerTools, sendReminder, traceLogging
@@ -113,6 +113,8 @@ enum Setting: String, CaseIterable {
 
         case .iCloudBackup:
             ("iCloud Backup", "Keeps your programs, templates and workout history in your private iCloud, so a new iPhone or a reinstall picks up where you left off. Only you can see it.", "icloud", .yourData)
+        case .saveToHealth:
+            ("Save to Apple Health", "Each finished workout goes to Health with its time, heart rate and calories, so it shows in Fitness. Your sets and weights stay in PowerJack.", "heart", .yourData)
         case .exportHistory:
             ("Export Workout History", "Every set you've logged, as a spreadsheet file (CSV).", "square.and.arrow.up", .yourData)
         case .importData:
