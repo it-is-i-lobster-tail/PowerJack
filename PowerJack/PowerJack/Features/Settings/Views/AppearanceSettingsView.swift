@@ -34,11 +34,7 @@ struct AppearanceSettingsView: View {
 
             Section {
                 Toggle(isOn: $fadesIdleControls) {
-                    SettingsRowLabel(
-                        systemImage: "eye.slash",
-                        title: "Fade Controls When Idle",
-                        detail: "During a workout, the top and bottom bars fade after a few seconds so your sets have the screen. Tap anywhere to bring them back."
-                    )
+                    SettingsRowLabel(.fadeIdleControls)
                 }
             }
         }
