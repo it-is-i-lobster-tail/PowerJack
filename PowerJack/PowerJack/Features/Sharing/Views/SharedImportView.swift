@@ -160,7 +160,8 @@ private struct ExerciseSummary: View {
     }
 
     private var detail: String {
-        let reps = "\(item.shared.minReps)–\(item.shared.maxReps) reps"
+        let range = item.shared.minReps...max(item.shared.minReps, item.shared.maxReps)
+        let reps = item.shared.timed == true ? HoldTime.text(range: range) : "\(range.lowerBound)–\(range.upperBound) reps"
         return [equipmentName(item.shared), muscleName(item.shared.primaryMuscle), reps]
             .filter { !$0.isEmpty }
             .joined(separator: " · ")

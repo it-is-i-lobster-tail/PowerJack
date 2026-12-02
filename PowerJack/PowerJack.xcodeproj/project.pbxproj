@@ -152,6 +152,7 @@
 				Shared/Models/Band.swift,
 				Shared/Models/Equipment.swift,
 				Shared/Models/FatigueLevel.swift,
+				Shared/Models/HoldTime.swift,
 				Shared/Models/Muscle.swift,
 				Shared/Models/RepsInReserve.swift,
 				Shared/Models/RestLength.swift,
@@ -198,6 +199,7 @@
 			membershipExceptions = (
 				Shared/LiveActivity/RestActivityAttributes.swift,
 				Shared/LiveActivity/RestPeriod.swift,
+				Shared/Models/HoldTime.swift,
 			);
 			target = 5CD5FB4D5AF94C9D888B0194 /* PowerJackWidgetsExtension */;
 		};

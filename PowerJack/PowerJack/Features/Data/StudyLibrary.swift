@@ -167,8 +167,9 @@ extension StudyHistory {
         guard let windows = comparisonWindows else { return StudyResult(id: id, scope: rangeLabel) }
         let chosen = chosenMuscles
         let grouped = Dictionary(
+            // A hold's reps are seconds, so holds stay out of rep counts.
             grouping: sessions.filter {
-                $0.date >= windows.previous.start && $0.date < windows.current.end && exerciseMatches($0)
+                !$0.timed && $0.date >= windows.previous.start && $0.date < windows.current.end && exerciseMatches($0)
                     && $0.primary.map(chosen.muscles.contains) == true && !$0.done.isEmpty
             }, by: \.name)
         var data: [StudyBar] = []
@@ -218,7 +219,8 @@ extension StudyHistory {
         var tenths: [Int] = []
         for part in parts {
             let own = matches.filter { $0.primary.map(part.muscles.contains) == true }
-            reps.append(own.flatMap(\.done).compactMap(\.reps).reduce(0, +))
+            // A hold's reps are seconds, so holds count as sets but not as reps.
+            reps.append(own.filter { !$0.timed }.flatMap(\.done).compactMap(\.reps).reduce(0, +))
             sets.append(own.flatMap(\.done).count)
             tenths.append(own.reduce(0) { $0 + TotalLifted.tenths($1) })
         }
