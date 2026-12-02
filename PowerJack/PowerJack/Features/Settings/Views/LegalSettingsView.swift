@@ -19,13 +19,13 @@ struct LegalSettingsView: View {
                 NavigationLink {
                     LegalDocumentView(document: .privacyPolicy)
                 } label: {
-                    Label("Privacy Policy", systemImage: "hand.raised")
+                    Label(.privacyPolicy)
                 }
 
                 NavigationLink {
                     LegalDocumentView(document: .termsAndConditions)
                 } label: {
-                    Label("Terms and Conditions", systemImage: "doc.text")
+                    Label(.termsAndConditions)
                 }
             }
         }
