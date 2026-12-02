@@ -37,6 +37,7 @@ struct OneRepMaxChart: View {
     let exercise: ProgramExerciseHistory
     let personalBest: ProgramExerciseHistory.MaxEstimate?
     let unit: WeightUnit
+    @Environment(\.colorScheme) private var scheme
 
     private struct Point: Identifiable {
         let id: ProgramExerciseHistory.Session.ID
@@ -75,7 +76,7 @@ struct OneRepMaxChart: View {
                     LabeledContent("Personal best · estimated") {
                         Text(personalBest.map(weight) ?? "—")
                             .font(.title3.bold().monospacedDigit())
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(ChartPalette.primary(scheme))
                     }
                     .font(.subheadline)
                     Text("Estimated one-rep max over time (\(unit.symbol))")
@@ -116,9 +117,9 @@ struct OneRepMaxChart: View {
         return Chart(points) { point in
             let load = unit.value(fromTenthsPounds: point.estimate.tenthsPounds)
             LineMark(x: .value("Date", point.date), y: .value("Estimated max", load))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(ChartPalette.primary(scheme))
             PointMark(x: .value("Date", point.date), y: .value("Estimated max", load))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(ChartPalette.primary(scheme))
                 .accessibilityValue(weight(point.estimate))
         }
         .chartYScale(domain: scale.lowerBound...scale.upperBound)

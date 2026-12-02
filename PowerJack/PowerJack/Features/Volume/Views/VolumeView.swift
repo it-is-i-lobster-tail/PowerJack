@@ -179,7 +179,7 @@ private struct VolumeTrendChart: View {
     }
 
     private func color(for muscle: Muscle) -> Color {
-        WorkoutChartPalette.color(at: Muscle.allCases.firstIndex(of: muscle) ?? 0, scheme: colorScheme)
+        ChartPalette.color(at: Muscle.allCases.firstIndex(of: muscle) ?? 0, scheme: colorScheme)
     }
 
     private func axisLabels(proxy: ChartProxy, plot: CGRect) -> some View {
