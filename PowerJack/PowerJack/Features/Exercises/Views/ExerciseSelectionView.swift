@@ -28,6 +28,10 @@ struct ExerciseSelectionView: View {
     /// The on-device model's reading of a long search, and the text it read.
     @State private var reading: ExerciseFilters?
     @State private var readText = ""
+    @AppStorage(EquipmentChoice.storageKey) private var storedGym = ""
+    @AppStorage(AllowedLifts.storageKey) private var storedAllowedLifts = ""
+    /// A lift on equipment that's off, picked for the second time: the lifter says what to do.
+    @State private var offPick: Exercise?
 
     init(navigationTitle: String, mode: ExercisePickerMode = .add, onSelect: ((Exercise) -> Void)? = nil, onCardio: ((CardioPlan) -> Void)? = nil) {
         self.navigationTitle = navigationTitle
@@ -44,7 +48,8 @@ struct ExerciseSelectionView: View {
             for: searchText, vocabulary: { exercises.map(\.exerciseName) }, isEmpty: \.isEmpty
         ) { text in
             ExercisePickerResults(exercises: exercises, index: index, familiarity: familiarity,
-                                  query: text, filters: filters, muscles: muscles, mode: mode)
+                                  query: text, filters: filters, muscles: muscles, mode: mode,
+                                  gym: EquipmentChoice(stored: storedGym), allowedLifts: AllowedLifts.read(storedAllowedLifts))
         }
         NavigationStack {
             List {
@@ -159,6 +164,23 @@ struct ExerciseSelectionView: View {
                 }
             }
         }
+        .alert(offPickTitle, isPresented: Binding(get: { offPick != nil }, set: { if !$0 { offPick = nil } }),
+               presenting: offPick) { exercise in
+            let offItems = EquipmentChoice(stored: storedGym).offItems(for: exercise)
+            Button("Turn On \(offItems.map(\.name).formatted(.list(type: .and)))") {
+                var gym = EquipmentChoice(stored: storedGym)
+                offItems.forEach { $0.turnOn(&gym) }
+                storedGym = gym.stored
+                finish(exercise)
+            }
+            Button("Allow This Exercise Only") {
+                storedAllowedLifts = AllowedLifts.adding(exercise, to: storedAllowedLifts)
+                finish(exercise)
+            }
+            Button("No Change", role: .cancel) { finish(exercise) }
+        } message: { exercise in
+            Text("You\u{2019}ve picked \(exercise.exerciseName) twice. PowerJack won\u{2019}t suggest exercises that need \(offNames(exercise)), and lists them last in search.")
+        }
         .background { ExerciseSearchIndexLoader(index: $index, familiarity: $familiarity) }
         .scrollEdgeEffectStyle(.soft, for: .all)
         .traceScreen(traceName)
@@ -204,8 +226,27 @@ struct ExerciseSelectionView: View {
             edit(exercise)
             return
         }
+        let isOff = !EquipmentChoice(stored: storedGym).allows(exercise)
+            && !AllowedLifts.read(storedAllowedLifts).contains(StrengthLifts.key(for: exercise))
+        if isOff, OffEquipmentPicks.record(exercise) == OffEquipmentPicks.asksAt {
+            offPick = exercise
+            return
+        }
+        finish(exercise)
+    }
 
-        onSelect(exercise)
+    private func offNames(_ exercise: Exercise) -> String {
+        EquipmentChoice(stored: storedGym).offItems(for: exercise).map(\.name).formatted(.list(type: .and))
+    }
+
+    private var offPickTitle: String {
+        guard let offPick else { return "" }
+        let count = EquipmentChoice(stored: storedGym).offItems(for: offPick).count
+        return "\(offNames(offPick)) \(count == 1 ? "Is" : "Are") Off"
+    }
+
+    private func finish(_ exercise: Exercise) {
+        onSelect?(exercise)
         dismiss()
     }
 

@@ -117,6 +117,33 @@ struct LiftPlannerTests {
         #expect(deadlift.topSets == 0)
         #expect(deadlift.needsLiftMaxConfirmation)
         #expect(deadlift.progressionNote == "3 × 5 at 85% of your 300 lb max.")
+        #expect(deadlift.liftNextSetText == "Next, 5 reps at 85% of 1 rep max")
+        #expect(try slot("barbell-row", in: program).liftNextSetText == nil)
+    }
+
+    @Test("The next-set line follows the first unlogged set's typed reps and weight, and goes once all are done")
+    func nextSetText() throws {
+        logRecord("barbell-deadlift", pounds: 300)
+        let program = try makeProgram(.strength)
+        let deadlift = try slot("barbell-deadlift", in: program)
+        try #require(deadlift.workoutValue).startAndCascade()
+        deadlift.confirmLiftMax(pounds: 300)
+        let sets = deadlift.workingSets
+        sets[0].reps = 3
+        sets[0].weightTenthsPounds = 2700
+        #expect(deadlift.liftNextSetText == "Next, 3 reps at 90% of 1 rep max")
+        sets[0].complete()
+        #expect(deadlift.liftNextSetText == "Next, 5 reps at 85% of 1 rep max")
+        sets.dropFirst().forEach { $0.complete() }
+        #expect(deadlift.liftNextSetText == nil)
+    }
+
+    @Test("With no max, the next-set line says how many reps to leave")
+    func nextSetTextByFeel() throws {
+        let program = try makeProgram(.strength)
+        let deadlift = try slot("barbell-deadlift", in: program)
+        deadlift.confirmLiftMax(pounds: nil)
+        #expect(deadlift.liftNextSetText == "Next, 5 reps, work up to 1 rep left")
     }
 
     @Test("Everything that isn't a strength lift is hypertrophy: big lifts focus, the rest non focus")

@@ -249,7 +249,9 @@ struct WorkoutDetailView: View {
                 }
                 .sheet(isPresented: isShowingRepMaxes) {
                     if let repMaxExercise {
-                        RepMaxSheet(exercise: repMaxExercise)
+                        RepMaxSheet(exercise: repMaxExercise, plannedMax: selectedWorkoutExercise.flatMap {
+                            $0.substitute == nil && $0.exercise === repMaxExercise ? $0.liftMaxPounds : nil
+                        })
                             .presentationDetents([.large])
                             .presentationDragIndicator(.visible)
                     }
