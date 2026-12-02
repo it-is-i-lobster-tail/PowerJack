@@ -429,6 +429,18 @@ extension Workout {
     var createdAt: Date? { createdAtValue }
     var createdOn: String? { createdOnValue }
 
+    /// Whether syncing deleted this row, as when the watch's copy of a day folds into the iPhone's own.
+    /// A screen still holding it must read nothing else from it.
+    var isGone: Bool { isDeleted || modelContext == nil }
+
+    /// The row a screen opened on `workout` shows now. Syncing can fold the watch's copy of a day into
+    /// the iPhone's own row and delete the copy, so the day is found again by its sync ID.
+    static func current(_ workout: Workout, syncID: UUID?, in program: Program) -> Workout? {
+        guard workout.isGone else { return workout }
+        guard let syncID, !program.isDeleted, program.modelContext != nil else { return nil }
+        return program.programWeeks.flatMap(\.workouts).first { $0.syncID == syncID && !$0.isGone }
+    }
+
     /// Gives this row and everything under it sync IDs, for rows saved before they existed. Only the iPhone does this.
     func assignSyncIDs() {
         if syncIDValue == nil { syncIDValue = UUID() }
