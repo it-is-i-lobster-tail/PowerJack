@@ -47,11 +47,7 @@ struct YourDataSettingsView: View {
 
             Section {
                 Toggle(isOn: $saveToHealth) {
-                    SettingsRowLabel(
-                        systemImage: "heart",
-                        title: "Save to Apple Health",
-                        detail: "Each finished workout goes to Health with its time, heart rate and calories, so it shows in Fitness. Your sets and weights stay in PowerJack."
-                    )
+                    SettingsRowLabel(.saveToHealth)
                 }
             } footer: {
                 if saveToHealth, healthTurnedOff {
