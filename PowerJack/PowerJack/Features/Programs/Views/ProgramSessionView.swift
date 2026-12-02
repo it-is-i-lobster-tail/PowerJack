@@ -50,6 +50,7 @@ struct ProgramSessionView: View {
         let setCounts = workout.completedSetsByMuscle
         program.finishWorkout(workout)
         save()
+        PhoneHeartRate.shared.finish()
         if setCounts.isEmpty {
             leave()
         } else {
