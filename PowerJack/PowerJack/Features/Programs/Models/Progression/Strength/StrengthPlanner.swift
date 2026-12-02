@@ -269,7 +269,7 @@ enum StrengthPlanner: WeekPlanner {
             plans[index].plan.repOffset = moderate.targetReps - heavy.plan.reps
             plans[index].plan.sets = StrengthSlotPlan.uniform(heavy.plan.sets.count, reps: moderate.targetReps, loadKg: heavy.plan.loadKg)
         }
-        for (workoutExercise, slot, plan) in plans {
+        for (workoutExercise, slot, plan) in plans where !workoutExercise.keepsHandChanges {
             guard workouts?.contains(where: { $0 === workoutExercise.workoutValue }) ?? true else { continue }
             workoutExercise.clearPlannedProgression()
             write(plan, to: workoutExercise, role: slot.role)
