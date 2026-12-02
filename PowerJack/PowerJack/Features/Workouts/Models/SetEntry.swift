@@ -23,6 +23,8 @@ struct SetEntry: Equatable {
     var band: UUID?
     /// The bands to pick from, lightest first. Empty unless the exercise uses bands.
     let bands: [BandChoice]
+    /// A timed hold: reps show as time, 5 seconds a rep (see `HoldTime`).
+    let timed: Bool
 
     struct BandChoice: Equatable {
         var id: UUID
@@ -39,6 +41,7 @@ struct SetEntry: Equatable {
         self.unit = unit
         self.weightStep = StrengthLoadSteps.step(for: equipment, in: unit) ?? 1
         self.addsToBodyweight = equipment == .loadableBodyweight
+        self.timed = workoutExercise?.isTimed == true
         self.ownedWeights = OwnedLoads.active(for: equipment, in: unit)
         self.bands = (workoutExercise?.bandChoices(for: workoutSet) ?? []).compactMap { band in
             band.storedID.map { BandChoice(id: $0, name: band.name, color: band.color) }
