@@ -12,7 +12,6 @@ struct WorkoutActionsMenu: View {
     let workout: Workout
     let selectedExerciseIndex: Int?
     @Binding var isShowingWorkoutExerciseSheet: Bool
-    let onEditExercise: (Exercise) -> Void
     var onSkipWorkout: (() -> Void)? = nil
     /// Opens the list of exercises and supersets the selected exercise can join.
     var onAddToSuperset: (WorkoutExercise) -> Void = { _ in }
@@ -22,7 +21,6 @@ struct WorkoutActionsMenu: View {
     @Environment(\.modelContext) private var modelContext
     @State private var isConfirmingSkipWorkout = false
     @State private var isPickingSubstitute = false
-    @State private var isEditingNote = false
 
     private var selectedWorkoutExercise: WorkoutExercise? {
         guard let selectedExerciseIndex,
@@ -56,25 +54,6 @@ struct WorkoutActionsMenu: View {
                 .disabled(!canModifySelectedExercise || selectedWorkoutExercise.isDone)
 
                 substituteButtons(for: selectedWorkoutExercise)
-
-                if selectedWorkoutExercise.canEditNote {
-                    let hasNote = selectedWorkoutExercise.note != nil
-                    Button {
-                        isEditingNote = true
-                    } label: {
-                        Label(hasNote ? "Edit Note" : "Add Note", systemImage: hasNote ? "note.text" : "note.text.badge.plus")
-                        Text(Hint.note)
-                    }
-                }
-
-                if let exercise = selectedWorkoutExercise.shownExercise {
-                    Button {
-                        onEditExercise(exercise)
-                    } label: {
-                        Label("Edit Exercise", systemImage: "pencil")
-                        Text(Hint.editExercise)
-                    }
-                }
 
                 // Hidden warmups come back from here, since their heading and menu are gone. Holds have none.
                 if !selectedWorkoutExercise.showsWarmups, !selectedWorkoutExercise.isTimed {
@@ -134,11 +113,6 @@ struct WorkoutActionsMenu: View {
                     selectedWorkoutExercise.substitute(with: exercise)
                     modelContext.saveTraced("substitute picked")
                 }
-            }
-        }
-        .sheet(isPresented: $isEditingNote) {
-            if let selectedWorkoutExercise {
-                ExerciseNoteSheet(workoutExercise: selectedWorkoutExercise)
             }
         }
         .confirmationDialog(
@@ -205,8 +179,6 @@ struct WorkoutActionsMenu: View {
         static let changeExercise = "Replaces it from now on"
         static let substitute = "Only for this workout"
         static let undoSubstitute = "Back to the original"
-        static let note = "On this day every week"
-        static let editExercise = "Rep range, rest and more"
         static let turnOnWarmups = "Adds warmup sets back"
         static let addToSuperset = "Start or join a superset"
         static let editSuperset = "Reorder or remove"
@@ -215,7 +187,7 @@ struct WorkoutActionsMenu: View {
         static let skipWorkout = "Ends this workout early"
 
         static let all = [
-            changeExercise, substitute, undoSubstitute, note, editExercise, turnOnWarmups, addToSuperset,
+            changeExercise, substitute, undoSubstitute, turnOnWarmups, addToSuperset,
             editSuperset, skipExercise, restoreExercise, skipWorkout,
         ]
     }

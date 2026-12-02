@@ -96,6 +96,12 @@ struct WorkoutExerciseView: View {
     /// What's special about this exercise today, above its sets.
     private var notes: some View {
         VStack(spacing: 4) {
+            // Notes and the exercise's settings open from its name, so say so once.
+            if !isReadOnly, workoutExercise.canEditNote {
+                HintView(ExerciseSheetHint())
+                    .frame(width: screenWidth * 0.88)
+                    .padding(.bottom, LayoutMetrics.compactSpacing)
+            }
             if let substituteText {
                 Label(substituteText, systemImage: "arrow.triangle.swap")
                     .font(.caption)
@@ -131,9 +137,9 @@ struct WorkoutExerciseView: View {
                 label
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Edits the note")
+            .accessibilityHint("Shows the note and exercise settings")
             .sheet(isPresented: $isEditingNote) {
-                ExerciseNoteSheet(workoutExercise: workoutExercise)
+                ExerciseSheet(workoutExercise: workoutExercise)
             }
         }
     }

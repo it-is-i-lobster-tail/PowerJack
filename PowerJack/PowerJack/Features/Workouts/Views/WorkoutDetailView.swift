@@ -68,7 +68,8 @@ struct WorkoutDetailView: View {
     @State private var selectedExerciseIndex: Int?
     @State private var isShowingWorkoutExerciseSheet = false
     @State private var presentedSheet: WorkoutSheet?
-    @State private var exerciseToEdit: Exercise?
+    /// The sheet the exercise name opens: the note and the exercise's settings.
+    @State private var isShowingExerciseSheet = false
     @State private var supersetSheet: SupersetSheet?
     @State private var supersetHandoffs = 0
     /// Finish Workout is asking partly logged exercises for feedback, one at a time, before it finishes.
@@ -191,7 +192,8 @@ struct WorkoutDetailView: View {
                             pages: exercises.map { .exercise($0.shownExercise, superset: WorkoutPageSuperset($0)) }
                                 + (isReadOnly ? [] : [.review]),
                             pageScroll: pageScroll,
-                            showsHeartRate: !isReadOnly
+                            showsHeartRate: !isReadOnly,
+                            onTap: headerTap
                         )
                     }
 
@@ -205,7 +207,6 @@ struct WorkoutDetailView: View {
                                 workout: workout,
                                 selectedExerciseIndex: selectedExerciseIndex,
                                 isShowingWorkoutExerciseSheet: $isShowingWorkoutExerciseSheet,
-                                onEditExercise: editExercise,
                                 onSkipWorkout: onSkipWorkout,
                                 onAddToSuperset: { showSupersetSheet(.add($0)) },
                                 onEditSuperset: { showSupersetSheet(.edit($0)) }
@@ -230,6 +231,11 @@ struct WorkoutDetailView: View {
                         .presentationDragIndicator(.visible)
                     }
                 }
+                .sheet(isPresented: $isShowingExerciseSheet) {
+                    if let selectedWorkoutExercise {
+                        ExerciseSheet(workoutExercise: selectedWorkoutExercise)
+                    }
+                }
                 .sheet(item: $supersetSheet) { sheet in
                     switch sheet {
                     case .add(let workoutExercise):
@@ -243,11 +249,6 @@ struct WorkoutDetailView: View {
                         WorkoutSupersetEditor(workout: workout, supersetID: supersetID)
                             .presentationDetents([.medium, .large])
                             .presentationDragIndicator(.visible)
-                    }
-                }
-                .navigationDestination(isPresented: isEditingExercise) {
-                    if let exerciseToEdit {
-                        ExerciseDetailView(exercise: exerciseToEdit)
                     }
                 }
             }
@@ -338,11 +339,6 @@ struct WorkoutDetailView: View {
         }
     }
 
-    private func editExercise(_ exercise: Exercise) {
-        focusedSetField = nil
-        exerciseToEdit = exercise
-    }
-
     /// A timer tap follows the same set as the countdown, even when earlier exercises are unfinished.
     private func showRequestedExercise() {
         guard !isReadOnly, let router, let index = router.requestedExerciseIndex(in: workout) else { return }
@@ -350,13 +346,15 @@ struct WorkoutDetailView: View {
         selectExercise(index)
     }
 
-    /// Shows the exercise opened from the ••• menu. A Bool binding rather than `item:`, because the compiler can
-    /// lose track of `Exercise` being Hashable in this file when it's built alongside some other files.
-    private var isEditingExercise: Binding<Bool> {
-        Binding(
-            get: { exerciseToEdit != nil },
-            set: { if !$0 { exerciseToEdit = nil } }
-        )
+    /// A live exercise page's name opens its sheet.
+    private var headerTap: (() -> Void)? {
+        guard !isReadOnly, selectedWorkoutExercise != nil else { return nil }
+        return showExerciseSheet
+    }
+
+    private func showExerciseSheet() {
+        focusedSetField = nil
+        isShowingExerciseSheet = true
     }
 
     private func showSupersetSheet(_ sheet: SupersetSheet) {

@@ -266,6 +266,29 @@ struct WorkoutReviewTests {
         #expect(!labels.contains("Skip Remaining Sets"), "\(labels)")
     }
 
+    @Test("The exercise name opens its note and settings, which the menu no longer lists")
+    func exerciseNameOpensSheet() async throws {
+        let program = try makeStartedProgram(exercises: 1)
+        let workout = try #require(program.nextWorkout)
+        workout.startAndCascade()
+        workout.workoutExercises[0].setNote("Belt on")
+        try container.mainContext.save()
+
+        let screen = try await HostedView(session(program))
+        defer { screen.close() }
+
+        #expect(await screen.tap("More", settleFor: .milliseconds(800)), "\(screen.labels)")
+        let menu = screen.labelsInAllWindows
+        #expect(menu.contains("Skip Exercise"), "\(menu)")
+        #expect(!menu.contains("Edit Exercise") && !menu.contains("Edit Note"), "\(menu)")
+        await screen.tap("More", settleFor: .milliseconds(800))
+
+        #expect(await screen.tap("Bench, Barbell", settleFor: .milliseconds(1000)), "\(screen.labels)")
+        let sheet = screen.labelsInAllWindows
+        #expect(sheet.contains("Edit Exercise"), "\(sheet)")
+        #expect(sheet.contains { $0.contains("Belt on") }, "\(sheet)")
+    }
+
     @Test("Finishing skips unlogged sets and locks every exercise")
     func finishSkipsAndLocks() throws {
         let program = try makeStartedProgram(exercises: 2)

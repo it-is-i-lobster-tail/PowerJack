@@ -59,6 +59,15 @@ struct WorkoutHeader: View {
     let pages: [WorkoutPageHeader]
     let pageScroll: ExercisePageScroll
     var showsHeartRate = false
+    /// Opens the exercise sheet. A tap during a rest opens the rest timer instead.
+    var onTap: (() -> Void)? = nil
+
+    /// Taps go to the rest timer while it runs, else to the exercise sheet on an exercise page.
+    private var tapAction: (() -> Void)? {
+        if let rest { return rest.onTap }
+        guard case .exercise = visiblePage else { return nil }
+        return onTap
+    }
 
     private var bpm: Int? { showsHeartRate ? WorkoutHeartRate.shared.bpm : nil }
 
@@ -127,10 +136,13 @@ struct WorkoutHeader: View {
         .clipShape(.capsule)
         .background { Color.clear.glassEffect(.powerJackBar, in: .capsule) }
         .contentShape(.capsule)
-        .gesture(TapGesture().onEnded { rest?.onTap() }, isEnabled: rest != nil)
+        .gesture(TapGesture().onEnded { tapAction?() }, isEnabled: tapAction != nil)
         .accessibilityElement(children: rest == nil ? .ignore : .combine)
         .accessibilityLabel(pageLabel, isEnabled: rest == nil)
-        .accessibilityAddTraits(rest == nil ? [] : .isButton)
+        .accessibilityAddTraits(tapAction == nil ? [] : .isButton)
+        .accessibilityHint(rest == nil && tapAction != nil ? "Shows the note and exercise settings" : "")
+        // VoiceOver's double tap does what a tap does.
+        .accessibilityAction { tapAction?() }
         .accessibilityAddTraits(.isHeader)
     }
 }
