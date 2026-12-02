@@ -654,6 +654,11 @@ private struct StudyDetail: View {
         .sheet(isPresented: $customizing) {
             StudyCustomizationView(id: study.id, history: history, apply: apply, draft: options)
         }
+        .navigationDestination(for: RepRangeRow.Link.self) { link in
+            if case .muscle(let muscle) = link {
+                RepRangeMusclePage(muscle: muscle, history: history.configured(for: options, study: study.id))
+            }
+        }
         .fullScreenCover(item: $expanded) { graph in
             // A lift opened from a page of several graphs keeps its own star in the header.
             StudyFullscreenView(study: graph.study, title: graph.title,
@@ -717,6 +722,9 @@ private struct StudyDetail: View {
         case .traces(let series, _):
             view.frame(height: chartHeight)
             legend(series.map(\.name))
+        case .bars where study.usesRepRangeBars:
+            // Carries its own legend and row heights.
+            view
         case .bars(let bars):
             if study.horizontalCategories {
                 // Every row keeps its height. Past twelve the chart scrolls inside the card.

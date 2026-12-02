@@ -174,7 +174,7 @@ extension TrainingStudy {
     /// The range a chart shows until the lifter picks another.
     var defaultRange: ChartRange {
         switch self {
-        case .strength, .records, .bands: .all
+        case .strength, .records: .all
         case .weeklySets, .repRanges, .workouts: .threeMonths
         case .totalLifted, .muscleVolume: .yearToDate
         case .changes: .month
