@@ -186,6 +186,7 @@
 				Shared/Sync/WatchReplica.swift,
 				Shared/Sync/WorkoutHeartRate.swift,
 				Shared/Sync/WorkoutMirroring.swift,
+				Shared/UI/StuckSheet.swift,
 				Shared/UI/SupersetStyle.swift,
 			);
 			target = 1F14988543D70A99CD0B3851 /* PowerJackWatch */;
