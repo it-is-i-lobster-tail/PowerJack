@@ -14,7 +14,7 @@ struct StudyFigureView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.graphFavorites) private var graphFavorites
     @ScaledMetric(relativeTo: .caption) private var panelHeight: CGFloat = 145
-    private func ink(_ index: Int) -> Color { WorkoutChartPalette.color(at: index, scheme: scheme) }
+    private func ink(_ index: Int) -> Color { ChartPalette.color(at: index, scheme: scheme) }
 
     @ViewBuilder var body: some View {
         switch study.figure {
@@ -396,7 +396,7 @@ struct StudyCategoryPlot: View {
     private var groups: [String] { bars.map(\.group).studyUnique }
     private var categories: [String] { bars.map(\.label).studyUnique }
     private func color(_ group: String) -> Color {
-        WorkoutChartPalette.color(at: groups.firstIndex(of: group) ?? 0, scheme: scheme)
+        ChartPalette.color(at: groups.firstIndex(of: group) ?? 0, scheme: scheme)
     }
 
     /// Stacked totals when bars stack, otherwise the values themselves.
@@ -846,7 +846,7 @@ struct StudyMatrix: View {
         let value = values[r][c]
         let strength = value.map { Self.opacity($0 / maximum, dark: scheme == .dark) }
         return RoundedRectangle(cornerRadius: compact ? 2 : 4)
-            .fill(strength.map { WorkoutChartPalette.color(at: 0, scheme: scheme).opacity($0) } ?? Color.secondary.opacity(0.1))
+            .fill(strength.map { ChartPalette.color(at: 0, scheme: scheme).opacity($0) } ?? Color.secondary.opacity(0.1))
             .frame(minWidth: compact ? 2 : 32, minHeight: compact ? 5 : 32)
             .overlay {
                 if !compact {
@@ -927,7 +927,7 @@ struct StudyTableView: View {
         HStack(spacing: 3) {
             ForEach(cells.indices, id: \.self) { i in
                 Text(cells[i]).font(.system(size: 8, weight: header ? .bold : .medium))
-                    .foregroundStyle(header ? WorkoutChartPalette.color(at: 0, scheme: scheme) : .primary)
+                    .foregroundStyle(header ? ChartPalette.color(at: 0, scheme: scheme) : .primary)
                     .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             }
         }.padding(.vertical, 3)

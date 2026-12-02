@@ -4,7 +4,7 @@ import Testing
 @testable import PowerJack
 
 extension StudyResult {
-    /// Muscle Volume's pie with this title, if the chart drew it.
+    /// The muscle donut with this title, if the chart drew it.
     func pie(_ title: String) -> StudyPie? {
         guard case .pies(let pies, _) = figure else { return nil }
         return pies.first { $0.title == title }
@@ -56,14 +56,14 @@ struct MuscleVolumeTests {
         ])
     }
 
-    @Test("Three pies of reps, sets and weight lifted, each adding up to 100%")
-    func threePies() throws {
+    @Test("Two pies of reps and sets, each adding up to 100%")
+    func twoPies() throws {
         let result = mixed.result(for: .muscleVolume)
         guard case .pies(let pies, let note) = result.figure else {
             Issue.record("Expected pies")
             return
         }
-        #expect(pies.map(\.title) == ["Reps", "Sets", "Weight lifted"])
+        #expect(pies.map(\.title) == ["Reps", "Sets"])
         #expect(note == nil)
         for pie in pies {
             let percents = pie.slices.map { (100 * pie.share($0)).rounded() }
@@ -73,10 +73,22 @@ struct MuscleVolumeTests {
         let reps = try #require(result.pie("Reps"))
         #expect(reps.total == 5 + 5 + 8 + 5 + 10 + 12 + 15 + 30)
         #expect(try #require(result.pie("Sets")).total == 8)
-        // The plank has no weight, so Core is missing from weight lifted.
-        let lifted = try #require(result.pie("Weight lifted"))
-        #expect(!lifted.slices.contains { $0.name == "Core" })
+    }
+
+    @Test("Weight Moved splits its total by muscle group, leaving out lifts without weight")
+    func weightMovedByMuscle() throws {
+        let history = mixed.configured(for: StudyOptions(), study: .totalLifted)
+        let totals = history.liftedTotals()
+        let lifted = try #require(history.liftedByMuscle(totals.sessions))
+        // The plank has no weight, so Core is missing.
+        #expect(Set(lifted.slices.map(\.name)) == ["Legs", "Chest", "Back", "Arms"])
+        #expect(lifted.total == Double(totals.total))
         #expect(lifted.total == Double(2250 * 10 + 1850 * 8 + 1850 * 5 + 1350 * 10 + 300 * 12 + 400 * 15))
+        // A muscle group keeps its Muscle Volume color.
+        let reps = try #require(mixed.result(for: .muscleVolume).pie("Reps"))
+        for slice in lifted.slices {
+            #expect(reps.slices.first { $0.name == slice.name }?.color == slice.color)
+        }
     }
 
     @Test("By default the pies split by muscle group, with the top group's share on the tile")
@@ -104,15 +116,11 @@ struct MuscleVolumeTests {
         #expect(reps.total == 27)
     }
 
-    @Test("Without any weight logged the weight lifted pie is left out, and the chart says so")
+    @Test("Without any weight logged Weight Moved has no muscle donut")
     func noWeight() {
-        let result = history([("plank", "Abs", nil, 30), ("pushup", "Chest", nil, 20)]).result(for: .muscleVolume)
-        guard case .pies(let pies, let note) = result.figure else {
-            Issue.record("Expected pies")
-            return
-        }
-        #expect(pies.map(\.title) == ["Reps", "Sets"])
-        #expect(note == StudyHistory.noWeightNote)
+        let history = history([("plank", "Abs", nil, 30), ("pushup", "Chest", nil, 20)])
+            .configured(for: StudyOptions(), study: .totalLifted)
+        #expect(history.liftedByMuscle(history.liftedTotals().sessions) == nil)
     }
 
     @Test("A group opens into its muscles, a muscle into its lifts, and a split into one slice is skipped")
@@ -169,13 +177,13 @@ struct MuscleVolumeTests {
         #expect(shown.presentation == .original)
         #expect(shown.pie("Reps")?.slices.map(\.name) == ["Triceps", "Biceps"])
         #expect(source.availablePresentations == [.original, .table])
-        // The table view lists each muscle's reps, sets and weight lifted.
+        // The table view lists each muscle's reps and sets.
         let table = source.presented(as: .table, transpose: false)
         guard case .table(let values) = table.figure else {
             Issue.record("Expected a table")
             return
         }
-        #expect(values.columns == ["Muscle", "Reps", "Sets", "Weight lifted"])
+        #expect(values.columns == ["Muscle", "Reps", "Sets"])
         #expect(values.rows.map(\.first) == ["Triceps", "Biceps"])
     }
 

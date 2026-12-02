@@ -14,6 +14,7 @@ struct ExerciseSummaryView: View {
     /// `nil` for workouts started before workouts were timed.
     var duration: TimeInterval?
     let onContinue: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         content.traceScreen("Exercise Summary")
@@ -35,7 +36,7 @@ struct ExerciseSummaryView: View {
                     .foregroundStyle(.secondary)
 
                 MuscleBarChart(
-                    bars: setCounts.map { MuscleBar(muscle: $0.muscle, value: $0.sets) },
+                    bars: setCounts.map { MuscleBar(muscle: $0.muscle, value: $0.sets, color: ChartPalette.primary(scheme)) },
                     reveal: .rowByRow,
                     fractionDigits: 1,
                     unit: { $0 == 1 ? "set" : "sets" }

@@ -77,7 +77,7 @@ private struct StudyPieSection: View {
 
 /// Same muscle, same color, in every pie. "Other" is gray.
 private func sliceColor(_ slice: StudyPie.Slice, _ scheme: ColorScheme) -> Color {
-    slice.color.map { WorkoutChartPalette.color(at: $0, scheme: scheme) } ?? Color(.systemGray3)
+    slice.color.map { ChartPalette.color(at: $0, scheme: scheme) } ?? Color(.systemGray3)
 }
 
 private struct StudyDonut: View {
