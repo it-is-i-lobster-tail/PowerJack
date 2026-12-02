@@ -45,6 +45,18 @@ struct LiftPlannerTests {
         #expect(deadlift.topSets == 0)
         #expect(deadlift.needsLiftMaxConfirmation)
         #expect(deadlift.progressionNote == "3 × 5 at 85% of your 300 lb max.")
+        #expect(deadlift.liftSchemeText == "3×5 @ 85% of 1 rep max")
+        #expect(try slot("barbell-row", in: program).liftSchemeText == nil)
+    }
+
+    @Test("The short line under Working Sets follows the block: more 5s, added 3s, the deload, and no max")
+    func schemeText() {
+        #expect(LiftRules.schemeText(at: LiftDay(block: 1, week: 3, deload: false), byFeel: false) == "5×5 @ 85% of 1 rep max")
+        #expect(LiftRules.schemeText(at: LiftDay(block: 2, week: 2, deload: false), byFeel: false) == "3×5 @ 85%, 1×3 @ 90% of 1 rep max")
+        #expect(LiftRules.schemeText(at: LiftDay(block: 1, week: 4, deload: true), byFeel: false) == "3×5 @ 70% of 1 rep max")
+        #expect(LiftRules.schemeText(at: LiftDay(block: 1, week: 1, deload: false), byFeel: true) == "3×5, work up to 1 rep left")
+        #expect(LiftRules.schemeText(at: LiftDay(block: 2, week: 3, deload: false), byFeel: true) == "3×5, 2×3, work up to 1 rep left")
+        #expect(LiftRules.schemeText(at: LiftDay(block: 1, week: 4, deload: true), byFeel: true) == "3×5, at least 3 reps left")
     }
 
     @Test("Everything that isn't a strength lift is hypertrophy: big lifts focus, the rest non focus")

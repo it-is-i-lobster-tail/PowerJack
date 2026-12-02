@@ -11,7 +11,8 @@ struct ProgressionCue: View {
     let workoutExercise: WorkoutExercise
 
     var body: some View {
-        if aim != nil || note != nil {
+        // A strength lift shows its sets in short under Working Sets instead.
+        if workoutExercise.liftSchemeText == nil, aim != nil || note != nil {
             VStack(spacing: 2) {
                 if let aim {
                     Text(aim)
