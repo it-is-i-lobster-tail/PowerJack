@@ -74,6 +74,7 @@ struct LiftPage: View {
 }
 
 private struct EstimatedMaxCard: View {
+    @Environment(\.colorScheme) private var scheme
     let points: [MaxPoint]
     let change: MaxChange?
     let range: ChartRange
@@ -123,38 +124,39 @@ private struct EstimatedMaxCard: View {
         let low = values.min() ?? 0
         let high = values.max() ?? 1
         let pad = Swift.max((high - low) * 0.1, 5)
+        let ink = ChartPalette.primary(scheme)
         return Chart {
             ForEach(points) { point in
                 let value = unit.value(fromTenthsPounds: point.tenths)
                 AreaMark(x: .value("Week", point.date), yStart: .value("Floor", low - pad), yEnd: .value("Est. max", value))
-                    .foregroundStyle(.linearGradient(colors: [.green.opacity(0.22), .green.opacity(0)],
+                    .foregroundStyle(.linearGradient(colors: [ink.opacity(0.22), ink.opacity(0)],
                                                      startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)
                 LineMark(x: .value("Week", point.date), y: .value("Est. max", value))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(ink)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .interpolationMethod(.monotone)
             }
             if let last = points.last, reading == nil {
                 PointMark(x: .value("Week", last.date), y: .value("Est. max", unit.value(fromTenthsPounds: last.tenths)))
-                    .foregroundStyle(.green).symbolSize(70)
+                    .foregroundStyle(ink).symbolSize(70)
             }
             if let reading {
-                RuleMark(x: .value("Week", reading.date)).foregroundStyle(.secondary.opacity(0.5))
+                RuleMark(x: .value("Week", reading.date)).foregroundStyle(Color.secondary.opacity(0.5))
                 PointMark(x: .value("Week", reading.date), y: .value("Est. max", unit.value(fromTenthsPounds: reading.tenths)))
-                    .foregroundStyle(.green).symbolSize(90)
+                    .foregroundStyle(ink).symbolSize(90)
             }
         }
         .chartYScale(domain: (low - pad)...(high + pad))
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) {
-                AxisGridLine().foregroundStyle(.quaternary)
+                AxisGridLine()
                 AxisValueLabel()
             }
         }
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) {
-                AxisGridLine().foregroundStyle(.quaternary)
+                AxisGridLine()
                 AxisValueLabel()
             }
         }
@@ -165,6 +167,7 @@ private struct EstimatedMaxCard: View {
 
 /// One muscle: working sets each week against the usual week, and the lifts that did the work.
 struct MusclePage: View {
+    @Environment(\.colorScheme) private var scheme
     let muscle: Muscle
     let sessions: [StudySession]
     let today: Date
@@ -221,24 +224,24 @@ struct MusclePage: View {
         return Chart {
             ForEach(summary.weeks) { week in
                 BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Sets", week.sets))
-                    .foregroundStyle(shown == nil || shown == week ? Color.green : Color.green.opacity(0.35))
+                    .foregroundStyle(shown == nil || shown == week ? ChartPalette.primary(scheme) : ChartPalette.primary(scheme).opacity(0.35))
                     .cornerRadius(3)
             }
             if let usual = summary.usual {
                 RuleMark(y: .value("Usual week", usual))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary)
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
             }
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) {
-                AxisGridLine().foregroundStyle(.quaternary)
+                AxisGridLine()
                 AxisValueLabel()
             }
         }
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) {
-                AxisGridLine().foregroundStyle(.quaternary)
+                AxisGridLine()
                 AxisValueLabel()
             }
         }
