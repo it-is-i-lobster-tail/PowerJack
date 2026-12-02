@@ -11,8 +11,8 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     case workouts = 40
     case totalLifted = 41
     case changes = 6
-    case repsOverTime = 2
-    case bands = 36
+    case muscleVolume = 2
+    // Retired: 36 (Bands).
 
     var id: Self { self }
 
@@ -26,23 +26,24 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .workouts: "Workouts"
         case .totalLifted: "Total Lifted"
         case .changes: "Changes"
-        case .repsOverTime: "Reps Over Time"
-        case .bands: "Bands"
+        case .muscleVolume: "Muscle Volume"
         }
     }
 
-    /// One plain sentence on what the chart shows.
-    var explanation: String {
+    /// One plain sentence on what the chart shows, over its default range.
+    var explanation: String { explanation(each: "week") }
+
+    /// One plain sentence on what the chart shows, counting each `grain`, such as "day".
+    func explanation(each grain: String) -> String {
         switch self {
         case .strength: "Your estimated one-rep max for each lift over time, or your best set's reps for lifts without weight."
-        case .weeklySets: "Completed working sets each week, counted once for each lift's main muscle."
+        case .weeklySets: "Completed working sets each \(grain), counted once for each lift's main muscle."
         case .records: "The heaviest weight you've lifted for each number of reps."
         case .repRanges: "How your working sets split between heavy, moderate and high-rep work."
-        case .workouts: "How many workouts you finished each week."
+        case .workouts: "How many workouts you finished each \(grain)."
         case .totalLifted: "All the weight you moved in working sets: weight × reps, added up."
         case .changes: "How many more or fewer reps each lift got than in the period before."
-        case .repsOverTime: "Total reps each month, by main muscle."
-        case .bands: "Which band you used for each set over time, lightest at the bottom."
+        case .muscleVolume: "How your reps, sets and weight lifted split between muscles."
         }
     }
 }
@@ -98,21 +99,43 @@ enum StudyFigure: Equatable {
     case bars([StudyBar])
     case matrix(columns: [String], rows: [String], values: [[Double?]])
     case table(StudyTable)
-    /// Each logged band set by date, one row per band of the lift's list, lightest at the bottom.
-    case bandSets(StudyBandChart)
+    /// Donut charts, each one total split between muscles, with a table under each. `note` explains a missing pie.
+    case pies([StudyPie], note: String?)
 }
 
-struct StudyBandChart: Equatable {
-    struct Point: Equatable {
-        var date: Date
-        var rank: Int
-        var reps: Int?
+/// One total, such as reps, split between muscles or muscle groups.
+struct StudyPie: Equatable {
+    struct Slice: Equatable {
+        let name: String
+        let value: Double
+        /// The amount as the table shows it, such as "1,240" or "38,500 lb".
+        let text: String
+        /// The palette position, the same for a muscle in every pie. Nil for "Other".
+        let color: Int?
     }
 
-    /// The lift's bands, lightest first, by rank.
-    var bands: [StudyBand]
-    var points: [Point]
+    let title: String
+    /// Largest first. The table lists every slice.
+    let slices: [Slice]
+    /// The whole amount, short enough for the middle of the donut, such as "86K lb".
+    let totalText: String
+
+    var total: Double { slices.reduce(0) { $0 + $1.value } }
+
+    func share(_ slice: Slice) -> Double { total > 0 ? slice.value / total : 0 }
+
+    /// A share in whole percent, such as "34%".
+    static func percent(_ share: Double) -> String { share.formatted(.percent.precision(.fractionLength(0))) }
+
+    /// The pie itself folds slices under 3% into one "Other" slice, when there are at least two of them.
+    var drawn: [Slice] {
+        let small = slices.filter { share($0) < 0.03 }
+        guard small.count > 1 else { return slices }
+        let other = small.reduce(0) { $0 + $1.value }
+        return slices.filter { share($0) >= 0.03 } + [Slice(name: "Other", value: other, text: "", color: nil)]
+    }
 }
+
 
 struct StudyResult: Identifiable, Equatable {
     let id: TrainingStudy
@@ -139,6 +162,8 @@ struct StudyResult: Identifiable, Equatable {
     var subject: String?
 
     var displayTitle: String { title?.full ?? id.caption }
+    /// What the chart shows, naming the buckets its bars count, such as "each day" over a short range.
+    var explanation: String { timeline.map { id.explanation(each: $0.noun.lowercased()) } ?? id.explanation }
     var galleryCaption: String { title?.caption ?? id.genericName }
     var galleryAccessibilityLabel: String { title?.full ?? id.genericName }
     /// The gallery shows each chart under one fixed name, whatever lift or dates it shows.

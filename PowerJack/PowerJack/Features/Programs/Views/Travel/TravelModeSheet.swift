@@ -12,6 +12,8 @@ import SwiftUI
 
 struct TravelModeSheet: View {
     let program: Program
+    /// "Add a run?" is offered only with Wind Run on this iPhone.
+    let windRunInstalled: Bool
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -25,11 +27,20 @@ struct TravelModeSheet: View {
     @State private var equipment: TravelEquipment?
     @State private var minutes = 30
     @State private var daysPerWeek = 3
+    @State private var addsRun = false
     /// The built days, nil when the equipment can't fill one.
     @State private var plan: TravelPlan?
     /// How many times Rebuild was tapped.
     @State private var turn = 0
     @State private var saveErrorMessage: String?
+    /// Read once, so the warning doesn't vanish if the watch logs a set while the sheet is open.
+    @State private var hasWorkoutUnderway: Bool
+
+    init(program: Program, windRunInstalled: Bool = PowerJackRunBridge.isWindRunInstalled) {
+        self.program = program
+        self.windRunInstalled = windRunInstalled
+        _hasWorkoutUnderway = State(initialValue: program.workoutUnderway != nil)
+    }
 
     enum Page {
         case intro, endDay, comingBack, training, equipment, schedule, review, summary
@@ -99,6 +110,7 @@ struct TravelModeSheet: View {
             heading("Traveling?")
             Text("Travel Mode pauses your program and keeps you moving until you're back. Your program picks up where you left off.")
                 .fixedSize(horizontal: false, vertical: true)
+            skipWarning
         case .endDay:
             heading("When should your program start again?")
             TravelEndDayPicker(endDay: $endDay)
@@ -144,14 +156,42 @@ struct TravelModeSheet: View {
                 ForEach(Self.dayOptions, id: \.self) { Text("\($0)").tag($0) }
             }
             .pickerStyle(.segmented)
+            if offersRun {
+                Toggle(isOn: $addsRun) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Add a run?")
+                        Text(runNote)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 10)
+                .powerJackGroupedCard()
+                .padding(.top, LayoutMetrics.compactSpacing)
+            }
         case .review:
             review
         case .summary:
             heading("Program paused until \(endDay.travelDay).")
             Text("We'll remind you the day before.")
                 .fixedSize(horizontal: false, vertical: true)
+            skipWarning
         }
     }
+
+    /// Turning on Travel Mode skips what's left of a workout underway, so the lifter hears it first.
+    @ViewBuilder
+    private var skipWarning: some View {
+        if hasWorkoutUnderway {
+            Label(Self.skipWarningText, systemImage: "exclamationmark.triangle")
+                .font(.subheadline)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    static let skipWarningText = "Anything left in your current workout will be skipped."
 
     /// The built days, like Build for Me's: each day's exercises and sets, with Rebuild.
     @ViewBuilder
@@ -175,6 +215,16 @@ struct TravelModeSheet: View {
                         }
                         .font(.subheadline)
                     }
+                    if plan.runDays.contains(index) {
+                        HStack {
+                            Label("Run", systemImage: "figure.run")
+                            Spacer()
+                            Text("\(plan.runMinutes) min")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        .font(.subheadline)
+                    }
                 }
                 .padding(LayoutMetrics.sectionSpacing)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,6 +233,7 @@ struct TravelModeSheet: View {
             Button("Rebuild", systemImage: "arrow.clockwise", action: rebuild)
                 .buttonStyle(.bordered)
                 .frame(maxWidth: .infinity)
+            skipWarning
         } else {
             Label("There isn't enough to fill a day with this equipment. Go back and pick more.", systemImage: "exclamationmark.triangle")
                 .font(.footnote)
@@ -199,7 +250,19 @@ struct TravelModeSheet: View {
 
     private var builder: TravelPlanBuilder {
         TravelPlanBuilder(program: program, equipment: equipment ?? .hotel, minutes: minutes, daysPerWeek: daysPerWeek,
-                          exercises: exercises, gym: EquipmentChoice(stored: storedGym))
+                          exercises: exercises, gym: EquipmentChoice(stored: storedGym), addsRun: offersRun && addsRun)
+    }
+
+    /// A run needs Wind Run and 30 minutes or more.
+    private var offersRun: Bool {
+        windRunInstalled && minutes >= TravelPlanBuilder.shortestWithRun
+    }
+
+    /// "15 min in Wind Run at the end of 2 days"
+    private var runNote: String {
+        let days = TravelPlanBuilder.runDays(forDaysPerWeek: daysPerWeek).count
+        let minutes = TravelPlanBuilder.runMinutes(forSession: minutes)
+        return "\(minutes) min in Wind Run at the end of \(days == 1 ? "1 day" : "\(days) days") a week"
     }
 
     private func next() {
@@ -221,6 +284,7 @@ struct TravelModeSheet: View {
     }
 
     private func turnOn() {
+        let skipsWorkout = program.workoutUnderway != nil
         let started: Trip? = if trains, let plan, let equipment {
             program.startTrainingTrip(until: endDay, skipRestOfWeek: skipRestOfWeek, plan: plan,
                                       equipment: equipment, minutes: minutes)
@@ -237,6 +301,11 @@ struct TravelModeSheet: View {
             modelContext.rollback()
             saveErrorMessage = "Travel Mode couldn't be turned on. Please try again."
             return
+        }
+        // The skipped workout is over, as when it's paused: the watch lets go of it too.
+        // The Live Activity follows the workout on its own.
+        if skipsWorkout {
+            WorkoutMirroring.shared.endWatchWorkout()
         }
         // The two travel notices need permission, and so do reminders for travel workouts.
         Task {

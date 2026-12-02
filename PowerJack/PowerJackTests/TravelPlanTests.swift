@@ -218,6 +218,30 @@ struct TravelPlanTests {
         #expect(program.status == .active)
     }
 
+    @Test("A training trip started during a paused workout skips it, and the travel workouts start as usual")
+    func trainingTripDuringAWorkout() throws {
+        let program = try makeProgram()
+        let underway = try #require(program.nextWorkout)
+        underway.startAndCascade()
+        let logged = try #require(underway.workoutExercises.first?.workoutSets.first)
+        logged.reps = 10
+        logged.weightTenthsPounds = 1000
+        logged.complete()
+        underway.pause()
+
+        let trip = try startTrainingTrip(on: program, until: day(10))
+        let travel = try #require(trip.travelProgram)
+
+        #expect(underway.status == .skipped && logged.status == .complete && logged.reps == 10)
+        let first = try #require(program.workoutToStart(at: dec3))
+        #expect(travel.programWeeks.flatMap(\.workouts).contains { $0 === first })
+        first.startAndCascade()
+        try logAll(first)
+        program.finishWorkout(first)
+        #expect(underway.status == .skipped && logged.status == .complete)
+        #expect(program.ownNextWorkout.map { $0.order == 1 && $0.status == .planned } == true)
+    }
+
     @Test("A travel workout underway when the end day comes carries on, then the plan drops")
     func workoutPastTheEndDay() throws {
         let program = try makeProgram()
@@ -294,6 +318,62 @@ struct TravelPlanTests {
         #expect(copies.training?.isTravel == true && copies.active?.isTravel == false)
         try SyncTidyUp.run(in: watch, running: program.syncID)
         #expect(try watch.fetch(FetchDescriptor<Program>()).allSatisfy { $0.status == .active })
+    }
+
+    // MARK: - Runs
+
+    @Test("Run lengths and days: none at 20 minutes, 15 at 30, 20 at 45 and 60; 1 day of 1 or 2, days 1 and 3 of 3 or 4")
+    func runRules() {
+        #expect([20, 30, 45, 60].map(TravelPlanBuilder.runMinutes(forSession:)) == [0, 15, 20, 20])
+        #expect([1, 2, 3, 4].map(TravelPlanBuilder.runDays(forDaysPerWeek:)) == [[0], [0], [0, 2], [0, 2]])
+    }
+
+    @Test("Run days end with a run and lift less; the other days lift as usual; 20 minutes never runs")
+    func runDaysInThePlan() throws {
+        let program = try makeProgram()
+        var thirty = try builder(for: program, equipment: .hotel, minutes: 30, days: 3)
+        thirty.addsRun = true
+        let plan = try #require(thirty.build())
+        #expect(plan.runDays == [0, 2] && plan.runMinutes == 15)
+        // 15 minutes of lifting holds 3 exercises, the full 30 holds 4.
+        #expect(plan.days[0].count == 3 && plan.days[2].count == 3)
+        #expect(plan.days[1].count <= 4)
+
+        var sixty = try builder(for: program, equipment: .fullGym, minutes: 60, days: 2)
+        sixty.addsRun = true
+        let longer = try #require(sixty.build())
+        #expect(longer.runDays == [0] && longer.runMinutes == 20)
+        #expect(longer.days[0].count <= TemplateRules.maximumExercises(forMinutes: 40))
+
+        var twenty = try builder(for: program, equipment: .hotel, minutes: 20, days: 2)
+        twenty.addsRun = true
+        let short = try #require(twenty.build())
+        #expect(short.runDays.isEmpty && short.runMinutes == 0)
+    }
+
+    @Test("A run day's travel workout ends with a timed Wind Run step, and next week keeps it")
+    func runStepInTheTravelPlan() throws {
+        let program = try makeProgram()
+        var builder = try builder(for: program, equipment: .hotel, minutes: 30, days: 2)
+        builder.addsRun = true
+        let plan = try #require(builder.build())
+        let trip = try #require(program.startTrainingTrip(until: day(17), skipRestOfWeek: false, plan: plan, equipment: .hotel,
+                                                          minutes: 30, at: dec3, calendar: calendar))
+        let travel = try #require(trip.travelProgram)
+        #expect(trip.runs)
+
+        let week = travel.programWeeks[0].workouts
+        let run = try #require(week[0].workoutExercises.last)
+        #expect(run.isCardio && run.cardioPlan == .time(minutes: 15))
+        #expect(week[0].liftExercises.count == plan.days[0].count)
+        #expect(week[1].workoutExercises.allSatisfy { !$0.isCardio })
+
+        // Finishing the week builds the next one with the run still last on day 1.
+        for workout in week {
+            program.skipWorkout(workout)
+        }
+        let next = try #require(travel.programWeeks[1].workouts.first)
+        #expect(next.workoutExercises.last?.cardioPlan == .time(minutes: 15))
     }
 
     // MARK: - Helpers

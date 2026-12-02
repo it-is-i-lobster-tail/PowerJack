@@ -75,10 +75,8 @@ extension TrainingStudy {
             "Weight × reps for every completed working set, added up. Bodyweight, band and warmup sets are left out."
         case .changes:
             "Reps in completed working sets in the chosen period minus reps in the equally long period before it."
-        case .repsOverTime:
-            "Reps in completed working sets each month. Each set counts once, for its lift's main muscle."
-        case .bands:
-            "Each dot is a set with the band you logged. Your bands sit lightest at the bottom."
+        case .muscleVolume:
+            "Reps, completed working sets and weight × reps in the chosen dates, warmups left out. Each set counts once, for its lift's main muscle. Lifts without weight add nothing to weight lifted. Slices under 3% join Other in the pie; the table lists them all."
         }
     }
 
@@ -98,10 +96,8 @@ extension TrainingStudy {
             ("How much weight have I moved?", "More weight moved usually means more work done, but heavier isn't always better.")
         case .changes:
             ("Which lifts got more or fewer reps?", "Bars to the right gained reps. A big drop may be a lift you swapped out.")
-        case .repsOverTime:
-            ("How many reps did I do each month?", "Compare months to see when you trained a muscle more or less.")
-        case .bands:
-            ("Am I moving up bands?", "Dots climbing over time mean you're using heavier bands.")
+        case .muscleVolume:
+            ("Where does my work go?", "A big slice is where most of your training goes. A small one may be a muscle you're skipping.")
         }
     }
 }
@@ -121,10 +117,6 @@ extension StudyResult {
             let axis = horizontalCategories ? xLabel : yLabel
             let measure = axis.components(separatedBy: " (")[0].lowercased()
             let related = bars.filter { $0.label == bar.label && !$0.group.isEmpty }
-            if id == .repsOverTime, !related.isEmpty {
-                let values = related.map { "\($0.value.studyNumber) reps for \($0.group)" }
-                return "For \(bar.label), you logged \(values.formatted(.list(type: .and)))."
-            }
             if id == .records {
                 return "Your heaviest set of \(bar.label) reps was \(measurement(bar.value, axis: axis))."
             }
@@ -150,9 +142,6 @@ extension StudyResult {
                 "\($0.series): \(measurement($0.value, axis: xLabel))"
             }
             return "For \(lift), \(values.formatted(.list(type: .and)))."
-        case .bandSets(let chart):
-            guard let last = chart.points.last, let band = chart.bands.first(where: { $0.rank == last.rank }) else { return nil }
-            return "On \(last.date.formatted(date: .abbreviated, time: .omitted)), a set used \(band.name)."
         case .attempts(let counts):
             guard let count = counts.max(by: { $0.attempts < $1.attempts }), count.attempts > 0 else { return nil }
             let rate = 100 * Double(count.made) / Double(count.attempts)
@@ -172,13 +161,16 @@ extension StudyResult {
             return nil
         case .table(let table):
             return tableExample(table)
+        case .pies(let pies, _):
+            guard let pie = pies.first, let slice = pie.slices.first else { return nil }
+            return "\(slice.name) got \(StudyPie.percent(pie.share(slice))) of your \(pie.title.lowercased()): \(slice.text) of \(pie.total.formatted())."
         }
     }
 
     private func exampleBar(in bars: [StudyBar]) -> StudyBar? {
         switch id {
         case .changes: bars.max { abs($0.value) < abs($1.value) }
-        case .repsOverTime, .totalLifted, .weeklySets, .workouts: bars.last(where: { $0.value != 0 }) ?? bars.last
+        case .totalLifted, .weeklySets, .workouts: bars.last(where: { $0.value != 0 }) ?? bars.last
         default: bars.first(where: { $0.value != 0 }) ?? bars.first
         }
     }

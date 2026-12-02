@@ -54,6 +54,8 @@ extension Trip {
     var equipment: TravelEquipment { TravelEquipment(rawValue: equipmentValue) ?? .hotel }
     var minutes: Int { minutesValue }
     var daysPerWeek: Int { daysPerWeekValue }
+    /// Some travel days end with a run in Wind Run.
+    var runs: Bool { cardioValue }
 
     /// On until the start of its end day, unless it was ended early.
     func isCurrent(at date: Date = .now) -> Bool {
@@ -61,8 +63,9 @@ extension Trip {
     }
 
     /// Makes this a training trip on `travelProgram`.
-    func train(on travelProgram: Program, equipment: TravelEquipment, minutes: Int, daysPerWeek: Int) {
+    func train(on travelProgram: Program, equipment: TravelEquipment, minutes: Int, daysPerWeek: Int, runs: Bool = false) {
         trainsValue = true
+        cardioValue = runs
         equipmentValue = equipment.rawValue
         minutesValue = minutes
         daysPerWeekValue = daysPerWeek
