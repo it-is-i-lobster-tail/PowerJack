@@ -82,6 +82,7 @@
 				Features/Programs/Models/ProgramWeek.swift,
 				Features/Programs/Models/Progression/Lift/LiftPlanner.swift,
 				Features/Programs/Models/Progression/Lift/LiftRules.swift,
+				Features/Programs/Models/Progression/Lift/StartingWeights.swift,
 				"Features/Programs/Models/Progression/Lift/WorkoutExercise+Lift.swift",
 				Features/Programs/Models/Progression/PowerJack/PowerJackCalendar.swift,
 				"Features/Programs/Models/Progression/PowerJack/PowerJackEngine+Anchors.swift",

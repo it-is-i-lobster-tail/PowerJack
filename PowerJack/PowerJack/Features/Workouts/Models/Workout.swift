@@ -393,6 +393,7 @@ extension Workout {
         if status == .active {
             added.startAndCascade()
         }
+        added.suggestStartingWeights()
         return added
     }
     /// The day's exercises from next week on, when it was edited after it started. Nil when no edit is waiting.
