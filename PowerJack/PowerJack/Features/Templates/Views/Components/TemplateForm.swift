@@ -14,8 +14,6 @@ struct TemplateForm: View {
     
     let editExistingExercise: Bool
     @Binding var draft: TemplateProgramDraft
-    /// The next workout of a program running this template, for the time estimate.
-    var nextWorkout: Workout? = nil
     
     private let boxHeight: CGFloat = 85
     private let workoutsPerWeekOptions = Array(
@@ -79,8 +77,6 @@ struct TemplateForm: View {
                 boxHeight: boxHeight,
                 draft: $draft
             )
-
-            TemplateEstimateCard(draft: draft, nextWorkout: nextWorkout, boxHeight: boxHeight)
 
             if FillTheRest.isOffered(for: draft) {
                 Button {
