@@ -57,8 +57,6 @@ enum StrengthRules {
     static let repsMinNormal = 3
     /// Squat and bench sets at or under this many reps to failure need a spotter or safety arms (5.2).
     static let spotterRepsToFailure = 4
-    static let restPrimarySeconds = 180
-    static let restSecondarySeconds = 135
     /// Warm-ups for primary slots: share of the first working load × reps (5.7).
     static let primaryWarmups: [(share: Double, reps: Int)] = [(0.5, 5), (0.7, 3), (0.85, 1)]
     static let secondaryWarmups: [(share: Double, reps: Int)] = [(0.5, 5), (0.75, 3)]
