@@ -55,6 +55,28 @@ struct LiftPlannerTests {
         #expect(try slot("dumbbell-curl", in: program).workingSets.count == 2)
     }
 
+    @Test("Imported sets from the last 12 weeks set the starting max; older ones don't")
+    func importedHistory() throws {
+        let deadlift = try exercise("barbell-deadlift")
+        let recent = ImportedSet()
+        recent.exerciseKey = try #require(deadlift.syncKey)
+        recent.trainingDay = Self.day(daysAgo: 21)
+        recent.reps = 5
+        recent.weightTenthsPounds = 2700
+        let old = ImportedSet()
+        old.exerciseKey = recent.exerciseKey
+        old.trainingDay = Self.day(daysAgo: 120)
+        old.reps = 5
+        old.weightTenthsPounds = 4000
+        context.insert(recent)
+        context.insert(old)
+        let program = try makeProgram(.strength)
+        // 270 × 5 is a 315 lb max (Epley); 85% is 267.75, so 270.
+        let slot = try slot("barbell-deadlift", in: program)
+        #expect(slot.liftMaxPounds == 315)
+        #expect(slot.workingSets.first?.weightTenthsPlannedPounds == 2700)
+    }
+
     @Test("With no history the lift plans by feel and still asks; I don't know keeps it by feel")
     func noHistory() throws {
         let program = try makeProgram(.strength)
@@ -203,6 +225,12 @@ struct LiftPlannerTests {
         try context.insertAndSave(program)
         program.start()
         return program
+    }
+
+    private static func day(daysAgo: Int) -> String {
+        let date = Date.now.addingTimeInterval(-Double(daysAgo) * 86_400)
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
     private func logRecord(_ id: String, pounds: Double) {
