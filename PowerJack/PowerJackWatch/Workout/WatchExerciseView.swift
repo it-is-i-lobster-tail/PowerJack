@@ -13,6 +13,7 @@ struct WatchExerciseView: View {
     @Environment(WatchSync.self) private var sync
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     @Bindable var workoutExercise: WorkoutExercise
     let onSetLogged: () -> Void
@@ -79,6 +80,8 @@ struct WatchExerciseView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.top, 6)
                     .padding(.bottom, 8)
+                    // Dimmed on a lowered wrist, the set and rest stay; the button returns with the raise.
+                    .opacity(isLuminanceReduced ? 0 : 1)
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)
@@ -356,6 +359,7 @@ private enum SetField: Hashable {
 
 private struct SetValueEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @FocusState private var crownFocused: Bool
 
     let field: SetField
@@ -395,6 +399,10 @@ private struct SetValueEditor: View {
         .ignoresSafeArea(.container, edges: .bottom)
         .navigationTitle(field.title(in: entry))
         .onAppear { crownFocused = true }
+        // A notification or lowering the wrist can take the crown away. Coming back gives it back.
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { crownFocused = true }
+        }
     }
 
     private var controls: some View {

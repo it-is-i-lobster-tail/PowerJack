@@ -40,19 +40,11 @@ struct PersonalizationSettingsView: View {
         Form {
             Section {
                 Toggle(isOn: $showsInAppRestTimer) {
-                    SettingsRowLabel(
-                        systemImage: "timer",
-                        title: "In-App Timer",
-                        detail: "An island-style countdown at the top of the screen while PowerJack is open."
-                    )
+                    SettingsRowLabel(.inAppTimer)
                 }
 
                 Toggle(isOn: $showsRestLiveActivity) {
-                    SettingsRowLabel(
-                        systemImage: "iphone.gen3",
-                        title: "Dynamic Island & Lock Screen",
-                        detail: "Shows your current set and rest countdown when you leave PowerJack. Tap it to jump back to your exercise."
-                    )
+                    SettingsRowLabel(.restLiveActivity)
                 }
 
                 if showsRestLiveActivity, !liveActivitiesAllowed {
@@ -62,19 +54,11 @@ struct PersonalizationSettingsView: View {
                 NavigationLink {
                     RestHapticsView()
                 } label: {
-                    SettingsRowLabel(
-                        systemImage: "iphone.radiowaves.left.and.right",
-                        title: "Haptics",
-                        detail: "A heads-up buzz before your rest ends, and another when it's time to lift."
-                    )
+                    SettingsRowLabel(.haptics)
                 }
 
                 Toggle(isOn: $speaksRestEnd) {
-                    SettingsRowLabel(
-                        systemImage: "speaker.wave.2",
-                        title: "Voice",
-                        detail: "Says your next set when rest ends, like “\(RestPhrase.sample(in: weightUnit).text)”"
-                    )
+                    SettingsRowLabel(.voice, detail: "Says your next set when rest ends, like “\(RestPhrase.sample(in: weightUnit).text)”")
                 }
                 // Turning it on plays the sample, so there's no separate button to hear it.
                 .onChange(of: speaksRestEnd) { _, isOn in
@@ -84,11 +68,7 @@ struct PersonalizationSettingsView: View {
                 NavigationLink {
                     RestBetweenSetsView()
                 } label: {
-                    SettingsRowLabel(
-                        systemImage: "hourglass",
-                        title: "Rest Between Sets",
-                        detail: "How long the timer counts down after each set, based on the exercise's fatigue level."
-                    )
+                    SettingsRowLabel(.restBetweenSets)
                 }
             } header: {
                 Text("Rest Timer")
@@ -96,11 +76,7 @@ struct PersonalizationSettingsView: View {
 
             Section {
                 Toggle(isOn: $workoutReminders) {
-                    SettingsRowLabel(
-                        systemImage: "bell",
-                        title: "Preview Reminders",
-                        detail: "Get a preview when PowerJack learns when you usually lift."
-                    )
+                    SettingsRowLabel(.workoutReminders)
                 }
                 .onChange(of: workoutReminders) { _, enabled in
                     WorkoutReminders.shared.refresh()
@@ -113,7 +89,7 @@ struct PersonalizationSettingsView: View {
                 }
 
                 if workoutReminders {
-                    DatePicker("Evening Reminder", selection: eveningTime, displayedComponents: .hourAndMinute)
+                    DatePicker(Setting.eveningReminder.title, selection: eveningTime, displayedComponents: .hourAndMinute)
                         .onChange(of: reminderEveningMinute) { _, _ in WorkoutReminders.shared.refresh() }
                     if notificationsBlocked {
                         Button("Open Notification Settings") {
@@ -127,17 +103,13 @@ struct PersonalizationSettingsView: View {
                 Text("Workout Reminders")
             } footer: {
                 if workoutReminders {
-                    Text("For lifts before 9 a.m., send the preview the evening before.")
+                    Text(Setting.eveningReminder.detail)
                 }
             }
 
             Section {
                 Toggle(isOn: $showsHints) {
-                    SettingsRowLabel(
-                        systemImage: "lightbulb",
-                        title: "Hints",
-                        detail: "Short tips during your first workouts."
-                    )
+                    SettingsRowLabel(.hints)
                 }
                 .onChange(of: showsHints) { _, isOn in
                     Hints.isEnabled = isOn

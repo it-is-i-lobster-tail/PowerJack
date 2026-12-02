@@ -257,6 +257,25 @@ struct StrengthPlannerTests {
         #expect(try context.fetchCount(FetchDescriptor<StrengthLog>()) == 1)
     }
 
+    @Test("Resuming a stopped program takes back its stopped week's log, so the week folds in once when it ends")
+    func resumedWeekClosesOnce() throws {
+        let program = try makeProgram()
+        let load: (String) -> (pounds: Double?, reps: Int?) = { id in id == "dumbbell-curl" ? (25, 10) : (300, nil) }
+        try log(try #require(program.nextWorkout), in: program, load: load)
+        program.stop()
+        program.stopAndCascade()
+        #expect(try context.fetchCount(FetchDescriptor<StrengthLog>()) == 1)
+
+        program.resume()
+        #expect(try context.fetchCount(FetchDescriptor<StrengthLog>()) == 0)
+
+        try log(try #require(program.nextWorkout), in: program, load: load)
+        let logs = try context.fetch(FetchDescriptor<StrengthLog>())
+        #expect(logs.count == 1)
+        #expect(logs.first?.state?.clock.trainedWeeks == 1)
+        #expect(program.programWeeks[1].status == .active)
+    }
+
     @Test("Rotating the strength log keeps only the newest logs, and the latest records stay the same")
     func strengthLogRotation() throws {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -501,13 +520,13 @@ struct StrengthPlannerTests {
         }
     }
 
-    @Test("Priority lifts rest 3:00 and their close variants 2:15; other exercises keep their own rest (5.6)")
+    @Test("Priority lifts, close variants and accessories all rest the exercise's own rest")
     func restDefaults() throws {
         let program = try makeProgram()
-        #expect(try slot("barbell-back-squat", day: 0, in: program).restDuration == .seconds(180))
-        #expect(try slot("barbell-front-squat", day: 1, in: program).restDuration == .seconds(135))
-        let curl = try slot("dumbbell-curl", day: 1, in: program)
-        #expect(curl.restDuration == curl.exercise?.restDuration)
+        for (catalogID, day) in [("barbell-back-squat", 0), ("barbell-front-squat", 1), ("dumbbell-curl", 1)] {
+            let workoutExercise = try slot(catalogID, day: day, in: program)
+            #expect(workoutExercise.restDuration == workoutExercise.exercise?.restDuration)
+        }
     }
 
     @Test("Reset Progression plans this week's unstarted workouts again from the same lift records")
