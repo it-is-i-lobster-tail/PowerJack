@@ -30,6 +30,8 @@ struct StudySession: Codable, Equatable {
     var repsOnly = false
     /// Logs a band on each set instead of a weight.
     var usesBands = false
+    /// A hold, whose reps are 5 seconds each (see `HoldTime`). Set from `HistoryParts.timedKeys`.
+    var timed = false
     var targetRIR: Int?
     var sets: [StudySet]
     var warmups: [StudySet] = []
@@ -39,7 +41,7 @@ struct StudySession: Codable, Equatable {
     var done: [StudySet] { sets.filter { $0.status == .complete } }
     var opening: StudySet? { sets.first.flatMap { $0.status == .complete ? $0 : nil } }
     var best: ProgramExerciseHistory.MaxEstimate? {
-        guard loaded else { return nil }
+        guard loaded, !timed else { return nil }
         return .best(
             in: done.compactMap { ProgramExerciseHistory.estimate(load: $0.load, reps: $0.reps, rating: $0.rating) })
     }
@@ -113,6 +115,11 @@ struct StudyHistory {
         }
         let importedSessions = parts.imported.filter { $0.date <= today }
         sessions += importedSessions
+        // Read from the lifts as they are now, so making a lift timed shows its whole history as time.
+        let timed = Set(parts.timedKeys)
+        for index in sessions.indices where timed.contains(sessions[index].key) {
+            sessions[index].timed = true
+        }
         for session in importedSessions where workouts[session.workout] == nil {
             workouts[session.workout] = StudyWorkout(
                 key: session.workout, status: .complete, began: nil, ended: session.date, seconds: nil)
@@ -130,6 +137,7 @@ struct StudyHistory {
         for session in self.sessions {
             hasher.combine(session.date)
             hasher.combine(session.key)
+            hasher.combine(session.timed)
             for set in session.sets + session.warmups {
                 hasher.combine(set.reps)
                 hasher.combine(set.load)

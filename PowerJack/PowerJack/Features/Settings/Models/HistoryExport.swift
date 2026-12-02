@@ -25,12 +25,16 @@ enum HistoryExport {
             "Target Weight (\(unit.symbol))", "Weight (\(unit.symbol))", "Set Started", "Set Logged", "Set Seconds",
             // Added last, so a spreadsheet built on the earlier columns keeps working.
             "Target Band", "Band",
+            // A timed hold's reps are 5 seconds each: these give its time in seconds.
+            "Target Seconds", "Seconds",
         ]
     }
 
     /// The whole history as CSV text, oldest program first: the saved rows of programs that
     /// ended (see `HistoryArchive`), then each of `programs` not among them, read as it is now.
-    static func csv(for programs: [Program], saved: [ArchivedRow] = [], unit: WeightUnit = .current) -> String {
+    /// Rows of the lifts in `timedKeys` (`HistoryRow.exerciseKey`) also give their time in seconds.
+    static func csv(for programs: [Program], saved: [ArchivedRow] = [], unit: WeightUnit = .current,
+                    timedKeys: Set<String> = []) -> String {
         let savedIDs = Set(saved.compactMap(\.programID))
         let savedPrograms = Dictionary(grouping: saved) { $0.programID ?? $0.batchID }.values.map { records in
             (started: records.first?.programStarted ?? .distantFuture, rows: records.sorted { $0.order < $1.order }.map(\.row))
@@ -44,7 +48,7 @@ enum HistoryExport {
 
         var lines = [row(columns(unit: unit))]
         for (index, rows) in ordered.enumerated() {
-            lines += rows.map { line(for: $0, number: index + 1, unit: unit) }
+            lines += rows.map { line(for: $0, number: index + 1, unit: unit, timed: timedKeys.contains($0.exerciseKey)) }
         }
         return lines.joined(separator: "\r\n") + "\r\n"
     }
@@ -54,10 +58,11 @@ enum HistoryExport {
         try HistoryArchive.saveEndedPrograms(in: context)
         let saved = try HistoryArchive.records(in: context)
         let programs = try context.fetch(FetchDescriptor<Program>())
+        let timedKeys = Set(try context.fetch(FetchDescriptor<Exercise>()).filter(\.isTimed).map { $0.syncKey ?? $0.exerciseName })
         // Earlier exports were already shared or abandoned.
         FileManager.default.removeTemporaryFiles(prefix: Self.filePrefix, suffix: ".csv")
         let url = URL.temporaryDirectory.appending(path: "\(Self.filePrefix)\(Date.now.formatted(Self.day)).csv")
-        try csv(for: programs, saved: saved, unit: unit).write(to: url, atomically: true, encoding: .utf8)
+        try csv(for: programs, saved: saved, unit: unit, timedKeys: timedKeys).write(to: url, atomically: true, encoding: .utf8)
         return url
     }
 
@@ -121,7 +126,7 @@ enum HistoryExport {
         return rows
     }
 
-    private static func line(for row: HistoryRow, number: Int, unit: WeightUnit) -> String {
+    private static func line(for row: HistoryRow, number: Int, unit: WeightUnit, timed: Bool) -> String {
         Self.row([
             "\(number)",
             row.programID?.uuidString ?? "",
@@ -161,6 +166,8 @@ enum HistoryExport {
             row.setSeconds.map(String.init) ?? "",
             row.targetBand,
             row.band,
+            timed ? row.targetReps.map { String(HoldTime.seconds(reps: $0)) } ?? "" : "",
+            timed ? row.reps.map { String(HoldTime.seconds(reps: $0)) } ?? "" : "",
         ])
     }
 
