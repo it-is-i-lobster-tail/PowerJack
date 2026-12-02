@@ -56,7 +56,8 @@ extension WorkoutExercise {
     /// from it again.
     func confirmLiftMax(pounds: Double?) {
         guard needsLiftMaxConfirmation, let exercise else { return }
-        let plan = LiftPlanner.strengthPlan(maxPounds: pounds, deload: false, exercise: exercise)
+        let day = workoutValue?.programWeekValue?.programValue.map { LiftPlanner.position(of: programWeek, in: $0) } ?? LiftDay(block: 1, week: 1, deload: false)
+        let plan = LiftPlanner.strengthPlan(maxPounds: pounds, at: day, exercise: exercise)
         setConfirmedLiftPlan(maxPounds: pounds, code: pounds == nil ? LiftCode.feel : LiftCode.strength, note: plan.note)
         let planned = status == .planned
         for (workoutSet, set) in zip(warmupSets, plan.warmups) {
