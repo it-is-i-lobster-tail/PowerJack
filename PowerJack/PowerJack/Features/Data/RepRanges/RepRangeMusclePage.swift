@@ -9,7 +9,7 @@ struct RepRangeMusclePage: View {
 
     var body: some View {
         let split = history.repRangeLifts(for: muscle)
-        let span = history.originalPeriod ? "Last 3 months" : history.rangeLabel
+        let span = history.rangeLabel
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(span).font(.subheadline).foregroundStyle(.secondary)

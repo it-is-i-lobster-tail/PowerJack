@@ -24,7 +24,9 @@ struct RepRangeCountTests {
     private func history(_ sessions: [StudySession]) -> StudyHistory {
         var parts = HistoryParts()
         parts.imported = sessions
+        // Set to the chart's default range (last 3 months), as the chart page does.
         return StudyHistory(parts: parts, unit: .pounds, today: Self.today, calendar: Self.calendar)
+            .configured(for: StudyOptions(), study: .repRanges)
     }
 
     private var sample: StudyHistory {

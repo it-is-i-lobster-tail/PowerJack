@@ -53,10 +53,10 @@ struct RepRangeRow: Equatable, Identifiable {
 
 extension StudyHistory {
     /// The sessions a rep-range chart counts: completed working sets (never warm-ups) of lifts whose
-    /// main muscle is one of `muscles`, within the chosen dates or the last 3 months.
+    /// main muscle is one of `muscles`, within the chosen dates.
     func repRangeSessions(muscles: [Muscle]) -> [StudySession] {
         sessions.filter {
-            recentOrChosen($0.date, days: 91) && exerciseMatches($0) && !$0.done.isEmpty
+            includes($0.date) && exerciseMatches($0) && !$0.done.isEmpty
                 && $0.primary.map(muscles.contains) == true
         }
     }
