@@ -36,6 +36,8 @@ struct TravelPlanBuilder {
     let exercises: [Exercise]
     /// The lifter's usual equipment, for a full gym.
     var gym = EquipmentChoice()
+    /// Lifts the lifter allows at their gym though the equipment is off (`AllowedLifts`).
+    var allowedLifts: Set<String> = []
     /// Ends some days with a run in Wind Run. Sessions under 30 minutes have no run.
     var addsRun = false
 
@@ -97,6 +99,8 @@ struct TravelPlanBuilder {
             focus: focus,
             equipment: kinds,
             missingEquipmentNames: equipment == .fullGym ? gym.offPieces : [],
+            missingKinds: equipment == .fullGym ? gym.offKinds : [],
+            allowedIDs: equipment == .fullGym ? allowedLifts : [],
             setups: setups,
             sessionMinutes: minutes,
             excludedIDs: excluded
