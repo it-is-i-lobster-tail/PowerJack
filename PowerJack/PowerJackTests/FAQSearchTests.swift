@@ -75,4 +75,14 @@ struct FAQSearchTests {
         #expect(await FAQSearch.shared.settings(for: "wieght unit").first == .weightUnit)
         #expect(await FAQSearch.shared.settings(for: "zzzz").isEmpty)
     }
+
+    @Test("Everyday words find settings whose names don't use them")
+    func settingsSearchWords() async {
+        #expect(await FAQSearch.shared.settings(for: "kg").first == .weightUnit)
+        #expect(await FAQSearch.shared.settings(for: "pounds").first == .weightUnit)
+        let rest = await FAQSearch.shared.settings(for: "rest")
+        for setting in [Setting.restBetweenSets, .inAppTimer, .restLiveActivity, .haptics, .voice] {
+            #expect(rest.contains(setting), "\(setting.title): \(rest)")
+        }
+    }
 }
