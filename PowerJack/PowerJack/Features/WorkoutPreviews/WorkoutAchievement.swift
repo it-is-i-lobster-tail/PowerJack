@@ -50,7 +50,8 @@ struct WorkoutAchievement: Codable, Hashable {
                          history: WorkoutPreviewHistory, at date: Date) -> Self? {
         guard workout.status == .planned, !preview.lifts.isEmpty else { return nil }
         if let milestone = attendance(program: program, workout: workout, history: history) { return milestone }
-        let stable = preview.type == .strength ? StrengthPlanner.previewStability(workout, in: program, at: date) : nil
+        // Strength and PowerJack plans are written from logged sets ahead of time, so every planned set counts.
+        let stable: StrengthPlanner.PreviewStability? = nil
         let eligible = preview.lifts.filter { $0.allowsPR && (stable?.targets.contains($0.order) ?? true) }
         var candidates: [Kind: Self] = [:]
         for lift in eligible {

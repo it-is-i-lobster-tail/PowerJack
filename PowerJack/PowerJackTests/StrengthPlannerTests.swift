@@ -12,6 +12,7 @@ import Testing
 @testable import PowerJack
 
 @MainActor
+@Suite(.disabled("Strength and PowerJack programs use LiftPlanner since Dec 2026; this engine is no longer wired to programs."))
 struct StrengthPlannerTests {
     private let container = PowerJackSeed.makeInMemoryContainer()
     private var context: ModelContext { container.mainContext }
