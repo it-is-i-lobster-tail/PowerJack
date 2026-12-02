@@ -33,6 +33,10 @@ extension WorkoutExercise {
         if strengthRole != nil, topSets > 0 {
             return "Aim: \(reps) left on your top set"
         }
+        // Build rates every set the same way, so its aim is for every set, not just the last.
+        if templateType == .hypertrophy {
+            return "Aim: \(reps) left on every set"
+        }
         return "Aim: \(reps) left on your last set"
     }
 }
