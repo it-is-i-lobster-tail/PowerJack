@@ -13,6 +13,7 @@ struct WatchExerciseView: View {
     @Environment(WatchSync.self) private var sync
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     @Bindable var workoutExercise: WorkoutExercise
     let onSetLogged: () -> Void
@@ -73,6 +74,8 @@ struct WatchExerciseView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.top, 6)
                     .padding(.bottom, 8)
+                    // Dimmed on a lowered wrist, the set and rest stay; the button returns with the raise.
+                    .opacity(isLuminanceReduced ? 0 : 1)
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)

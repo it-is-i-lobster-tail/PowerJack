@@ -2,7 +2,7 @@
 //  AppearanceSettingsView.swift
 //  PowerJack
 //
-//  Light, dark, or following the iPhone, and whether a workout's controls fade when idle.
+//  Light, dark, or following the iPhone, and how a workout's screen behaves while idle.
 //
 
 import SwiftUI
@@ -12,6 +12,8 @@ struct AppearanceSettingsView: View {
     private var appearance = AppSettings.Default.appearance
     @AppStorage(AppSettings.Key.fadeIdleControls)
     private var fadesIdleControls = AppSettings.Default.fadeIdleControls
+    @AppStorage(AppSettings.Key.keepScreenOn)
+    private var keepScreenOn = AppSettings.Default.keepScreenOn
 
     var body: some View {
         content.traceScreen("Appearance")
@@ -35,6 +37,12 @@ struct AppearanceSettingsView: View {
             Section {
                 Toggle(isOn: $fadesIdleControls) {
                     SettingsRowLabel(.fadeIdleControls)
+                }
+            }
+
+            Section {
+                Toggle(isOn: $keepScreenOn) {
+                    SettingsRowLabel(.keepScreenOn)
                 }
             }
         }
