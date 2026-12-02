@@ -23,6 +23,7 @@ enum AppSettings {
         static let workoutReminderEveningMinute = "settings.workoutReminders.eveningMinute"
         static let weightUnit = "settings.weightUnit"
         static let appearance = "settings.appearance"
+        static let fadeIdleControls = "settings.fadeIdleControls"
         static let developerTools = "developer.toolsEnabled"
     }
 
@@ -39,6 +40,7 @@ enum AppSettings {
         static let liftPattern = HapticPattern.shortShortLong
         static let iCloudBackup = true
         static let hints = true
+        static let fadeIdleControls = false
         static let developerTools = false
     }
 }
