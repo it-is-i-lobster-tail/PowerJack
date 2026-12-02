@@ -24,8 +24,7 @@ struct EquipmentList: View {
 
         var name: String {
             switch self {
-            // The plain machine row is every machine: its load step is theirs, and it turns them all off.
-            case .builtIn(let option): option.base == .machine && option.name == nil ? "All Machines" : option.displayName
+            case .builtIn(let option): option.displayName
             case .custom(let item): item.name
             case .setup(let setup): EquipmentItem.setup(setup).name
             }
@@ -42,14 +41,15 @@ struct EquipmentList: View {
 
     private static let sectionTitles: [Equipment: String] = [.barbell: "Bars", .machine: "Machines"]
 
-    /// Sections A to Z, and rows A to Z after the row that turns a whole type on or off.
+    /// Sections A to Z, and rows A to Z after the row that turns a whole type on or off. Machines
+    /// have no such row: each machine is a piece of its own.
     private var sections: [(title: String, rows: [Row])] {
         func byName(_ rows: [Row]) -> [Row] {
             rows.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
         var sections = ExerciseCatalog.equipmentOptionsByType.map { group in
             (title: Self.sectionTitles[group.base] ?? group.base.displayName,
-             rows: group.options.filter { $0.name == nil }.map(Row.builtIn)
+             rows: group.options.filter { $0.name == nil && !(onSelect == nil && $0.base == .machine) }.map(Row.builtIn)
                 + byName(group.options.filter { $0.name != nil }.map(Row.builtIn)))
         }
         if !custom.isEmpty { sections.append((title: "Your equipment", rows: byName(custom.map(Row.custom)))) }
@@ -109,7 +109,7 @@ struct EquipmentList: View {
                                     .tint(.red)
                             }
                     case .builtIn(let option) where option.base.hasLoadStep || option.base == .bands:
-                        NavigationLink(row.name) { EquipmentDetail(base: option.base, name: option.name) }
+                        NavigationLink(option.displayName) { EquipmentDetail(base: option.base, name: option.name) }
                     default:
                         // Bodyweight types, the bench and the bar have nothing to set.
                         Text(row.name)
@@ -139,11 +139,22 @@ struct EquipmentList: View {
         case .custom(let item): gym.isOn(piece: item.name)
         case .setup(let setup): gym.isOn(setup)
         }
-        return (parentOn && ownOn, parentOn)
+        // Machines have no row of their own to turn back on, so each machine can.
+        return (parentOn && ownOn, parentOn || parentKind(row) == .machine)
     }
 
     private func toggle(_ row: Row) {
         var gym = EquipmentChoice(stored: storedGym)
+        // With machines off (on Build for Me), turning one on leaves the others off.
+        if parentKind(row) == .machine, !gym.isOn(.machine) {
+            gym.toggle(.machine)
+            let machines = ExerciseCatalog.equipmentOptions.filter { $0.base == .machine }.compactMap(\.name)
+                + custom.filter { $0.kind == .machine }.map(\.name)
+            gym.offPieces.formUnion(machines)
+            gym.offPieces.remove(row.name)
+            storedGym = gym.stored
+            return
+        }
         switch row {
         case .builtIn(let option):
             if let name = option.name { gym.toggle(piece: name) } else { gym.toggle(option.base) }
@@ -177,7 +188,8 @@ private struct EquipmentCheck: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel(name)
+        // Its own label, apart from the row's link: "Use Barbell, On".
+        .accessibilityLabel("Use \(name)")
         .accessibilityValue(isOn ? "On" : "Off")
         .accessibilityAddTraits(.isToggle)
     }
