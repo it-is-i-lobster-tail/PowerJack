@@ -285,7 +285,7 @@ enum LiftPlanner: WeekPlanner {
 enum LiftMax {
     /// After a strength session, the average of its three set estimates, with the reps left counted on the last
     /// set. Pain of moderate or worse holds the max. Before the first one, the best set of the last 12 weeks in any
-    /// program, or Strengthen's record. Deload weeks never count. Nil when there's nothing to go on.
+    /// program or import, or Strengthen's record. Deload weeks never count. Nil when there's nothing to go on.
     static func current(for exercise: Exercise, excluding slot: WorkoutExercise? = nil, now: Date = .now) -> Double? {
         let sessions = (exercise.workoutExercisesValue ?? [])
             .filter { $0 !== slot && $0.programWeek?.weekKind != .deload }
@@ -307,11 +307,27 @@ enum LiftMax {
                 return LiftRules.oneRepMax(pounds: set.pounds, reps: set.reps + (index == session.sets.count - 1 ? session.repsLeft ?? 0 : 0))
             }.max()
         }.max()
+        if let imported = importedBest(for: exercise, since: cutoff) {
+            best = max(best ?? 0, imported)
+        }
         let record = StrengthLog.latestState(in: exercise.modelContext)[StrengthLifts.key(for: exercise)]
         if let kilograms = record.e1rmKg, let trained = record.lastTrained, trained >= cutoff {
             best = max(best ?? 0, kilograms / WeightUnit.kilogramsPerPound)
         }
         return best
+    }
+
+    /// The best set estimate among imported sets (such as from FitNotes) on or after `date`.
+    private static func importedBest(for exercise: Exercise, since date: Date) -> Double? {
+        guard let context = exercise.modelContext, let key = exercise.syncKey else { return nil }
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        // Training days are stored as "yyyy-MM-dd", which sort like dates.
+        let first = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        let sets = (try? context.fetch(FetchDescriptor<ImportedSet>(predicate: #Predicate { $0.exerciseKey == key }))) ?? []
+        return sets.filter { $0.trainingDay >= first }.compactMap { set -> Double? in
+            guard let tenths = set.weightTenthsPounds, let reps = set.reps else { return nil }
+            return LiftRules.oneRepMax(pounds: Double(tenths) / 10, reps: reps)
+        }.max()
     }
 
     private struct Session {
