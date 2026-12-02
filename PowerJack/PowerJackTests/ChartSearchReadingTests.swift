@@ -60,7 +60,7 @@ struct ChartSearchReadingTests {
                 answer: .says(["Barbell Back Squat: ", "Goblet Squat: "])),
         // Dates as people say them.
         Reading(text: "bench this week", lifts: ["Barbell Bench Press"], period: .week(0)),
-        Reading(text: "how many sets did i do last week", period: .week(-1), answer: .any),
+        Reading(text: "how many sets did i do last week", period: .days("2026-11-19", "2026-11-25"), answer: .any),
         Reading(text: "squat last 3 months", period: .days("2026-08-26", "2026-11-25")),
         Reading(text: "past 10 days", period: .days("2026-11-16", "2026-11-25")),
         Reading(text: "bench since september", period: .days("2026-09-01", "2026-11-25")),
@@ -125,7 +125,8 @@ struct ChartSearchReadingTests {
             #expect(Set(query.muscles) == Set(muscles), "\(text): \(query.muscleGroups.map(\.name))")
         }
         if let period = reading.period {
-            #expect(Self.days(query.period, history) == Self.expected(period, history), "\(text): \(String(describing: query.period))")
+            let asked = Self.span(query.periods.compactMap(\.interval))
+            #expect(Self.days(asked, history) == Self.expected(period, history), "\(text): \(query.periods.map(\.label))")
         }
         if reading.lifts != nil || reading.pounds != nil {
             #expect(query.parameters[.load] == reading.pounds.map { history.unit.tenthsPounds(from: $0) }, "\(text)")
@@ -146,8 +147,14 @@ struct ChartSearchReadingTests {
         }
     }
 
-    private static func days(_ period: StudyPeriod?, _ history: StudyHistory) -> String? {
-        guard let interval = period?.interval(in: history.calendar) else { return nil }
+    /// The days the asked dates cover together, such as 2025 through 2026 for "2025 vs 2026".
+    private static func span(_ intervals: [DateInterval]) -> DateInterval? {
+        guard let start = intervals.map(\.start).min(), let end = intervals.map(\.end).max() else { return nil }
+        return DateInterval(start: start, end: end)
+    }
+
+    private static func days(_ interval: DateInterval?, _ history: StudyHistory) -> String? {
+        guard let interval else { return nil }
         let style = Date.ISO8601FormatStyle(timeZone: history.calendar.timeZone).year().month().day()
         let last = history.calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
         return interval.start.formatted(style) + "..." + last.formatted(style)
@@ -160,7 +167,7 @@ struct ChartSearchReadingTests {
         case .week(let offset):
             let date = history.calendar.date(byAdding: .day, value: 7 * offset, to: history.today)!
             let week = history.calendar.dateInterval(of: .weekOfYear, for: date)!
-            return days(.range(start: week.start, end: week.end), history)
+            return days(week, history)
         }
     }
 
@@ -174,10 +181,9 @@ struct ChartSearchReadingTests {
                                    saved: SavedStudyViews(data: Data()))
     }
 
-    @Test("Last week's count is the sets logged last week")
+    @Test("Last week's count is the sets logged in the last 7 days")
     func lastWeekCount() throws {
-        let calendar = sample.calendar
-        let week = calendar.dateInterval(of: .weekOfYear, for: calendar.date(byAdding: .day, value: -7, to: sample.today)!)!
+        let week = try #require(ChartRange.week.interval(today: sample.today, calendar: sample.calendar))
         let expected = sample.sessions.filter { week.contains($0.date) && $0.date < week.end }.reduce(0) { $0 + $1.done.count }
         let answer = try #require(search("how many sets did i do last week").answer)
         guard case .table(let table) = answer.result.figure else {
@@ -232,10 +238,10 @@ struct ChartSearchReadingTests {
         #expect(goblet.scope.first?.label == "Goblet Squat")
     }
 
-    @Test("Two periods that follow each other compare on the rep change chart")
+    @Test("Two periods on the rep change chart open the smallest range that reaches back to both")
     func comparedPeriods() throws {
         let card = try #require(search("rep changes october vs november").cards.first { $0.id.study == .changes })
-        #expect(card.options.period == .month(year: 2026, month: 11))
+        #expect(card.options.range(for: .changes) == .threeMonths)
     }
 
     // MARK: - FitNotes-style history

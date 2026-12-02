@@ -34,7 +34,7 @@ jobs:
     name: Unit tests
     if: ${{ !(github.event.pull_request.draft && contains(fromJSON('["staging", "prod"]'), github.base_ref)) }}
     runs-on: xcode-27
-    timeout-minutes: ${{ (contains(fromJSON('["staging", "prod"]'), github.base_ref) || inputs.full) && 60 || 25 }}
+    timeout-minutes: ${{ (contains(fromJSON('["staging", "prod"]'), github.base_ref) || inputs.full) && 60 || 35 }}
     permissions:
       contents: read
     outputs:
@@ -71,6 +71,22 @@ jobs:
           # boots while the app builds, instead of after.
           xcrun simctl boot "$udid"
 
+      # The build doesn't need the simulator. Building for a named simulator made
+      # xcodebuild wait 4-5 minutes for it before compiling anything, so this builds
+      # for any simulator instead, while the one above boots.
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project PowerJack/PowerJack.xcodeproj \
+            -scheme PowerJack \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS=arm64
+
+      - name: Wait for simulator
+        run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+
       - name: Choose tests
         env:
           FULL: ${{ contains(fromJSON('["staging", "prod"]'), github.base_ref) || inputs.full }}
@@ -92,10 +108,11 @@ jobs:
           set -o pipefail
           # SKIP_TESTS is a list of -skip-testing flags, so it is left unquoted.
           # shellcheck disable=SC2086
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project PowerJack/PowerJack.xcodeproj \
             -scheme PowerJack \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -parallel-testing-enabled NO \
             -resultBundlePath TestResults.xcresult \
             $SKIP_TESTS
