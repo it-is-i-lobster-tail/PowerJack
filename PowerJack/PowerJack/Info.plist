@@ -67,7 +67,6 @@
 	<array>
 		<string>audio</string>
 		<string>remote-notification</string>
-		<string>workout-processing</string>
 	</array>
 </dict>
 </plist>

@@ -260,30 +260,20 @@ struct BandsTests {
         #expect(rows.contains { $0.count == columns.count && $0[band - 1] == "Red" && $0[band] == "" })
     }
 
-    @Test("A hidden band still shows on the sets that used it, in the Data tab and the band chart")
-    func hiddenBandsStillShow() throws {
+    @Test("Band sets show in the Data tab as reps only")
+    func bandSetsRepsOnly() throws {
         let program = try makeBandProgram()
         let bands = BandList.all(in: "", context: context)
         try finishWeek(of: program, band: bands[1], reps: 10)
-        bands[1].hidden = true
-        try context.save()
 
         let history = StudyHistory(context: context, unit: .pounds)
         let session = try #require(history.sessions.first { $0.usesBands })
         #expect(!session.loaded)
-        #expect(session.done.compactMap { history.band(of: $0)?.name } == ["Red", "Red"])
-
-        let result = history.result(for: .bands)
-        guard case .bandSets(let chart) = result.figure else {
-            Issue.record("No band chart: \(String(describing: result.figure))")
-            return
-        }
-        #expect(chart.bands.map(\.name) == ["Yellow", "Red", "Blue", "Black"])
-        #expect(chart.points.map(\.rank) == [1, 1])
-        #expect(result.summary.contains("● Red × 10"))
+        #expect(session.done.map(\.reps) == [10, 10])
+        #expect(session.done.allSatisfy { $0.load == nil })
     }
 
-    @Test("FitNotes rows on a band exercise import reps only, with the band a comment names")
+    @Test("FitNotes rows on a band exercise import reps only")
     func importMatchesBandComments() throws {
         BandList.seed(in: context, oncePerDevice: nil)
         let exercise = Exercise(exerciseName: "Band Row", exerciseEquipment: .bands, primaryMuscleFocus: .back, userCreated: true)
@@ -306,7 +296,7 @@ struct BandsTests {
         let session = try #require(history.sessions.first { $0.key == exercise.syncKey })
         #expect(session.usesBands && session.repsOnly && !session.loaded)
         #expect(session.sets.map(\.load) == [nil, nil, nil])
-        #expect(session.sets.map { history.band(of: $0)?.name } == ["Red", "Blue", nil])
+        #expect(session.sets.map(\.reps) == [15, 15, 15])
     }
 
     @Test("An older store upgrades with the default bands, and its sets and exercises stay as they were")
