@@ -16,7 +16,7 @@ struct BuildProgramTests {
     /// Held by the suite instance so models stay valid for the whole test.
     private let container = PowerJackSeed.makeInMemoryContainer()
 
-    @Test("A Build program's week 1 keeps the template's sets, with no aim or block")
+    @Test("A Build program's week 1 keeps the template's sets, with no aim or block, and says how to pick weights")
     func firstWeek() throws {
         let program = try makeProgram(weeks: 2, exercise: bench())
         let week = try #require(program.programWeeks.first)
@@ -24,7 +24,8 @@ struct BuildProgramTests {
 
         #expect(week.weekKind == nil)
         #expect(exercise.rirTarget == nil)
-        #expect(exercise.progressionNote == nil)
+        // No history, so no weights: only how to pick them.
+        #expect(exercise.progressionNote == StartingWeights.feelNote)
         #expect(exercise.workingSets.count == 2)
         #expect(exercise.workingSets.allSatisfy { $0.repsPlanned == nil && $0.weightTenthsPlannedPounds == nil })
     }
