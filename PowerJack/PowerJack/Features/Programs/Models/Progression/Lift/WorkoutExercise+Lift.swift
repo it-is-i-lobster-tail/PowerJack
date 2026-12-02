@@ -37,6 +37,14 @@ extension WorkoutExercise {
         liftKind == .strength ? powerJackLoadTargetValue : nil
     }
 
+    /// A strength lift's sets in short for under its Working Sets heading, in place of the aim and note above
+    /// the sets. Nil for every other lift, and for a one-time substitute, which keeps its aim.
+    var liftSchemeText: String? {
+        guard liftKind == .strength, substitute == nil else { return nil }
+        let day = workoutValue?.programWeekValue?.programValue.map { LiftPlanner.position(of: programWeek, in: $0) } ?? LiftDay(block: 1, week: 1, deload: false)
+        return LiftRules.schemeText(at: day, byFeel: progressionCode == LiftCode.feel)
+    }
+
     /// The first time a program reaches a strength lift, the lifter confirms its max before logging a set.
     var needsLiftMaxConfirmation: Bool {
         progressionCode == LiftCode.ask && !hasLoggedSets && !isFinished
