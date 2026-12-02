@@ -48,6 +48,12 @@ struct FAQ {
 }
 
 extension FAQ {
+    /// The entries asking these questions, in the same order.
+    static func entries(for questions: [String]) -> [Entry] {
+        let entries = Dictionary(topics.flatMap(\.entries).map { ($0.question, $0) }) { first, _ in first }
+        return questions.compactMap { entries[$0] }
+    }
+
     static let topics: [Topic] = [
         Topic(title: "About PowerJack", entries: [
             Entry(
