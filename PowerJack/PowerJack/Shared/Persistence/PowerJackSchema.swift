@@ -14,6 +14,7 @@ enum PowerJackSchema {
         Program.self,
         ProgramWeek.self,
         Trip.self,
+        ExerciseNote.self,
         Workout.self,
         WorkoutExercise.self,
         WorkoutSet.self,
