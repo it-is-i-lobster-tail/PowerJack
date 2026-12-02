@@ -605,8 +605,6 @@ private struct StudyDetail: View {
     let apply: (StudyOptions) -> Void
     @State private var customizing = false
     @State private var expanded: ExpandedGraph?
-    @State private var editingReps = false
-    @State private var editingDates = false
     @Environment(\.colorScheme) private var scheme
     /// Charts grow with the reader's text size so axis labels never crowd.
     @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 290
@@ -617,12 +615,12 @@ private struct StudyDetail: View {
                 Text(study.displayTitle).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
                 Text(study.scope).font(.subheadline).foregroundStyle(.secondary)
                 if study.question == nil {
-                    Text(study.id.explanation).font(.body)
+                    Text(study.explanation).font(.body)
                 } else if !study.summary.isEmpty {
                     Text(study.summary).font(.body)
                 }
                 if study.id == .totalLifted, study.question == nil {
-                    TotalLiftedHeader(totals: history.configured(for: options).liftedTotals(), unit: history.unit)
+                    TotalLiftedHeader(totals: history.configured(for: options, study: .totalLifted).liftedTotals(), unit: history.unit)
                 }
                 if study.question == nil { quickControls }
                 if study.question == nil || study.figure != nil { chart }
@@ -671,40 +669,19 @@ private struct StudyDetail: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
-        .sheet(isPresented: $editingReps) {
-            NavigationStack {
-                StudyRepsEditor(title: StudyParameter.reps.label(for: study.id), defaultValue: defaultReps,
-                                value: Binding(
-                                    get: { options.parameters[.reps] },
-                                    set: { var updated = options; updated.parameters[.reps] = $0; apply(updated) }))
-            }
-            .presentationDetents([.medium])
-        }
-        .popover(isPresented: $editingDates) {
-            VStack(alignment: .leading) {
-                StudyPeriodPicker(period: Binding(
-                    get: { options.period },
-                    set: { var updated = options; updated.period = $0; apply(updated) }),
-                    defaultLabel: study.id.defaultRangeLabel, calendar: history.calendar,
-                    today: history.today, earliest: history.firstDate)
-            }
-            .padding()
-            .presentationCompactAdaptation(.popover)
-        }
-    }
-
-    private var defaultReps: Int? {
-        study.id.parameters.first(where: { $0.0 == .reps })?.1
     }
 
     @ViewBuilder private var controlItems: some View {
-        Button(options.period == .original ? "Dates" : options.period.label, systemImage: "calendar") {
-            editingDates = true
+        Menu {
+            ChartRangePicker(range: Binding(
+                get: { options.range(for: study.id) },
+                set: { var updated = options; updated.setRange($0, for: study.id); apply(updated) }),
+                choices: study.id.ranges)
+        } label: {
+            Label(options.range(for: study.id).label, systemImage: "calendar")
         }
-        if study.id.parameters.contains(where: { $0.0 == .reps }) {
-            let target = options.parameters[.reps] ?? defaultReps
-            Button(target.map { "\($0) reps" } ?? "Rep target") { editingReps = true }
-        }
+        .accessibilityLabel("Dates")
+        .accessibilityValue(options.range(for: study.id).label)
         if source.availablePresentations.count > 1 {
             Menu {
                 Picker("Chart view", selection: Binding(

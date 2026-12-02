@@ -55,7 +55,8 @@ struct TrainingStudyTests {
                 let ink = UnsafeBufferPointer(start: bytes, count: 40 * 24).filter { $0 < 245 }
                 #expect(ink.count > 5, "\(study.caption) needs visible chart marks")
             }
-            let direct = history.sessions.filter { s in history.inYear(s.date) && s.primary != nil }
+            let year = try #require(ChartRange.yearToDate.interval(today: history.today, calendar: history.calendar))
+            let direct = history.sessions.filter { s in year.contains(s.date) && s.primary != nil }
             let expected = direct.flatMap(\.done).compactMap(\.reps).reduce(0, +)
             let reps = try #require(history.result(for: .muscleVolume).pie("Reps"))
             #expect(expected > 0)
@@ -98,9 +99,8 @@ struct TrainingStudyTests {
             return HistoryRecord(row, batchID: batch, savedAt: date(6, 1), programStarted: entries[0].0, order: index)
         }
         let history = StudyHistory(
-            programs: [], archive: records.map(\.archived), logs: [], unit: .pounds, today: date(6, 1), calendar: calendar)
-        var selection = StudyOptions()
-        selection.period = .month(year: 2026, month: 4)
+            programs: [], archive: records.map(\.archived), logs: [], unit: .pounds, today: date(4, 30), calendar: calendar)
+        var selection = StudyOptions(range: .month)
         selection.muscles = [.quads]
         let april = try #require(history.result(for: .muscleVolume, options: selection).pie("Reps"))
         #expect(april.total == 15)
@@ -111,8 +111,9 @@ struct TrainingStudyTests {
             Issue.record("Missing comparison")
             return
         }
-        // April 1–30 compares against March 2–31. The March 1 set falls outside this baseline.
-        #expect(deltas.map(\.value) == [10])
+        // March 31–April 30 compares against March 1–30: 15 reps against 10.
+        #expect(change.scope == "Quads · Last month vs the month before")
+        #expect(deltas.map(\.value) == [5])
 
         selection.muscles = [.biceps]
         selection.exerciseKeys = [StudyHistory.curl]
@@ -121,7 +122,7 @@ struct TrainingStudyTests {
 
         selection.muscles = []
         selection.exerciseKeys = [StudyHistory.squat]
-        selection.period = .all
+        selection.range = .all
         guard case .bars(let records) = history.result(for: .records, options: selection).figure else {
             Issue.record("Expected squat records")
             return
@@ -130,14 +131,15 @@ struct TrainingStudyTests {
         #expect(records.map { history.unit.tenthsPounds(from: $0.value) } == [2450, 1950])
     }
 
-    @Test("A historical period includes the last fractional second and excludes the next midnight")
+    @Test("A range starts exactly at midnight and runs through the last fractional second of today")
     func periodBoundaryPrecision() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "GMT"))
         let end = try #require(calendar.date(from: DateComponents(year: 2026, month: 5, day: 1)))
+        let start = try #require(calendar.date(byAdding: .day, value: -7, to: end))
         let program = UUID()
         let batch = UUID()
-        let records = [end.addingTimeInterval(-0.25), end].enumerated().map { index, date in
+        let records = [end.addingTimeInterval(-0.25), start.addingTimeInterval(-0.25)].enumerated().map { index, date in
             var row = HistoryRow(programID: program)
             row.day = index + 1
             row.workoutEnded = date
@@ -152,12 +154,12 @@ struct TrainingStudyTests {
             row.weightTenthsPounds = index == 0 ? 1850 : 2050
             return HistoryRecord(row, batchID: batch, savedAt: end, programStarted: end, order: index)
         }
-        let history = StudyHistory(programs: [], archive: records.map(\.archived), logs: [], unit: .pounds, today: end, calendar: calendar)
-        var options = StudyOptions()
-        options.period = .month(year: 2026, month: 4)
+        let history = StudyHistory(programs: [], archive: records.map(\.archived), logs: [], unit: .pounds,
+                                   today: end.addingTimeInterval(-0.1), calendar: calendar)
+        var options = StudyOptions(range: .week)
         options.exerciseKeys = [StudyHistory.squat]
         guard case .bars(let records) = history.result(for: .records, options: options).figure else {
-            Issue.record("Missing last workout of April")
+            Issue.record("Missing the workout late today")
             return
         }
         #expect(records.map { history.unit.tenthsPounds(from: $0.value) } == [1850])

@@ -25,8 +25,6 @@ struct ChartDefaults {
     /// Lifts and muscles, most likely first.
     private let lifts: [Subject]
     private let muscles: [Subject]
-    /// Whole lifts' opening loads, counted with the latest date for ties.
-    private let openingLoads: [String: [Int: (count: Int, last: Date)]]
     /// The lifts and muscles tried first. Picks change only when these do.
     var leaders: [String] { lifts.prefix(Self.tries + 1).map(\.key) + muscles.prefix(Self.tries).map(\.key) }
 
@@ -34,7 +32,6 @@ struct ChartDefaults {
         self.history = history
         var lifts: [String: Subject] = [:]
         var muscles: [String: Subject] = [:]
-        var loads: [String: [Int: (count: Int, last: Date)]] = [:]
         for session in history.sessions where !session.done.isEmpty {
             let recent = history.days(session.date, history.today) < Self.recentDays ? 1 : 0
             func count(_ subject: inout Subject) {
@@ -48,9 +45,6 @@ struct ChartDefaults {
             lift.repsOnly = lift.repsOnly || session.repsOnly
             lifts[session.key] = lift
             if let muscle = session.primary { count(&muscles[muscle.rawValue, default: Subject(key: muscle.rawValue)]) }
-            if let load = session.opening?.load {
-                loads[session.key, default: [:]][load] = ((loads[session.key]?[load]?.count ?? 0) + 1, session.date)
-            }
         }
         for key in lifts.keys { lifts[key]?.score = interest.score(lift: key, now: history.today) }
         for key in muscles.keys {
@@ -58,7 +52,6 @@ struct ChartDefaults {
         }
         self.lifts = Self.ranked(lifts.values)
         self.muscles = Self.ranked(muscles.values)
-        openingLoads = loads
     }
 
     /// The plain options when they already show data, or when nothing else does. `plain` is the plain
@@ -85,25 +78,15 @@ struct ChartDefaults {
             let top = Array(lifts.prefix(4))
             subjects = top.isEmpty ? [] : [(StudyOptions(exerciseKeys: top.map(\.key)), top.map(\.last).max()!)]
         } else {
-            let usesLoad = study.parameters.contains { $0.0 == .load }
-            subjects = lifts.prefix(Self.tries).map { lift in
-                var options = StudyOptions(exerciseKeys: [lift.key])
-                if usesLoad, let load = commonOpeningLoad(of: lift.key) { options.parameters[.load] = load }
-                return (options, lift.last)
-            }
+            subjects = lifts.prefix(Self.tries).map { lift in (StudyOptions(exerciseKeys: [lift.key]), lift.last) }
         }
         let recent = history.calendar.date(byAdding: .day, value: -Self.recentDays, to: history.today) ?? history.today
         // The chart over all history, then each likely lift or muscle.
-        return [StudyOptions(period: .all)] + subjects.flatMap { subject in
+        return [StudyOptions(range: .all)] + subjects.flatMap { subject in
             var allHistory = subject.options
-            allHistory.period = .all
+            allHistory.range = .all
             return subject.last >= recent ? [subject.options, allHistory] : [allHistory]
         }
-    }
-
-    /// The load the lift's first working set used most often, the latest on a tie.
-    func commonOpeningLoad(of key: String) -> Int? {
-        openingLoads[key]?.max { ($0.value.count, $0.value.last) < ($1.value.count, $1.value.last) }?.key
     }
 
     /// By interest, then sessions in the last 90 days, then all sessions.

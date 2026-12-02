@@ -5,17 +5,12 @@ import Testing
 
 /// Every chart built from three years of imported history keeps its axes inside the chosen dates.
 extension TrainingStudyTests {
-    private static let periods: [StudyPeriod] = [
-        .all, .year(2024), .year(2026), .month(year: 2024, month: 6), .day(year: 2026, month: 11, day: 20),
-    ]
-
     @Test("Date axes, buckets and ticks stay inside the chosen range for every chart and view")
     func axesStayInRange() throws {
         let history = try ChartAxisFixture.history()
-        for period in Self.periods {
-            var options = StudyOptions()
-            options.period = period
-            let chosen = period.interval(in: history.calendar)
+        for period in ChartRange.allCases {
+            let options = StudyOptions(range: period)
+            let chosen = period.interval(today: history.today, calendar: history.calendar)
                 ?? DateInterval(start: history.calendar.startOfDay(for: history.firstDate), end: history.endOfToday)
             for study in TrainingStudy.allCases {
                 let source = history.result(for: study, options: options)
@@ -37,7 +32,7 @@ extension TrainingStudyTests {
         }
     }
 
-    private func check(_ study: StudyResult, in chosen: DateInterval, period: StudyPeriod) {
+    private func check(_ study: StudyResult, in chosen: DateInterval, period: ChartRange) {
         let name = "\(study.id.caption) \(period.label) \(study.presentation)"
         switch study.figure {
         case .traces(let series, true), .liftPanels(let series):
@@ -73,8 +68,7 @@ extension TrainingStudyTests {
     @Test("Weekly charts over all of a three-year history group by month and say so")
     func longHistoryGroupsByMonth() throws {
         let history = try ChartAxisFixture.history()
-        var options = StudyOptions()
-        options.period = .all
+        var options = StudyOptions(range: .all)
         for study in [TrainingStudy.weeklySets, .workouts] {
             let result = history.result(for: study, options: options)
             let timeline = try #require(result.timeline, "\(study.caption)")
@@ -83,15 +77,14 @@ extension TrainingStudyTests {
             let marks = timeline.buckets.count * 4
             #expect(marks < StudyAxisPlan.maximumMarks)
         }
-        options.period = .year(2025)
+        options.range = .yearToDate
         #expect(history.result(for: .weeklySets, options: options).timeline?.unit == .weekOfYear)
     }
 
-    @Test("The first week of a year starts on January 1 and a day range shows only that day")
+    @Test("The first week of YTD starts on January 1 and a week shows each of its days")
     func bucketsAreTrimmed() throws {
         let history = try ChartAxisFixture.history()
-        var options = StudyOptions()
-        options.period = .year(2026)
+        var options = StudyOptions(range: .yearToDate)
         let year = history.result(for: .weeklySets, options: options)
         guard case .bars(let weeks) = year.figure else {
             Issue.record("Expected weekly sets")
@@ -100,9 +93,9 @@ extension TrainingStudyTests {
         #expect(weeks.first?.label == "Jan 1")
         #expect(year.timeline?.buckets.first?.interval.start == history.calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)))
 
-        options.period = .day(year: 2026, month: 11, day: 20)
-        let day = history.result(for: .weeklySets, options: options)
-        #expect(day.timeline?.buckets.map(\.label) == ["Nov 20"])
+        options.range = .week
+        let days = history.result(for: .weeklySets, options: options)
+        #expect(days.timeline?.buckets.map(\.label) == ["Nov 17", "Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23"])
 
     }
 }
