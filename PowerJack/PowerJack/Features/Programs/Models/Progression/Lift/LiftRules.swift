@@ -70,8 +70,7 @@ enum LiftRules {
         return pounds * (1 + Double(min(reps, maxEstimateReps)) / 30)
     }
 
-    /// The weight Epley's formula gives for `reps` from a one-rep max: the max ÷ (1 + reps / 30).
-    /// One rep is the max itself.
+    /// The weight for `reps` from a one-rep max: Epley's formula turned around. One rep is the max itself.
     static func weight(forReps reps: Int, oneRepMax: Double) -> Double {
         reps <= 1 ? oneRepMax : oneRepMax / (1 + Double(reps) / 30)
     }
