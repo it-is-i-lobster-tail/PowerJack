@@ -124,8 +124,14 @@ struct WorkoutSetView: View {
         workoutSet.status == .complete || (workoutSet.isWarmup && workoutSet.status == .skipped)
     }
 
+    /// A timed set still to do: its circle plays and stops the hold instead of checking it off.
+    private var showsHoldControl: Bool {
+        isTimed && workoutSet.status == .active && !workoutSet.locked && !isReadOnly
+    }
+
     private var canToggleCompletion: Bool {
         guard !isReadOnly else { return false }
+        if workoutSet.holdClock != nil { return true }
         if workoutSet.status == .skipped { return workoutSet.canReopenSkippedWarmup }
         guard !workoutSet.locked else { return false }
         if workoutSet.status == .complete { return true }
@@ -255,8 +261,12 @@ struct WorkoutSetView: View {
 
                 Button(action: toggleCompletion) {
                     ZStack {
-                        Image(systemName: "circle")
-                            .font(.system(size: 35, weight: .thin))
+                        if showsHoldControl {
+                            HoldCircle(clock: workoutSet.holdClock)
+                        } else {
+                            Image(systemName: "circle")
+                                .font(.system(size: 35, weight: .thin))
+                        }
 
                         if showsCheck {
                             Image(systemName: "checkmark")
@@ -287,7 +297,7 @@ struct WorkoutSetView: View {
                 .opacity(canToggleCompletion || workoutSet.locked ? 1 : VisualOpacity.light)
                 .accessibilityLabel(accessibilityName)
                 .accessibilityValue(statusDescription)
-                .accessibilityHint(showsCheck ? "Reopens the set" : "Logs the set at the weight and reps entered")
+                .accessibilityHint(completionHint)
                 // Felt as well as seen, with the phone on the bench.
                 .sensoryFeedback(.success, trigger: checksHere)
             }
@@ -483,8 +493,18 @@ struct WorkoutSetView: View {
         return text
     }
 
+    private var completionHint: String {
+        if showsCheck { return "Reopens the set" }
+        guard showsHoldControl else { return "Logs the set at the weight and reps entered" }
+        return workoutSet.holdClock == nil ? "Starts the hold after a 3 second count" : "Stops the hold and logs the time held"
+    }
+
     private func toggleCompletion() {
         idleControls?.noteSetTap()
+        if showsHoldControl {
+            toggleHold()
+            return
+        }
         switch workoutSet.status {
         case .complete:
             workoutSet.start()
@@ -498,6 +518,19 @@ struct WorkoutSetView: View {
                 completeSet()
             }
             if workoutSet.status == .complete { checksHere += 1 }
+        }
+    }
+
+    /// Play starts the Get Set. The square cancels it, or ends the hold and logs the time held.
+    private func toggleHold() {
+        if workoutSet.holdClock == nil {
+            guard workoutSet.startHold() else { return }
+            modelContext.saveTraced("hold started")
+        } else {
+            withAnimation {
+                if workoutSet.stopHold() { checksHere += 1 }
+            }
+            modelContext.saveTraced("hold stopped")
         }
     }
 
@@ -520,6 +553,55 @@ struct WorkoutSetView: View {
 
     private static func text(forWeight tenthsPounds: Int?, in unit: WeightUnit) -> String {
         tenthsPounds.map(unit.format(tenthsPounds:)) ?? ""
+    }
+}
+
+/// A timed set's circle: play to start, a dashed yellow ring with a square during Get Set, then a cyan
+/// ring that fills clockwise as the hold runs, the opposite of the rest ring, which empties.
+private struct HoldCircle: View {
+    let clock: HoldClock?
+
+    private static let size = 31.0
+    private static let lineWidth = 2.5
+
+    var body: some View {
+        if let clock {
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                running(clock, at: context.date)
+            }
+        } else {
+            ZStack {
+                Image(systemName: "circle")
+                    .font(.system(size: 35, weight: .thin))
+                Image(systemName: "play.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.cyan)
+                    .offset(x: 1)
+            }
+        }
+    }
+
+    @ViewBuilder private func running(_ clock: HoldClock, at date: Date) -> some View {
+        let phase = clock.phase(at: date)
+        let color: Color = if case .getSet = phase { .yellow } else { .cyan }
+        ZStack {
+            if case .getSet = phase {
+                Circle()
+                    .strokeBorder(color, style: StrokeStyle(lineWidth: Self.lineWidth, dash: [4, 4.2]))
+            } else {
+                Circle()
+                    .strokeBorder(Color.secondary.opacity(VisualOpacity.light), lineWidth: Self.lineWidth)
+                Circle()
+                    .inset(by: Self.lineWidth / 2)
+                    .trim(from: 0, to: clock.fractionHeld(at: date))
+                    .stroke(color, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            RoundedRectangle(cornerRadius: 2)
+                .fill(color)
+                .frame(width: 10, height: 10)
+        }
+        .frame(width: Self.size, height: Self.size)
     }
 }
 
