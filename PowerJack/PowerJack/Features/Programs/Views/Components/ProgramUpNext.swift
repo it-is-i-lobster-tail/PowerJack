@@ -90,21 +90,9 @@ struct ProgramUpNext: View {
     private var estimate: String? {
         guard workout.workoutExercises.contains(where: { !$0.isDone }) else { return nil }
         if isInProgress {
-            return "About \(Self.durationText(workout.estimatedTimeLeft(pace: pace))) left"
+            return "About \(Workout.durationText(workout.estimatedTimeLeft(pace: pace))) left"
         }
-        return "About \(Self.durationText(workout.estimatedDuration(pace: pace)))"
-    }
-
-    /// Rounded to the nearest 5 minutes, and never under 5: "45 min", "1 hr", "1 hr 15 min".
-    static func durationText(_ seconds: TimeInterval) -> String {
-        let minutes = max(5, Int((seconds / 300).rounded()) * 5)
-        let hours = minutes / 60
-        let rest = minutes % 60
-        switch (hours, rest) {
-        case (0, _): return "\(rest) min"
-        case (_, 0): return "\(hours) hr"
-        default: return "\(hours) hr \(rest) min"
-        }
+        return "About \(Workout.durationText(workout.estimatedDuration(pace: pace)))"
     }
 
     private func setCount(_ count: Int) -> String {

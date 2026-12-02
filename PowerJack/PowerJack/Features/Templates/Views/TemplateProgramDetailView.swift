@@ -33,7 +33,8 @@ struct TemplateProgramDetailView: View {
         // Saves on every edit, including ones made on the screens pushed from this form.
         TemplateForm(
             editExistingExercise: true,
-            draft: $draft.onSet(save)
+            draft: $draft.onSet(save),
+            nextWorkout: nextWorkout
         )
         .saveErrorAlert($saveErrorMessage)
         .toolbar {
@@ -41,6 +42,13 @@ struct TemplateProgramDetailView: View {
                 SharedFileLink(file: SharedFile(template: templateProgram))
             }
         }
+    }
+
+    /// The next workout of a program running this template.
+    private var nextWorkout: Workout? {
+        (templateProgram.programsValue ?? [])
+            .first { $0.status == .active }?
+            .nextWorkout
     }
 
     /// Unfinished changes save too; the template stays a draft until it's complete.

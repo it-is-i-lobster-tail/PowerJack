@@ -65,15 +65,18 @@ struct SetPace {
         self.init(samples: workouts.flatMap(\.setPaceSamples))
     }
 
-    /// The lifting time of `step`'s set. A timed hold takes its planned length and its Get Set count.
+    /// The lifting time of `step`'s set.
     func seconds(for step: WorkoutStep) -> TimeInterval {
         let workoutSet = step.workoutSet
-        if step.workoutExercise.isTimed {
-            let reps = workoutSet.reps ?? workoutSet.repsPlanned ?? 0
-            return TimeInterval(HoldTime.seconds(reps: reps)) + HoldClock.getSetSeconds
+        let holdReps = step.workoutExercise.isTimed ? workoutSet.reps ?? workoutSet.repsPlanned ?? 0 : nil
+        return seconds(for: step.workoutExercise.shownExercise, isWarmup: workoutSet.isWarmup, holdReps: holdReps)
+    }
+
+    /// The lifting time of one set of `exercise`. A timed hold of `holdReps` takes its length and its Get Set count.
+    func seconds(for exercise: Exercise?, isWarmup: Bool, holdReps: Int? = nil) -> TimeInterval {
+        if let holdReps {
+            return TimeInterval(HoldTime.seconds(reps: holdReps)) + HoldClock.getSetSeconds
         }
-        let isWarmup = workoutSet.isWarmup
-        let exercise = step.workoutExercise.shownExercise
         if let key = exercise?.syncKey, let seconds = byExercise[ExerciseKey(exercise: key, isWarmup: isWarmup)] {
             return seconds
         }
