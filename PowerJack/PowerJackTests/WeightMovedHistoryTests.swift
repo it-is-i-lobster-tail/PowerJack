@@ -6,7 +6,8 @@ import Testing
 
 /// Weight Moved over a made-up history shaped like a real export: a first workout logged before
 /// workouts were timed, skipped sets that still hold a weight, a workout ended just before midnight
-/// on the last day of a month, and a workout in progress with values filled in but not logged.
+/// on the last day of a month, a workout in progress with values filled in but not logged, and
+/// dumbbell lifts, which log one dumbbell and count twice.
 @MainActor
 struct WeightMovedHistoryTests {
     private static let calendar: Calendar = {
@@ -40,7 +41,7 @@ struct WeightMovedHistoryTests {
     }
 
     private static let days = [
-        // Untimed: only its sets carry times. 35 × 13 + 35 × 10 = 805.
+        // Untimed: only its sets carry times. One-arm, so both sides: 2 × (35 × 13 + 35 × 10) = 1,610.
         Day(lift: "one-arm-dumbbell-row", status: .complete, started: nil, ended: nil, sets: [
             Logged(pounds: 35, reps: 13, at: "2026-10-26T17:16:59Z"), Logged(pounds: 35, reps: 10, at: "2026-10-26T17:20:49Z"),
         ]),
@@ -49,7 +50,7 @@ struct WeightMovedHistoryTests {
             Logged(pounds: 100, reps: 12, at: "2026-10-31T03:00:28Z"), Logged(pounds: 100, reps: 10, at: "2026-10-31T03:10:00Z"),
             Logged(pounds: 100, reps: 8, status: .skipped),
         ]),
-        // Ended at 9:28 PM on Nov 30 local, already Dec 1 in UTC: it counts in November. 50 × 10 × 2 = 1,000.
+        // Ended at 9:28 PM on Nov 30 local, already Dec 1 in UTC: it counts in November. Two dumbbells: 2 × 50 × 10 × 2 = 2,000.
         Day(lift: "dumbbell-romanian-deadlift", status: .complete, started: "2026-11-21T03:04:52Z", ended: "2026-12-01T05:28:45Z", sets: [
             Logged(pounds: 50, reps: 10, at: "2026-12-01T05:20:00Z"), Logged(pounds: 50, reps: 10, at: "2026-12-01T05:28:12Z"),
         ]),
@@ -63,7 +64,7 @@ struct WeightMovedHistoryTests {
         ]),
     ]
 
-    private static let expected = (october: 805.0 + 2_200, november: 1_000.0, december: 1_100.0)
+    private static let expected = (october: 1_610.0 + 2_200, november: 2_000.0, december: 1_100.0)
 
     @Test("A live program's total, monthly bars and muscle pie agree, the untimed first workout included")
     func liveProgram() throws {
