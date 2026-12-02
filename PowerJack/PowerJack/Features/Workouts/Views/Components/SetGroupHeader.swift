@@ -155,6 +155,7 @@ struct SetGroupHeader: View {
 
     private func update(_ change: () -> Void) {
         change()
+        workoutExercise.noteHandChange()
         modelContext.saveTraced("sets changed")
     }
 }
