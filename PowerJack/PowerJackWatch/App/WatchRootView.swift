@@ -15,8 +15,10 @@ struct WatchRootView: View {
 
     var body: some View {
         NavigationStack {
-            if let program = programs.active {
+            // On a training trip the iPhone sends the travel plan too, and the watch trains on it.
+            if let program = programs.training {
                 ProgramHomeView(program: program)
+                    .id(program.persistentModelID)
             } else if sync.heardFromIPhone {
                 ContentUnavailableView(
                     "No program running",
@@ -53,13 +55,10 @@ private struct ProgramHomeView: View {
     /// which is then found by its sync ID.
     private var shownWorkout: Binding<Workout?> {
         Binding {
-            guard let openedWorkout else { return nil }
-            if openedWorkout.modelContext != nil, !openedWorkout.isDeleted {
-                return openedWorkout.status == .active ? openedWorkout : nil
-            }
-            return openedWorkoutID.flatMap { id in
-                program.programWeeks.flatMap(\.workouts).first { $0.syncID == id && $0.status == .active }
-            }
+            guard let openedWorkout,
+                  let current = Workout.current(openedWorkout, syncID: openedWorkoutID, in: program)
+            else { return nil }
+            return current.status == .active ? current : nil
         } set: {
             openedWorkout = $0
             openedWorkoutID = $0?.syncID
@@ -68,7 +67,14 @@ private struct ProgramHomeView: View {
 
     var body: some View {
         Group {
-            if let workout = program.nextWorkout {
+            // A trip pauses the program on the iPhone, so there's nothing to start here until it ends.
+            if let pausedUntil = program.pausedUntil() {
+                ContentUnavailableView(
+                    "On a break",
+                    systemImage: "airplane",
+                    description: Text("Until \(pausedUntil.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
+                )
+            } else if let workout = program.nextWorkout {
                 VStack(spacing: 4) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
@@ -158,6 +164,9 @@ private struct ProgramHomeView: View {
         .navigationDestination(item: shownWorkout) { workout in
             WatchWorkoutView(program: program, workout: workout) {
                 shownWorkout.wrappedValue = nil
+            } onGone: {
+                // Syncing deleted the copy on screen: show the row it folded into.
+                shownWorkout.wrappedValue = shownWorkout.wrappedValue
             }
             // A new copy of the workout starts the screen over, from where its sets say the lifter is.
             .id(workout.persistentModelID)

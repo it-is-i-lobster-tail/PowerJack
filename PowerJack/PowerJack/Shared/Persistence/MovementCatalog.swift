@@ -3,15 +3,17 @@ import SwiftData
 
 enum MovementCatalog {
     struct Profile {
-        /// Stored on the exercise, as earlier versions seeded it. See `storedMovements`.
+        /// The movement pattern used by the builder and search.
         let pattern: MovementPattern
+        /// The value an older device can read from this exercise or a custom exercise based on it.
+        let storedPattern: MovementPattern
         /// What the lift does at each joint. Search and Advanced Data read these.
         private(set) var actions: [JointAction]
         let style: ExecutionStyle
         /// The role of the stored rows.
         let role: JointActionRole
-        /// A full-body lift, which search keeps out of its stored pattern's family.
-        let isFullBody: Bool
+        /// The movement family used for matching. A full-body lift belongs to no single family.
+        let family: MovementPattern?
         /// A device on an earlier version rewrites joint action rows and patterns it doesn't
         /// expect, and iCloud would carry each rewrite back and forth. So the stored rows stay as
         /// earlier versions seeded them: the profile's first actions in its role. Actions added
@@ -19,12 +21,13 @@ enum MovementCatalog {
         let storedMovements: [String]
 
         init(pattern: MovementPattern, actions: [JointAction], style: ExecutionStyle = .controlled,
-             role: JointActionRole = .produces, isFullBody: Bool = false) {
+             role: JointActionRole = .produces, storedPattern: MovementPattern? = nil, isFullBody: Bool = false) {
             self.pattern = pattern
+            self.storedPattern = storedPattern ?? pattern
             self.actions = actions
             self.style = style
             self.role = role
-            self.isFullBody = isFullBody
+            self.family = isFullBody ? nil : pattern
             storedMovements = actions.filter { $0.role == role }.map(\.movement)
         }
 
@@ -41,9 +44,6 @@ enum MovementCatalog {
             profile.actions = actions
             return profile
         }
-
-        /// The movement family search groups the lift with.
-        var family: MovementPattern? { isFullBody ? nil : pattern }
 
         /// The trunk braced against extension, as abs hold it under a load overhead or out front.
         var braced: Self { adding(.assisting("trunk.extension", .resists)) }
@@ -69,11 +69,14 @@ enum MovementCatalog {
         static let closeGripBench = Self(pattern: .horizontalPress, actions: [.main("elbow.extension"), .main("shoulder.horizontalAdduction")])
         static let fly = Self(pattern: .chestFly, actions: [.main("shoulder.horizontalAdduction")])
         static let inclineFly = fly.adding(.assisting("shoulder.flexion"))
-        /// Pulling the body up draws the shoulder blades down.
+        /// Drawing the upper arms down in a full-range pull also draws the scapulae down and back.
+        private var verticalPullScapula: Self {
+            adding(.assisting("scapula.depression"), .assisting("scapula.downwardRotation"), .assisting("scapula.retraction"))
+        }
         static let pullUp = Self(pattern: .verticalPull, actions: [.main("shoulder.adduction"), .assisting("elbow.flexion")])
-            .adding(.assisting("scapula.depression"))
+            .verticalPullScapula
         static let chinUp = Self(pattern: .verticalPull, actions: [.main("shoulder.extension"), .main("elbow.flexion")])
-            .adding(.assisting("scapula.depression")).braced
+            .verticalPullScapula.braced
         static let row = Self(pattern: .horizontalPull, actions: [.main("shoulder.extension"), .main("scapula.retraction"), .assisting("elbow.flexion")])
         /// Bent over, the back holds against the load as well as the abs bracing.
         static let bentOverRow = row.backHeld.braced
@@ -115,6 +118,8 @@ enum MovementCatalog {
         static let lunge = Self(pattern: .splitSquatLunge, actions: [.main("knee.extension"), .main("hip.extension"), .assisting("hip.adduction", .resists)])
         /// Stepping out to the side and pushing back to the middle, the inner thigh pulls the leg in.
         static let lateralLunge = lunge.actions(.main("knee.extension"), .assisting("hip.extension"), .assisting("hip.adduction"))
+        /// A wide stance with the toes out, so the inner thigh helps drive up.
+        static let sumoSquat = squat.adding(.assisting("hip.adduction"))
         static let legPress = Self(pattern: .legPress, actions: [.main("knee.extension"), .main("hip.extension")])
         static let legExtension = Self(pattern: .kneeExtension, actions: [.main("knee.extension")])
         static let hinge = Self(pattern: .hipHinge, actions: [.main("hip.extension"), .assisting("trunk.flexion", .resists)])
@@ -161,14 +166,32 @@ enum MovementCatalog {
                                     style: .explosive).braced
         /// The belt holds the load at the hips, so the trunk carries none of it.
         static let beltSquat = Self(pattern: .squat, actions: [.main("knee.extension"), .main("hip.extension")])
-        static let hipAdduction = Self(pattern: .hipAbduction, actions: [.main("hip.adduction")])
+        static let hipAdduction = Self(pattern: .hipAdduction, actions: [.main("hip.adduction")], storedPattern: .hipAbduction)
         static let backExtension = Self(pattern: .hipHinge, actions: [.main("hip.extension"), .assisting("trunk.extension")])
         static let gluteHamRaise = Self(pattern: .kneeFlexion, actions: [.main("knee.flexion"), .assisting("hip.extension")])
         static let pallofPress = Self(pattern: .trunkRotation, actions: [.main("trunk.rotation", .resists)], role: .resists)
         static let deadBug = Self(pattern: .resistExtension, actions: [.main("trunk.extension", .resists), .assisting("hip.flexion")], role: .resists)
-    }
 
-    private static let profiles = Dictionary(uniqueKeysWithValues: ExerciseCatalog.entries.map { ($0.id, $0.profile) })
+        // Grip, cable and band variations. The grip describes the setup. Only the
+        // movements against the load and the joints that brace against it are listed.
+        static let narrowPushUp = closeGripBench.adding(.assisting("scapula.protraction")).braced
+        /// Pulling with the elbows in front brings the humerus down and back.
+        static let tuckedPulldown = Self(pattern: .verticalPull, actions: [
+            .main("shoulder.extension"), .assisting("shoulder.adduction"), .assisting("elbow.flexion"),
+        ]).verticalPullScapula
+        /// A wide row with flared elbows draws the upper arms apart.
+        static let wideRow = Self(pattern: .horizontalPull, actions: [
+            .main("shoulder.horizontalAbduction"), .main("scapula.retraction"),
+            .assisting("shoulder.extension"), .assisting("elbow.flexion"),
+        ])
+        static let standingChestPress = bench.adding(.assisting("scapula.protraction")).braced
+        static let uprightRow = Self(pattern: .lateralRaise, actions: [
+            .main("shoulder.abduction"), .assisting("elbow.flexion"),
+            .assisting("scapula.upwardRotation"), .assisting("scapula.elevation"),
+        ])
+        /// The stepping leg abducts while the stance hip holds the pelvis level.
+        static let lateralBandWalk = hipAbduction.adding(.assisting("hip.adduction", .resists))
+    }
 
     // Resolve independently seeded copies before wiring relationships. Nullify inverses
     // on vocabulary records allow children to move to the surviving definition.
@@ -229,21 +252,22 @@ enum MovementCatalog {
         var intended = Set<String>()
         var reconciledIDs = Set<String>()
         for exercise in exercises {
-            guard let id = exercise.catalogID, let profile = profiles[id] else { continue }
+            guard let id = exercise.catalogID, let entry = ExerciseCatalog.entriesByID[id] else { continue }
+            let profile = entry.profile
             reconciledIDs.insert(id)
-            if exercise.movementPattern != profile.pattern {
-                exercise.movementPattern = profile.pattern
+            if exercise.movementPattern != profile.storedPattern {
+                exercise.movementPattern = profile.storedPattern
                 changed = true
             }
             if exercise.executionStyle != profile.style {
                 exercise.executionStyle = profile.style
                 changed = true
             }
-            for movementKey in profile.storedMovements {
-                guard let movement = movements[movementKey] else { continue }
-                let key = "\(id):\(profile.role.rawValue):\(movementKey)"
+            for stored in entry.storedActions {
+                guard let movement = movements[stored.movement] else { continue }
+                let key = "\(id):\(stored.role.rawValue):\(stored.movement)"
                 intended.insert(key)
-                let action = actions[key] ?? ExerciseJointAction(key: key, role: profile.role)
+                let action = actions[key] ?? ExerciseJointAction(key: key, role: stored.role)
                 if actions[key] == nil {
                     changed = true
                     context.insert(action)
@@ -257,8 +281,8 @@ enum MovementCatalog {
                     action.movement = movement
                     changed = true
                 }
-                if action.role != profile.role {
-                    action.role = profile.role
+                if action.role != stored.role {
+                    action.role = stored.role
                     changed = true
                 }
             }

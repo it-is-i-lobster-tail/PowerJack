@@ -17,14 +17,14 @@ struct ChartSearchTests {
     @Test("An empty search shows every chart in gallery order")
     func emptySearch() {
         let results = search("")
-        #expect(results.cards.map(\.id.study) == TrainingStudy.allCases)
+        #expect(results.cards.map(\.id.study) == TrainingStudy.galleryTiles)
         #expect(results.answer == nil)
     }
 
     @Test("A lift search ranks strength first and keeps every chart on that lift")
     func liftSearch() throws {
         let results = search("bench progress")
-        #expect(results.cards.first?.id.study == .legMax)
+        #expect(results.cards.first?.id.study == .strength)
         #expect(!results.cards.isEmpty)
         for card in results.cards {
             #expect(card.options.exerciseKeys == [F.bench.key], "\(card.id.study)")
@@ -36,7 +36,8 @@ struct ChartSearchTests {
         let results = search("arms October")
         #expect(results.cards.count > 6)
         for card in results.cards {
-            #expect(card.options.period == .month(year: 2026, month: 10))
+            // October snaps to the smallest range that reaches back to it.
+            #expect(card.options.range(for: card.id.study) == .threeMonths, "\(card.id.study)")
             if card.id.study.hasMuscleFocus {
                 #expect(card.options.muscles == [.biceps, .triceps])
             } else {
@@ -52,11 +53,11 @@ struct ChartSearchTests {
         #expect(figures == figures.sorted { $0 && !$1 })
     }
 
-    @Test("A bodyweight lift skips charts that need an external load")
+    @Test("A bodyweight lift skips charts that need weight, and Strength shows its reps")
     func bodyweight() {
         let studies = search("push ups").cards.map(\.id.study)
-        #expect(!studies.contains(.legMax))
-        #expect(studies.contains(.pushups))
+        #expect(!studies.contains(.records) && !studies.contains(.totalLifted))
+        #expect(studies.contains(.strength))
     }
 
     @Test("The model's charts lead, but the scope stays the user's")
@@ -64,10 +65,10 @@ struct ChartSearchTests {
         let plan = ChartSearchPlan(charts: [.repRecords, .estimatedMaxTrend], total: nil)
         let results = search("How did my bench sessions go in October?", plan: plan)
         let withData = results.cards.filter { $0.result.figure != nil }.map(\.id.study)
-        #expect(Array(withData.prefix(2)) == [.records, .legMax])
+        #expect(Array(withData.prefix(2)) == [.records, .strength])
         for card in results.cards {
             #expect(card.options.exerciseKeys == [F.bench.key])
-            #expect(card.options.period == .month(year: 2026, month: 10))
+            #expect(card.options.range(for: card.id.study) == .threeMonths)
         }
     }
 
@@ -75,7 +76,7 @@ struct ChartSearchTests {
     func planCannotBreakScope() {
         // Muscle credits can't be filtered to one lift.
         let plan = ChartSearchPlan(charts: [.weeklyMuscleSets], total: nil)
-        #expect(!search("How is my bench doing?", plan: plan).cards.contains { $0.id.study == .legWork })
+        #expect(!search("How is my bench doing?", plan: plan).cards.contains { $0.id.study == .weeklySets })
     }
 
     @Test("The model can choose what to count when a question asks for a number, never for a filter")

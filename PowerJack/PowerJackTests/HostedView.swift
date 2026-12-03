@@ -93,6 +93,11 @@ final class HostedView {
         elements().filter { $0.accessibilityLabel == label }.map(\.accessibilityFrame)
     }
 
+    /// Whether anything on screen can be stepped, such as a wheel that comes up a moment after its sheet.
+    var hasAdjustable: Bool {
+        elements().contains { $0.accessibilityTraits.contains(.adjustable) }
+    }
+
     /// Steps the adjustable element at `index` (in screen order), like swiping up or down in VoiceOver.
     @discardableResult
     func adjust(at index: Int, increment: Bool) async -> Bool {
@@ -195,6 +200,15 @@ final class HostedView {
         return false
     }
 
+    /// The exercise picker's row for `name`. The picker loads only the rows near the screen, and how far
+    /// down a lift sits depends on the catalog and on whether Wind Run's cardio row shows, so this
+    /// searches for it rather than counting on it being in the first rows.
+    func findExercise(_ name: String) async -> String? {
+        await type(name, into: "Search exercises")
+        _ = await waitUntil { label(startingWith: name) != nil }
+        return label(startingWith: name)
+    }
+
     /// Types into the text field with this accessibility label, replacing what it held.
     @discardableResult
     func type(_ text: String, into label: String) async -> Bool {
@@ -221,6 +235,8 @@ final class HostedView {
     }
 
     /// Types into the first text field on screen, with an option to keep its existing text.
+    /// The field gets an empty input view, so the system keyboard never loads: these tests
+    /// check what typing saves, and the system keyboard took up to two minutes to appear on slow CI runners.
     @discardableResult
     func typeIntoFirstField(_ text: String, replacing: Bool = true) async -> Bool {
         func search(_ view: UIView) -> UITextField? {
@@ -231,6 +247,7 @@ final class HostedView {
             return nil
         }
         guard let field = search(window) else { return false }
+        field.inputView = UIView()
         field.becomeFirstResponder()
         await settle()
         if replacing {
@@ -272,9 +289,41 @@ final class HostedView {
         await settle()
     }
 
+    /// Scrolls the tallest vertical list down a page at a time until a label shows, so lazy rows get built.
+    @discardableResult
+    func scroll(toShow label: String) async -> Bool {
+        await scroll { contains(label) }
+    }
+
+    /// Scrolls the tallest vertical list from its top, half a page at a time, until the condition holds.
+    @discardableResult
+    func scroll(until condition: () -> Bool) async -> Bool {
+        func search(_ view: UIView) -> [UIScrollView] {
+            var found = view.subviews.flatMap(search)
+            if let scrollView = view as? UIScrollView,
+               scrollView.contentSize.height > scrollView.bounds.height + 1 {
+                found.append(scrollView)
+            }
+            return found
+        }
+        guard let scrollView = search(window).max(by: { $0.contentSize.height < $1.contentSize.height }) else {
+            return condition()
+        }
+        let top = -scrollView.adjustedContentInset.top
+        let bottom = scrollView.contentSize.height - scrollView.bounds.height + scrollView.adjustedContentInset.bottom
+        var offset = top
+        while true {
+            scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: min(offset, bottom)), animated: false)
+            await settle(.milliseconds(150))
+            if condition() { return true }
+            if offset >= bottom { return false }
+            offset += scrollView.bounds.height * 0.5
+        }
+    }
+
     /// Goes back one page in the front-most navigation stack, like the back button.
     @discardableResult
-    func goBack(settleFor duration: Duration = .milliseconds(600)) async -> Bool {
+    func goBack(animated: Bool = false, settleFor duration: Duration = .milliseconds(600)) async -> Bool {
         func stack(in controller: UIViewController) -> UINavigationController? {
             if let navigation = controller as? UINavigationController, navigation.viewControllers.count > 1 {
                 return navigation
@@ -284,9 +333,24 @@ final class HostedView {
         var front = window.rootViewController
         while let presented = front?.presentedViewController { front = presented }
         guard let front, let navigation = stack(in: front) else { return false }
-        navigation.popViewController(animated: false)
+        navigation.popViewController(animated: animated)
         await settle(duration)
         return true
+    }
+
+    /// True when the app's tab bar is on screen, so the lifter can switch tabs.
+    var showsTabBar: Bool {
+        func findBar(in view: UIView) -> UITabBar? {
+            if let bar = view as? UITabBar { return bar }
+            return view.subviews.lazy.compactMap(findBar).first
+        }
+        guard let bar = findBar(in: window), !bar.isHidden, bar.alpha > 0.01 else { return false }
+        var ancestor = bar.superview
+        while let view = ancestor {
+            if view.isHidden || view.alpha < 0.01 { return false }
+            ancestor = view.superview
+        }
+        return bar.convert(bar.bounds, to: window).intersects(window.bounds)
     }
 
     /// Ends editing, like tapping outside the keyboard.

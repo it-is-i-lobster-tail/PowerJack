@@ -20,9 +20,11 @@ struct WorkoutPreview: Equatable {
         let weight: Int?
         let byFeel: Bool
         var count = 1
+        /// A hold: "3 × 0:45".
+        var timed = false
 
         func text(unit: WeightUnit) -> String {
-            var text = reps.map { "\(count) × \($0)" } ?? "\(count) \(count == 1 ? "set" : "sets")"
+            var text = reps.map { "\(count) × \(HoldTime.repsText($0, timed: timed))" } ?? "\(count) \(count == 1 ? "set" : "sets")"
             if let weight {
                 text += " at \(unit.format(tenthsPounds: weight)) \(unit.symbol)"
             } else if byFeel {
@@ -56,7 +58,7 @@ struct WorkoutPreview: Equatable {
                 && !exercise.repsOnly && !exercise.addsToBodyweight ? StrengthLifts.curve(for: exercise) : nil
             name = exercise.exerciseName
             catalogID = exercise.catalogID
-            muscle = exercise.primaryMuscleFocus
+            muscle = exercise.primaryMuscle
             allowsPR = entry.checkIn != .pending
             var groups: [SetGroup] = []
             // Sets still to do: planned, or active once the workout has started.
@@ -64,7 +66,8 @@ struct WorkoutPreview: Equatable {
                 let role: SetRole = entry.isTopSet(set) ? .top : (entry.topSets > 0 ? .backOff : .working)
                 let group = SetGroup(
                     role: role, reps: set.repsPlanned, weight: set.weightTenthsPlannedPounds,
-                    byFeel: !exercise.repsOnly && !exercise.addsToBodyweight && set.weightTenthsPlannedPounds == nil
+                    byFeel: !exercise.repsOnly && !exercise.addsToBodyweight && set.weightTenthsPlannedPounds == nil,
+                    timed: exercise.isTimed
                 )
                 guard let previous = groups.last,
                       previous.role == group.role, previous.reps == group.reps,
@@ -107,7 +110,7 @@ struct WorkoutPreview: Equatable {
         if weekKind == .deload { return "A lighter session starts with \(first.name)." }
         if let top = first.sets.first(where: { $0.role == .top }),
            first.sets.contains(where: { $0.role == .backOff }) {
-            if let reps = top.reps {
+            if let reps = top.reps, !top.timed {
                 return "\(first.name) opens with a \(reps)-rep top set, then back-offs."
             }
             return "\(first.name) leads with a top set and back-offs."

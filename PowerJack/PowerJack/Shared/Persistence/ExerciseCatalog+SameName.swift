@@ -14,7 +14,9 @@ extension ExerciseCatalog {
     /// Bumped when built-in exercises are added, so each device moves its own copies of them once.
     /// 2: the Smith machine lifts. 3: belt squat, landmine, back extension and the other added lifts.
     /// An own exercise made later under a built-in name keeps its own identity, as it always has.
-    static let sameNameRevision = 3
+    /// 4: the grip, cable and band variations. 5: the donkey kick and curtsy lunge.
+    /// 6: the hip thrust machine, single-leg hip thrust, sumo squat and kickback machine.
+    static let sameNameRevision = 6
     static let sameNameRevisionKey = "catalog.sameNameRevision"
 
     /// Turns each own exercise named exactly like a built-in one (as `matchingName` reads both) into
@@ -29,8 +31,8 @@ extension ExerciseCatalog {
     @MainActor
     @discardableResult
     static func adoptSameNameCopies(in context: ModelContext, defaults: UserDefaults = .standard) throws -> [String] {
-        guard SyncDevice.current == SyncDevice.iPhone,
-              defaults.integer(forKey: sameNameRevisionKey) < sameNameRevision
+        let previous = defaults.integer(forKey: sameNameRevisionKey)
+        guard SyncDevice.current == SyncDevice.iPhone, previous < sameNameRevision
         else { return [] }
 
         let exercises = try context.fetch(FetchDescriptor<Exercise>())
@@ -43,9 +45,22 @@ extension ExerciseCatalog {
         }
 
         var moved: [(oldKeys: [String], newKey: String, name: String)] = []
+        // Built-ins added since this device last ran. Before revision 3 every built-in is new to it.
+        let newIDs: Set<String>? = switch previous {
+        case 3: Set((gripCableAndBandEntries + gluteEntries + lowerBodyEntries).map(\.id))
+        case 4: Set((gluteEntries + lowerBodyEntries).map(\.id))
+        case 5: Set(lowerBodyEntries.map(\.id))
+        default: nil
+        }
         for exercise in exercises where exercise.catalogID == nil {
             let name = matchingName(exercise.exerciseName)
             guard let entry = entriesByMatchingName[name] else { continue }
+            if let newIDs, !newIDs.contains(entry.id) { continue }
+            // Band IDs and progression rungs belong to a specific band list. Keep a
+            // separate history if this conversion would reinterpret its loads.
+            if exercise.usesBands || entry.equipment == .bands {
+                guard exercise.equipment == entry.equipment, exercise.customEquipmentName == entry.equipmentName else { continue }
+            }
             if let names = builtInNames[entry.id], !names.contains(name) { continue }
 
             let oldKeys = ExerciseRemoval.historyKeys(of: exercise)
@@ -76,7 +91,7 @@ extension ExerciseCatalog.Entry {
         exercise.exerciseName = name
         exercise.equipment = equipment
         exercise.customEquipmentName = equipmentName
-        exercise.primaryMuscleFocus = primaryMuscle
+        exercise.primaryMuscle = primaryMuscle
         exercise.secondaryMuscles = secondaryMuscles
         // Built-in exercises are never archived.
         exercise.archivedAtValue = nil

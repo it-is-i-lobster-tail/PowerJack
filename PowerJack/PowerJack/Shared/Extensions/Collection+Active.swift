@@ -15,7 +15,7 @@ extension Collection where Element: StatusProviding {
     var active: Element? {
         var activeElement: Element?
 
-        for element in self where element.status == .active {
+        for element in self where element.countsAsActive {
             guard activeElement == nil else {
                 // Two devices can each start one while offline. Keep the first instead of crashing.
                 Logger.persistence.warning("Found more than one active \(Element.self); using the first.")

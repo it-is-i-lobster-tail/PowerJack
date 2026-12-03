@@ -98,6 +98,15 @@ extension ProgramWeek {
         lockedValue = true
         Logger.programWeek.debug("ProgramWeek ended as \(status.rawValue)")
     }
+    /// Undoes a stop (see `Program.resume`): the week the program stopped in runs again, and later weeks wait.
+    func unstop(asCurrent: Bool) {
+        guard status == .stopped else { return }
+        statusValue = asCurrent ? .active : .planned
+        lockedValue = false
+        for workout in workouts {
+            workout.unstopAndCascade()
+        }
+    }
     func start() {
         guard
             !lockedValue,
@@ -172,13 +181,13 @@ extension ProgramWeek {
 
     /// Makes this row match the iPhone's copy of it. Workouts are matched by the caller.
     func apply(_ state: WeekState) {
-        syncIDValue = state.syncID
-        orderValue = state.order
-        statusValue = state.status
-        lockedValue = state.locked
-        weekKindValue = state.weekKind
-        blockWeekValue = state.blockWeek
-        returnBandValue = state.returnBand
+        set(\.syncIDValue, state.syncID)
+        set(\.orderValue, state.order)
+        set(\.statusValue, state.status)
+        set(\.lockedValue, state.locked)
+        set(\.weekKindValue, state.weekKind)
+        set(\.blockWeekValue, state.blockWeek)
+        set(\.returnBandValue, state.returnBand)
     }
 
     func attach(_ workout: Workout) {

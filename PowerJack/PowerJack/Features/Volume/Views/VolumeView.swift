@@ -19,7 +19,7 @@ struct VolumeView: View {
     let isLandscape: Bool
 
     private var muscles: [Muscle] {
-        Muscle.allCases.filter { selectedMuscles.isEmpty || selectedMuscles.contains($0) }
+        Muscle.displayOrder.filter { selectedMuscles.isEmpty || selectedMuscles.contains($0) }
     }
 
     private func bars(for averages: [Muscle: Double]) -> [MuscleBar] {
@@ -179,7 +179,7 @@ private struct VolumeTrendChart: View {
     }
 
     private func color(for muscle: Muscle) -> Color {
-        WorkoutChartPalette.color(at: Muscle.allCases.firstIndex(of: muscle) ?? 0, scheme: colorScheme)
+        ChartPalette.color(at: Muscle.allCases.firstIndex(of: muscle) ?? 0, scheme: colorScheme)
     }
 
     private func axisLabels(proxy: ChartProxy, plot: CGRect) -> some View {
@@ -228,7 +228,7 @@ private struct WeeklySetsPlot: View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 0) {
             ForEach(bars) { bar in
                 GridRow {
-                    Text(bar.muscle.rawValue.capitalized)
+                    Text(bar.name)
                     GeometryReader { geometry in
                         let portion = (bar.value - domain.lowerBound) / (domain.upperBound - domain.lowerBound)
                         Capsule()
@@ -243,7 +243,7 @@ private struct WeeklySetsPlot: View {
                 }
                 .font(.subheadline)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(bar.muscle.rawValue.capitalized)
+                .accessibilityLabel(bar.name)
                 .accessibilityValue("\(bar.value.formatted(.number.precision(.fractionLength(0...1)))) sets per week, \(bar.accessibilityNote ?? "")")
             }
             GridRow {

@@ -6,7 +6,8 @@
 //  While a workout is open on the watch, it runs a strength training session that HealthKit
 //  mirrors to the iPhone. That keeps the watch app on screen and gives both devices a fast,
 //  direct channel without polling: the watch sends its changes, the iPhone answers with its
-//  program. Nothing is saved to Health. Without Health permission, `DeviceLink` does the job.
+//  program. With Save to Apple Health on, the watch saves the finished workout, with the heart
+//  rate and energy it measured (see `HealthAccess`). Without Health permission, `DeviceLink` does the job.
 //
 
 import Foundation
@@ -21,7 +22,14 @@ final class WorkoutMirroring: NSObject {
     private var session: HKWorkoutSession?
     var workoutIsPaused: (() -> Bool)?
 
-    private static var configuration: HKWorkoutConfiguration {
+    /// Whether a change resumed the workout, so the watch's session should start. Logging a set on
+    /// a paused workout resumes it, on either device, as Resume Workout does.
+    static func resumes(wasPaused: Bool, workout: Workout?) -> Bool {
+        guard let workout else { return false }
+        return wasPaused && workout.status == .active && !workout.isPaused
+    }
+
+    static var configuration: HKWorkoutConfiguration {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         configuration.locationType = .indoor
@@ -30,9 +38,13 @@ final class WorkoutMirroring: NSObject {
 
     #if os(watchOS)
     private var heartRateQuery: Task<Void, Never>?
+    /// Collects the workout for Health while Save to Apple Health is on.
+    private var builder: HKLiveWorkoutBuilder?
 
     /// Takes the program the iPhone sent back. Set by `WatchSync`.
     var onData: ((Data) -> Void)?
+    /// Called once the session reaches the iPhone. Set by `WatchSync`.
+    var onMirroring: (() -> Void)?
 
     private var pendingStart: UUID?
 
@@ -49,15 +61,16 @@ final class WorkoutMirroring: NSObject {
         pendingStart = startID
         defer { if pendingStart == startID { pendingStart = nil } }
         do {
-            // HealthKit prompts only for types the user hasn't already considered.
-            try await healthStore.requestAuthorization(toShare: [HKObjectType.workoutType()],
-                                                       read: [HKQuantityType(.heartRate)])
+            try await HealthAccess.request(healthStore)
             if let recovered = try await healthStore.recoverActiveWorkoutSession() {
                 guard pendingStart == startID, workoutIsPaused?() != true else {
                     if workoutIsPaused?() == true { recovered.end() }
                     return
                 }
                 adopt(recovered)
+                // A builder that was collecting before the app relaunched carries on.
+                let builder = recovered.associatedWorkoutBuilder()
+                if builder.startDate != nil { self.builder = builder }
                 return
             }
             guard pendingStart == startID, workoutIsPaused?() != true else { return }
@@ -65,8 +78,12 @@ final class WorkoutMirroring: NSObject {
             let session = try HKWorkoutSession(healthStore: healthStore, configuration: Self.configuration)
             adopt(session)
             session.startActivity(with: .now)
+            if HealthAccess.savesWorkouts { await collect(session) }
             try await session.startMirroringToCompanionDevice()
-            if self.session === session { isMirroring = true }
+            guard self.session === session else { return }
+            isMirroring = true
+            TraceLog.record(.watch, "Workout session mirrored to the iPhone")
+            onMirroring?()
         } catch {
             // Health permission declined, or no iPhone to mirror to: the link still works without it.
             Logger.sync.info("Workout session not mirrored: \(error.localizedDescription)")
@@ -74,14 +91,40 @@ final class WorkoutMirroring: NSObject {
         }
     }
 
-    /// Ends the session once the workout is finished.
-    func end() {
+    /// Ends the session. A `finished` workout is saved to Health; a skipped or paused one isn't.
+    func end(finished: Bool = false) {
         pendingStart = nil
         heartRateQuery?.cancel()
         WorkoutHeartRate.shared.clear()
         session?.end()
         session = nil
         isMirroring = false
+        closeBuilder(saving: finished)
+    }
+
+    /// Starts collecting heart rate and energy for Health.
+    private func collect(_ session: HKWorkoutSession) async {
+        let builder = session.associatedWorkoutBuilder()
+        builder.dataSource = HKLiveWorkoutDataSource(healthStore: healthStore, workoutConfiguration: Self.configuration)
+        do {
+            try await builder.beginCollection(at: .now)
+        } catch {
+            Logger.sync.info("Workout not collected for Health: \(error.localizedDescription)")
+            return
+        }
+        // The workout ended while collection started.
+        guard self.session === session else {
+            await HealthAccess.close(builder, saving: false)
+            return
+        }
+        self.builder = builder
+    }
+
+    private func closeBuilder(saving: Bool) {
+        guard let builder else { return }
+        self.builder = nil
+        let saves = saving && HealthAccess.savesWorkouts
+        Task { await HealthAccess.close(builder, saving: saves) }
     }
 
     private func adopt(_ session: HKWorkoutSession) {
@@ -129,25 +172,33 @@ final class WorkoutMirroring: NSObject {
     }
 
     private func adopt(_ session: HKWorkoutSession) {
-        // The watch can finish mirroring after Pause Workout has already been tapped.
-        guard workoutIsPaused?() != true else {
-            session.end()
-            return
-        }
         session.delegate = self
         WorkoutHeartRate.shared.clear()
         self.session = session
+        PhoneHeartRate.shared.watchIsMirroring(true)
+        TraceLog.record(.watch, "The watch's workout session mirrored here")
+        // The watch can finish mirroring after Pause Workout was tapped, or before the set that
+        // resumed the workout there reaches here. Give that set time to arrive before ending it.
+        guard workoutIsPaused?() == true else { return }
+        Task {
+            try? await Task.sleep(for: PhoneHeartRate.window)
+            guard self.session === session, workoutIsPaused?() == true else { return }
+            endWatchWorkout()
+        }
     }
 
     /// Ends the watch's workout session, as when the workout finishes there: Health stops showing
     /// a workout running, and the watch lets go of its screen. Pause Workout and closing PowerJack
     /// do this. The link carries on over `DeviceLink`, and `openOnWatch` starts a new session.
     func endWatchWorkout() {
+        // Every caller stops the workout here, so the iPhone's own heart rate stops too.
+        PhoneHeartRate.shared.stop()
         guard let session else { return }
         TraceLog.record(.watch, "Ended the watch's workout session")
         WorkoutHeartRate.shared.clear()
         session.end()
         self.session = nil
+        PhoneHeartRate.shared.watchIsMirroring(false)
     }
 
     /// Opens PowerJack on the watch, like starting a workout in Apple's Workout app. The watch
@@ -158,7 +209,8 @@ final class WorkoutMirroring: NSObject {
             do {
                 try await healthStore.startWatchApp(toHandle: Self.configuration)
             } catch {
-                // No watch, or no watch app: the iPhone runs the workout on its own.
+                // No watch, or no watch app: the iPhone runs the workout, and measures heart rate, on its own.
+                PhoneHeartRate.shared.watchIsUnavailable()
                 Logger.sync.info("Could not open the watch app: \(error.localizedDescription)")
                 TraceLog.record(.watch, "Could not open the watch app: \(TraceLog.describe(error))")
             }
@@ -200,6 +252,10 @@ final class WorkoutMirroring: NSObject {
         #if os(watchOS)
         heartRateQuery?.cancel()
         isMirroring = false
+        // The iPhone paused the workout, or PowerJack closed there: nothing goes to Health.
+        closeBuilder(saving: false)
+        #else
+        PhoneHeartRate.shared.watchIsMirroring(false)
         #endif
     }
 }

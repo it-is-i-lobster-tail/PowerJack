@@ -1,0 +1,38 @@
+diff --git a/PowerJack/PowerJack/Features/Data/StudyOptions.swift b/PowerJack/PowerJack/Features/Data/StudyOptions.swift
+--- a/PowerJack/PowerJack/Features/Data/StudyOptions.swift
++++ b/PowerJack/PowerJack/Features/Data/StudyOptions.swift
+@@ -174,7 +174,7 @@ extension TrainingStudy {
+     /// The range a chart shows until the lifter picks another.
+     var defaultRange: ChartRange {
+         switch self {
+-        case .strength, .records, .bands: .all
++        case .strength, .records: .all
+         case .weeklySets, .repRanges, .workouts: .threeMonths
+         case .totalLifted, .muscleVolume: .yearToDate
+         case .changes: .month
+diff --git a/PowerJack/PowerJackTests/DataGalleryDefaultsTests.swift b/PowerJack/PowerJackTests/DataGalleryDefaultsTests.swift
+--- a/PowerJack/PowerJackTests/DataGalleryDefaultsTests.swift
++++ b/PowerJack/PowerJackTests/DataGalleryDefaultsTests.swift
+@@ -71,9 +71,9 @@ struct DataGalleryDefaultsTests {
+         let all = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6)
+         let starred = try #require(all.shown.first).id.study
+ 
+-        // A favorite with other choices than the gallery tile, such as one lift or one year, still counts.
++        // A favorite with other choices than the gallery tile, such as one lift or another range, still counts.
+         let favorites = try FavoriteCharts(data: Data())
+-            .toggling(starred, options: StudyOptions(period: .year(2026), exerciseKeys: [Self.squat]), name: "Starred")
++            .toggling(starred, options: StudyOptions(range: .yearToDate, exerciseKeys: [Self.squat]), name: "Starred")
+         let studies = Set(FavoriteCharts(data: favorites).charts.map(\.study))
+         let moved = GalleryLayout(results: gallery, searching: false, showsAll: false, limit: 6, favorites: studies)
+         #expect(!moved.shown.contains { $0.id.study == starred })
+diff --git a/PowerJack/PowerJackTests/ChartRangeTests.swift b/PowerJack/PowerJackTests/ChartRangeTests.swift
+--- a/PowerJack/PowerJackTests/ChartRangeTests.swift
++++ b/PowerJack/PowerJackTests/ChartRangeTests.swift
+@@ -109,7 +109,6 @@ struct ChartRangeTests {
+         let expected: [TrainingStudy: ChartRange] = [
+             .strength: .all, .weeklySets: .threeMonths, .records: .all, .repRanges: .threeMonths,
+             .workouts: .threeMonths, .totalLifted: .yearToDate, .changes: .month, .muscleVolume: .yearToDate,
+-            .bands: .all,
+         ]
+         for study in TrainingStudy.allCases {
+             #expect(study.defaultRange == expected[study], "\(study)")

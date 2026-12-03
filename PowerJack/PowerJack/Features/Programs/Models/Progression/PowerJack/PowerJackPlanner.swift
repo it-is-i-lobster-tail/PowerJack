@@ -72,7 +72,8 @@ enum PowerJackPlanner: WeekPlanner {
             // The plan has an entry for each of the day's exercises that has one.
             let planned = sourceWorkout.liftExercises.filter { $0.exercise != nil }
             let entries = plan.workouts[dayIndex]
-            for (workoutExercise, sourceExercise) in workout.slotPairs(with: sourceWorkout) {
+            for (workoutExercise, sourceExercise) in workout.slotPairs(with: sourceWorkout)
+            where !workoutExercise.keepsHandChanges {
                 guard let entryIndex = planned.firstIndex(where: { $0 === sourceExercise }),
                       entries.indices.contains(entryIndex)
                 else { continue }
@@ -181,7 +182,7 @@ enum PowerJackPlanner: WeekPlanner {
     static func exercise(_ exercise: Exercise) -> PowerJackExercise {
         let traits = PowerJackExercise.traits(
             catalogID: exercise.catalogID,
-            primary: exercise.primaryMuscleFocus,
+            primary: exercise.primaryMuscle,
             fatigue: exercise.fatigueLevel
         )
         return PowerJackExercise(
@@ -194,7 +195,7 @@ enum PowerJackPlanner: WeekPlanner {
             usesBands: exercise.usesBands,
             isBarbell: exercise.equipment == .barbell,
             fatigue: exercise.fatigueLevel,
-            primary: exercise.primaryMuscleFocus,
+            primary: exercise.primaryMuscle,
             secondaries: exercise.secondaryMuscles
         )
     }

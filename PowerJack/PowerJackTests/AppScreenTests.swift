@@ -162,6 +162,29 @@ struct AppScreenTests {
         }
     }
 
+    @Test("Settings search lists settings above FAQ questions, and a result opens its page")
+    func settingsSearch() async throws {
+        let screen = try await HostedView(
+            NavigationStack { SettingsView() }
+                .modelContainer(container)
+                .environment(PowerJackStore(inMemory: true))
+        )
+        defer { screen.close() }
+
+        let question = try #require(await FAQSearch.shared.questions(for: "rest").first)
+        #expect(await screen.typeIntoFirstField("rest"))
+        #expect(await screen.waitUntil(timeout: .seconds(10)) {
+            screen.label(startingWith: "Rest Between Sets") != nil && screen.contains(question)
+        }, "\(screen.labels)")
+        let setting = try #require(screen.label(startingWith: "Rest Between Sets"))
+        let settingY = try #require(screen.frame(of: setting)?.minY)
+        let questionY = try #require(screen.frame(of: question)?.minY)
+        #expect(settingY < questionY, "settings come before the FAQ")
+
+        #expect(await screen.tap(setting, settleFor: .milliseconds(600)))
+        #expect(screen.label(startingWith: "Standard") != nil, "\(screen.labels)")
+    }
+
     @Test("Your Data opens an Import Data page that lists FitNotes")
     func importDataSources() async throws {
         let screen = try await HostedView(
@@ -260,24 +283,57 @@ struct AppScreenTests {
         // The gallery shows only charts with data, so give it some.
         try SimulatorTrainingHistory.populate(in: container.mainContext)
         await screen.selectTab("Data")
-        let left = TrainingStudy.legWork.genericName
-        let right = TrainingStudy.armReps.genericName
+        // The Data tab opens on its summary, with the chart tiles right below it.
+        try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.label(startingWith: "Strength.") != nil },
+                     "\(screen.labels)")
+        let left = TrainingStudy.strength.genericName
+        let right = TrainingStudy.weeklySets.genericName
+        try #require(await screen.scroll(toShow: right), "\(screen.labels)")
         try #require(await screen.waitUntil { screen.contains(left) && screen.contains(right) })
         let first = try #require(screen.frame(of: left))
         let second = try #require(screen.frame(of: right))
         #expect(first.midX < second.midX)
         #expect(abs(first.minY - second.minY) < 2)
         try #require(await screen.tap(right))
-        #expect(await screen.waitUntil { screen.contains(TrainingStudy.armReps.caption) })
-        #expect(screen.contains("How to Read"))
-        let question = "Where did your direct reps go?"
-        #expect(!screen.contains(question))
-        try #require(await screen.tap("How to Read"))
-        #expect(await screen.waitUntil { screen.contains(question) })
-        try #require(await screen.tap("How to Read"))
-        #expect(await screen.waitUntil { !screen.contains(question) })
+        #expect(await screen.waitUntil { screen.contains(TrainingStudy.weeklySets.caption) })
+        #expect(screen.contains(TrainingStudy.weeklySets.explanation))
+        #expect(screen.contains("Customize Chart"))
         try #require(await screen.goBack())
         #expect(screen.contains(left))
+    }
+
+    @Test("The tab bar stays on screen on a chart and after going back")
+    func tabBarReturnsAfterChart() async throws {
+        let suite = "PowerJackChartTabBarTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let screen = try await HostedView(
+            PowerJackRootView()
+                .defaultAppStorage(defaults)
+                .modelContainer(container)
+                .environment(PowerJackStore(inMemory: true))
+        )
+        defer { screen.close() }
+
+        try SimulatorTrainingHistory.populate(in: container.mainContext)
+        await screen.selectTab("Data")
+        try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.label(startingWith: "Strength.") != nil },
+                     "\(screen.labels)")
+        let chart = TrainingStudy.muscleVolume.genericName
+        try #require(await screen.scroll(toShow: chart), "\(screen.labels)")
+        #expect(screen.showsTabBar)
+
+        // Open a chart and go back, quickly and then with the usual animation.
+        for animated in [false, true] {
+            try #require(await screen.tap(chart))
+            #expect(await screen.waitUntil { screen.contains("Customize Chart") })
+            #expect(screen.showsTabBar, "The chart page keeps the tab bar")
+            try #require(await screen.goBack(animated: animated, settleFor: .milliseconds(900)))
+            #expect(await screen.waitUntil { screen.contains(chart) })
+            #expect(await screen.waitUntil { screen.showsTabBar }, "Back on the gallery, the tab bar returns")
+        }
+        await screen.selectTab("Programs", settleFor: .milliseconds(800))
+        #expect(screen.contains("My Programs"), "\(screen.labels)")
     }
 
     @Test("A fresh gallery opens each card with its own saved view")
@@ -285,33 +341,37 @@ struct AppScreenTests {
         let suite = "PowerJackSavedChartTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let reps = StudyOptions(period: .all, muscles: [.biceps])
-        let credits = StudyOptions(period: .all, muscles: [.quads])
-        var data = try SavedStudyViews(data: Data()).saving(reps, for: .armReps)
-        data = try SavedStudyViews(data: data).saving(credits, for: .legWork)
+        let reps = StudyOptions(range: .all, muscles: [.biceps])
+        let credits = StudyOptions(range: .yearToDate, muscles: [.quads])
+        var data = try SavedStudyViews(data: Data()).saving(reps, for: .muscleVolume)
+        data = try SavedStudyViews(data: data).saving(credits, for: .weeklySets)
         defaults.set(data, forKey: SavedStudyViews.storageKey)
         // The gallery shows only charts with data, under their fixed names.
         try SimulatorTrainingHistory.populate(in: container.mainContext)
         let history = StudyHistory(programs: [], archive: [], logs: [], unit: .pounds)
-        let repsTitle = history.result(for: .armReps, options: reps).displayTitle
-        let creditsTitle = history.result(for: .legWork, options: credits).displayTitle
+        let repsTitle = history.result(for: .muscleVolume, options: reps).displayTitle
+        let creditsTitle = history.result(for: .weeklySets, options: credits).displayTitle
         func gallery() async throws -> HostedView {
-            try await HostedView(ProgramDataView().defaultAppStorage(defaults).modelContainer(container))
+            let screen = try await HostedView(ProgramDataView().defaultAppStorage(defaults).modelContainer(container))
+            _ = await screen.waitUntil(timeout: .seconds(10)) { screen.label(startingWith: "Strength.") != nil }
+            return screen
         }
 
         do {
             let first = try await gallery()
             defer { first.close() }
-            try #require(await first.tap(TrainingStudy.armReps.genericName))
-            #expect(await first.waitUntil { first.contains(repsTitle) && first.contains("How to Read") })
+            try #require(await first.scroll(toShow: TrainingStudy.muscleVolume.genericName), "\(first.labels)")
+            try #require(await first.tap(TrainingStudy.muscleVolume.genericName))
+            #expect(await first.waitUntil { first.contains(repsTitle) && first.contains("Customize Chart") })
         }
-        let reset = try SavedStudyViews(data: data).saving(StudyOptions(), for: .armReps)
+        let reset = try SavedStudyViews(data: data).saving(StudyOptions(), for: .muscleVolume)
         defaults.set(reset, forKey: SavedStudyViews.storageKey)
         let reopened = try await gallery()
         defer { reopened.close() }
-        #expect(reopened.contains(TrainingStudy.armReps.genericName))
-        try #require(await reopened.tap(TrainingStudy.legWork.genericName))
-        #expect(await reopened.waitUntil { reopened.contains(creditsTitle) && reopened.contains("How to Read") })
+        #expect(await reopened.scroll(toShow: TrainingStudy.muscleVolume.genericName), "\(reopened.labels)")
+        try #require(await reopened.scroll(toShow: TrainingStudy.weeklySets.genericName), "\(reopened.labels)")
+        try #require(await reopened.tap(TrainingStudy.weeklySets.genericName))
+        #expect(await reopened.waitUntil { reopened.contains(creditsTitle) && reopened.contains("Customize Chart") })
     }
 
     @Test("The template builder adds exercises from the catalog")
@@ -322,7 +382,7 @@ struct AppScreenTests {
         defer { screen.close() }
 
         #expect(await screen.tap("Add", settleFor: .milliseconds(800)), "\(screen.labels)")
-        let bench = try #require(screen.label(startingWith: "Barbell Bench Press"), "\(screen.labels)")
+        let bench = try #require(await screen.findExercise("Barbell Bench Press"), "\(screen.labels)")
         await screen.tap(bench, settleFor: .milliseconds(800))
         #expect(screen.labels.contains { $0.hasPrefix("Barbell Bench Press") }, "\(screen.labels)")
         #expect(await screen.waitUntil { !screen.contains("Close") }, "\(screen.labels)")
@@ -338,7 +398,7 @@ struct AppScreenTests {
         #expect(screen.horizontalScrollViews.isEmpty, "A sideways pager would steal the rows' swipe actions")
 
         await screen.tap("Add", settleFor: .milliseconds(800))
-        let bench = try #require(screen.label(startingWith: "Barbell Bench Press"), "\(screen.labels)")
+        let bench = try #require(await screen.findExercise("Barbell Bench Press"), "\(screen.labels)")
         await screen.tap(bench, settleFor: .milliseconds(800))
         #expect(screen.labels.contains { $0.hasPrefix("Barbell Bench Press") }, "\(screen.labels)")
         #expect(await screen.waitUntil { !screen.contains("Close") }, "\(screen.labels)")
@@ -375,7 +435,7 @@ struct AppScreenTests {
         )
         defer { screen.close() }
 
-        let curl = try #require(screen.label(startingWith: "Barbell Curl"), "\(screen.labels)")
+        let curl = try #require(screen.label(startingWith: "Band Curl"), "\(screen.labels)")
         await screen.tap(curl, settleFor: .milliseconds(800))
         #expect(screen.contains("Built-in exercises keep their name, equipment and muscles."), "\(screen.labels)")
     }

@@ -219,7 +219,7 @@ struct LoadableBodyweightTests {
         #expect(pullUps.count == 1)
         #expect(pullUps.first?.persistentModelID == ownID)
         #expect(own.exerciseName == "Weighted Pull-Ups" && !own.userCreated)
-        #expect(own.equipment == .loadableBodyweight && own.primaryMuscleFocus == .back)
+        #expect(own.equipment == .loadableBodyweight && own.primaryMuscle == .back)
         #expect(own.repRange == 6...10 && own.customRestTime == 150)
         #expect(template.exercise === own)
         #expect(workout.workoutExercises.first?.exercise === own)

@@ -1,6 +1,7 @@
 name: Branch rules
 
-# staging (the Xcode Cloud Beta branch) only takes pull requests from main,
+# staging (the Xcode Cloud Beta branch) only takes pull requests from main or
+# from a release branch (release/<version>, a copy of main made for one release),
 # and prod only from staging.
 # Branch protection marks this check as required on both branches.
 on:
@@ -20,13 +21,13 @@ jobs:
           HEAD: ${{ github.head_ref }}
           SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
-          case "$BASE" in
-            staging) allowed=main ;;
-            prod) allowed=staging ;;
+          case "$BASE/$HEAD" in
+            staging/main | staging/release/* | prod/staging) allowed=true ;;
+            *) allowed=false ;;
           esac
 
-          if [ "$HEAD" != "$allowed" ] || [ "$SAME_REPO" != "true" ]; then
-            echo "::error::$BASE only accepts pull requests from $allowed, not $HEAD."
+          if [ "$allowed" != "true" ] || [ "$SAME_REPO" != "true" ]; then
+            echo "::error::staging only accepts main or release/<version>, and prod only staging. Not $HEAD -> $BASE."
             exit 1
           fi
 

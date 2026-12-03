@@ -5,10 +5,14 @@
 //  The workout the lifter does next: where it sits in the program, its exercises, and Start or Resume.
 //
 
+import SwiftData
 import SwiftUI
 
 struct ProgramUpNext: View {
-    @Environment(ProgramsRouter.self) private var router
+    @Environment(\.modelContext) private var modelContext
+
+    /// Learned once the card appears; the defaults until then.
+    @State private var pace = SetPace.defaults
 
     let program: Program
     let workout: Workout
@@ -16,10 +20,12 @@ struct ProgramUpNext: View {
 
     private var isInProgress: Bool { workout.status == .active }
 
-    /// e.g. "Week 3 · Day 1", with "(paused)" after it while the workout is paused.
+    /// e.g. "Week 3 · Day 1", or "Travel Week 1 · Day 2" on a trip, with "(paused)" after it while the
+    /// workout is paused.
     private var title: String {
         let day = workout.order + 1
-        let title = program.weekNumber(containing: workout).map { "Week \($0) · Day \(day)" } ?? "Day \(day)"
+        let title = program.travelTitle(for: workout)
+            ?? program.weekNumber(containing: workout).map { "Week \($0) · Day \(day)" } ?? "Day \(day)"
         return workout.isPaused ? "\(title) (paused)" : title
     }
 
@@ -29,8 +35,16 @@ struct ProgramUpNext: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isInProgress ? .green : .secondary)
 
-            Text(title)
-                .font(.title2.bold())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.title2.bold())
+
+                if let estimate {
+                    Label(estimate, systemImage: "clock")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
 
             VStack(spacing: 6) {
                 ForEach(workout.workoutExercises) { workoutExercise in
@@ -51,13 +65,6 @@ struct ProgramUpNext: View {
             ProgramStartWorkout(program: program, workout: workout)
                 .popoverHint(startHint)
 
-            if workout.status == .planned && !workout.workoutExercises.isEmpty {
-                Button("Preview what’s next", systemImage: "list.bullet") {
-                    router.showPreview(workout, in: program)
-                }
-                .buttonStyle(.borderless)
-            }
-
             if let device = workout.inProgressElsewhere {
                 Text("In progress on \(device)")
                     .font(.footnote)
@@ -68,6 +75,15 @@ struct ProgramUpNext: View {
         .padding(LayoutMetrics.sectionSpacing)
         .frame(maxWidth: .infinity, alignment: .leading)
         .powerJackGlassPanel()
+        .task { pace = SetPace(learningFrom: modelContext) }
+    }
+
+    /// "About 1 hr 5 min" before the workout, then "About 40 min remaining" for what's left once it's
+    /// under way. Nil for an empty day.
+    private var estimate: String? {
+        guard workout.workoutExercises.contains(where: { !$0.isDone }) else { return nil }
+        let text = "About \(Workout.durationText(workout.estimatedTimeLeft(pace: pace)))"
+        return isInProgress ? "\(text) remaining" : text
     }
 
     private func setCount(_ count: Int) -> String {

@@ -47,18 +47,25 @@ struct ExercisePickerResults {
     /// A typed search found little, so the on-device model may read it (`ExerciseQueryModel.shouldAsk`).
     let isThin: Bool
 
-    /// `filters` is the model's reading of `query`, when the lifter kept it.
+    /// `filters` is the model's reading of `query`, when the lifter kept it. Lifts on equipment
+    /// that's off in `gym`, unless in `allowedLifts`, are never suggested and rank last otherwise.
     init(exercises: [Exercise], index: ExerciseSearch.Index?, familiarity: ExerciseFamiliarity = .none,
-         query: String, filters: ExerciseFilters? = nil, muscles: Set<Muscle>, mode: ExercisePickerMode) {
+         query: String, filters: ExerciseFilters? = nil, muscles: Set<Muscle>, mode: ExercisePickerMode,
+         gym: EquipmentChoice = EquipmentChoice(), allowedLifts: Set<String> = []) {
         let source = mode.source
         // Archived exercises keep their history but are never offered again.
         let eligible = exercises.filter { exercise in
-            exercise !== source && !exercise.isArchived && !exercise.isCardio && (muscles.isEmpty || muscles.contains(exercise.primaryMuscleFocus)
+            exercise !== source && !exercise.isArchived && !exercise.isCardio && (muscles.isEmpty || muscles.contains(exercise.primaryMuscle)
                 || !muscles.isDisjoint(with: exercise.secondaryMuscles))
         }
+        let off = Set(eligible.filter { exercise in
+            !gym.allows(exercise) && !allowedLifts.contains(StrengthLifts.key(for: exercise))
+        }.map(\.persistentModelID))
+        func isOff(_ exercise: Exercise) -> Bool { off.contains(exercise.persistentModelID) }
+        func offLast(_ list: [Exercise]) -> [Exercise] { list.filter { !isOff($0) } + list.filter(isOff) }
         // The muscle filter lists lifts that work a chosen muscle most before those that assist.
         func assists(_ exercise: Exercise) -> Bool {
-            !muscles.isEmpty && !muscles.contains(exercise.primaryMuscleFocus)
+            !muscles.isEmpty && !muscles.contains(exercise.primaryMuscle)
         }
         let byName = eligible.sorted { left, right in
             if assists(left) != assists(right) { return !assists(left) }
@@ -68,7 +75,7 @@ struct ExercisePickerResults {
         let typed = ExerciseQuery(query)
         let searchQuery = filters.map(typed.adding) ?? typed
         guard let index else {
-            matches = searchQuery.isEmpty ? byName : []
+            matches = searchQuery.isEmpty ? offLast(byName) : []
             others = []
             isThin = false
             return
@@ -80,18 +87,20 @@ struct ExercisePickerResults {
         let ranked = found.compactMap { byKey[$0.key] }
         let filtered = ranked.filter { !assists($0) } + ranked.filter(assists)
         guard searchQuery.isEmpty else {
-            matches = filtered
+            matches = offLast(filtered)
             others = []
             return
         }
-        let shown = Set(filtered.map(\.persistentModelID))
-        let rest = byName.filter { !shown.contains($0.persistentModelID) }
         if source == nil {
-            matches = filtered + rest
+            let shown = Set(filtered.map(\.persistentModelID))
+            matches = offLast(filtered + byName.filter { !shown.contains($0.persistentModelID) })
             others = []
         } else {
-            matches = filtered
-            others = rest
+            // A replacement's neighbours are suggestions, so lifts on equipment that's off wait in the full list.
+            let suggested = filtered.filter { !isOff($0) }
+            let shown = Set(suggested.map(\.persistentModelID))
+            matches = suggested
+            others = offLast(byName.filter { !shown.contains($0.persistentModelID) })
         }
     }
 }

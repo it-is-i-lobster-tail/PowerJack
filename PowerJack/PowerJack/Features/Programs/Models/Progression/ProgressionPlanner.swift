@@ -15,10 +15,21 @@ enum ProgressionPlanner {
         let sourceWeek = program.programWeeks[weekIndex - 1]
         let credits = muscleSetCredits(in: sourceWeek)
 
+        let weeks = Array(program.programWeeks[..<weekIndex])
+        let focus = Set(program.templateMuscleFocus)
         copyDays(of: sourceWeek, into: week) { workoutExercise, sourceExercise, sourceWorkout in
-            plan(workoutExercise, from: sourceExercise, in: sourceWorkout, weekIndex: weekIndex, credits: credits, program: program)
+            plan(workoutExercise, from: sourceExercise, in: sourceWorkout, weeks: weeks, focusMuscles: focus, credits: credits, program: program)
         }
         Logger.program.info("Built ProgramWeek \(weekIndex + 1) from week \(weekIndex)")
+    }
+
+    /// Week 1 is copied from the template, so its lifts start from weights suggested from their history.
+    static func setUpFirstWeek(_ week: ProgramWeek, in program: Program) {
+        for workout in week.workouts {
+            for workoutExercise in workout.liftExercises {
+                workoutExercise.suggestStartingWeights()
+            }
+        }
     }
 
     /// Week 1 is copied from the template, so there's no week before it to progress from.
@@ -39,27 +50,32 @@ enum ProgressionPlanner {
         // These rules don't use blocks, so a week the Build engine wrote drops its block.
         week.clearBlock()
 
+        let earlierWeeks = Array(weeks[..<weekIndex])
+        let focus = Set(program.templateMuscleFocus)
         for workout in workouts {
             guard let sourceWorkout = sourceWeek.workouts.first(where: { $0.order == workout.order }) else { continue }
-            for (workoutExercise, sourceExercise) in workout.slotPairs(with: sourceWorkout) {
+            for (workoutExercise, sourceExercise) in workout.slotPairs(with: sourceWorkout)
+            where !workoutExercise.keepsHandChanges {
                 workoutExercise.clearPlannedProgression()
-                plan(workoutExercise, from: sourceExercise, in: sourceWorkout, weekIndex: weekIndex, credits: credits, program: program)
+                plan(workoutExercise, from: sourceExercise, in: sourceWorkout, weeks: earlierWeeks, focusMuscles: focus, credits: credits, program: program)
             }
         }
         Logger.program.info("Replanned \(workouts.count) workouts of ProgramWeek \(weekIndex + 1)")
     }
 
-    /// Writes the planned sets of `workoutExercise` from `sourceExercise`, the same slot the week before.
-    private static func plan(
+    /// Writes the planned sets of `workoutExercise` from `sourceExercise`, the same slot in the last of `weeks`.
+    /// `weeks` are the weeks it progresses from, oldest first; `focusMuscles` add sets after one clean week.
+    static func plan(
         _ workoutExercise: WorkoutExercise,
         from sourceExercise: WorkoutExercise,
         in sourceWorkout: Workout,
-        weekIndex: Int,
+        weeks: [ProgramWeek],
+        focusMuscles: Set<Muscle>,
         credits: [Muscle: Double],
         program: Program
     ) {
         guard let exercise = sourceExercise.exercise else { return }
-        let weeks = program.programWeeks
+        let weekIndex = weeks.count
         let rules = program.templateType.progressionRules
         // The slot in each week so far, newest first, back to the last week it held a different exercise.
         var slots: [(exercise: WorkoutExercise, week: Int)] = [(sourceExercise, weekIndex - 1)]
@@ -74,7 +90,7 @@ enum ProgressionPlanner {
                 current: history(slot.exercise, programWeek: slot.week + 1),
                 previous: previous.map { history($0.exercise, programWeek: $0.week + 1) },
                 exercise: info(exercise),
-                focusMuscles: Set(program.templateMuscleFocus),
+                focusMuscles: focusMuscles,
                 currentWeekMuscleSetCredits: position == 0 ? credits : muscleSetCredits(in: weeks[slot.week]),
                 repCarryHalves: carry
             )
@@ -119,7 +135,7 @@ enum ProgressionPlanner {
                 let completed = Double(workoutExercise.completedWorkingSets)
                 guard completed > 0, let exercise = workoutExercise.exercise else { continue }
                 let perSet = ProgressionEngine.setCredits(
-                    primary: exercise.primaryMuscleFocus,
+                    primary: exercise.primaryMuscle,
                     secondary: exercise.secondaryMuscles
                 )
                 for (muscle, credit) in perSet {
@@ -155,7 +171,7 @@ enum ProgressionPlanner {
         ProgressionExerciseInfo(
             minReps: exercise.repRange.lowerBound,
             maxReps: exercise.repRange.upperBound,
-            primaryMuscle: exercise.primaryMuscleFocus,
+            primaryMuscle: exercise.primaryMuscle,
             secondaryMuscles: exercise.secondaryMuscles,
             // A band exercise plans its bands as loads (see `BandList.rung`).
             repsOnly: exercise.repsOnly && !exercise.usesBands,

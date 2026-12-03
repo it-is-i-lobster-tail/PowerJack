@@ -7,6 +7,7 @@
 //  waits in `WatchReplica` until the iPhone has it. Works with iCloud Backup off.
 //
 
+import CoreData
 import Foundation
 import Observation
 import OSLog
@@ -29,18 +30,32 @@ final class WatchSync {
         // Opening the app asks before the link is up, so ask again once it is, and whenever the iPhone comes back.
         DeviceLink.shared.onConnected = { [weak self] in self?.push() }
         WorkoutMirroring.shared.onData = { [weak self] in self?.receive(snapshot: $0) }
-        WorkoutMirroring.shared.workoutIsPaused = { [weak self] in
-            guard let self, !self.store.isReplacingContainer, let context = self.store.container?.mainContext else { return false }
-            return (try? self.currentWorkout(in: context))?.isPaused == true
-        }
+        WorkoutMirroring.shared.workoutIsPaused = { [weak self] in self?.workoutOnScreen?.isPaused == true }
+        // Changes made before the session came up, such as the set that resumed the workout, go over it at once.
+        WorkoutMirroring.shared.onMirroring = { [weak self] in self?.push() }
         DeviceLink.shared.start()
+        forgetAppliedAfterImports()
+    }
+
+    /// iCloud bringing rows changes the watch's copy, so the iPhone's next program is applied even if it's the same.
+    private func forgetAppliedAfterImports() {
+        Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .NSPersistentStoreRemoteChange) {
+                self?.replica.forgetApplied()
+            }
+        }
     }
 
     /// Does what a screen did to the workout, saves it and sends it to the iPhone.
     func perform(_ change: (WatchActions) -> Void) {
         scheduledSend?.cancel()
+        let wasPaused = workoutOnScreen?.isPaused == true
         change(WatchActions(replica: replica, together: isTogether))
         saveAndPush()
+        // A set logged on a paused workout resumes it, so the session that measures heart rate starts.
+        if WorkoutMirroring.resumes(wasPaused: wasPaused, workout: workoutOnScreen) {
+            Task { await WorkoutMirroring.shared.begin() }
+        }
     }
 
     /// Sends everything pending. With nothing pending it just asks the iPhone for its program.
@@ -54,12 +69,24 @@ final class WatchSync {
     }
 
     private func currentWorkout(in context: ModelContext) throws -> Workout? {
-        try context.fetch(FetchDescriptor<Program>()).active?.nextWorkout
+        try context.fetch(FetchDescriptor<Program>()).training?.nextWorkout
+    }
+
+    /// The current workout, or nil while iCloud Backup switches stores and no model may be read.
+    private var workoutOnScreen: Workout? {
+        guard !store.isReplacingContainer, let context = store.container?.mainContext else { return nil }
+        return try? currentWorkout(in: context)
     }
 
     private func receive(snapshot data: Data) {
         // No model may be read while iCloud Backup switches stores. The iPhone sends it again.
-        guard !store.isReplacingContainer, let context = store.container?.mainContext else { return }
+        guard !store.isReplacingContainer, let container = store.container else { return }
+        let context = container.mainContext
+        // A new container may hold other rows than the one the last program went to.
+        if appliedContainer != ObjectIdentifier(container) {
+            replica.forgetApplied()
+            appliedContainer = ObjectIdentifier(container)
+        }
         do {
             let snapshot = try SyncPayload.decode(ProgramSnapshot.self, from: data)
             defer { heardFromIPhone = replica.heardFromIPhone }
@@ -73,8 +100,10 @@ final class WatchSync {
             }
             let current = try currentWorkout(in: context)
             if current?.isPaused == true || (wasTraining && current?.status != .active) {
-                WorkoutMirroring.shared.end()
-            } else if wasPaused, current?.status == .active {
+                // Finished on the iPhone: the watch measured it, so the watch saves it to Health.
+                let finished = previous.map { !$0.isDeleted && $0.status == .complete } ?? false
+                WorkoutMirroring.shared.end(finished: finished)
+            } else if WorkoutMirroring.resumes(wasPaused: wasPaused, workout: current) {
                 Task { await WorkoutMirroring.shared.begin() }
             }
         } catch {
@@ -83,6 +112,7 @@ final class WatchSync {
     }
 
     @ObservationIgnored private var scheduledSend: Task<Void, Never>?
+    @ObservationIgnored private var appliedContainer: ObjectIdentifier?
 
     private var isTogether: Bool {
         DeviceLink.shared.isReachable || WorkoutMirroring.shared.isMirroring

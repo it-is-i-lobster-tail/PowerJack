@@ -6,7 +6,8 @@ import Testing
 struct StudyAnswerTests {
     private let date = Date(timeIntervalSince1970: 1_750_000_000)
 
-    private func history(key: String, workouts: [[[Int?]]], bodyweight: Bool = false) -> StudyHistory {
+    private func history(key: String, workouts: [[[Int?]]], bodyweight: Bool = false,
+                         imported: [ImportedSet] = []) -> StudyHistory {
         let program = UUID()
         let batch = UUID()
         var records: [HistoryRecord] = []
@@ -35,53 +36,77 @@ struct StudyAnswerTests {
                 }
             }
         }
-        return StudyHistory(programs: [], archive: records.map(\.archived), logs: [], unit: .pounds, today: date)
+        return StudyHistory(programs: [], archive: records.map(\.archived), logs: [], imported: imported, unit: .pounds,
+                            today: date)
     }
 
-    @Test("A prescribed workout counts once and skipped sets still count toward its denominator")
-    func prescribedBench() {
-        let source = history(key: StudyHistory.bench, workouts: [
-            [[5, 4, 5], [5, 6, 5]], [[5, 5, nil]], [[nil, nil, nil]], [[5, 5, 5, 5]],
-        ])
-        let study = source.result(for: .repeatBench)
-        #expect(study.summary.contains("1 of 3 prescribed workouts"))
-        #expect(study.detail?.rows.compactMap(\.last) == ["No", "No", "Yes"])
-        #expect(study.presented(as: .table, transpose: false).figure == study.detail.map(StudyFigure.table))
-    }
-
-    @Test("Best and total push-up reps share a row for each workout on the same date")
+    @Test("A bodyweight lift's strength line is its best set's reps each day")
     func pushupRows() {
         let source = history(key: "catalog:push-up", workouts: [[[3, 4], [5]], [[7, 8, 9]]], bodyweight: true)
-        let table = source.result(for: .pushups).detail
-        #expect(table?.rows.map { Array($0[1...2]) } == [["9", "24"], ["5", "12"]])
+        let result = source.result(for: .strength)
+        guard case .liftPanels(let series) = result.figure else {
+            Issue.record("Expected a push-up panel")
+            return
+        }
+        // Both workouts fall on the same day, so the day's best set wins.
+        #expect(series.first?.points.map(\.y) == [9])
+        #expect(result.yLabel == "Best set reps")
+        #expect(result.headline?.hasSuffix("reps") == true)
     }
 
-    @Test("Missing final sets stay missing when comparing changes in reps")
-    func fatigue() {
-        let source = history(key: StudyHistory.bench, workouts: [[[8, 7, 6]], [[8, 6, nil]]])
-        var options = StudyOptions()
-        options.parameters = [.sets: 3, .load: 1850]
-        let study = source.result(for: .benchSets, options: options)
-        #expect(study.detail?.rows.map { $0[1] } == ["—", "-2"])
-        #expect(study.summary.contains("-2 reps"))
+    @Test("Estimated 1RM takes each day's best set, from workouts and imported days alike")
+    func estimatedMaxEachDay() {
+        let imported = ImportedSet()
+        imported.trainingDay = "2025-06-01"
+        imported.exerciseKey = StudyHistory.squat
+        imported.exerciseName = "Squat"
+        imported.weightTenthsPounds = 2000
+        imported.reps = 5
+        // Two workouts on one day give one point from the best set, 185 × 6, even though the first was rated easy.
+        // Epley: 185 × (1 + 6/30) = 222, and the imported 200 × 5 = 233.3.
+        let source = history(key: StudyHistory.squat, workouts: [[[5]], [[3, 6]]], imported: [imported])
+        let result = source.result(for: .strength)
+        #expect(result.displayTitle == "Estimated 1RM")
+        guard case .liftPanels(let series) = result.figure else {
+            Issue.record("Expected a squat panel")
+            return
+        }
+        // A point a week, each the best day of the 4 weeks before it: the imported day stays the best.
+        #expect(series.first?.points.map(\.y) == [233.3, 233.3, 233.3])
+        #expect(series.first?.best?.value == "233 lb")
+        #expect(series.first?.best?.label.hasPrefix("Best est. 1RM · 200 × 5 · ") == true)
+        #expect(result.detail?.rows.count == 2)
     }
 
-    @Test("The effort table preserves both unreported and open-ended ratings")
-    func effortCoverage() {
-        let source = history(key: StudyHistory.squat, workouts: [[[5]], [[5]]])
-        let study = source.result(for: .effort)
-        #expect(study.summary.contains("1 of 2"))
-        #expect(study.detail?.rows.compactMap(\.last) == ["5+", "Unrated"])
-        #expect(study.presented(as: .table, transpose: false).figure == study.detail.map(StudyFigure.table))
+    @Test("Estimated 1RM counts high-rep sets too, by Epley capped at 12 reps")
+    func estimatedMaxHighReps() {
+        let source = history(key: StudyHistory.squat, workouts: [[[15]]])
+        guard case .liftPanels(let series) = source.result(for: .strength).figure else {
+            Issue.record("Expected a squat panel")
+            return
+        }
+        #expect(series.first?.points.map(\.y) == [259])
     }
 
-    @Test("Volume change uses both completed sessions and rep totals use working sets")
+    @Test("A single is the lift's real max, and shows as lifted when it's the best")
+    func liftedSingle() {
+        let source = history(key: StudyHistory.squat, workouts: [[[1]]])
+        guard case .liftPanels(let series) = source.result(for: .strength).figure else {
+            Issue.record("Expected a squat panel")
+            return
+        }
+        #expect(series.first?.best?.value == "185 lb")
+        #expect(series.first?.best?.label.hasPrefix("Best 1RM, lifted") == true)
+    }
+
+    @Test("Total lifted adds weight × reps, and rep ranges count working sets")
     func workloadAnswers() {
         let source = history(key: StudyHistory.squat, workouts: [[[5, 5]], [[10, 10]]])
-        let volume = source.result(for: .tonnage)
-        #expect(volume.summary.contains("100%"))
-        let bands = source.result(for: .repRanges)
-        #expect(bands.summary.contains("4–6 reps: 2"))
-        #expect(bands.summary.contains("7–11 reps: 2"))
+        let lifted = source.result(for: .totalLifted)
+        #expect(lifted.summary.hasPrefix("5,550 lb"))
+        #expect(lifted.headline?.hasSuffix("K lb") == true)
+        let ranges = source.result(for: .repRanges)
+        #expect(ranges.summary.contains("1–5 reps: 2 sets"))
+        #expect(ranges.summary.contains("6–10 reps: 2 sets"))
     }
 }
