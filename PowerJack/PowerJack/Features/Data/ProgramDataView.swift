@@ -603,7 +603,6 @@ private struct StudyDetail: View {
     let graphFavorites: GraphFavorites
     let apply: (StudyOptions) -> Void
     @State private var customizing = false
-    @State private var reading = false
     @State private var expanded: ExpandedGraph?
     @Environment(\.colorScheme) private var scheme
     /// Charts grow with the reader's text size so axis labels never crowd.
@@ -630,22 +629,18 @@ private struct StudyDetail: View {
             Button(isFavorite ? "Remove from Favorites" : "Add to Favorites",
                    systemImage: isFavorite ? "star.fill" : "star", action: toggleFavorite)
                 .accessibilityIdentifier("data.detail.favorite")
-            Menu {
-                if study.question == nil {
-                    Button("Customize Chart", systemImage: "slider.horizontal.3") { customizing = true }
-                }
-                Button("How to Read", systemImage: "book") { reading = true }
-                if let saveSearchView {
-                    Button("Save as Default View", systemImage: "pin", action: saveSearchView)
-                }
-            } label: { Label("Chart options", systemImage: "slider.horizontal.3") }
+            if let saveSearchView {
+                Button("Save as Default View", systemImage: "pin", action: saveSearchView)
+            }
+            if study.question == nil {
+                ChartCustomizeButton { customizing = true }
+            }
         }
         // The tab bar stays: hiding it here could leave it hidden after going back to the gallery.
         .navigationTitle("Chart").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $customizing) {
             StudyCustomizationView(id: study.id, history: history, apply: apply, draft: options)
         }
-        .sheet(isPresented: $reading) { StudyReadingGuide(study: study) }
         .navigationDestination(for: RepRangeRow.Link.self) { link in
             if case .muscle(let muscle) = link {
                 RepRangeMusclePage(muscle: muscle, history: history.configured(for: options, study: study.id))
