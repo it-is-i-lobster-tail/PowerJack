@@ -560,9 +560,10 @@ struct StudyCategoryPlot: View {
         let values = valueAxis
         let row = Self.rowHeight(labels: categories)
         let nameHeight = row - Self.barBand
+        let largest = bars.map { abs($0.value) }.max() ?? 0
         let plot = Chart(Array(bars.enumerated()), id: \.offset) { _, bar in
             mark(x: .value(study.xLabel, bar.value), y: .value(study.yLabel, bar.label), group: bar.group)
-                .foregroundStyle(study.id == .changes ? ChartPalette.change(bar.value, scheme: scheme) : color(bar.group))
+                .foregroundStyle(study.id == .changes ? ChartPalette.change(bar.value, largest: largest, scheme: scheme) : color(bar.group))
                 .offset(y: compact ? 0 : nameHeight / 2)
         }
         .chartXScale(domain: values.domain)
