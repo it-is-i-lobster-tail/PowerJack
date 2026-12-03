@@ -23,8 +23,19 @@ final class WatchReplica {
 
     private let defaults: UserDefaults
 
+    /// The iPhone's program as last applied. The iPhone sends the same one several times for each
+    /// change (as its answer, as a message, in the watch's context and over the workout session),
+    /// so a copy already applied isn't applied again. Anything that changes the watch's rows another
+    /// way forgets it: a change made here, or iCloud bringing rows (see `forgetApplied()`).
+    private var lastApplied: ProgramSnapshot?
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+    }
+
+    /// The watch's rows changed other than by the iPhone's program, so the next one is applied even if it's the same.
+    func forgetApplied() {
+        lastApplied = nil
     }
 
     /// Names this install of the watch app, so the iPhone counts its changes apart from another's.
@@ -64,6 +75,7 @@ final class WatchReplica {
             Logger.sync.warning("A watch change has no row to name")
             return nil
         }
+        lastApplied = nil
         let id = defaults.integer(forKey: Key.lastChangeID) + 1
         defaults.set(id, forKey: Key.lastChangeID)
         let change = WatchChange(skippedWorkout: skippedWorkout, enteredBand: enteredBand, exerciseEdit: exerciseEdit, hold: hold, id: id, install: install, date: date, together: together, row: row, action: action)
@@ -76,15 +88,23 @@ final class WatchReplica {
     /// - Returns: Whether the program was applied.
     @discardableResult
     func receive(_ snapshot: ProgramSnapshot, in context: ModelContext) throws -> Bool {
-        heardFromIPhone = true
+        // Each write here would rewrite the watch's settings, so only what changed is written.
+        if !heardFromIPhone { heardFromIPhone = true }
         let applied = snapshot.applied[install.uuidString] ?? 0
-        pending.removeAll { $0.id <= applied }
+        var pending = pending
+        if pending.contains(where: { $0.id <= applied }) {
+            pending.removeAll { $0.id <= applied }
+            self.pending = pending
+        }
         guard pending.isEmpty else { return false }
+        guard snapshot != lastApplied else { return true }
+        lastApplied = nil
         try snapshot.apply(to: context)
-        if let running = snapshot.program?.syncID {
+        if let running = snapshot.program?.syncID, runningOnIPhone != running {
             runningOnIPhone = running
         }
         try SyncTidyUp.run(in: context, running: runningOnIPhone, trigger: "iPhone program", scope: .recent)
+        lastApplied = snapshot
         return true
     }
 
