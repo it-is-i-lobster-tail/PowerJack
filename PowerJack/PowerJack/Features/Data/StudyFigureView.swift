@@ -214,7 +214,7 @@ extension StudyFigureView {
                 if let change = best.change {
                     Text(change.text).font(.subheadline.weight(.medium))
                         .foregroundStyle(change.delta == 0 ? AnyShapeStyle(.secondary)
-                                         : AnyShapeStyle(ChartPalette.change(change.delta, scheme: scheme)))
+                                         : AnyShapeStyle(ChartPalette.change(change.delta, largest: abs(change.delta), scheme: scheme)))
                 }
             }
         }
