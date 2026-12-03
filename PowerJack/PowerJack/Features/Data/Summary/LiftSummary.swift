@@ -50,7 +50,7 @@ struct LiftSummary {
 
     /// What the Work card counts. Working sets only, never warm-ups. Time includes the rest before each set.
     enum Measure: CaseIterable {
-        case sets, reps, repsPerSet, time, times
+        case sets, reps, repsPerSet, time
 
         var title: String {
             switch self {
@@ -58,7 +58,6 @@ struct LiftSummary {
             case .reps: "Total Reps"
             case .repsPerSet: "Reps per Set"
             case .time: "Time"
-            case .times: "Frequency"
             }
         }
 
@@ -69,7 +68,6 @@ struct LiftSummary {
             case .reps: "Reps each week"
             case .repsPerSet: "Reps per set each week"
             case .time: "Minutes each week"
-            case .times: "Workouts each week"
             }
         }
     }
@@ -87,7 +85,6 @@ struct LiftSummary {
             case .reps: Double(reps)
             case .repsPerSet: sets > 0 ? Double(reps) / Double(sets) : 0
             case .time: Double(seconds) / 60
-            case .times: Double(times)
             }
         }
     }
@@ -131,12 +128,6 @@ struct LiftSummary {
         return weeks.starts(from: interval?.start ?? sessions.first?.date ?? today, through: today).map {
             WorkWeek(start: $0, work: work(of: byWeek[$0] ?? []))
         }
-    }
-
-    /// The range's working sets split by rep range. Holds have none: their reps are seconds.
-    func repSplit(_ range: ChartRange) -> RepRangeSplit {
-        let done = sessions(in: range.interval(today: today, calendar: calendar)).flatMap(\.done)
-        return RepRangeSplit(reps: timed ? [] : done.compactMap(\.reps))
     }
 
     private func sessions(in interval: DateInterval?) -> [StudySession] {
