@@ -47,14 +47,22 @@ final class WatchReplica {
         return install
     }
 
-    /// Changes the iPhone doesn't have yet, oldest first.
+    /// Changes the iPhone doesn't have yet, oldest first. Kept in memory once read: apart from the
+    /// iPhone they pile up into the hundreds, and decoding them all again for each turn of the
+    /// Digital Crown made the dial and Log Set slower as the workout went on.
     private(set) var pending: [WatchChange] {
         get {
-            guard let data = defaults.data(forKey: Key.pending) else { return [] }
-            return (try? JSONDecoder().decode([WatchChange].self, from: data)) ?? []
+            if let cachedPending { return cachedPending }
+            let saved = defaults.data(forKey: Key.pending).flatMap { try? JSONDecoder().decode([WatchChange].self, from: $0) } ?? []
+            cachedPending = saved
+            return saved
         }
-        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: Key.pending) }
+        set {
+            cachedPending = newValue
+            defaults.set(try? JSONEncoder().encode(newValue), forKey: Key.pending)
+        }
     }
+    private var cachedPending: [WatchChange]?
 
     /// The program the iPhone last said is running.
     private(set) var runningOnIPhone: UUID? {
@@ -71,7 +79,7 @@ final class WatchReplica {
 
     /// Keeps a change made on the watch until the iPhone has it.
     @discardableResult
-    func record(_ action: WatchChange.Action, at row: RowPath?, together: Bool, date: Date = .now, exerciseEdit: WatchChange.ExerciseEdit? = nil, skippedWorkout: Bool? = nil, enteredBand: UUID? = nil, hold: WatchChange.HoldChange? = nil) -> WatchChange? {
+    func record(_ action: WatchChange.Action, at row: RowPath?, together: Bool, date: Date = .now, exerciseEdit: WatchChange.ExerciseEdit? = nil, skippedWorkout: Bool? = nil, enteredBand: UUID? = nil, hold: WatchChange.HoldChange? = nil, replacingLast: Bool = false) -> WatchChange? {
         guard let row else {
             Logger.sync.warning("A watch change has no row to name")
             return nil
@@ -80,7 +88,11 @@ final class WatchReplica {
         let id = defaults.integer(forKey: Key.lastChangeID) + 1
         defaults.set(id, forKey: Key.lastChangeID)
         let change = WatchChange(skippedWorkout: skippedWorkout, enteredBand: enteredBand, exerciseEdit: exerciseEdit, hold: hold, id: id, install: install, date: date, together: together, row: row, action: action)
+        // One write, even when the change takes the place of the last one.
+        var pending = pending
+        if replacingLast { pending.removeLast() }
         pending.append(change)
+        self.pending = pending
         return change
     }
 
@@ -130,12 +142,13 @@ final class WatchReplica {
         var weightTenthsPounds = weightTenthsPounds
         var reps = reps
         var band = band
+        var replacingLast = false
         if let last = pending.last, last.exerciseEdit == nil, last.hold == nil, last.row == row, case .enterSet(let lastWeight, let lastReps) = last.action {
             weightTenthsPounds = weightTenthsPounds ?? lastWeight
             reps = reps ?? lastReps
             band = band ?? last.enteredBand
-            pending.removeLast()
+            replacingLast = true
         }
-        return record(.enterSet(weightTenthsPounds: weightTenthsPounds, reps: reps), at: row, together: together, date: date, enteredBand: band)
+        return record(.enterSet(weightTenthsPounds: weightTenthsPounds, reps: reps), at: row, together: together, date: date, enteredBand: band, replacingLast: replacingLast)
     }
 }
