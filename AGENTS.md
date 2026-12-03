@@ -18,3 +18,11 @@ Also run `PowerJackTests/KeyboardLayoutTests`. It guards the layout pieces behin
 The "Unit tests" check has two sizes. Pull requests into main and pushes to main run the quick set: every suite except those listed in `scripts/ci/release-only-tests.txt`. Release pull requests (release/<version> or main -> staging, staging -> prod) and manual runs with "full" on run everything. The quick set keeps data safety (upgrades, store recovery, deletion, merging, sync, import, export, the CloudKit schema), the training engines' rules and `KeyboardLayoutTests`. The list holds the long simulations, screen-by-screen UI tests and chart and search checks.
 
 New suites run in the quick set by default. Add a suite to the list only when it's slow and not about keeping lifters' data safe. When you change code a listed suite covers, run that suite yourself before handing off, since main won't.
+
+## Keep the FAQ in step with the app
+
+Every in-app FAQ entry (`Features/Settings/Models/FAQ.swift`) is tied to the code it explains in `docs/faq/faq-code-map.json`. This is developer book-keeping only: nothing about code ever appears in the FAQ itself.
+
+- Before handing off any change, run `python3 scripts/faq/faq_check.py`. It lists entries whose code changed (STALE), entries with no code linked (UNMAPPED), and links that no longer resolve (BROKEN). The "FAQ check" pull request check runs it too.
+- For each STALE entry, re-read the answer against the new behavior, fix the answer (and its screenshot if the screen changed), then run `python3 scripts/faq/faq_check.py --stamp "<question>"`.
+- A new button, menu item, setting or feature gets its own FAQ entry in the matching lower topic, written in plain words with a circled light and dark screenshot (`Assets.xcassets/FAQ/<name>.imageset`), and a code link in the map. A link can narrow a big file to the lines matching a pattern (`"lines"`), so unrelated edits there don't flag the entry.

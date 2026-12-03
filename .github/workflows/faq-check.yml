@@ -1,0 +1,18 @@
+name: FAQ check
+
+# Flags FAQ answers whose code changed since they were last checked, so the
+# in-app FAQ never drifts from what the app does. See scripts/faq/faq_check.py.
+on:
+  pull_request:
+    branches: [main, staging]
+
+jobs:
+  faq:
+    name: FAQ up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check FAQ entries against their code
+        run: python3 scripts/faq/faq_check.py
