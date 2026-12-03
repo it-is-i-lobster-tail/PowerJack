@@ -639,8 +639,15 @@ private struct StudyDetail: View {
                 StudyPiesView(pies: [byMuscle], note: nil, compact: false)
                 Text("Weight over time").font(.title3.bold()).accessibilityAddTraits(.isHeader).padding(.top, 10)
             }
-            if study.question == nil || study.figure != nil { chart }
-            if picksExercises { exercisesButton }
+            if study.question == nil && study.figure == nil && !waitingGraphs.isEmpty {
+                // Only picked exercises without sets: their notes stand in for the empty chart.
+            } else if study.question == nil || study.figure != nil {
+                chart
+            }
+            if picksExercises {
+                ForEach(waitingGraphs, id: \.self, content: waitingGraph)
+                exercisesButton
+            }
         } actions: {
             Button(isFavorite ? "Remove from Favorites" : "Add to Favorites",
                    systemImage: isFavorite ? "star.fill" : "star", action: toggleFavorite)
@@ -662,8 +669,8 @@ private struct StudyDetail: View {
         }
         .sheet(isPresented: $reading) { StudyReadingGuide(study: study) }
         .sheet(isPresented: $choosingExercises) {
-            GraphExercisesSheet(choices: history.strengthChoices(), shown: shownExercises,
-                                empty: Set(shownExercises).subtracting(study.graphKeys)) { keys in
+            GraphExercisesSheet(charted: history.strengthChoices(), shown: shownExercises,
+                                emptyInRange: Set(shownExercises).subtracting(study.graphKeys)) { keys in
                 var updated = options
                 updated.exerciseKeys = keys
                 // The picked exercises replace a muscle focus, so the page shows exactly what's ticked.
@@ -749,6 +756,31 @@ private struct StudyDetail: View {
                 }
             }
         }
+    }
+
+    @Query private var exercises: [Exercise]
+
+    /// Picked exercises with no graph yet: nothing logged, or nothing in the chosen range.
+    private var waitingGraphs: [String] {
+        guard picksExercises else { return [] }
+        return options.exerciseKeys.filter { !study.graphKeys.contains($0) }
+    }
+
+    /// Where a picked exercise's graph will go, with why it's empty.
+    private func waitingGraph(_ key: String) -> some View {
+        let logged = history.sessions.contains { $0.key == key && !$0.done.isEmpty }
+        let name = exercises.first { $0.searchKey == key }?.exerciseName ?? history.exerciseName(for: key)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.headline)
+            Text(logged ? "No sets in this range. Pick a longer range to see its graph."
+                        : "Your graph appears here after you log this exercise.")
+                .font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .powerJackGroupedCard()
+        .accessibilityElement(children: .combine)
     }
 
     /// Estimated 1RM shows a graph per exercise, and the lifter picks which.
