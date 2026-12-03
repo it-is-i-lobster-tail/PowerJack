@@ -26,7 +26,7 @@ private struct StudyGallery: View {
     @AppStorage(SavedStudyViews.storageKey) private var storedOptions = Data()
     @AppStorage(FavoriteCharts.storageKey) private var storedFavorites = Data()
     @AppStorage(ChartInterest.storageKey) private var storedInterest = Data()
-    @AppStorage(WorkoutsMockup.storageKey) private var workoutsMockup = WorkoutsMockup.streak
+    @AppStorage(WorkoutsMockup.storageKey) private var workoutsMockup = WorkoutsMockup.time
 
     private let journal = GallerySearchJournal.shared
     private let model = ChartSearchModel.shared
@@ -618,7 +618,7 @@ private struct StudyDetail: View {
     @State private var customizing = false
     @State private var reading = false
     @State private var expanded: ExpandedGraph?
-    @AppStorage(WorkoutsMockup.storageKey) private var workoutsMockup = WorkoutsMockup.streak
+    @AppStorage(WorkoutsMockup.storageKey) private var workoutsMockup = WorkoutsMockup.time
     private var activeMockup: WorkoutsMockup? {
         study.id == .workouts && study.question == nil && workoutsMockup != .current ? workoutsMockup : nil
     }
@@ -654,7 +654,7 @@ private struct StudyDetail: View {
             }
             if let mockup = activeMockup {
                 if mockup == .time {
-                    TimePageContent(calendar: TrainingCalendar(history: history), range: range.wrappedValue)
+                    TimePageContent(calendar: TrainingCalendar(history: history), history: history.configured(for: options, study: study.id), range: range.wrappedValue)
                 } else {
                     StreakPageContent(calendar: TrainingCalendar(history: history), range: range.wrappedValue)
                 }
