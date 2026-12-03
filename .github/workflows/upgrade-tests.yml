@@ -10,9 +10,8 @@ name: Upgrade tests
 # snapshots for new versions. On Sundays it builds every version again from scratch and
 # upgrades the real installed app, as a full check of the snapshots.
 #
-# Release pull requests come from a release/<version> branch cut from main, so merges
-# to main don't move them and don't restart this. A draft pull request into staging
-# waits; marking it "Ready for review" runs it, and every later push runs it again.
+# A draft pull request into staging waits, so each merge to main doesn't restart this.
+# Marking it "Ready for review" runs it, and every later push runs it again.
 on:
   pull_request:
     branches: [staging, main]
