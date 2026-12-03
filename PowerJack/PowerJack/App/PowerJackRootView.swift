@@ -22,7 +22,8 @@ struct PowerJackRootView: View {
     @Environment(PowerJackStore.self) private var store: PowerJackStore?
 
     // These contain no models and survive an iCloud Backup container switch.
-    @State private var selection = MainBrowserOption.programs
+    // PROTOTYPE: -mockupData opens the Data tab, for screenshots of the Workouts mockups.
+    @State private var selection = ProcessInfo.processInfo.arguments.contains("-mockupData") ? MainBrowserOption.data : .programs
     @State private var settingsPath = NavigationPath()
 
     var body: some View {

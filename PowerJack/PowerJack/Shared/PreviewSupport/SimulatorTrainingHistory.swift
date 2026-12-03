@@ -107,6 +107,12 @@ enum SimulatorTrainingHistory {
                                 _ = slot.addPlannedSet(plannedReps: lift.reps, plannedWeightTenthsPounds: lift.pounds.map { $0 * 10 })
                             }
                         }
+                    } else if number == 40 || (number * 5 + day * 7) % 19 == 3 {
+                        // PROTOTYPE: a missed week and a few missed days, so the Workouts mockups have gaps.
+                        var state = workout.syncState!
+                        state.status = .skipped
+                        state.locked = true
+                        workout.apply(state, exercises: [:])
                     } else {
                         let end = record(workout, layout: layout, exercises: exercises, week: number, day: day, start: start)
                         context.insert(WorkoutLog(date: end, setsByMuscle: workout.loggedSetsByMuscle,
