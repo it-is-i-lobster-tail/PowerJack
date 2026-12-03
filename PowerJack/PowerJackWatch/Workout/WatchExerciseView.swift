@@ -103,20 +103,26 @@ struct WatchExerciseView: View {
         .onChange(of: shownValues) { followSet() }
     }
 
-    @ScaledMetric(relativeTo: .caption2) private var heartRateSize: CGFloat = 11
     @ScaledMetric(relativeTo: .caption2) private var statusRowHeight: CGFloat = 18
 
-    /// The rest countdown, on its own line under the top bar (the heart rate sits in the top bar).
-    /// The line keeps its height when empty, so the exercise below doesn't jump as rest comes and goes.
+    /// The equipment above the exercise name, with the rest countdown on the right of the same line.
+    /// The line keeps its height, so the exercise below doesn't jump as rest comes and goes.
     private var statusRow: some View {
         TimelineView(.periodic(from: rest?.startedAt ?? .now, by: 1)) { context in
             let resting = rest?.isResting(at: context.date) == true
             let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
             let remaining = Duration.seconds(seconds)
-            ZStack {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let equipment = exercise?.watchEquipmentName {
+                    Text(equipment)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
                 if resting {
                     Label(remaining.formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
-                        .font(.system(size: heartRateSize, weight: .semibold))
+                        .font(.footnote.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(.orange)
                         .fixedSize()
@@ -125,7 +131,7 @@ struct WatchExerciseView: View {
                 }
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: resting)
-            .frame(maxWidth: .infinity, minHeight: statusRowHeight)
+            .frame(maxWidth: .infinity, minHeight: statusRowHeight, alignment: .leading)
             .padding(.top, 2)
         }
     }
@@ -159,15 +165,7 @@ struct WatchExerciseView: View {
     }
 
     private func setHeader(_ workoutSet: WorkoutSet) -> some View {
-        let counter = HStack(spacing: 4) {
-            if let equipment = exercise?.watchEquipmentName {
-                Text(equipment)
-                    .lineLimit(1)
-                Text("·")
-                    .accessibilityHidden(true)
-            }
-            setCounter(workoutSet)
-        }
+        let counter = setCounter(workoutSet)
         return Group {
             if let index = workoutExercise.supersetIndex {
                 let superset = HStack(spacing: 3) {
