@@ -22,31 +22,31 @@ struct SetInputLimitTests {
 
     @Test("Reps input takes whole numbers from 0 to 50")
     func repsInput() {
-        #expect(WorkoutSetView.repsInput("", previous: "8") == "")
-        #expect(WorkoutSetView.repsInput("0", previous: "") == "0")
-        #expect(WorkoutSetView.repsInput("50", previous: "5") == "50")
-        #expect(WorkoutSetView.repsInput("12a", previous: "1") == "12")
+        #expect(SetInput.repsInput("", previous: "8") == "")
+        #expect(SetInput.repsInput("0", previous: "") == "0")
+        #expect(SetInput.repsInput("50", previous: "5") == "50")
+        #expect(SetInput.repsInput("12a", previous: "1") == "12")
 
-        #expect(WorkoutSetView.repsInput("51", previous: "5") == "5")
-        #expect(WorkoutSetView.repsInput("500", previous: "50") == "50")
-        #expect(WorkoutSetView.repsInput("005", previous: "00") == "00")
+        #expect(SetInput.repsInput("51", previous: "5") == "5")
+        #expect(SetInput.repsInput("500", previous: "50") == "50")
+        #expect(SetInput.repsInput("005", previous: "00") == "00")
     }
 
     @Test("Weight input takes 0 to 1000 to a tenth of a pound")
     func weightInput() {
-        #expect(WorkoutSetView.weightInput("", previous: "5") == "")
-        #expect(WorkoutSetView.weightInput("0", previous: "") == "0")
-        #expect(WorkoutSetView.weightInput("1000", previous: "100") == "1000")
-        #expect(WorkoutSetView.weightInput("999.5", previous: "999.") == "999.5")
-        #expect(WorkoutSetView.weightInput("22,5", previous: "22,") == "22,5")
-        #expect(WorkoutSetView.weightInput("135.", previous: "135") == "135.")
+        #expect(SetInput.weightInput("", previous: "5") == "")
+        #expect(SetInput.weightInput("0", previous: "") == "0")
+        #expect(SetInput.weightInput("1000", previous: "100") == "1000")
+        #expect(SetInput.weightInput("999.5", previous: "999.") == "999.5")
+        #expect(SetInput.weightInput("22,5", previous: "22,") == "22,5")
+        #expect(SetInput.weightInput("135.", previous: "135") == "135.")
 
-        #expect(WorkoutSetView.weightInput("1001", previous: "100") == "100")
-        #expect(WorkoutSetView.weightInput("1000.5", previous: "1000.") == "1000.")
-        #expect(WorkoutSetView.weightInput("10000", previous: "1000") == "1000")
-        #expect(WorkoutSetView.weightInput("22.55", previous: "22.5") == "22.5")
-        #expect(WorkoutSetView.weightInput("2.2.5", previous: "2.2") == "2.2")
-        #expect(WorkoutSetView.weightInput("-5", previous: "") == "")
+        #expect(SetInput.weightInput("1001", previous: "100") == "100")
+        #expect(SetInput.weightInput("1000.5", previous: "1000.") == "1000.")
+        #expect(SetInput.weightInput("10000", previous: "1000") == "1000")
+        #expect(SetInput.weightInput("22.55", previous: "22.5") == "22.5")
+        #expect(SetInput.weightInput("2.2.5", previous: "2.2") == "2.2")
+        #expect(SetInput.weightInput("-5", previous: "") == "")
     }
 
     @Test("A set never stores weight above 1000 lb or reps above 50")
