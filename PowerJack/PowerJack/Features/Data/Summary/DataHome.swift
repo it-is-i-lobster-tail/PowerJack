@@ -106,7 +106,7 @@ private struct StrengthCard: View {
                             Text(top.name).font(.headline).lineLimit(2)
                             BigNumber(value: DataFormat.estimate(shownMax(top), unit), unit: "\(unit.symbol) est. max")
                             if let change = top.change {
-                                DataFormat.change(change, span: "in 8 weeks", unit: unit).font(.subheadline.weight(.medium))
+                                DataFormat.change(change, span: DataSummary.range.changeSpan, unit: unit).font(.subheadline.weight(.medium))
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,7 +122,7 @@ private struct StrengthCard: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Strength. \(top.name), \(DataFormat.estimate(shownMax(top), unit)) \(unit.name.lowercased()) estimated max"
-                                + (top.change.map { ". " + DataFormat.spokenChange($0, span: "in 8 weeks", unit: unit) } ?? ""))
+                                + (top.change.map { ". " + DataFormat.spokenChange($0, span: DataSummary.range.changeSpan, unit: unit) } ?? ""))
             .accessibilityHint("Opens the lift.")
             .accessibilityIdentifier("data.home.strength")
             if !others.isEmpty {
@@ -145,7 +145,7 @@ private struct StrengthCard: View {
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("\(lift.name), \(DataFormat.estimate(shownMax(lift), unit)) \(unit.name.lowercased()) estimated max"
-                                            + (lift.change.map { ". " + DataFormat.spokenChange($0, span: "in 8 weeks", unit: unit) } ?? ""))
+                                            + (lift.change.map { ". " + DataFormat.spokenChange($0, span: DataSummary.range.changeSpan, unit: unit) } ?? ""))
                     }
                 }
             }

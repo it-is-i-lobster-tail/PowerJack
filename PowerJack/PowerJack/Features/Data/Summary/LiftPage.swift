@@ -12,7 +12,8 @@ struct LiftPage: View {
         ChartPage(range: $range) {
             if lift.estimates {
                 let times = Dictionary(lift.workWeeks(range).map { ($0.start, $0.work.times) }, uniquingKeysWith: max)
-                EstimatedMaxCard(points: lift.trend(range), times: times, change: lift.change(range), range: range, unit: unit)
+                EstimatedMaxCard(points: lift.trend(range), times: times, change: lift.change(range),
+                                 frequencyTrend: lift.frequencyTrend(range), range: range, unit: unit)
             }
             WorkCard(lift: lift, range: range)
             let loaded = lift.loadedSets(range)
@@ -98,13 +99,9 @@ private struct WorkCard: View {
                 }
                 .sensoryFeedback(.selection, trigger: measure)
                 chart(lift.workWeeks(range)).frame(height: height)
-                Text(footnote).font(.caption).foregroundStyle(.secondary)
+                Text(measure.weekly).font(.caption).foregroundStyle(.secondary)
             }
         }
-    }
-
-    private var footnote: String {
-        range == .all ? measure.weekly : "\(measure.weekly) · change vs \(range.before)"
     }
 
     private func tile(_ tile: LiftSummary.Measure, now: LiftSummary.Work, before: LiftSummary.Work?) -> some View {
@@ -207,7 +204,7 @@ private struct RepsWeightCard: View {
         let ink = ChartPalette.primary(scheme)
         let points = sets.map { (x: Double($0.reps), y: unit.value(fromTenthsPounds: $0.load)) }
         let xs = points.map(\.x)
-        let trend = Self.trend(points)
+        let trend = LeastSquares.fit(points)
         DataCard(caption: "Reps per set vs weight", chevron: false) {
             VStack(alignment: .leading, spacing: 12) {
                 Chart {
@@ -227,6 +224,8 @@ private struct RepsWeightCard: View {
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .modifier(WeeklyAxes(yCount: 4))
+                .chartXAxisLabel("Reps per set", alignment: .center)
+                .chartYAxisLabel("Weight (\(unit.symbol))", position: .trailing)
                 .frame(height: height)
                 .accessibilityLabel("Weight against reps per set")
                 Text(trend.map { Self.summary($0.slope, unit: unit) } ?? "Each dot is a set")
@@ -241,26 +240,16 @@ private struct RepsWeightCard: View {
         let direction = slope < 0 ? "less" : "more"
         return "Each dot is a set · trend: \(amount) \(unit.symbol) \(direction) per extra rep"
     }
-
-    /// The least-squares line, or nil when every set is at one weight.
-    private static func trend(_ points: [(x: Double, y: Double)]) -> (slope: Double, intercept: Double)? {
-        guard points.count >= 3 else { return nil }
-        let n = Double(points.count)
-        let meanX = points.reduce(0) { $0 + $1.x } / n
-        let meanY = points.reduce(0) { $0 + $1.y } / n
-        let spread = points.reduce(0) { $0 + ($1.x - meanX) * ($1.x - meanX) }
-        guard spread > 0 else { return nil }
-        let slope = points.reduce(0) { $0 + ($1.x - meanX) * ($1.y - meanY) } / spread
-        return (slope, meanY - slope * meanX)
-    }
 }
 
 private struct EstimatedMaxCard: View {
     @Environment(\.colorScheme) private var scheme
     let points: [MaxPoint]
-    /// Workouts with the exercise in each week, by week start. Colors the line.
+    /// Times the exercise was trained each week, by week start. Colors the line.
     let times: [Date: Int]
     let change: MaxChange?
+    /// Extra percent gained over 4 weeks for each extra time trained a week.
+    let frequencyTrend: Double?
     let range: ChartRange
     let unit: WeightUnit
     @State private var selected: Date?
@@ -286,7 +275,7 @@ private struct EstimatedMaxCard: View {
 
     private var legend: some View {
         HStack(spacing: 12) {
-            Text("Workouts that week")
+            Text("Times trained that week")
             ForEach(1...3, id: \.self) { count in
                 HStack(spacing: 4) {
                     Capsule().fill(color(times: count)).frame(width: 14, height: 4)
@@ -296,7 +285,13 @@ private struct EstimatedMaxCard: View {
         }
         .font(.caption).foregroundStyle(.secondary)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Line color shows workouts that week: blue once, green twice, orange three or more")
+        .accessibilityLabel("Line color shows how many times the exercise was trained that week: blue once, green twice, orange three or more")
+    }
+
+    /// "Trend: each extra time a week, 1.4% more gain a month".
+    private static func summary(_ slope: Double) -> String {
+        let amount = abs(slope).formatted(.number.precision(.fractionLength(1)))
+        return "Trend: each extra time a week, \(amount)% \(slope < 0 ? "less" : "more") gain a month"
     }
 
     /// The week under the finger, while dragging.
@@ -314,6 +309,9 @@ private struct EstimatedMaxCard: View {
                 } else {
                     chart.frame(height: height)
                     legend
+                    if let frequencyTrend {
+                        Text(Self.summary(frequencyTrend)).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -324,7 +322,7 @@ private struct EstimatedMaxCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 BigNumber(value: DataFormat.estimate(reading.tenths, unit), unit: unit.symbol)
                 let count = times[reading.date] ?? 0
-                Text("Week of \(reading.date.formatted(.dateTime.month(.abbreviated).day().year())) · \(count) \(count == 1 ? "workout" : "workouts")")
+                Text("Week of \(reading.date.formatted(.dateTime.month(.abbreviated).day().year())) · trained \(count == 1 ? "once" : "\(count) times")")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         } else if let change {
@@ -493,7 +491,7 @@ struct MusclePage: View {
     }
 }
 
-private extension ChartRange {
+extension ChartRange {
     /// "in the last month" or "this year so far", after a change in estimated max.
     var changeSpan: String { self == .yearToDate ? phrase : "in " + phrase }
 }
