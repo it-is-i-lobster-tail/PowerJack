@@ -48,13 +48,12 @@ struct RepRangeCountTests {
         #expect(rows[0].link == .muscle(.shoulders))
     }
 
-    @Test("A muscle's page lists its lifts by sets, with lifts of under 3 sets apart")
+    @Test("A muscle's page lists every lift by sets, even ones with only a few")
     func perLift() {
         let page = sample.repRangeLifts(for: .shoulders)
         #expect(page.overall?.split.total == 11)
-        #expect(page.lifts.map(\.name) == ["Lateral Raise", "Overhead Press"])
-        #expect(page.lifts.map(\.split.counts) == [[0, 1, 2, 2], [3, 1, 0, 0]])
-        #expect(page.few.map(\.name) == ["Face Pull"])
+        #expect(page.lifts.map(\.name) == ["Lateral Raise", "Overhead Press", "Face Pull"])
+        #expect(page.lifts.map(\.split.counts).prefix(2) == [[0, 1, 2, 2], [3, 1, 0, 0]])
         #expect(page.lifts.first?.link == .lift("raise"))
         #expect(sample.repRangeLifts(for: .calves).overall == nil)
     }
