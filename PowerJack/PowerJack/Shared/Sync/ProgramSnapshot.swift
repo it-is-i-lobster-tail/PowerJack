@@ -32,6 +32,9 @@ struct ProgramSnapshot: Codable, Equatable {
     /// context, the workout session), so the watch skips one older than what it already applied.
     /// Optional, so a program from an older iPhone still reads.
     var madeAt: Date? = nil
+    /// When no program runs, the one the lifter trained on last, so the watch's copy ends with the
+    /// iPhone's last values. Only a copy the watch already has takes it.
+    var ended: ProgramState? = nil
 }
 
 extension ProgramSnapshot {
@@ -52,12 +55,13 @@ extension ProgramSnapshot {
         let programs = try context.fetch(FetchDescriptor<Program>())
         let running = programs.active
         let travel = running?.activeTravelProgram()
+        let ended = running == nil ? try lastTrained(in: context) : nil
         running?.assignSyncIDs()
         travel?.assignSyncIDs()
         if context.hasChanges { try context.save() }
 
         var exercises: [String: ExerciseState] = [:]
-        for workout in [running, travel].compactMap({ $0 }).flatMap(\.programWeeks).flatMap(\.workouts) {
+        for workout in [running, travel, ended].compactMap({ $0 }).flatMap(\.programWeeks).flatMap(\.workouts) {
             let used = workout.workoutExercises.compactMap(\.exercise)
                 + workout.workoutExercises.compactMap(\.substitute)
                 + (workout.nextWeekLayout ?? []).compactMap(\.exercise)
@@ -74,8 +78,19 @@ extension ProgramSnapshot {
             applied: applied,
             bands: try context.fetch(FetchDescriptor<Band>()).map(\.syncState),
             travel: travel?.syncState,
-            madeAt: .now
+            madeAt: .now,
+            ended: ended?.syncState
         )
+    }
+
+    /// The program with the latest log, once it has ended.
+    private static func lastTrained(in context: ModelContext) throws -> Program? {
+        guard
+            let workoutSet = try WorkoutSet.lastLogged(in: context),
+            let program = workoutSet.workoutExerciseValue?.workoutValue?.programWeekValue?.programValue,
+            program.status != .active, program.syncID != nil
+        else { return nil }
+        return program
     }
 }
 
@@ -106,6 +121,10 @@ extension ProgramSnapshot {
             for other in programs where other !== local && other.syncID != state.syncID && other.syncID != travel?.syncID {
                 other.stopForReferee()
             }
+        }
+        if let ended, let local = programs.first(where: { $0.syncID == ended.syncID && $0.status != .active }) {
+            local.apply(ended)
+            applyWeeks(ended.weeks, to: local, exercises: exercises, in: context)
         }
         if let travel {
             let local = Self.match(travel, among: programs) ?? {
@@ -249,6 +268,7 @@ extension ProgramSnapshot {
                     attach: workoutExercise.attach,
                     update: { $0.apply($1) },
                     keeps: { $0.status == .complete },
+                    replaces: { $0.order == $1.order && $0.setType.rawValue == $1.setType && $1.status == .complete },
                     remove: { workoutExercise.detach($0); context.delete($0) }
                 )
             },
@@ -259,7 +279,10 @@ extension ProgramSnapshot {
 
     /// Matches each state to a row: one with its sync ID (the iPhone's own before a copy), else the one
     /// row saved before sync IDs in the same place, which takes the ID, else a new row. Rows left over
-    /// that the iPhone doesn't have are removed, unless `keeps` holds for them.
+    /// that the iPhone doesn't have are removed, unless `keeps` holds for them and nothing the iPhone
+    /// sent `replaces` them. The watch only takes a program once the iPhone has applied all its changes,
+    /// so a logged row the iPhone has its own row for in the same place was logged there too: the two
+    /// devices planned that day apart, each with its own sync IDs.
     private static func sync<Row: AnyObject, State>(
         _ states: [State],
         rows: [Row],
@@ -271,8 +294,10 @@ extension ProgramSnapshot {
         attach: (Row) -> Void,
         update: (Row, State) -> Void,
         keeps: (Row) -> Bool,
+        replaces: ((Row, State) -> Bool)? = nil,
         remove: (Row) -> Void
     ) {
+        func isReplaced(_ row: Row, by state: State) -> Bool { replaces?(row, state) ?? samePlace(row, state) }
         var unmatched = rows
         func take(_ matches: (Row) -> Bool) -> Row? {
             unmatched.firstIndex(where: matches).map { unmatched.remove(at: $0) }
@@ -295,7 +320,8 @@ extension ProgramSnapshot {
         }
         let sentIDs = Set(states.map(stateID))
         // A second copy of a sent row stays for the tidy-up to fold in.
-        for row in unmatched where !(rowID(row).map(sentIDs.contains) ?? false) && !keeps(row) {
+        for row in unmatched where !(rowID(row).map(sentIDs.contains) ?? false) {
+            if keeps(row) && !states.contains(where: { isReplaced(row, by: $0) }) { continue }
             remove(row)
         }
     }
