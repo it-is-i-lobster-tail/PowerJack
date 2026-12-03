@@ -31,7 +31,7 @@ struct DataHomeScreenTests {
         let tile = TrainingStudy.weeklySets.genericName
         try #require(await screen.scroll(toShow: tile), "\(screen.labels)")
         #expect(await screen.tap(tile, settleFor: .milliseconds(800)))
-        #expect(await screen.waitUntil { screen.contains("Chart options") }, "\(screen.labels)")
+        #expect(await screen.waitUntil { screen.contains("Customize Chart") }, "\(screen.labels)")
 
         #expect(await screen.goBack())
         await screen.scroll { screen.label(startingWith: "Strength.") != nil }

@@ -34,12 +34,8 @@ struct TrainingStudyTests {
                 let result = history.result(for: study)
                 #expect(result.figure != nil, "\(study.caption) needs matching sample history")
                 for presentation in result.availablePresentations {
-                    for transpose in [false] {
-                        let displayed = result.presented(as: presentation, transpose: transpose)
-                        #expect(
-                            displayed.readingExample?.isEmpty == false,
-                            "\(study.caption) needs a reading example for \(presentation), transposed: \(transpose)")
-                    }
+                    #expect(result.presented(as: presentation, transpose: false).figure != nil,
+                            "\(study.caption) needs a figure for \(presentation)")
                 }
                 let preview = StudyFigureView(study: result, compact: true).frame(width: 158, height: 90)
                 let image = try #require(ImageRenderer(content: preview).cgImage)

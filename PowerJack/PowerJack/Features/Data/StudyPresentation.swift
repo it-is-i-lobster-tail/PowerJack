@@ -42,12 +42,6 @@ extension StudyResult {
             let sourceTable: StudyTable?
             sourceTable = id == .strength ? detail : nil
             if let values = sourceTable ?? result.plottedValues {
-                if sourceTable == nil {
-                    switch result.figure {
-                    case .traces, .attempts, .matrix: result.readingFigure = result.figure
-                    default: break
-                    }
-                }
                 result.figure = .table(values)
             }
             result.detail = nil
@@ -92,7 +86,6 @@ extension StudyResult {
         case .attempts(let counts) where style != .original:
             result.xLabel = "Opening load"
             result.yLabel = "Reached target (%)"
-            result.readingFigure = result.figure
             result.figure = .bars(
                 counts.filter { $0.attempts > 0 }.map {
                     StudyBar(label: $0.label, value: 100 * Double($0.made) / Double($0.attempts))
