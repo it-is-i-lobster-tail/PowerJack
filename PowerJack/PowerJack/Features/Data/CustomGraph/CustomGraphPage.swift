@@ -181,7 +181,7 @@ struct CustomGraphPage: View {
                 .disabled(settings.style == .pie)
             }
             Divider().padding(.leading, 16)
-            row("Exercises", id: "filter") { filterPicker }
+            row("Filter", id: "filter") { filterPicker }
         }
         .powerJackGroupedCard()
     }
@@ -220,8 +220,8 @@ struct CustomGraphPage: View {
     // MARK: Lifts
 
     private var filterPicker: some View {
-        Picker("Exercises", selection: pick(\.settings.filter)) {
-            Text("All exercises").tag(GraphFilter.all)
+        Picker("Filter", selection: pick(\.settings.filter)) {
+            Text("None").tag(GraphFilter.all)
             Section("Muscles") {
                 ForEach(muscles) { Text($0.rawValue.capitalized).tag(GraphFilter.muscle($0)) }
             }
