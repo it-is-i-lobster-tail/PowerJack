@@ -159,14 +159,14 @@ struct CustomGraphPage: View {
             .padding(12)
             .accessibilityIdentifier("data.customGraph.style")
             Divider().padding(.leading, 16)
-            row("Y axis", id: "metric") {
-                Picker("Y axis", selection: metric) {
+            row("Show", id: "metric") {
+                Picker("Show", selection: metric) {
                     ForEach(aToZ(GraphMetric.allCases, \.label)) { Text($0.label).tag($0) }
                 }
             }
             Divider().padding(.leading, 16)
-            row("X axis", id: "axis") {
-                Picker("X axis", selection: axis) {
+            row("By", id: "axis") {
+                Picker("By", selection: axis) {
                     ForEach(aToZ(GraphAxis.perSet, \.label)) { Text($0.label).tag($0) }
                     Section("Per workout") {
                         ForEach(aToZ(GraphSettings.perWorkoutAxes(for: settings.metric), \.label)) { Text($0.label).tag($0) }
