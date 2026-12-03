@@ -3,7 +3,7 @@ import Foundation
 /// Short lines that say what a Custom Graph choice means. A menu subtitle stays within `limit` so it never wraps,
 /// and the notes under the graph stay within `noteLimit`.
 enum GraphMeaning {
-    static let limit = 26
+    static let limit = 24
     static let noteLimit = 46
     static let oneSide = "Single-arm and single-leg reps count one side."
 }
@@ -32,6 +32,17 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
         case .weightMoved: "Weight × reps, added up"
         case .heaviest: "Most weight in one set"
         case .estimatedMax: "Best 1RM from your sets"
+        }
+    }
+
+    /// The menu icon.
+    var symbol: String {
+        switch self {
+        case .sets: "square.stack.3d.up"
+        case .reps: "repeat"
+        case .weightMoved: "scalemass"
+        case .heaviest: "dumbbell"
+        case .estimatedMax: "trophy"
         }
     }
 
@@ -89,20 +100,33 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// What the axis means, as its menu subtitle.
+    /// What the axis means, as its menu subtitle. A per-workout axis sits under a "Per workout" heading, so it
+    /// says what its metric means.
     var meaning: String {
         switch self {
         case .date: "By day, week or month"
         case .weekday: "Totals for each weekday"
         case .lift: "One row per exercise"
         case .muscle: "By main muscle worked"
-        case .reps: "Sets grouped by their reps"
+        case .reps: "Sets grouped by reps"
         case .weight: "Sets grouped by weight"
-        case .workoutSets: "Total sets per workout"
-        case .workoutReps: "Total reps per workout"
-        case .workoutMoved: "Weight moved per workout"
-        case .workoutHeaviest: "Heaviest set per workout"
-        case .workoutMax: "Best est. max per workout"
+        default: metric?.meaning ?? ""
+        }
+    }
+
+    /// The name inside the menu, where a "Per workout" heading already says "Workout".
+    var shortLabel: String { metric?.label ?? label }
+
+    /// The menu icon. A per-workout axis uses its metric's icon.
+    var symbol: String {
+        switch self {
+        case .date: "calendar"
+        case .weekday: "calendar.day.timeline.left"
+        case .lift: "figure.strengthtraining.traditional"
+        case .muscle: "figure.arms.open"
+        case .reps: "number"
+        case .weight: "scalemass"
+        default: metric?.symbol ?? "chart.xyaxis.line"
         }
     }
 
@@ -148,8 +172,17 @@ enum GraphGrouping: String, Codable, CaseIterable, Identifiable {
     var meaning: String {
         switch self {
         case .none: "One color"
-        case .lift: "A color for each exercise"
-        case .muscle: "A color for each muscle"
+        case .lift: "A color per exercise"
+        case .muscle: "A color per muscle"
+        }
+    }
+
+    /// The menu icon.
+    var symbol: String {
+        switch self {
+        case .none: "circle"
+        case .lift: "figure.strengthtraining.traditional"
+        case .muscle: "figure.arms.open"
         }
     }
 

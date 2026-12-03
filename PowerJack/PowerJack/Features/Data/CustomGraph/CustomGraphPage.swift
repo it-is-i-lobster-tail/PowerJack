@@ -161,17 +161,18 @@ struct CustomGraphPage: View {
             .accessibilityIdentifier("data.customGraph.style")
             Divider().padding(.leading, 16)
             row("Show", id: "metric") {
-                described(metric, aToZ(GraphMetric.allCases, \.label), title: \.label, meaning: \.meaning)
+                described(metric, aToZ(GraphMetric.allCases, \.label), title: \.label, meaning: \.meaning, symbol: \.symbol)
             }
             Divider().padding(.leading, 16)
             row("By", id: "axis") {
-                described(axis, aToZ(GraphAxis.perSet, \.label), title: \.label, meaning: \.meaning,
-                          more: ("Per workout", aToZ(GraphSettings.perWorkoutAxes(for: settings.metric), \.label)))
+                described(axis, aToZ(GraphAxis.perSet, \.label), title: \.label, meaning: \.meaning, symbol: \.symbol,
+                          more: ("Per workout", aToZ(GraphSettings.perWorkoutAxes(for: settings.metric), \.shortLabel)),
+                          itemTitle: \.shortLabel)
             }
             Divider().padding(.leading, 16)
             row("Color by", id: "grouping") {
                 described(pick(\.settings.grouping), GraphGrouping.choices(for: settings.axis),
-                          title: \.label, meaning: \.meaning)
+                          title: \.label, meaning: \.meaning, symbol: \.symbol)
                     .disabled(settings.style == .pie)
             }
             Divider().padding(.leading, 16)
@@ -211,15 +212,18 @@ struct CustomGraphPage: View {
         .accessibilityIdentifier("data.customGraph.\(id)")
     }
 
-    /// A menu whose choices each carry a one-line subtitle. Picker items drop subtitles, so each choice is a
-    /// checkmark toggle, and the button shows only the chosen title.
+    /// A menu laid out like the workout menu: icon, name and a one-line subtitle for each choice. Picker items
+    /// drop subtitles, so each choice is a button, the chosen one shows a checkmark in place of its icon, and the
+    /// menu's own button shows only the chosen title.
     private func described<Item: Hashable>(_ selection: Binding<Item>, _ items: [Item],
                                            title: @escaping (Item) -> String, meaning: @escaping (Item) -> String,
-                                           more: (String, [Item])? = nil) -> some View {
-        Menu {
-            choices(selection, items, title: title, meaning: meaning)
+                                           symbol: @escaping (Item) -> String, more: (String, [Item])? = nil,
+                                           itemTitle: ((Item) -> String)? = nil) -> some View {
+        let itemTitle = itemTitle ?? title
+        return Menu {
+            choices(selection, items, title: itemTitle, meaning: meaning, symbol: symbol)
             if let more {
-                Section(more.0) { choices(selection, more.1, title: title, meaning: meaning) }
+                Section(more.0) { choices(selection, more.1, title: itemTitle, meaning: meaning, symbol: symbol) }
             }
         } label: {
             HStack(spacing: 4) {
@@ -232,10 +236,13 @@ struct CustomGraphPage: View {
     }
 
     private func choices<Item: Hashable>(_ selection: Binding<Item>, _ items: [Item],
-                                         title: @escaping (Item) -> String, meaning: @escaping (Item) -> String) -> some View {
+                                         title: @escaping (Item) -> String, meaning: @escaping (Item) -> String,
+                                         symbol: @escaping (Item) -> String) -> some View {
         ForEach(items, id: \.self) { item in
-            Toggle(isOn: Binding(get: { selection.wrappedValue == item }, set: { if $0 { selection.wrappedValue = item } })) {
-                Text(title(item))
+            Button {
+                selection.wrappedValue = item
+            } label: {
+                Label(title(item), systemImage: selection.wrappedValue == item ? "checkmark" : symbol(item))
                 Text(meaning(item))
             }
         }
