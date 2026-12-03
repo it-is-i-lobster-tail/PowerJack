@@ -7,8 +7,6 @@
 //  To add a hint:
 //  1. Declare it next to its feature: `struct MyHint: Hint { var title: Text { Text("…") } }`.
 //  2. Show it with `.popoverHint(MyHint())` on the control it explains, or `HintView(MyHint())` inline.
-//     Inside a glass container, mark the control with `.hintAnchor("id")` and call
-//     `.popoverHints(["id": MyHint()])` outside the container instead.
 //  3. Call `MyHint().invalidate(reason: .actionPerformed)` once the lifter has done what it teaches.
 //  Each hint shows until it's closed or invalidated. Give it an `occasion` to show it again later.
 //
@@ -73,42 +71,6 @@ extension View {
                 // A new hint replaces the popover; otherwise the old one's text stays on screen.
                 .id(hint?.id)
         }
-    }
-}
-
-extension View {
-    /// Marks this view so `popoverHints(_:)` on an outer view can point a hint at it.
-    /// Use it inside a `GlassEffectContainer`, where popovers don't present.
-    func hintAnchor(_ id: String) -> some View {
-        anchorPreference(key: HintAnchorKey.self, value: .bounds) { [id: $0] }
-    }
-
-    /// Points each hint at the view inside this one marked with the same `hintAnchor(_:)` ID.
-    func popoverHints(_ hints: [String: (any Hint)?], arrowEdge: Edge = .top) -> some View {
-        overlayPreferenceValue(HintAnchorKey.self) { anchors in
-            GeometryReader { proxy in
-                ForEach(hints.keys.sorted(), id: \.self) { id in
-                    if let hint = hints[id] ?? nil, let anchor = anchors[id] {
-                        let frame = proxy[anchor]
-                        Color.clear
-                            .frame(width: frame.width, height: frame.height)
-                            // Before position, so the popover points at the anchor, not the whole overlay.
-                            .popoverHint(hint, arrowEdge: arrowEdge)
-                            .position(x: frame.midX, y: frame.midY)
-                    }
-                }
-            }
-            // Taps go through to the marked view underneath.
-            .allowsHitTesting(false)
-        }
-    }
-}
-
-private struct HintAnchorKey: PreferenceKey {
-    static let defaultValue: [String: Anchor<CGRect>] = [:]
-
-    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
-        value.merge(nextValue()) { $1 }
     }
 }
 

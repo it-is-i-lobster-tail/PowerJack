@@ -60,10 +60,4 @@ nonisolated enum HoldTime {
     static func reps(typed digits: String) -> Int? {
         seconds(typed: digits).map(reps(nearest:))
     }
-
-    /// The digits that type `reps` back: 18 reps (1:30) is "130", 9 (0:45) is "45".
-    static func typedDigits(reps: Int) -> String {
-        let seconds = seconds(reps: reps)
-        return seconds < 60 ? "\(seconds)" : "\(seconds / 60)\(seconds % 60 < 10 ? "0" : "")\(seconds % 60)"
-    }
 }

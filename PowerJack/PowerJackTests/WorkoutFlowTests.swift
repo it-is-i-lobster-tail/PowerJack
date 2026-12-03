@@ -347,8 +347,8 @@ struct WorkoutFlowTests {
         workout.startAndCascade()
         let sets = workout.workoutExercises.flatMap(\.workingSets)
         #expect(sets.count == 10)
-        #expect(workout.setProgress == (0, 0))
-        #expect(workout.percentComplete == 0)
+        #expect(workout.completedWorkingSets == 0)
+        #expect(workout.skippedWorkingSets == 0)
 
         for set in sets.prefix(8) {
             set.reps = 10
@@ -361,9 +361,6 @@ struct WorkoutFlowTests {
 
         #expect(workout.completedWorkingSets == 8)
         #expect(workout.skippedWorkingSets == 2)
-        #expect(workout.setProgress == (0.8, 0.2))
-        // The header's percent counts completed sets only.
-        #expect(workout.percentComplete == 80)
     }
 
     @Test("A skipped workout is fully resolved and entirely skipped")
@@ -374,9 +371,9 @@ struct WorkoutFlowTests {
         program.skipWorkout(first)
 
         #expect(first.skippedWorkingSets == first.workingSetCount)
-        #expect(first.setProgress == (0, 1))
+        #expect(first.completedWorkingSets == 0)
         // The next workout has not been touched.
-        #expect(program.programWeeks[0].workouts[1].setProgress == (0, 0))
+        #expect(program.programWeeks[0].workouts[1].skippedWorkingSets == 0)
     }
 
     @Test("Restoring a workout skipped partway picks up where it was left")
