@@ -160,7 +160,7 @@ struct CustomGraphPage: View {
             .accessibilityIdentifier("data.customGraph.style")
             Divider().padding(.leading, 16)
             row("Y axis", id: "metric") {
-                Picker("Y axis", selection: pick(\.settings.metric)) {
+                Picker("Y axis", selection: metric) {
                     ForEach(GraphMetric.allCases) { Text($0.label).tag($0) }
                 }
             }
@@ -169,7 +169,7 @@ struct CustomGraphPage: View {
                 Picker("X axis", selection: axis) {
                     ForEach(GraphAxis.perSet) { Text($0.label).tag($0) }
                     Section("Per workout") {
-                        ForEach(GraphAxis.perWorkout) { Text($0.label).tag($0) }
+                        ForEach(GraphSettings.perWorkoutAxes(for: settings.metric)) { Text($0.label).tag($0) }
                     }
                 }
             }
@@ -184,6 +184,16 @@ struct CustomGraphPage: View {
             row("Lifts", id: "filter") { filterPicker }
         }
         .powerJackGroupedCard()
+    }
+
+    /// A metric that's already along the bottom moves the bottom back to dates.
+    private var metric: Binding<GraphMetric> {
+        Binding(get: { config.settings.metric }, set: { metric in
+            var updated = config
+            updated.settings.metric = metric
+            if updated.settings.axis.metric == metric { updated.settings.axis = .date }
+            config = updated
+        })
     }
 
     /// A new axis drops coloring by the same thing, so the control shows what the graph draws.

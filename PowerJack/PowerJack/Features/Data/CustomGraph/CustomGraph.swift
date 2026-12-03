@@ -236,10 +236,17 @@ struct GraphSettings: Equatable, Codable {
     var style = GraphStyle.bar
     var filter = GraphFilter.all
 
-    /// The coloring actually drawn: none for a pie, or when it repeats the axis.
+    /// The workout metrics that can run along the bottom: any but the one up the side, which would only draw a diagonal.
+    static func perWorkoutAxes(for metric: GraphMetric) -> [GraphAxis] {
+        GraphAxis.perWorkout.filter { $0.metric != metric }
+    }
+
+    /// What's actually drawn: dates along the bottom instead of the metric up the side, and no coloring
+    /// for a pie or when it repeats the axis.
     var resolved: GraphSettings {
         var settings = self
-        if style == .pie || !GraphGrouping.choices(for: axis).contains(grouping) { settings.grouping = .none }
+        if axis.metric == metric { settings.axis = .date }
+        if style == .pie || !GraphGrouping.choices(for: settings.axis).contains(grouping) { settings.grouping = .none }
         return settings
     }
 }

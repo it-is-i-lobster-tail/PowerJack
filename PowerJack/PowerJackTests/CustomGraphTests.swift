@@ -76,12 +76,15 @@ struct CustomGraphTests {
         #expect(GraphSettings(axis: .lift, grouping: .lift).resolved.grouping == .none)
     }
 
-    @Test("A workout's metric along the bottom plots one point per workout, even reps against reps")
+    @Test("A workout's metric along the bottom plots one point per workout, any metric against another")
     func metricAgainstMetric() {
-        let graph = Self.graph(GraphSettings(metric: .reps, axis: .workoutReps, style: .scatter))
+        let graph = Self.graph(GraphSettings(metric: .sets, axis: .workoutReps, style: .scatter))
         #expect(graph.points.count == 3)
-        #expect(graph.points.allSatisfy { $0.number == $0.value })
-        #expect(graph.title == "Reps vs Workout Reps")
+        #expect(graph.points.compactMap(\.number).sorted() == [5.0, 19, 29])
+        #expect(graph.title == "Sets vs Workout Reps")
+        // The same metric both ways would only draw a diagonal, so dates take the bottom instead.
+        #expect(GraphSettings(metric: .reps, axis: .workoutReps).resolved.axis == .date)
+        #expect(!GraphSettings.perWorkoutAxes(for: .reps).contains(.workoutReps))
         let moved = Self.graph(GraphSettings(metric: .sets, axis: .workoutMoved))
         // The pull-up workout moved no weight, so it has no place along the bottom.
         #expect(moved.points.map(\.value).sorted() == [1, 5])
