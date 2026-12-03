@@ -17,6 +17,10 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
 
     var id: Self { self }
 
+    /// The charts listed under All charts. Records stays out: the Data home's Records card already shows
+    /// them, and searches and favorites can still bring the chart up.
+    static var galleryTiles: [TrainingStudy] { allCases.filter { $0 != .records } }
+
     /// The chart's plain name.
     var caption: String {
         switch self {
