@@ -373,6 +373,94 @@ struct LiftPlannerTests {
         #expect(try slot("barbell-back-squat", day: 1, in: program).liftKind == .strength)
     }
 
+    // MARK: Rules update in week 1
+
+    @Test("A rules update replans a Strength program's week 1 days not started with lift rules; the finished day stays")
+    func strengthFirstWeekRulesUpdate() throws {
+        try checkFirstWeekRulesUpdate(.strength)
+    }
+
+    @Test("A rules update replans a PowerJack program's week 1 days not started with lift rules; the finished day stays")
+    func powerJackFirstWeekRulesUpdate() throws {
+        try checkFirstWeekRulesUpdate(.powerJack)
+    }
+
+    @Test("A rules update in week 1 keeps an exercise changed by hand and replans the rest of its day")
+    func firstWeekRulesUpdateKeepsHandChanges() throws {
+        logRecord("barbell-deadlift", pounds: 300)
+        let program = try makeProgram(.strength)
+        writeOldFirstWeek(of: program)
+        let deadlift = try slot("barbell-deadlift", in: program)
+        _ = deadlift.addSet()
+        deadlift.noteHandChange()
+        let workout = try #require(deadlift.workoutValue)
+        let handPlan = try #require(workout.planSummary.first)
+        program.rulesVersionValue = 3
+
+        Program.updateAllToCurrentRules(in: context)
+
+        #expect(workout.planSummary.first == handPlan)
+        #expect(try slot("barbell-row", in: program).progressionCode == WorkoutExercise.LiftCode.other)
+        #expect(try slot("dumbbell-curl", in: program).progressionCode == WorkoutExercise.LiftCode.other)
+        #expect(program.rulesVersion == ProgressionRulesVersion.current)
+    }
+
+    /// A 2-day program of `type` whose week 1 was written by the planner it had before lift rules, with day 1
+    /// finished. After the update, day 2 plans its deadlift from its record and asks to confirm it.
+    private func checkFirstWeekRulesUpdate(_ type: TemplateType) throws {
+        logRecord("barbell-deadlift", pounds: 300)
+        let template = TemplateProgram(templateName: "Old", workoutsPerWeek: 2, templateMuscleFocus: [], templateType: type)
+        let dayOne = template.addTemplateWorkout()
+        for id in ["barbell-bench-press", "dumbbell-curl"] { dayOne.addTemplateExercise(exercise: try exercise(id)) }
+        let dayTwo = template.addTemplateWorkout()
+        for id in ["barbell-deadlift", "barbell-row"] { dayTwo.addTemplateExercise(exercise: try exercise(id)) }
+        context.insert(template)
+        let program = Program(programLengthWeeks: 4, templateProgram: template)
+        try context.insertAndSave(program)
+        program.start()
+        writeOldFirstWeek(of: program)
+        let deadlift = try slot("barbell-deadlift", day: 1, in: program)
+        #expect(deadlift.progressionCode?.hasPrefix(WorkoutExercise.LiftCode.prefix) != true)
+
+        let finishedDay = try #require(program.nextWorkout)
+        finishedDay.startAndCascade()
+        for workoutExercise in finishedDay.workoutExercises {
+            for set in workoutExercise.workingSets {
+                set.weightTenthsPounds = set.weightTenthsPlannedPounds ?? 1000
+                set.reps = set.repsPlanned ?? 8
+                workoutExercise.completeSet(set)
+            }
+            workoutExercise.addFeedback(feedback: ExerciseFeedback(repsInReserve: .two, levelOfPain: .none))
+        }
+        program.finishWorkout(finishedDay)
+        let finished = finishedDay.planSummary
+        let finishedReps = finishedDay.workoutExercises.flatMap(\.workingSets).map(\.reps)
+        program.rulesVersionValue = 3
+
+        Program.updateAllToCurrentRules(in: context)
+
+        #expect(finishedDay.planSummary == finished)
+        #expect(finishedDay.workoutExercises.flatMap(\.workingSets).map(\.reps) == finishedReps)
+        #expect(deadlift.liftKind == .strength)
+        #expect(deadlift.progressionCode == WorkoutExercise.LiftCode.ask)
+        #expect(deadlift.needsLiftMaxConfirmation)
+        #expect(deadlift.workingSets.map { $0.weightTenthsPlannedPounds.map { $0 / 10 } } == [255, 255, 255])
+        let row = try slot("barbell-row", day: 1, in: program)
+        #expect(row.progressionCode?.hasPrefix(WorkoutExercise.LiftCode.prefix) == true)
+        #expect(row.liftKind != .strength)
+        #expect(program.rulesVersion == ProgressionRulesVersion.current)
+    }
+
+    /// Writes week 1 again with the planner Strength and PowerJack programs used before lift rules.
+    private func writeOldFirstWeek(of program: Program) {
+        let week = program.programWeeks[0]
+        for workoutExercise in week.workouts.flatMap(\.liftExercises) { workoutExercise.clearPlannedProgression() }
+        switch program.templateType {
+        case .powerJack: PowerJackPlanner.setUpFirstWeek(week, in: program)
+        case .strength, .hypertrophy: StrengthPlanner.setUpFirstWeek(week, in: program)
+        }
+    }
+
     // MARK: Helpers
 
     private func makeProgram(_ type: TemplateType, weeks: Int = 4) throws -> Program {
