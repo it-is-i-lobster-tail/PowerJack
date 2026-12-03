@@ -1,0 +1,39 @@
+{
+  "Can I swap an exercise just for today?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Models/WorkoutExercise+Substitute.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/WorkoutActionsMenu.swift",
+        "lines": "[Ss]ubstitute"
+      }
+    ],
+    "fingerprint": "2d5a582a0c7958d9"
+  },
+  "What if I'm traveling?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/Travel/TravelModeSheet.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramDetailView.swift",
+        "lines": "Travel"
+      }
+    ],
+    "fingerprint": "749b4c3e4115230c"
+  },
+  "Why do the bars fade during a workout?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "fadeIdleControls"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/AppSettings.swift",
+        "lines": "fadeIdleControls"
+      }
+    ],
+    "fingerprint": "f06657463bd7d825"
+  }
+}

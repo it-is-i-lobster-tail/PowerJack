@@ -1,0 +1,7 @@
+{
+  "images" : [
+    { "filename" : "one-time-substitute-light.png", "idiom" : "universal" },
+    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "one-time-substitute-dark.png", "idiom" : "universal" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}
