@@ -13,7 +13,7 @@ struct LiftPage: View {
             if lift.estimates {
                 let times = Dictionary(lift.workWeeks(range).map { ($0.start, $0.work.times) }, uniquingKeysWith: max)
                 EstimatedMaxCard(points: lift.trend(range), times: times, change: lift.change(range),
-                                 frequencyTrend: lift.frequencyTrend(range), range: range, unit: unit)
+                                 rate: lift.rateOfChange, range: range, unit: unit)
             }
             WorkCard(lift: lift, range: range)
             let loaded = lift.loadedSets(range)
@@ -256,8 +256,8 @@ private struct EstimatedMaxCard: View {
     /// Times the exercise was trained each week, by week start. Colors the line.
     let times: [Date: Int]
     let change: MaxChange?
-    /// Extra percent gained over 4 weeks for each extra time trained a week.
-    let frequencyTrend: Double?
+    /// How fast the estimated max is changing, from all history.
+    let rate: LiftSummary.RateOfChange?
     let range: ChartRange
     let unit: WeightUnit
     @State private var selected: Date?
@@ -296,10 +296,26 @@ private struct EstimatedMaxCard: View {
         .accessibilityLabel("Line color shows how many times the exercise was trained that week: blue once, green twice, orange three or more")
     }
 
-    /// "Trend: each extra time a week, 1.4% more gain a month".
-    private static func summary(_ slope: Double) -> String {
-        let amount = abs(slope).formatted(.number.precision(.fractionLength(1)))
-        return "Trend: each extra time a week, \(amount)% \(slope < 0 ? "less" : "more") gain a month"
+    /// Weeks a month, to show weekly rates a month at a time.
+    private static let weeksPerMonth = 52.0 / 12
+
+    /// "+1.2% a month (± 0.8)".
+    private static func monthly(_ weekly: Double, margin: Double) -> String {
+        let value = (weekly * weeksPerMonth).formatted(.number.precision(.fractionLength(1)).sign(strategy: .always()))
+        let range = (margin * weeksPerMonth).formatted(.number.precision(.fractionLength(1)))
+        return "\(value)% a month (± \(range))"
+    }
+
+    /// The rate of change and how often training moves it, from a distributed lag regression on all history.
+    private func rateText(_ rate: LiftSummary.RateOfChange) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Rate of change: \(Self.monthly(rate.rate, margin: rate.rateMargin))")
+            Text(rate.perSessionIsClear
+                 ? "Each extra time a week: \(Self.monthly(rate.perSession, margin: rate.perSessionMargin))"
+                 : "Each extra time a week: no clear effect yet")
+            Text("From \(rate.weeks) weeks of history · ± is a 95% range")
+        }
+        .font(.caption).foregroundStyle(.secondary)
     }
 
     /// The week under the finger, while dragging.
@@ -317,9 +333,7 @@ private struct EstimatedMaxCard: View {
                 } else {
                     chart.frame(height: height)
                     legend
-                    if let frequencyTrend {
-                        Text(Self.summary(frequencyTrend)).font(.caption).foregroundStyle(.secondary)
-                    }
+                    if let rate { rateText(rate) }
                 }
             }
         }

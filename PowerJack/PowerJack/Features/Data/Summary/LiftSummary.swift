@@ -150,32 +150,51 @@ struct LiftSummary {
         return work
     }
 
-    /// Weeks in each stretch the frequency trend compares.
-    static let stretchWeeks = 4
+    /// The longest gap, in weeks, a rate of change is measured across. A longer break measures the break.
+    static let longestGap = 4
+    /// The weeks of how often the exercise was trained that each week's rate is regressed on: the 4 before it.
+    /// The week itself is left out, since more workouts in a week mean more chances at a high top set.
+    static let rateLags = 1...4
 
-    /// How the gain in estimated max moved with how often the exercise was trained: for every 4-week stretch
-    /// in the range, the percent change in estimated max against the average times trained a week.
-    /// The slope is the extra percent gained a stretch for each extra time a week. Nil when the
-    /// stretches are too few or all trained equally often.
-    func frequencyTrend(_ range: ChartRange) -> Double? {
-        let weeks = workWeeks(range)
-        let maxes = Dictionary(EstimatedMax.weekly(sessions, from: .distantPast, weeks: TrainingWeeks(calendar: calendar))
+    struct RateOfChange: Equatable {
+        /// Percent a week the estimated max is changing now, given the last 4 weeks' training, ± half its 95% range.
+        let rate: Double
+        let rateMargin: Double
+        /// Extra percent a week from training it one more time a week for 4 weeks running, ± half its 95% range.
+        let perSession: Double
+        let perSessionMargin: Double
+        /// Weeks the fit used.
+        let weeks: Int
+
+        /// The 95% range for the extra time a week leaves out zero.
+        var perSessionIsClear: Bool { abs(perSession) > perSessionMargin }
+    }
+
+    /// The estimated max's rate of change over all history, by a distributed lag regression on how often the
+    /// exercise was trained (see `DistributedLag`). Each trained week's rate is the change in estimated max from
+    /// the last trained week, as a log percent a week. Nil without enough weeks for a fit.
+    var rateOfChange: RateOfChange? {
+        guard estimates, let first = sessions.first?.date else { return nil }
+        let trainingWeeks = TrainingWeeks(calendar: calendar)
+        let starts = trainingWeeks.starts(from: first, through: today)
+        let maxes = Dictionary(EstimatedMax.weekly(sessions, from: .distantPast, weeks: trainingWeeks)
             .map { ($0.date, $0.tenths) }, uniquingKeysWith: max)
-        // Each week's latest estimate, carried through weeks it wasn't trained.
-        var latest = maxes.filter { $0.key < (weeks.first?.start ?? today) }.max { $0.key < $1.key }?.value
-        var carried: [Int?] = []
-        for week in weeks {
-            latest = maxes[week.start] ?? latest
-            carried.append(latest)
+        let workouts = Dictionary(grouping: sessions) { trainingWeeks.start(of: $0.date) }
+            .mapValues { Set($0.map(\.workout)).count }
+        let x = starts.map { Double(workouts[$0] ?? 0) }
+        var y: [Double?] = Array(repeating: nil, count: starts.count)
+        var last: (week: Int, tenths: Int)?
+        for (t, start) in starts.enumerated() {
+            guard let now = maxes[start], now > 0 else { continue }
+            if let last, t - last.week <= Self.longestGap {
+                y[t] = 100 * log(Double(now) / Double(last.tenths)) / Double(t - last.week)
+            }
+            last = (t, now)
         }
-        let n = Self.stretchWeeks
-        guard weeks.count > n else { return nil }
-        let points = (n..<weeks.count).compactMap { end -> (x: Double, y: Double)? in
-            guard let then = carried[end - n], then > 0, let now = carried[end] else { return nil }
-            let times = weeks[(end - n + 1)...end].reduce(0) { $0 + $1.work.times }
-            return (Double(times) / Double(n), Double(now - then) / Double(then) * 100)
-        }
-        return LeastSquares.fit(points, minimum: 4)?.slope
+        guard let model = DistributedLag(y: y, x: x, lags: Self.rateLags),
+              let now = model.predicted(week: starts.count - 1, x: x) else { return nil }
+        return RateOfChange(rate: now.value, rateMargin: now.margin,
+                            perSession: model.longRun, perSessionMargin: model.longRunMargin, weeks: model.rows)
     }
 
     var lastTrained: Date? { sessions.last?.date }
