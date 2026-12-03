@@ -62,7 +62,7 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .date: "Date"
         case .weekday: "Weekday"
-        case .lift: "Lift"
+        case .lift: "Exercise"
         case .muscle: "Muscle"
         case .reps: "Reps per Set"
         case .weight: "Set Weight"
@@ -103,7 +103,7 @@ enum GraphGrouping: String, Codable, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .none: "None"
-        case .lift: "Lift"
+        case .lift: "Exercise"
         case .muscle: "Muscle"
         }
     }
@@ -342,7 +342,7 @@ struct CustomGraph: Equatable {
     let names: [String]
     /// The bucket a date axis counts by.
     let bucket: Calendar.Component
-    /// Sets left out, such as "Top 6 lifts colored."
+    /// Sets left out, such as "Top 6 exercises colored."
     let note: String?
     let unit: WeightUnit
 
@@ -398,7 +398,7 @@ struct CustomGraph: Equatable {
         }
         let groups = settings.grouping == .none ? [""] : largest(groupName, limit: Self.groupLimit)
         if settings.grouping != .none, Set(sets.map(groupName)).count > groups.count {
-            notes.append("Top \(groups.count) \(settings.grouping == .lift ? "lifts" : "muscles") colored.")
+            notes.append("Top \(groups.count) \(settings.grouping == .lift ? "exercises" : "muscles") colored.")
         }
         self.groups = settings.grouping == .none ? [] : groups
 
@@ -416,7 +416,7 @@ struct CustomGraph: Equatable {
         } else if axis.isCategory {
             names = largest(nameKey, limit: Self.categoryLimit)
             if Set(sets.map(nameKey)).count > names.count {
-                notes.append("Top \(names.count) \(axis == .lift ? "lifts" : "muscles") shown.")
+                notes.append("Top \(names.count) \(axis == .lift ? "exercises" : "muscles") shown.")
             }
         }
         self.names = names
