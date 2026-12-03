@@ -461,7 +461,7 @@ enum PowerJackSimText {
     }
 
     static func describe(_ sets: [WorkoutSet]) -> String {
-        groups(sets.map { ($0.repsPlanned, $0.weightInPoundsPlanned) })
+        groups(sets.map { set in (set.repsPlanned, set.weightTenthsPlannedPounds.map { Double($0) / 10 }) })
     }
 
     /// "1×5@260 + 2×8@235": runs of equal sets.
