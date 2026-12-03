@@ -126,11 +126,18 @@ private struct RepRangeRowView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(row.name).font(.headline).foregroundStyle(.primary).lineLimit(2)
+                if let share = row.share {
+                    Text(StudyPie.percent(share)).font(.headline).foregroundStyle(.secondary).monospacedDigit()
+                }
                 Spacer(minLength: 8)
-                Text(row.split.total == 1 ? "1 set" : "\(row.split.total) sets")
-                    .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                if let change = row.change {
+                    RepChangeText(change: change)
+                } else if row.share == nil {
+                    Text(row.split.total == 1 ? "1 set" : "\(row.split.total) sets")
+                        .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                }
                 if showsChevron {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -150,7 +157,25 @@ private struct RepRangeRowView: View {
 
     private var accessibilityValue: String {
         let parts = zip(RepRangeSplit.ranges, row.split.percents).filter { $1 > 0 }.map { "\($1)% \($0.name) reps" }
-        return (["\(row.split.total) sets"] + parts).joined(separator: ", ")
+        let share = row.share.map { "\(StudyPie.percent($0)) of reps" }
+        let change = row.change.map { RepChangeText.spoken($0) }
+        return ([share, change].compactMap { $0 } + ["\(row.split.total) sets"] + parts).joined(separator: ", ")
+    }
+}
+
+/// Reps gained or lost against the span before, such as "+120": green for a gain, muted for a drop.
+struct RepChangeText: View {
+    let change: Int
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Text(change > 0 ? "+\(change.formatted())" : change.formatted())
+            .font(.subheadline.weight(change > 0 ? .semibold : .regular)).monospacedDigit()
+            .foregroundStyle(change > 0 ? AnyShapeStyle(ChartPalette.primary(scheme)) : AnyShapeStyle(.secondary))
+    }
+
+    static func spoken(_ change: Int) -> String {
+        change == 0 ? "no change in reps" : "\(abs(change).formatted()) reps \(change > 0 ? "more" : "fewer") than before"
     }
 }
 

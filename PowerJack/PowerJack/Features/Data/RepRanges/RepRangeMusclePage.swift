@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One muscle's rep ranges: the muscle as a whole as a pie, then each lift that trains it most,
+/// One muscle's reps: its share and change, its rep ranges as a pie, then each exercise that trains it most,
 /// for the same dates as the chart it was opened from.
 struct RepRangeMusclePage: View {
     let muscle: Muscle
@@ -14,7 +14,11 @@ struct RepRangeMusclePage: View {
         let span = history.rangeLabel
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text(span).font(.subheadline).foregroundStyle(.secondary)
+                if let overall = split.overall {
+                    summary(overall, span: span)
+                } else {
+                    Text(span).font(.subheadline).foregroundStyle(.secondary)
+                }
                 if let overall = split.overall {
                     VStack(alignment: .leading, spacing: 16) {
                         StudyPieSection(pie: StudyPie(title: "Working sets", repRanges: overall.split),
@@ -23,7 +27,7 @@ struct RepRangeMusclePage: View {
                     }
                 }
                 if !split.lifts.isEmpty {
-                    section("By lift") {
+                    section("By exercise") {
                         RepRangeBars(rows: split.lifts, drawKey: "repRanges.\(muscle.rawValue).lifts", showsLegend: false,
                                      focus: $focus)
                     }
@@ -43,6 +47,17 @@ struct RepRangeMusclePage: View {
         }
         .navigationTitle(muscle.rawValue.capitalized)
         .accessibilityIdentifier("data.repRanges.muscle")
+    }
+
+    /// "Last 3 months · 1,240 reps · 18% of all reps", with the change from the span before.
+    private func summary(_ overall: RepRangeRow, span: String) -> some View {
+        let share = overall.share.map { " · \(StudyPie.percent($0)) of all reps" } ?? ""
+        return HStack(alignment: .firstTextBaseline) {
+            Text("\(span) · \(overall.reps.formatted()) reps\(share)")
+                .font(.subheadline).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            if let change = overall.change { RepChangeText(change: change) }
+        }
     }
 
     /// The pie's pick, as the slice name for the picked range.

@@ -112,31 +112,34 @@ extension StudyHistory {
         return result
     }
 
-    /// Each muscle's working sets split by rep range, as shares.
+    /// Each muscle's reps: its share of all reps, its change from the span before, and its working sets
+    /// split by rep range.
     fileprivate func repRanges(_ id: TrainingStudy) -> StudyResult {
         let chosen = chosenMuscles
         let ranges = RepRangeSplit.ranges
-        let ranked = repRangeMuscleRows(muscles: chosen.muscles)
-        // Without a choice, the six muscles with the most sets.
-        let shown = options.muscles.isEmpty && options.exerciseKeys.isEmpty ? Array(ranked.prefix(6)) : ranked
+        let shown = repRangeMuscleRows(muscles: chosen.muscles)
         var data: [StudyBar] = []
-        var totals = Array(repeating: 0, count: ranges.count)
         for row in shown {
-            for (index, count) in row.split.counts.enumerated() {
-                totals[index] += count
+            for index in ranges.indices {
                 data.append(StudyBar(label: row.name, value: 100 * row.split.fractions[index],
                                      group: ranges[index].name + " reps"))
             }
         }
-        let rows = shown.map { [$0.name] + $0.split.counts.map(String.init) }
-        let all = max(1, totals.reduce(0, +))
-        let top = totals.indices.max { totals[$0] < totals[$1] } ?? 0
+        let rows = shown.map { row in
+            [row.name, row.share.map(StudyPie.percent) ?? "", row.change.map(String.init) ?? ""]
+                + row.split.counts.map(String.init)
+        }
+        let total = shown.reduce(0) { $0 + $1.reps }
+        let comparing = comparisonWindows != nil
         var result = bars(id, "\(chosen.name) · \(rangeLabel)", "Share of sets (%)", "Muscle", data,
-                          summary: zip(ranges, totals).map { "\($0.name) reps: \($1) sets" }.joined(separator: " · "),
-                          detail: StudyTable(columns: ["Muscle"] + ranges.map(\.name), rows: rows))
+                          summary: "\(total.formatted()) reps"
+                            + (comparing ? ", changes against \(range.before)." : "."),
+                          detail: StudyTable(columns: ["Muscle", "Share", "Change"] + ranges.map(\.name), rows: rows))
         result.horizontalCategories = true
-        result.headline = "\(100 * totals[top] / all)% \(ranges[top].name) reps"
-        result.subject = "\(chosen.name) · \(rangeLabel)"
+        if let top = shown.first, let share = top.share {
+            result.headline = "\(top.name) \(StudyPie.percent(share)) of reps"
+        }
+        result.subject = "Most reps · \(rangeLabel)"
         result.repRangeRows = shown
         return result
     }

@@ -19,7 +19,8 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
 
     /// The charts listed under All charts. Records stays out: the Data home's Records card already shows
     /// them, and searches and favorites can still bring the chart up.
-    static var galleryTiles: [TrainingStudy] { allCases.filter { $0 != .records } }
+    /// Reps by Muscle (`repRanges`) now shows what Changes and Muscle Volume did, so those two stay out too.
+    static var galleryTiles: [TrainingStudy] { allCases.filter { ![.records, .changes, .muscleVolume].contains($0) } }
 
     /// The chart's plain name.
     var caption: String {
@@ -27,7 +28,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .strength: "Estimated 1RM"
         case .weeklySets: "Set Volume"
         case .records: "Records"
-        case .repRanges: "Rep Ranges"
+        case .repRanges: "Reps by Muscle"
         case .workouts: "Workout Time"
         case .totalLifted: "Weight Moved"
         case .changes: "Changes"
@@ -44,7 +45,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .strength: "Whether each lift is getting stronger: the line is your best estimated one-rep max over the last 4 weeks."
         case .weeklySets: "Each muscle's working sets per week on average, counted once for each lift's main muscle."
         case .records: "The heaviest weight you've lifted for each number of reps."
-        case .repRanges: "How your working sets split between heavy, moderate and high-rep work."
+        case .repRanges: "Each muscle's share of your reps, the change from the period before, and how its sets split between rep ranges."
         case .workouts: "How many workouts you finished each \(grain)."
         case .totalLifted: "All the weight you moved in working sets: weight × reps, added up."
         case .changes: "How many more or fewer reps each lift got than in the period before."
@@ -271,7 +272,7 @@ struct StudyResult: Identifiable, Equatable {
     var headline: String?
     /// What the big number is about, such as "Squat · est. max" or "Legs · this week".
     var subject: String?
-    /// Rep Ranges' rows, drawn as split bars rather than a generic bar chart.
+    /// Reps by Muscle's rows, drawn as split bars rather than a generic bar chart.
     var repRangeRows: [RepRangeRow] = []
     /// Set Volume's muscles, drawn as bars above its pie.
     var setVolumeRows: [SetVolumeRow] = []
