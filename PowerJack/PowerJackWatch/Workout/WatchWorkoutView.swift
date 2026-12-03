@@ -50,7 +50,6 @@ struct WatchWorkoutView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     @Environment(\.scenePhase) private var scenePhase
-    @State private var scrollPosition: CGFloat?
     @State private var page: Int
     @State private var sheet: WorkoutSheet?
     /// The sheet actually on screen, to notice one watchOS dropped (see `StuckSheet`).
@@ -86,21 +85,15 @@ struct WatchWorkoutView: View {
     private var workoutPages: some View {
         TabView(selection: $page) {
             ForEach(Array(exercises.enumerated()), id: \.element.id) { index, workoutExercise in
-                WatchExerciseView(workoutExercise: workoutExercise, onSetLogged: { setLogged(on: workoutExercise) })
-                    .background {
-                        GeometryReader { geometry in
-                            let width = geometry.size.width
-                            let offset = geometry.frame(in: .named("workoutPages")).minX
-                            Color.clear.preference(key: WatchPagePosition.self, value: width > 0 && abs(offset) <= width / 2 + 1
-                                ? CGFloat(index) - offset / width : nil)
-                        }
-                    }
-                    .tag(index)
+                WatchExerciseView(
+                    workoutExercise: workoutExercise,
+                    onSetLogged: { setLogged(on: workoutExercise) },
+                    onShowActions: { showActions(for: workoutExercise) }
+                )
+                .tag(index)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .coordinateSpace(name: "workoutPages")
-        .onPreferenceChange(WatchPagePosition.self) { scrollPosition = $0 }
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarVisibility(.hidden, for: .navigationBar)
@@ -110,7 +103,7 @@ struct WatchWorkoutView: View {
                     navigationButton("Back", symbol: "chevron.backward") { dismiss() }
                         .foregroundStyle(.tint)
                         .opacity(isLuminanceReduced ? 0 : 1)
-                    equipmentPill
+                    restTimer
                         .frame(maxWidth: .infinity)
                 }
                 .padding(.leading, 2)
@@ -205,65 +198,37 @@ struct WatchWorkoutView: View {
         }
     }
 
-    @ViewBuilder private var equipmentPill: some View {
-        let exercises = exercises
-        if !exercises.isEmpty {
-            let position = min(max(0, reduceMotion ? CGFloat(page) : scrollPosition ?? CGFloat(page)), CGFloat(exercises.count - 1))
-            let from = Int(position)
-            let progress = position - CGFloat(from)
-            let sliding = progress > 0.001 && from + 1 < exercises.count
-            let rest = exerciseOnScreen.flatMap { workout.rest(shownOn: $0) }
-            TimelineView(.periodic(from: rest?.startedAt ?? .now, by: 1)) { context in
-                let resting = rest?.isResting(at: context.date) == true
-                let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
-                let remaining = Duration.seconds(seconds)
+    /// Counts down the rest of the exercise on screen, just under the top bar and clear of the system status icons.
+    @ViewBuilder private var restTimer: some View {
+        let rest = exerciseOnScreen.flatMap { workout.rest(shownOn: $0) }
+        TimelineView(.periodic(from: rest?.startedAt ?? .now, by: 1)) { context in
+            let resting = rest?.isResting(at: context.date) == true
+            let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
+            let remaining = Duration.seconds(seconds)
 
-                Button {
-                    guard let exerciseOnScreen else { return }
-                    isPresentingMenu = true
-                    menuExercise = exerciseOnScreen
-                } label: {
-                    SwipeWidthLayout(progress: progress) {
-                        equipmentLabel(of: exercises, at: Int(position.rounded())).opacity(sliding ? 0 : 1)
-                        if sliding {
-                            equipmentLabel(of: exercises, at: from)
-                            equipmentLabel(of: exercises, at: from + 1)
-                        }
+            Color.clear
+                .frame(height: 21)
+                .overlay(alignment: .top) {
+                    if resting {
+                        Label(remaining.formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
+                            .font(.caption2.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.orange)
+                            .fixedSize()
+                            .offset(y: 24)
+                            .transition(.opacity)
+                            .accessibilityLabel("Rest, \(remaining.formatted(.units(allowed: [.minutes, .seconds])))")
                     }
-                    .clipShape(.capsule)
-                    .glassEffect(.regular.interactive(), in: .capsule)
-                    .overlay(alignment: .top) {
-                        if resting {
-                            Label(remaining.formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
-                                .font(.caption2.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(.orange)
-                                .fixedSize()
-                                .offset(y: 24)
-                                .allowsHitTesting(false)
-                                .transition(.opacity)
-                        }
-                    }
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: resting)
-                    .foregroundStyle(.primary)
-                    .frame(minHeight: 40)
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(exerciseOnScreen?.shownExercise?.watchEquipmentName ?? "")
-                .accessibilityValue(resting ? "Rest, \(remaining.formatted(.units(allowed: [.minutes, .seconds])))" : "")
-                .accessibilityHint("Opens exercise actions")
-            }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: resting)
+                .frame(minHeight: 40)
+                .allowsHitTesting(false)
         }
     }
 
-    private func equipmentLabel(of exercises: [WorkoutExercise], at index: Int) -> some View {
-        Text(exercises.indices.contains(index) ? exercises[index].shownExercise?.watchEquipmentName ?? "" : "")
-            .font(.caption.weight(.medium))
-            .lineLimit(1)
-            .minimumScaleFactor(0.4)
-            .padding(.horizontal, 8)
-            .frame(height: 21)
+    private func showActions(for workoutExercise: WorkoutExercise) {
+        isPresentingMenu = true
+        menuExercise = workoutExercise
     }
 
     private func navigationButton(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
@@ -424,12 +389,5 @@ struct WatchWorkoutView: View {
 
     private func save() {
         modelContext.saveTraced("watch workout")
-    }
-}
-
-private struct WatchPagePosition: PreferenceKey {
-    static let defaultValue: CGFloat? = nil
-    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) {
-        value = nextValue() ?? value
     }
 }
