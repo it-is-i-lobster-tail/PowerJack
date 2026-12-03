@@ -798,7 +798,7 @@ extension FAQ {
                 question: "Where's the privacy policy?",
                 answer: [
                     "Settings > Legal has the Privacy Policy and the Terms and Conditions. The version of PowerJack you have is at the bottom of Settings.",
-                    .screenshot(.init(image: "FAQ/legal", description: "Settings, with Legal and Version circled.")),
+                    .screenshot(.init(image: "FAQ/legal", description: "Settings, with Legal circled.")),
                 ]
             ),
         ]),
