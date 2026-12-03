@@ -50,9 +50,8 @@ struct WatchWorkoutView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     @Environment(\.scenePhase) private var scenePhase
-    /// Where the pages are while swiping, read only by the equipment pill, so swiping redraws the pill alone.
-    @State private var pager = PagerPosition()
     @State private var page: Int
+    @ScaledMetric(relativeTo: .caption2) private var heartRateSize: CGFloat = 11
     @State private var sheet: WorkoutSheet?
     /// The sheet actually on screen, to notice one watchOS dropped (see `StuckSheet`).
     @State private var sheetShown: WorkoutSheet?
@@ -87,37 +86,38 @@ struct WatchWorkoutView: View {
     private var workoutPages: some View {
         TabView(selection: $page) {
             ForEach(Array(exercises.enumerated()), id: \.element.id) { index, workoutExercise in
-                WatchExerciseView(workoutExercise: workoutExercise, onSetLogged: { setLogged(on: workoutExercise) })
-                    .background {
-                        GeometryReader { geometry in
-                            let width = geometry.size.width
-                            let offset = geometry.frame(in: .named("workoutPages")).minX
-                            Color.clear.preference(key: WatchPagePosition.self, value: width > 0 && abs(offset) <= width / 2 + 1
-                                ? CGFloat(index) - offset / width : nil)
-                        }
-                    }
-                    .tag(index)
+                WatchExerciseView(
+                    workoutExercise: workoutExercise,
+                    rest: workout.rest(shownOn: workoutExercise),
+                    onSetLogged: { setLogged(on: workoutExercise) },
+                    onShowActions: { showActions(for: workoutExercise) }
+                )
+                .tag(index)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .coordinateSpace(name: "workoutPages")
-        .onPreferenceChange(WatchPagePosition.self) { pager.position = $0 }
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarVisibility(.hidden, for: .navigationBar)
         .overlay {
-            Observing { GeometryReader { geometry in
+            GeometryReader { geometry in
                 HStack(spacing: 1) {
                     navigationButton("Back", symbol: "chevron.backward") { dismiss() }
                         .foregroundStyle(.tint)
                         .opacity(isLuminanceReduced ? 0 : 1)
-                    equipmentPill
-                        .frame(maxWidth: .infinity)
+                    // Only the label reads each new beat, so a reading redraws it alone, not the workout.
+                    if WorkoutHeartRate.shared.hasReading {
+                        WatchHeartRate(size: heartRateSize)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .padding(.leading, 2)
                 .padding(.trailing, 49)
                 .frame(width: geometry.size.width, alignment: .leading)
-            } }
+            }
             .ignoresSafeArea(.container, edges: .top)
         }
         .fullScreenCover(item: $menuExercise, onDismiss: menuDismissed) { exercise in
@@ -206,65 +206,9 @@ struct WatchWorkoutView: View {
         }
     }
 
-    @ViewBuilder private var equipmentPill: some View {
-        let exercises = exercises
-        if !exercises.isEmpty {
-            let position = min(max(0, reduceMotion ? CGFloat(page) : pager.position ?? CGFloat(page)), CGFloat(exercises.count - 1))
-            let from = Int(position)
-            let progress = position - CGFloat(from)
-            let sliding = progress > 0.001 && from + 1 < exercises.count
-            let rest = exerciseOnScreen.flatMap { workout.rest(shownOn: $0) }
-            TimelineView(RestTicks(rest: rest)) { context in
-                let resting = rest?.isResting(at: context.date) == true
-                let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
-                let remaining = Duration.seconds(seconds)
-
-                Button {
-                    guard let exerciseOnScreen else { return }
-                    isPresentingMenu = true
-                    menuExercise = exerciseOnScreen
-                } label: {
-                    SwipeWidthLayout(progress: progress) {
-                        equipmentLabel(of: exercises, at: Int(position.rounded())).opacity(sliding ? 0 : 1)
-                        if sliding {
-                            equipmentLabel(of: exercises, at: from)
-                            equipmentLabel(of: exercises, at: from + 1)
-                        }
-                    }
-                    .clipShape(.capsule)
-                    .glassEffect(.regular.interactive(), in: .capsule)
-                    .overlay(alignment: .top) {
-                        if resting {
-                            Label(remaining.formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
-                                .font(.caption2.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(.orange)
-                                .fixedSize()
-                                .offset(y: 24)
-                                .allowsHitTesting(false)
-                                .transition(.opacity)
-                        }
-                    }
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: resting)
-                    .foregroundStyle(.primary)
-                    .frame(minHeight: 40)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(exerciseOnScreen?.shownExercise?.watchEquipmentName ?? "")
-                .accessibilityValue(resting ? "Rest, \(remaining.formatted(.units(allowed: [.minutes, .seconds])))" : "")
-                .accessibilityHint("Opens exercise actions")
-            }
-        }
-    }
-
-    private func equipmentLabel(of exercises: [WorkoutExercise], at index: Int) -> some View {
-        Text(exercises.indices.contains(index) ? exercises[index].shownExercise?.watchEquipmentName ?? "" : "")
-            .font(.caption.weight(.medium))
-            .lineLimit(1)
-            .minimumScaleFactor(0.4)
-            .padding(.horizontal, 8)
-            .frame(height: 21)
+    private func showActions(for workoutExercise: WorkoutExercise) {
+        isPresentingMenu = true
+        menuExercise = workoutExercise
     }
 
     private func navigationButton(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
@@ -428,21 +372,11 @@ struct WatchWorkoutView: View {
     }
 }
 
-@Observable
-private final class PagerPosition {
-    var position: CGFloat?
-}
+/// The live heart rate. A short dropout keeps its place, with a faint heart.
+private struct WatchHeartRate: View {
+    let size: CGFloat
 
-/// Runs `content` as its own view, so what it reads redraws it alone, not the view that holds it.
-private struct Observing<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-
-    var body: some View { content() }
-}
-
-private struct WatchPagePosition: PreferenceKey {
-    static let defaultValue: CGFloat? = nil
-    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) {
-        value = nextValue() ?? value
+    var body: some View {
+        WorkoutHeartRateLabel(bpm: WorkoutHeartRate.shared.bpm, font: .system(size: size, weight: .medium))
     }
 }
