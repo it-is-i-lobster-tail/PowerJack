@@ -583,11 +583,35 @@ extension WorkoutSet {
         completedAtValue = date
     }
 
+    /// Records a log the watch made apart on a set the iPhone skipped when it finished the workout.
+    /// The set stays locked, like the rest of the finished workout.
+    /// - Returns: false when the set isn't a skipped one or the log has no reps.
+    @discardableResult
+    func takeLateLog(_ log: SetLog) -> Bool {
+        guard status == .skipped, let reps = log.reps, Self.isValidReps(reps) else { return false }
+        repsValue = reps
+        if let weight = log.weightTenthsPounds { weightTenthsPoundsValue = weight }
+        if let band = log.bandID { bandIDValue = band }
+        statusValue = Status.complete
+        completedAtValue = log.completedAt
+        return true
+    }
+
     /// Logged sets whose log is at least as new as `date`.
     static func logged(since date: Date, in context: ModelContext) throws -> [WorkoutSet] {
         try context.fetch(FetchDescriptor<WorkoutSet>(predicate: #Predicate { workoutSet in
             if let completedAt = workoutSet.completedAtValue { completedAt >= date } else { false }
         }))
+    }
+
+    /// The set logged last, if any.
+    static func lastLogged(in context: ModelContext) throws -> WorkoutSet? {
+        var latest = FetchDescriptor<WorkoutSet>(
+            predicate: #Predicate { $0.completedAtValue != nil },
+            sortBy: [SortDescriptor(\.completedAtValue, order: .reverse)]
+        )
+        latest.fetchLimit = 1
+        return try context.fetch(latest).first
     }
 
     static func fromSnapshot(in context: ModelContext) throws -> [WorkoutSet] {
