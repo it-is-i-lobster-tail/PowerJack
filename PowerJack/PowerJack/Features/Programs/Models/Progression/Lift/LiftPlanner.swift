@@ -87,7 +87,7 @@ enum LiftPlanner: WeekPlanner {
         var kinds: [ObjectIdentifier: LiftKind] = [:]
         switch program.templateType {
         case .powerJack:
-            let roles = PowerJackRoles.assign(rows.map { $0.compactMap(\.exercise).map(PowerJackPlanner.exercise) })
+            let roles = PowerJackRoles.assign(rows.map { $0.compactMap(\.exercise).map(PowerJackExercise.init) })
             for (dayRows, dayRoles) in zip(rows, roles) {
                 for (row, role) in zip(dayRows, dayRoles) {
                     switch role.role {
