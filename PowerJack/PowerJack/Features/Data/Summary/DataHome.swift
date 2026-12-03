@@ -236,7 +236,7 @@ private struct MuscleWeekCard: View {
 }
 
 /// One line of tier dots with their weekly set ranges. It wraps at large text sizes.
-private struct TierLegend: View {
+struct TierLegend: View {
     var body: some View {
         VolumeTier.allCases.reduce(Text(verbatim: "")) { line, tier in
             let dot = Text(Image(systemName: "circle.fill")).font(.caption2).foregroundStyle(tier.color)

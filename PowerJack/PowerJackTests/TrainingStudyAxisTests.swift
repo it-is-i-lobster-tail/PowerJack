@@ -69,7 +69,7 @@ extension TrainingStudyTests {
     func longHistoryGroupsByMonth() throws {
         let history = try ChartAxisFixture.history()
         var options = StudyOptions(range: .all)
-        for study in [TrainingStudy.weeklySets, .workouts] {
+        for study in [TrainingStudy.workouts] {
             let result = history.result(for: study, options: options)
             let timeline = try #require(result.timeline, "\(study.caption)")
             #expect(timeline.unit == .month)
@@ -78,23 +78,23 @@ extension TrainingStudyTests {
             #expect(marks < StudyAxisPlan.maximumMarks)
         }
         options.range = .yearToDate
-        #expect(history.result(for: .weeklySets, options: options).timeline?.unit == .weekOfYear)
+        #expect(history.result(for: .workouts, options: options).timeline?.unit == .weekOfYear)
     }
 
     @Test("The first week of YTD starts on January 1 and a week shows each of its days")
     func bucketsAreTrimmed() throws {
         let history = try ChartAxisFixture.history()
         var options = StudyOptions(range: .yearToDate)
-        let year = history.result(for: .weeklySets, options: options)
+        let year = history.result(for: .workouts, options: options)
         guard case .bars(let weeks) = year.figure else {
-            Issue.record("Expected weekly sets")
+            Issue.record("Expected weekly workouts")
             return
         }
         #expect(weeks.first?.label == "Jan 1")
         #expect(year.timeline?.buckets.first?.interval.start == history.calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)))
 
         options.range = .week
-        let days = history.result(for: .weeklySets, options: options)
+        let days = history.result(for: .workouts, options: options)
         #expect(days.timeline?.buckets.map(\.label) == ["Nov 17", "Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23"])
 
     }
