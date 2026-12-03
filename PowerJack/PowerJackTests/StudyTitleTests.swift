@@ -12,7 +12,7 @@ struct StudyTitleTests {
     @Test("The gallery has 8 charts with short plain names")
     func genericNames() {
         let names = TrainingStudy.allCases.map(\.genericName)
-        #expect(names == ["Strength", "Weekly Sets", "Records", "Rep Ranges", "Workouts", "Weight Moved", "Changes",
+        #expect(names == ["Strength", "Set Volume", "Records", "Rep Ranges", "Workouts", "Weight Moved", "Changes",
                           "Muscle Volume"])
         for id in TrainingStudy.allCases {
             #expect(!id.explanation.isEmpty && id.explanation.hasSuffix("."))
