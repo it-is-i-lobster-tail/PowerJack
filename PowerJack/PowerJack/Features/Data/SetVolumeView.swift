@@ -5,83 +5,113 @@ struct SetVolumeRow: Equatable {
     let muscle: Muscle
     /// Working sets per week, averaged over the chosen dates.
     let perWeek: Double
-    /// The muscle's usual week, as on the Data home. Zero hides it.
-    let usual: Double
     /// The pie slice the muscle belongs to, such as Arms.
     let group: String
 }
 
 /// Set Volume: each muscle's sets per week as bars colored by volume tier, then the sets split by muscle
-/// group in a pie and its table. Tapping a bar, slice or row focuses that group in all three and fades the
-/// rest. Tapping off them shows everything again. The gallery tile shows the pie alone.
+/// group in a pie and its table. Tapping a bar, slice or row focuses that group in all three, and tapping it
+/// again opens the group's own page of lifts. The gallery tile shows the pie alone.
 struct SetVolumeView: View {
     let rows: [SetVolumeRow]
     let pie: StudyPie
+    /// Each group's lifts, by group name.
+    let lifts: [String: StudyPie]
+    /// The weeks the averages cover.
+    let weeks: Double
     let compact: Bool
-    /// The focused group, by its slice name.
-    @State private var focus: String?
-    @State private var opened: OpenedSlice?
+    @State private var opened: StudyPie.Slice?
 
     var body: some View {
         if compact {
             StudyPiesView(pies: [pie], note: nil, compact: true)
         } else {
-            VStack(alignment: .leading, spacing: 28) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Sets per week").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                    MuscleBarChart(
-                        bars: rows.map(bar),
-                        fractionDigits: 1,
-                        spokenUnit: { $0 == 1 ? "set a week" : "sets a week" },
-                        tap: { muscle in
-                            guard let group = rows.first(where: { $0.muscle == muscle })?.group else { return }
-                            focus = focus == group ? nil : group
-                        },
-                        stacksAtLargeText: true
-                    )
-                    TierLegend().font(.caption).foregroundStyle(.secondary)
-                }
-                StudyPieSection(pie: pie, selected: $focus) {
-                    opened = OpenedSlice(name: $0.name, pie: pie.drilled(into: $0))
-                }
-            }
-            // A tap off the bars, slices and rows goes back to everything.
-            .contentShape(Rectangle())
-            .onTapGesture { focus = nil }
-            .animation(.snappy(duration: 0.25), value: focus)
-            .navigationDestination(item: $opened) { opened in
-                ScrollView {
-                    StudyPiesView(pies: [opened.pie], note: nil, compact: false)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                }
-                .navigationTitle(opened.name)
-            }
+            FocusedSetVolume(bars: rows.map(bar), pie: pie, slice: { id in rows.first { $0.muscle.rawValue == id }?.group },
+                             legend: true, open: { opened = $0 })
+                .navigationDestination(item: $opened) { SetVolumeGroupPage(lifts: liftPie(for: $0), weeks: weeks).navigationTitle($0.name) }
         }
     }
 
     private func bar(_ row: SetVolumeRow) -> MuscleBar {
-        let usual = row.usual > 0 ? row.usual.studyNumber : nil
         let tier = VolumeTier(weeklySets: row.perWeek)
-        return MuscleBar(
-            muscle: row.muscle,
-            value: row.perWeek,
-            color: tier.color,
-            note: usual.map { "usual \($0)" },
-            accessibilityNote: ([tier.name] + [usual.map { "usual week \($0)" }].compactMap { $0 }).joined(separator: ", "),
-            faded: focus != nil && !isFocused(row)
-        )
+        return MuscleBar(muscle: row.muscle, value: row.perWeek, color: tier.color, accessibilityNote: tier.name)
     }
 
-    /// Whether the row's group is focused, including a group folded into the pie's "Other".
-    private func isFocused(_ row: SetVolumeRow) -> Bool {
-        guard let slice = pie.slices.first(where: { $0.name == row.group }) else { return false }
-        return pie.isPicked(slice, by: focus)
+    /// A group's lifts. "Other" holds the lifts of every group folded into it.
+    private func liftPie(for group: StudyPie.Slice) -> StudyPie {
+        let names = group.name == StudyPie.other ? group.parts.map(\.name) : [group.name]
+        let all = names.flatMap { lifts[$0]?.slices ?? [] }.sorted { ($0.value, $1.name) > ($1.value, $0.name) }
+        return StudyPie(title: "Total sets", slices: all.enumerated().map { index, lift in
+            var lift = lift
+            lift.color = index
+            return lift
+        })
+    }
+}
+
+/// One group's lifts: each lift's sets per week as a bar in its slice's color, then the pie of its lifts.
+private struct SetVolumeGroupPage: View {
+    let lifts: StudyPie
+    let weeks: Double
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ScrollView {
+            FocusedSetVolume(bars: lifts.slices.map(bar), pie: lifts, slice: { $0 }, legend: false, open: nil)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+        }
     }
 
-    /// A slice opened on its own page, split one level down.
-    private struct OpenedSlice: Hashable {
-        let name: String
-        let pie: StudyPie
+    private func bar(_ lift: StudyPie.Slice) -> MuscleBar {
+        MuscleBar(id: lift.name, name: lift.name, value: lift.value / weeks,
+                  color: lift.color.map { ChartPalette.color(at: $0, scheme: scheme) })
+    }
+}
+
+/// Bars over a pie and its table, sharing one focus. Tapping a bar picks its slice; tapping the picked one
+/// again opens it when `open` is given. Tapping off them shows everything again.
+private struct FocusedSetVolume: View {
+    let bars: [MuscleBar]
+    let pie: StudyPie
+    /// The pie slice a bar belongs to, by the bar's id.
+    let slice: (String) -> String?
+    /// Shows the volume tier key under the bars.
+    let legend: Bool
+    let open: ((StudyPie.Slice) -> Void)?
+    @State private var focus: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Sets per week").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                MuscleBarChart(
+                    bars: bars.map(faded),
+                    fractionDigits: 1,
+                    spokenUnit: { $0 == 1 ? "set a week" : "sets a week" },
+                    tap: { id in
+                        guard let name = slice(id) else { return }
+                        if focus == name, let open, let picked = pie.slice(named: name) { open(picked) } else { focus = name }
+                    },
+                    stacksAtLargeText: true,
+                    namesAbove: !legend
+                )
+                if legend { TierLegend().font(.caption).foregroundStyle(.secondary) }
+            }
+            StudyPieSection(pie: pie, selected: $focus) { picked in
+                if let open { open(picked) } else { focus = nil }
+            }
+        }
+        // A tap off the bars, slices and rows goes back to everything.
+        .contentShape(Rectangle())
+        .onTapGesture { focus = nil }
+        .animation(.snappy(duration: 0.25), value: focus)
+    }
+
+    private func faded(_ bar: MuscleBar) -> MuscleBar {
+        var bar = bar
+        let picked = slice(bar.id).flatMap { name in pie.slices.first { $0.name == name } }
+        bar.faded = focus != nil && !(picked.map { pie.isPicked($0, by: focus) } ?? false)
+        return bar
     }
 }
