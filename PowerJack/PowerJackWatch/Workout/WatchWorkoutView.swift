@@ -51,6 +51,7 @@ struct WatchWorkoutView: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     @Environment(\.scenePhase) private var scenePhase
     @State private var page: Int
+    @ScaledMetric(relativeTo: .caption2) private var heartRateSize: CGFloat = 11
     @State private var sheet: WorkoutSheet?
     /// The sheet actually on screen, to notice one watchOS dropped (see `StuckSheet`).
     @State private var sheetShown: WorkoutSheet?
@@ -100,11 +101,21 @@ struct WatchWorkoutView: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .overlay {
             GeometryReader { geometry in
-                navigationButton("Back", symbol: "chevron.backward") { dismiss() }
-                    .foregroundStyle(.tint)
-                    .opacity(isLuminanceReduced ? 0 : 1)
-                    .padding(.leading, 2)
-                    .frame(width: geometry.size.width, alignment: .leading)
+                HStack(spacing: 1) {
+                    navigationButton("Back", symbol: "chevron.backward") { dismiss() }
+                        .foregroundStyle(.tint)
+                        .opacity(isLuminanceReduced ? 0 : 1)
+                    if let bpm = WorkoutHeartRate.shared.bpm {
+                        WorkoutHeartRateLabel(bpm: bpm, font: .system(size: heartRateSize, weight: .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .padding(.leading, 2)
+                .padding(.trailing, 49)
+                .frame(width: geometry.size.width, alignment: .leading)
             }
             .ignoresSafeArea(.container, edges: .top)
         }
