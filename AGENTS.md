@@ -15,6 +15,6 @@ Also run `PowerJackTests/KeyboardLayoutTests`. It guards the layout pieces behin
 
 ## CI test sets
 
-The "Unit tests" check has two sizes. Pull requests into main and pushes to main run the quick set: every suite except those listed in `scripts/ci/release-only-tests.txt`. Release pull requests (main -> staging or prod) and manual runs with "full" on run everything. The quick set keeps data safety (upgrades, store recovery, deletion, merging, sync, import, export, the CloudKit schema), the training engines' rules and `KeyboardLayoutTests`. The list holds the long simulations, screen-by-screen UI tests and chart and search checks.
+The "Unit tests" check has two sizes. Pull requests into main and pushes to main run the quick set: every suite except those listed in `scripts/ci/release-only-tests.txt`. Release pull requests (release/<version> or main -> staging, staging -> prod) and manual runs with "full" on run everything. The quick set keeps data safety (upgrades, store recovery, deletion, merging, sync, import, export, the CloudKit schema), the training engines' rules and `KeyboardLayoutTests`. The list holds the long simulations, screen-by-screen UI tests and chart and search checks.
 
 New suites run in the quick set by default. Add a suite to the list only when it's slow and not about keeping lifters' data safe. When you change code a listed suite covers, run that suite yourself before handing off, since main won't.
