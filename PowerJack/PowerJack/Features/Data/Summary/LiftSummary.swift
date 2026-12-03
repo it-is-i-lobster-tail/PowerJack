@@ -120,6 +120,11 @@ struct LiftSummary {
         range.previousInterval(today: today, calendar: calendar).map { work(of: sessions(in: $0)) }
     }
 
+    /// True when some of the range's sessions have no time, such as sets imported from another app.
+    func missingTime(_ range: ChartRange) -> Bool {
+        sessions(in: range.interval(today: today, calendar: calendar)).contains { seconds[StudyHistory.timeID($0)] == nil }
+    }
+
     /// Each week's work in the range, oldest first, empty weeks included.
     func workWeeks(_ range: ChartRange) -> [WorkWeek] {
         let weeks = TrainingWeeks(calendar: calendar)

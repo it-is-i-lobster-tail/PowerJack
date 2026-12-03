@@ -91,20 +91,28 @@ private struct WorkCard: View {
     var body: some View {
         let now = lift.work(range)
         let before = lift.workBefore(range)
+        let untimed = lift.missingTime(range)
         let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: typeSize.isAccessibilitySize ? 2 : 4)
         DataCard(caption: "Work", chevron: false) {
             VStack(alignment: .leading, spacing: 14) {
                 LazyVGrid(columns: columns, spacing: 6) {
-                    ForEach([LiftSummary.Measure.sets, .reps, .repsPerSet, .time], id: \.self) { tile($0, now: now, before: before) }
+                    ForEach([LiftSummary.Measure.sets, .reps, .repsPerSet, .time], id: \.self) {
+                        tile($0, now: now, before: before, mark: $0 == .time && untimed)
+                    }
                 }
                 .sensoryFeedback(.selection, trigger: measure)
                 chart(lift.workWeeks(range)).frame(height: height)
-                Text(measure.weekly).font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(measure.weekly)
+                    if untimed { Text("* Time leaves out sets with no time, like imports") }
+                }
+                .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 
-    private func tile(_ tile: LiftSummary.Measure, now: LiftSummary.Work, before: LiftSummary.Work?) -> some View {
+    /// `mark` adds a "*" when the number leaves something out.
+    private func tile(_ tile: LiftSummary.Measure, now: LiftSummary.Work, before: LiftSummary.Work?, mark: Bool = false) -> some View {
         let on = tile == measure
         let ink = ChartPalette.primary(scheme)
         return Button {
@@ -113,7 +121,7 @@ private struct WorkCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(tile.title).font(.caption).foregroundStyle(on ? .primary : .secondary)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                Text(tile.text(now.value(tile)))
+                Text(tile.text(now.value(tile)) + (mark ? "*" : ""))
                     .font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
                 if let before { change(now.value(tile) - before.value(tile), tile).font(.caption2.weight(.medium)) }
