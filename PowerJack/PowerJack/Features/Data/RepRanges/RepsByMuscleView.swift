@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Reps by Muscle: the donut of where the reps went, then one row per muscle group with its share,
-/// its change and its rep-range split. Picking a slice highlights its row.
+/// Reps by Muscle: the All reps donut of where the reps went, then the Rep ranges rows, one per muscle
+/// with its share, its change and its rep-range split. Picking a slice highlights its row.
 struct RepsByMuscleView: View {
     let study: StudyResult
     let compact: Bool
@@ -17,8 +17,11 @@ struct RepsByMuscleView: View {
                     // A second tap on the picked slice goes back to the whole.
                     StudyPieSection(pie: pie, selected: $picked, showsTable: false) { _ in picked = nil }
                 }
-                RepRangeBars(rows: study.repRangeRows, drawKey: fillsScreen ? nil : "repRanges",
-                             opensLinks: !fillsScreen, pickedRow: picked)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Rep ranges").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    RepRangeBars(rows: study.repRangeRows, drawKey: fillsScreen ? nil : "repRanges",
+                                 opensLinks: !fillsScreen, pickedRow: picked)
+                }
             }
             // A tap off the slices and rows goes back to the whole.
             .contentShape(Rectangle())

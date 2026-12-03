@@ -709,7 +709,7 @@ private struct StudyDetail: View {
             case .muscle(let muscle):
                 RepRangeMusclePage(muscle: muscle, history: history.configured(for: options, study: study.id))
             case .group(let name):
-                RepRangeMusclePage(name: name, muscles: StudyHistory.muscleGroups.first { $0.name == name }?.muscles ?? [],
+                RepRangeMusclePage(name: name, muscles: StudyHistory.mainMuscles.first { $0.name == name }?.muscles ?? [],
                                    history: history.configured(for: options, study: study.id))
             case .lift:
                 EmptyView()
@@ -849,6 +849,8 @@ private struct StudyDetail: View {
     private var hasSingleFigure: Bool {
         switch study.figure {
         case .liftPanels, .pies, nil: false
+        // Reps by Muscle's donut carries its own expand button.
+        case .bars where study.usesRepRangeBars && study.repsPie != nil: false
         default: true
         }
     }

@@ -39,7 +39,7 @@ struct RepRangeSplit: Equatable {
 struct RepRangeRow: Equatable, Identifiable {
     enum Link: Hashable {
         case muscle(Muscle)
-        /// A muscle group of several muscles, such as Arms, by its name in `StudyHistory.muscleGroups`.
+        /// A part of several muscles, such as Core, by its name in `StudyHistory.mainMuscles`.
         case group(String)
         case lift(String)
     }
