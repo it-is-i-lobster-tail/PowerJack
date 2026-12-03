@@ -9,7 +9,7 @@ struct SetVolumeRow: Equatable {
     let group: String
 }
 
-/// Set Volume: each muscle's sets per week as bars colored by volume tier, then the sets split by muscle
+/// Set Volume: each muscle's sets per week as bars in its group's pie color, then the sets split by muscle
 /// group in a pie and its table. Tapping a bar, slice or row focuses that group in all three, and tapping it
 /// again opens the group's own page of lifts. The gallery tile shows the pie alone.
 struct SetVolumeView: View {
@@ -21,20 +21,20 @@ struct SetVolumeView: View {
     let weeks: Double
     let compact: Bool
     @State private var opened: StudyPie.Slice?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if compact {
             StudyPiesView(pies: [pie], note: nil, compact: true)
         } else {
             FocusedSetVolume(bars: rows.map(bar), pie: pie, slice: { id in rows.first { $0.muscle.rawValue == id }?.group },
-                             legend: true, open: { opened = $0 })
+                             namesAbove: false, open: { opened = $0 })
                 .navigationDestination(item: $opened) { SetVolumeGroupPage(lifts: liftPie(for: $0), weeks: weeks).navigationTitle($0.name) }
         }
     }
 
     private func bar(_ row: SetVolumeRow) -> MuscleBar {
-        let tier = VolumeTier(weeklySets: row.perWeek)
-        return MuscleBar(muscle: row.muscle, value: row.perWeek, color: tier.color, accessibilityNote: tier.name)
+        MuscleBar(muscle: row.muscle, value: row.perWeek, color: pie.slice(named: row.group)?.ink(scheme))
     }
 
     /// A group's lifts. "Other" holds the lifts of every group folded into it.
@@ -56,30 +56,29 @@ private struct SetVolumeGroupPage: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ScrollView {
-            FocusedSetVolume(bars: lifts.slices.map(bar), pie: lifts, slice: { $0 }, legend: false, open: nil)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
+        ChartPage(range: nil) {
+            FocusedSetVolume(bars: lifts.slices.map(bar), pie: lifts, slice: { $0 }, namesAbove: true, open: nil)
         }
     }
 
     private func bar(_ lift: StudyPie.Slice) -> MuscleBar {
         MuscleBar(id: lift.name, name: lift.name, value: lift.value / weeks,
-                  color: lift.color.map { ChartPalette.color(at: $0, scheme: scheme) })
+                  color: lift.ink(scheme))
     }
 }
 
 /// Bars over a pie and its table, sharing one focus. Tapping a bar picks its slice; tapping the picked one
-/// again opens it when `open` is given. Tapping off them shows everything again.
+/// again opens it when `open` is given, or else lets it go. Tapping off them shows everything again.
 private struct FocusedSetVolume: View {
     let bars: [MuscleBar]
     let pie: StudyPie
     /// The pie slice a bar belongs to, by the bar's id.
     let slice: (String) -> String?
-    /// Shows the volume tier key under the bars.
-    let legend: Bool
+    /// Puts each name above its bar, for long names such as lifts.
+    let namesAbove: Bool
     let open: ((StudyPie.Slice) -> Void)?
     @State private var focus: String?
+    @Environment(\.chartPageEmptyTaps) private var emptyTaps
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
@@ -91,12 +90,17 @@ private struct FocusedSetVolume: View {
                     spokenUnit: { $0 == 1 ? "set a week" : "sets a week" },
                     tap: { id in
                         guard let name = slice(id) else { return }
-                        if focus == name, let open, let picked = pie.slice(named: name) { open(picked) } else { focus = name }
+                        if focus != name {
+                            focus = name
+                        } else if let open, let picked = pie.slice(named: name) {
+                            open(picked)
+                        } else {
+                            focus = nil
+                        }
                     },
                     stacksAtLargeText: true,
-                    namesAbove: !legend
+                    namesAbove: namesAbove
                 )
-                if legend { TierLegend().font(.caption).foregroundStyle(.secondary) }
             }
             StudyPieSection(pie: pie, selected: $focus) { picked in
                 if let open { open(picked) } else { focus = nil }
@@ -105,6 +109,7 @@ private struct FocusedSetVolume: View {
         // A tap off the bars, slices and rows goes back to everything.
         .contentShape(Rectangle())
         .onTapGesture { focus = nil }
+        .onChange(of: emptyTaps) { focus = nil }
         .animation(.snappy(duration: 0.25), value: focus)
     }
 
