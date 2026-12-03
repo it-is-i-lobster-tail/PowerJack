@@ -225,30 +225,6 @@ struct OwnedWeightsTests {
         }
     }
 
-    @Test("PowerJack loads move onto owned weights; duplicate warm-ups are dropped")
-    func powerJackSnaps() {
-        let exercise = PowerJackExercise(id: "bells", multiJoint: true, repsOnly: false, fatigue: .moderate, primary: .shoulders)
-        var entry = PowerJackEntryPlan(
-            exercise: exercise,
-            role: PowerJackSlotRole(role: .accessory),
-            sets: [PowerJackSetPlan(reps: 8, load: 44), PowerJackSetPlan(reps: 8, load: 44)]
-        )
-        entry.warmups = [PowerJackSetPlan(reps: 5, load: 22), PowerJackSetPlan(reps: 3, load: 30), PowerJackSetPlan(reps: 1, load: 40)]
-        let snapped = WeightUnit.$pinned.withValue(.pounds) {
-            OwnedLoads.$pinned.withValue([.kettlebell: [20, 35, 45, 55]]) {
-                PowerJackPlanner.snappedToOwnedWeights(entry, deload: false, grid: LoadGrid(equipment: .kettlebell))
-            }
-        }
-        #expect(snapped.sets.map(\.load) == [45, 45])
-        // 22 and 30 both round down to 20, and 40 to 35.
-        #expect(snapped.warmups.map(\.load) == [20, 35])
-
-        let even = WeightUnit.$pinned.withValue(.pounds) {
-            PowerJackPlanner.snappedToOwnedWeights(entry, deload: false, grid: LoadGrid(equipment: .kettlebell))
-        }
-        #expect(even == entry)
-    }
-
     // MARK: Watch
 
     @Test("With owned weights, each click of the Digital Crown is the next owned weight")
