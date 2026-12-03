@@ -26,24 +26,31 @@ struct CustomGraphFigure: View {
         }
     }
 
-    /// Lifts and muscles run down the side as rows, each name above its row so long names never squeeze the marks.
+    /// Lifts and muscles run down the side as rows. Each row has a line through its middle, where its dots
+    /// and bars sit, with the name just above it at the left, so long names never squeeze the marks.
     private var rows: some View {
         let settings = graph.settings
-        return Chart(graph.points) { point in
-            rowMark(point)
-                .foregroundStyle(by: .value("Series", point.group))
-                .annotation(position: .top, alignment: .leading, spacing: 3) {
-                    if !compact, settings.style == .bar, point.group == graph.groups.first ?? "" {
-                        Text(point.name ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        return Chart {
+            ForEach(graph.names, id: \.self) { name in
+                RuleMark(y: .value(settings.axis.label, name))
+                    .foregroundStyle(Color.secondary.opacity(compact ? 0 : 0.3))
+                    .lineStyle(StrokeStyle(lineWidth: 0.5))
+                    .annotation(position: .top, alignment: .leading, spacing: settings.style == .bar ? 12 : 4) {
+                        if !compact {
+                            Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
-                }
+            }
+            ForEach(graph.points) { point in
+                rowMark(point).foregroundStyle(by: .value("Series", point.group))
+            }
         }
         .chartYScale(domain: graph.names)
-        .chartYAxis(compact || settings.style == .bar ? .hidden : .automatic)
+        .chartYAxis(.hidden)
         .chartXAxis(compact ? .hidden : .automatic)
         .chartXAxisLabel(settings.metric.isWeight && !compact ? graph.unit.symbol : "")
         .modifier(SeriesColors(graph: graph, compact: compact))
-        .frame(height: compact ? nil : max(160, CGFloat(graph.names.count) * 40 + 30))
+        .frame(height: compact ? nil : max(160, CGFloat(graph.names.count) * 44 + 30))
     }
 
     @ChartContentBuilder private func rowMark(_ point: CustomGraph.Point) -> some ChartContent {
@@ -131,7 +138,7 @@ private struct SeriesColors: ViewModifier {
     }
 }
 
-/// Weekdays run from the week's first day, not A to Z. Numbers start near the smallest, not at zero.
+/// Weekdays run from the week's first day, not A to Z, with each day's grid line through its marks. Numbers start near the smallest, not at zero.
 private struct XScale: ViewModifier {
     let axis: GraphAxis
     let names: [String]
@@ -139,6 +146,12 @@ private struct XScale: ViewModifier {
     func body(content: Content) -> some View {
         if axis == .weekday {
             content.chartXScale(domain: names)
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisGridLine(centered: true)
+                        AxisValueLabel(centered: true)
+                    }
+                }
         } else if axis.isNumber {
             content.chartXScale(domain: .automatic(includesZero: false))
         } else {

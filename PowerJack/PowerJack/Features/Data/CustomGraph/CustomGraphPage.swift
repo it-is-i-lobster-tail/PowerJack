@@ -49,9 +49,11 @@ struct CustomGraphPage: View {
             if config.span == .dates { fixedDates(config) }
             CustomGraphFigure(graph: graph)
                 .animation(.snappy(duration: 0.3), value: graph)
-            if let note = graph.note {
-                Text(note).font(.footnote).foregroundStyle(.secondary)
+            Group {
+                if let note = graph.note { Text(note) }
+                Text("Single-arm and single-leg lifts count reps for one side.")
             }
+            .font(.footnote).foregroundStyle(.secondary)
             controls(config.settings)
         } actions: {
             saveActions(graph)
