@@ -7,6 +7,7 @@
 //  waits in `WatchReplica` until the iPhone has it. Works with iCloud Backup off.
 //
 
+import CoreData
 import Foundation
 import Observation
 import OSLog
@@ -34,6 +35,16 @@ final class WatchSync {
             return (try? self.currentWorkout(in: context))?.isPaused == true
         }
         DeviceLink.shared.start()
+        forgetAppliedAfterImports()
+    }
+
+    /// iCloud bringing rows changes the watch's copy, so the iPhone's next program is applied even if it's the same.
+    private func forgetAppliedAfterImports() {
+        Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .NSPersistentStoreRemoteChange) {
+                self?.replica.forgetApplied()
+            }
+        }
     }
 
     /// Does what a screen did to the workout, saves it and sends it to the iPhone.
@@ -59,7 +70,13 @@ final class WatchSync {
 
     private func receive(snapshot data: Data) {
         // No model may be read while iCloud Backup switches stores. The iPhone sends it again.
-        guard !store.isReplacingContainer, let context = store.container?.mainContext else { return }
+        guard !store.isReplacingContainer, let container = store.container else { return }
+        let context = container.mainContext
+        // A new container may hold other rows than the one the last program went to.
+        if appliedContainer != ObjectIdentifier(container) {
+            replica.forgetApplied()
+            appliedContainer = ObjectIdentifier(container)
+        }
         do {
             let snapshot = try SyncPayload.decode(ProgramSnapshot.self, from: data)
             defer { heardFromIPhone = replica.heardFromIPhone }
@@ -85,6 +102,7 @@ final class WatchSync {
     }
 
     @ObservationIgnored private var scheduledSend: Task<Void, Never>?
+    @ObservationIgnored private var appliedContainer: ObjectIdentifier?
 
     private var isTogether: Bool {
         DeviceLink.shared.isReachable || WorkoutMirroring.shared.isMirroring

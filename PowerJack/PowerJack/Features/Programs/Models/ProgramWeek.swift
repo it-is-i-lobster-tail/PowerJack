@@ -181,13 +181,13 @@ extension ProgramWeek {
 
     /// Makes this row match the iPhone's copy of it. Workouts are matched by the caller.
     func apply(_ state: WeekState) {
-        syncIDValue = state.syncID
-        orderValue = state.order
-        statusValue = state.status
-        lockedValue = state.locked
-        weekKindValue = state.weekKind
-        blockWeekValue = state.blockWeek
-        returnBandValue = state.returnBand
+        set(\.syncIDValue, state.syncID)
+        set(\.orderValue, state.order)
+        set(\.statusValue, state.status)
+        set(\.lockedValue, state.locked)
+        set(\.weekKindValue, state.weekKind)
+        set(\.blockWeekValue, state.blockWeek)
+        set(\.returnBandValue, state.returnBand)
     }
 
     func attach(_ workout: Workout) {
