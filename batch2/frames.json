@@ -1,0 +1,450 @@
+{
+  "rep-maxes-light.png": {
+    "control": "Exercise name header",
+    "x": 342,
+    "y": 177,
+    "w": 522,
+    "h": 151
+  },
+  "rep-maxes-dark.png": {
+    "control": "Exercise name header",
+    "x": 342,
+    "y": 177,
+    "w": 522,
+    "h": 151
+  },
+  "add-set-light.png": {
+    "control": "Add Set",
+    "x": 360,
+    "y": 468,
+    "w": 750,
+    "h": 180
+  },
+  "add-set-dark.png": {
+    "control": "Add Set",
+    "x": 360,
+    "y": 468,
+    "w": 750,
+    "h": 180
+  },
+  "skip-warmups-light.png": {
+    "control": "Skip Warmups",
+    "x": 360,
+    "y": 951,
+    "w": 750,
+    "h": 180
+  },
+  "skip-warmups-dark.png": {
+    "control": "Skip Warmups",
+    "x": 360,
+    "y": 951,
+    "w": 750,
+    "h": 180
+  },
+  "pause-workout-light.png": {
+    "control": "Pause Workout",
+    "x": 413,
+    "y": 216,
+    "w": 750,
+    "h": 126
+  },
+  "pause-workout-dark.png": {
+    "control": "Pause Workout",
+    "x": 413,
+    "y": 216,
+    "w": 750,
+    "h": 126
+  },
+  "workout-length-light.png": {
+    "control": "About N min line",
+    "x": 124,
+    "y": 571,
+    "w": 565,
+    "h": 54
+  },
+  "workout-length-dark.png": {
+    "control": "About N min line",
+    "x": 124,
+    "y": 571,
+    "w": 565,
+    "h": 54
+  },
+  "unlock-workout-light.png": {
+    "control": "Unlock completed workout",
+    "x": 413,
+    "y": 216,
+    "w": 750,
+    "h": 294
+  },
+  "unlock-workout-dark.png": {
+    "control": "Unlock completed workout",
+    "x": 413,
+    "y": 216,
+    "w": 750,
+    "h": 294
+  },
+  "build-for-me-light.png": {
+    "control": "Build for Me",
+    "x": 413,
+    "y": 342,
+    "w": 750,
+    "h": 126
+  },
+  "build-for-me-dark.png": {
+    "control": "Build for Me",
+    "x": 413,
+    "y": 342,
+    "w": 750,
+    "h": 126
+  },
+  "weight-unit-light.png": {
+    "control": "Weight Unit",
+    "x": 48,
+    "y": 453,
+    "w": 1110,
+    "h": 248
+  },
+  "weight-unit-dark.png": {
+    "control": "Weight Unit",
+    "x": 48,
+    "y": 453,
+    "w": 1110,
+    "h": 248
+  },
+  "timed-exercise-light.png": {
+    "control": "Count picker (Reps / Time)",
+    "x": 60,
+    "y": 528,
+    "w": 1086,
+    "h": 276
+  },
+  "timed-exercise-dark.png": {
+    "control": "Count picker (Reps / Time)",
+    "x": 60,
+    "y": 528,
+    "w": 1086,
+    "h": 276
+  },
+  "fatigue-level-light.png": {
+    "control": "Fatigue Level",
+    "x": 60,
+    "y": 1182,
+    "w": 1086,
+    "h": 276
+  },
+  "fatigue-level-dark.png": {
+    "control": "Fatigue Level",
+    "x": 60,
+    "y": 1182,
+    "w": 1086,
+    "h": 276
+  },
+  "moves-like-light.png": {
+    "control": "Moves Like",
+    "x": 60,
+    "y": 561,
+    "w": 1086,
+    "h": 252
+  },
+  "moves-like-dark.png": {
+    "control": "Moves Like",
+    "x": 60,
+    "y": 561,
+    "w": 1086,
+    "h": 252
+  },
+  "bands-light.png": {
+    "control": "Band list",
+    "x": 48,
+    "y": 453,
+    "w": 1110,
+    "h": 624
+  },
+  "bands-dark.png": {
+    "control": "Band list",
+    "x": 48,
+    "y": 453,
+    "w": 1110,
+    "h": 624
+  },
+  "keep-screen-on-light.png": {
+    "control": "Keep Screen On",
+    "x": 48,
+    "y": 1560,
+    "w": 1110,
+    "h": 200
+  },
+  "keep-screen-on-dark.png": {
+    "control": "Keep Screen On",
+    "x": 48,
+    "y": 1560,
+    "w": 1110,
+    "h": 200
+  },
+  "lifting-level-light.png": {
+    "control": "Lifting Level section",
+    "x": 48,
+    "y": 348,
+    "w": 1110,
+    "h": 865
+  },
+  "lifting-level-dark.png": {
+    "control": "Lifting Level section",
+    "x": 48,
+    "y": 348,
+    "w": 1110,
+    "h": 865
+  },
+  "rest-timer-settings-light.png": {
+    "control": "In-App Timer and Dynamic Island & Lock Screen rows",
+    "x": 48,
+    "y": 1471,
+    "w": 1110,
+    "h": 610
+  },
+  "rest-timer-settings-dark.png": {
+    "control": "In-App Timer and Dynamic Island & Lock Screen rows",
+    "x": 48,
+    "y": 1471,
+    "w": 1110,
+    "h": 610
+  },
+  "voice-light.png": {
+    "control": "Voice",
+    "x": 48,
+    "y": 1090,
+    "w": 1110,
+    "h": 248
+  },
+  "voice-dark.png": {
+    "control": "Voice",
+    "x": 48,
+    "y": 1090,
+    "w": 1110,
+    "h": 248
+  },
+  "hints-light.png": {
+    "control": "Hints",
+    "x": 48,
+    "y": 2113,
+    "w": 1110,
+    "h": 200
+  },
+  "hints-dark.png": {
+    "control": "Hints",
+    "x": 48,
+    "y": 2113,
+    "w": 1110,
+    "h": 200
+  },
+  "haptics-light.png": {
+    "control": "Buzz On section",
+    "x": 48,
+    "y": 348,
+    "w": 1110,
+    "h": 618
+  },
+  "haptics-dark.png": {
+    "control": "Buzz On section",
+    "x": 48,
+    "y": 348,
+    "w": 1110,
+    "h": 618
+  },
+  "icloud-backup-light.png": {
+    "control": "iCloud Backup",
+    "x": 48,
+    "y": 453,
+    "w": 1110,
+    "h": 344
+  },
+  "icloud-backup-dark.png": {
+    "control": "iCloud Backup",
+    "x": 48,
+    "y": 453,
+    "w": 1110,
+    "h": 344
+  },
+  "apple-health-light.png": {
+    "control": "Save to Apple Health",
+    "x": 48,
+    "y": 902,
+    "w": 1110,
+    "h": 344
+  },
+  "apple-health-dark.png": {
+    "control": "Save to Apple Health",
+    "x": 48,
+    "y": 902,
+    "w": 1110,
+    "h": 344
+  },
+  "export-history-light.png": {
+    "control": "Export Workout History",
+    "x": 48,
+    "y": 1436,
+    "w": 1110,
+    "h": 248
+  },
+  "export-history-dark.png": {
+    "control": "Export Workout History",
+    "x": 48,
+    "y": 1436,
+    "w": 1110,
+    "h": 248
+  },
+  "settings-search-light.png": {
+    "control": "Search field",
+    "x": 48,
+    "y": 348,
+    "w": 1110,
+    "h": 132
+  },
+  "settings-search-dark.png": {
+    "control": "Search field",
+    "x": 48,
+    "y": 348,
+    "w": 1110,
+    "h": 132
+  },
+  "legal-light.png": {
+    "control": "Legal and Version",
+    "x": 48,
+    "y": 1500,
+    "w": 1110,
+    "h": 747
+  },
+  "legal-dark.png": {
+    "control": "Legal and Version",
+    "x": 48,
+    "y": 1500,
+    "w": 1110,
+    "h": 747
+  },
+  "chart-gallery-light.png": {
+    "control": "Chart tiles (first 4)",
+    "x": 48,
+    "y": 495,
+    "w": 1110,
+    "h": 1230
+  },
+  "chart-gallery-dark.png": {
+    "control": "Chart tiles (first 4)",
+    "x": 48,
+    "y": 495,
+    "w": 1110,
+    "h": 1230
+  },
+  "chart-range-light.png": {
+    "control": "Range bar (1W/1M/3M/YTD/All)",
+    "x": 48,
+    "y": 909,
+    "w": 1110,
+    "h": 93
+  },
+  "chart-range-dark.png": {
+    "control": "Range bar (1W/1M/3M/YTD/All)",
+    "x": 48,
+    "y": 909,
+    "w": 1110,
+    "h": 93
+  },
+  "customize-chart-light.png": {
+    "control": "Customize Chart (sliders) button",
+    "x": 1022,
+    "y": 198,
+    "w": 124,
+    "h": 108
+  },
+  "customize-chart-dark.png": {
+    "control": "Customize Chart (sliders) button",
+    "x": 1022,
+    "y": 198,
+    "w": 124,
+    "h": 108
+  },
+  "graph-exercises-light.png": {
+    "control": "Add or Remove Exercises",
+    "x": 48,
+    "y": 2110,
+    "w": 1110,
+    "h": 150
+  },
+  "graph-exercises-dark.png": {
+    "control": "Add or Remove Exercises",
+    "x": 48,
+    "y": 2110,
+    "w": 1110,
+    "h": 150
+  },
+  "custom-graph-light.png": {
+    "control": "Custom Graph choices",
+    "x": 48,
+    "y": 1584,
+    "w": 1110,
+    "h": 744
+  },
+  "custom-graph-dark.png": {
+    "control": "Custom Graph choices",
+    "x": 48,
+    "y": 1584,
+    "w": 1110,
+    "h": 744
+  },
+  "pie-light.png": {
+    "control": "Pie chart",
+    "x": 294,
+    "y": 1212,
+    "w": 648,
+    "h": 648
+  },
+  "pie-dark.png": {
+    "control": "Pie chart",
+    "x": 294,
+    "y": 1212,
+    "w": 648,
+    "h": 648
+  },
+  "default-view-light.png": {
+    "control": "Save as Default View (pin) button",
+    "x": 856,
+    "y": 198,
+    "w": 118,
+    "h": 108
+  },
+  "default-view-dark.png": {
+    "control": "Save as Default View (pin) button",
+    "x": 856,
+    "y": 198,
+    "w": 118,
+    "h": 108
+  },
+  "remove-recent-light.png": {
+    "control": "More (\u2022\u2022\u2022) beside a recent search",
+    "x": 1014,
+    "y": 671,
+    "w": 132,
+    "h": 132
+  },
+  "remove-recent-dark.png": {
+    "control": "More (\u2022\u2022\u2022) beside a recent search",
+    "x": 1014,
+    "y": 671,
+    "w": 132,
+    "h": 132
+  },
+  "confirm-max-light.png": {
+    "control": "Work Up by Feel",
+    "x": 82,
+    "y": 1995,
+    "w": 1043,
+    "h": 167
+  },
+  "confirm-max-dark.png": {
+    "control": "Work Up by Feel",
+    "x": 82,
+    "y": 1995,
+    "w": 1043,
+    "h": 167
+  }
+}
