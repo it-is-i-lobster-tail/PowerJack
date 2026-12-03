@@ -43,15 +43,15 @@ struct TimedSetTests {
 
     @Test("The time box keeps digits up to 4:10 and reads its shown time back")
     func timeBox() {
-        #expect(WorkoutSetView.timeInput("130", previous: "13") == "130")
-        #expect(WorkoutSetView.timeInput("0:45", previous: "") == "0:45")
-        #expect(WorkoutSetView.timeInput("415", previous: "41") == "41")
-        #expect(WorkoutSetView.timeInput("1300", previous: "130") == "130")
-        #expect(WorkoutSetView.timeInput("1a", previous: "1") == "1")
-        #expect(WorkoutSetView.timeInput("", previous: "1") == "")
-        #expect(WorkoutSetView.enteredReps("0:45", timed: true) == 9)
-        #expect(WorkoutSetView.enteredReps("130", timed: true) == 18)
-        #expect(WorkoutSetView.enteredReps("9", timed: false) == 9)
+        #expect(SetInput.timeInput("130", previous: "13") == "130")
+        #expect(SetInput.timeInput("0:45", previous: "") == "0:45")
+        #expect(SetInput.timeInput("415", previous: "41") == "41")
+        #expect(SetInput.timeInput("1300", previous: "130") == "130")
+        #expect(SetInput.timeInput("1a", previous: "1") == "1")
+        #expect(SetInput.timeInput("", previous: "1") == "")
+        #expect(SetInput.enteredReps("0:45", timed: true) == 9)
+        #expect(SetInput.enteredReps("130", timed: true) == 18)
+        #expect(SetInput.enteredReps("9", timed: false) == 9)
     }
 
     @Test("A hold stopped early logs what was held, rounded down")
