@@ -2,7 +2,7 @@ import Charts
 import SwiftUI
 
 /// Donut charts stacked down the page, each followed by its table. The gallery tile shows the first donut alone.
-/// Every pie in the app draws through here, so they all pick, scrub and open the same way.
+/// Every pie in the app draws through here, so they all pick, spin, open and expand the same way.
 struct StudyPiesView: View {
     let pies: [StudyPie]
     let note: String?
@@ -48,17 +48,24 @@ struct StudyPiesView: View {
 
 /// A donut and its table, sharing one pick. Tapping a slice or its row picks it and shows its share in the middle.
 /// Tapping the picked one again opens it split one level down, or goes back to the whole when it can't split.
+/// A drag spins the donut, and the expand button opens it alone in full screen with the same pick and spin.
 struct StudyPieSection: View {
     let pie: StudyPie
     @Binding var selected: String?
     /// False draws the donut alone, for a page that names the slices some other way.
     var showsTable = true
     let open: (StudyPie.Slice) -> Void
+    @State private var rotation = Angle.zero
+    @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(pie.title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
-            StudyDonut(pie: pie, selected: $selected, tapPicked: tapPicked).frame(height: 220)
+            HStack {
+                Text(pie.title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                ExpandChartButton(title: pie.title) { expanded = true }
+            }
+            StudyDonut(pie: pie, selected: $selected, rotation: $rotation, tapPicked: tapPicked).frame(height: 220)
             if showsTable {
                 StudyPieTable(pie: pie, selected: selected) { name in
                     if selected == name { tapPicked(name) } else { selected = name }
@@ -68,6 +75,16 @@ struct StudyPieSection: View {
         .sensoryFeedback(.selection, trigger: selected)
         .animation(.snappy(duration: 0.25), value: selected)
         .onChange(of: pie) { selected = nil }
+        .fullScreenCover(isPresented: $expanded) {
+            ExpandedChartPresentation(title: pie.title, close: { expanded = false }, accessory: { EmptyView() }) {
+                // No pages open from full screen, so tapping the picked slice again only goes back to the whole.
+                StudyDonut(pie: pie, selected: $selected, rotation: $rotation, opens: false) { _ in selected = nil }
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
+                    .modifier(ExportableChart())
+                    .animation(.snappy(duration: 0.25), value: selected)
+            }
+        }
     }
 
     private func tapPicked(_ name: String) {
@@ -97,10 +114,17 @@ private extension StudyPie {
 private struct StudyDonut: View {
     let pie: StudyPie
     @Binding var selected: String?
+    /// How far the donut is turned clockwise. The gallery tile never turns.
+    var rotation: Binding<Angle> = .constant(.zero)
+    /// False where tapping the picked slice can't open it, so the middle shows no chevron.
+    var opens = true
     /// Nil on the gallery tile, which only draws the pie.
     var tapPicked: ((String) -> Void)?
-    /// What was picked when the finger came down, to tell a tap on the picked slice from a first tap.
-    @State private var pickedAtTouch: String??
+    /// Where the finger is round the ring, while it's down.
+    @State private var fingerTurn: Double?
+    /// True once the finger has moved far enough to spin rather than tap.
+    @State private var spinning = false
+    @State private var coast: Task<Void, Never>?
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -116,19 +140,21 @@ private struct StudyDonut: View {
                 .accessibilityValue(StudyPie.percent(pie.share(slice)))
         }
         .chartLegend(.hidden)
-        .chartOverlay { proxy in
+        // Only the ring turns. The middle stays upright.
+        .rotationEffect(rotation.wrappedValue)
+        .overlay {
             GeometryReader { geometry in
-                if tapPicked != nil, let anchor = proxy.plotFrame {
-                    let frame = geometry[anchor]
-                    let radius = min(frame.width, frame.height) / 2
-                    let center = CGPoint(x: frame.midX, y: frame.midY)
+                if tapPicked != nil {
+                    let radius = min(geometry.size.width, geometry.size.height) / 2
+                    let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
                     middle.frame(width: radius).position(center)
                     Color.clear
                         .contentShape(Ring(center: center, inner: radius * 0.5, outer: radius * 1.05), eoFill: true)
-                        .gesture(scrub(center: center))
+                        .gesture(spinOrTap(center: center))
                 }
             }
         }
+        .onDisappear { coast?.cancel() }
     }
 
     /// The picked slice's amount, name and share, one per line, or the whole amount when nothing is picked.
@@ -140,7 +166,7 @@ private struct StudyDonut: View {
             if let slice {
                 HStack(spacing: 3) {
                     Text(slice.name).lineLimit(2)
-                    if !slice.parts.isEmpty { Image(systemName: "chevron.right").imageScale(.small) }
+                    if opens && !slice.parts.isEmpty { Image(systemName: "chevron.right").imageScale(.small) }
                 }
                 .font(.caption).foregroundStyle(.secondary)
                 Text(StudyPie.percent(pie.share(slice))).font(.caption).monospacedDigit().foregroundStyle(.secondary)
@@ -155,27 +181,79 @@ private struct StudyDonut: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// A finger on the ring picks the slice under it, and sliding round the ring moves the pick.
-    /// Lifting it from the slice that was already picked counts as tapping that slice again.
-    private func scrub(center: CGPoint) -> some Gesture {
+    /// Dragging round the ring turns the donut with the finger, and a flick lets it coast to a stop.
+    /// A touch that barely moves is a tap: it picks the slice under it, or taps the picked one again.
+    private func spinOrTap(center: CGPoint) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { drag in
-                if pickedAtTouch == nil { pickedAtTouch = .some(selected) }
-                if let name = pie.slice(atTurn: turn(of: drag.location, from: center))?.name, name != selected {
-                    selected = name
+                if fingerTurn == nil {
+                    coast?.cancel()
+                    fingerTurn = PieTurn.turn(of: drag.startLocation, from: center)
                 }
+                if hypot(drag.translation.width, drag.translation.height) >= 10 { spinning = true }
+                guard spinning, let last = fingerTurn else { return }
+                let now = PieTurn.turn(of: drag.location, from: center)
+                rotation.wrappedValue += .degrees(PieTurn.step(from: last, to: now) * 360)
+                fingerTurn = now
             }
             .onEnded { drag in
-                let tappedPicked = pickedAtTouch == .some(selected) && hypot(drag.translation.width, drag.translation.height) < 10
-                pickedAtTouch = nil
-                if tappedPicked, let selected { tapPicked?(selected) }
+                defer { fingerTurn = nil; spinning = false }
+                if spinning {
+                    coast(from: PieTurn.spinSpeed(of: drag.velocity, at: drag.location, from: center))
+                } else if let name = pie.slice(atTurn: PieTurn.turn(of: drag.location, from: center),
+                                               rotatedBy: rotation.wrappedValue)?.name {
+                    if name == selected { tapPicked?(name) } else { selected = name }
+                }
             }
     }
 
-    /// Clockwise from twelve o'clock, as the pie is drawn, from 0 to 1.
-    private func turn(of point: CGPoint, from center: CGPoint) -> Double {
-        let turn = atan2(point.x - center.x, center.y - point.y) / (2 * .pi)
-        return turn < 0 ? turn + 1 : turn
+    /// Lets the donut keep turning after a flick, slowing to a stop within about one more turn.
+    private func coast(from speed: Double) {
+        let settle = 0.35
+        coast = Task {
+            var speed = min(max(speed, -360 / settle), 360 / settle)
+            let clock = ContinuousClock()
+            var last = clock.now
+            while abs(speed) > 4, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(8))
+                let now = clock.now
+                let seconds = (now - last) / .seconds(1)
+                last = now
+                rotation.wrappedValue += .degrees(speed * seconds)
+                speed *= exp(-seconds / settle)
+            }
+        }
+    }
+}
+
+/// The angle math behind spinning a donut. Turns go clockwise from twelve o'clock, 0 to 1 for a full circle.
+enum PieTurn {
+    /// Where a point sits round the center, as the pie is drawn, from 0 to just under 1.
+    static func turn(of point: CGPoint, from center: CGPoint) -> Double {
+        wrapped(atan2(point.x - center.x, center.y - point.y) / (2 * .pi))
+    }
+
+    /// The shortest way from one turn to the next, so passing twelve o'clock doesn't jump a whole circle.
+    static func step(from start: Double, to end: Double) -> Double {
+        wrapped(end - start + 0.5) - 0.5
+    }
+
+    /// How fast a finger moving at this velocity is going round the center, in degrees a second, clockwise.
+    static func spinSpeed(of velocity: CGSize, at point: CGPoint, from center: CGPoint) -> Double {
+        let x = point.x - center.x, y = point.y - center.y
+        let distance = max(hypot(x, y), 1)
+        // Only the part of the motion going round the ring turns it.
+        let around = (velocity.width * -y + velocity.height * x) / distance
+        return around / distance * 180 / .pi
+    }
+
+    static func wrapped(_ turn: Double) -> Double { turn - turn.rounded(.down) }
+}
+
+extension StudyPie {
+    /// The slice under a finger at this turn, with the donut turned clockwise by the rotation.
+    func slice(atTurn turn: Double, rotatedBy rotation: Angle) -> Slice? {
+        slice(atTurn: PieTurn.wrapped(turn - rotation.degrees / 360))
     }
 }
 
