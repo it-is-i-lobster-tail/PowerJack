@@ -3,7 +3,7 @@ import Testing
 
 @testable import PowerJack
 
-/// Rep Ranges counts each muscle's and each lift's completed working sets by range,
+/// Reps by Muscle counts each group's, muscle's and exercise's reps and completed working sets by range,
 /// and its draw-in is remembered only until the app quits.
 @MainActor
 @Suite(.serialized)
@@ -48,12 +48,13 @@ struct RepRangeCountTests {
         #expect(rows[0].link == .muscle(.shoulders))
     }
 
-    @Test("A muscle's page lists every lift by sets, even ones with only a few")
+    @Test("A muscle's page lists every exercise by reps, even ones with only a few")
     func perLift() {
         let page = sample.repRangeLifts(for: .shoulders)
         #expect(page.overall?.split.total == 11)
-        #expect(page.lifts.map(\.name) == ["Lateral Raise", "Overhead Press", "Face Pull"])
-        #expect(page.lifts.map(\.split.counts).prefix(2) == [[0, 1, 2, 2], [3, 1, 0, 0]])
+        #expect(page.lifts.map(\.name) == ["Lateral Raise", "Face Pull", "Overhead Press"])
+        #expect(page.lifts.map(\.split.counts).prefix(2) == [[0, 1, 2, 2], [0, 0, 2, 0]])
+        #expect(page.lifts.map(\.reps) == [75, 30, 23])
         #expect(page.lifts.first?.link == .lift("raise"))
         #expect(sample.repRangeLifts(for: .calves).overall == nil)
     }
@@ -72,10 +73,75 @@ struct RepRangeCountTests {
     @Test("The chart's rows and table come from the same counts")
     func chartMatchesHelper() {
         let result = sample.result(for: .repRanges)
-        #expect(result.repRangeRows == sample.repRangeMuscleRows(muscles: Muscle.allCases))
+        #expect(result.repRangeRows == sample.repRangeRows(parts: StudyHistory.muscleGroups, dots: true))
         #expect(result.usesRepRangeBars)
-        #expect(result.detail?.rows.first == ["Shoulders", "3", "2", "4", "2"])
-        #expect(result.summary.contains("1–5 reps: 5 sets"))
+        #expect(result.detail?.rows.first == ["Shoulders", "91%", "128", "3", "2", "4", "2"])
+        #expect(result.summary.hasPrefix("140 reps"))
+    }
+
+    @Test("Reps by Muscle rows are muscle groups by reps, with share, change and their pie color")
+    func groupRows() throws {
+        let rows = history([
+            session("curl", "Curl", .biceps, reps: [10, 10]),
+            session("push", "Pushdown", .triceps, reps: [10, 10]),
+            session("squat", "Squat", .quads, reps: [5, 5]),
+            session("squat", "Squat", .quads, reps: [5, 5, 5, 5], daysAgo: 120),
+            session("curl", "Curl", .biceps, reps: [10, 10, 10, 10, 10], daysAgo: 120),
+        ]).result(for: .repRanges)
+        #expect(rows.repRangeRows.map(\.name) == ["Arms", "Legs"])
+        let arms = try #require(rows.repRangeRows.first)
+        #expect(arms.link == .group("Arms"))
+        #expect(arms.reps == 40)
+        #expect(arms.share == 0.8)
+        #expect(arms.change == -10, "40 reps now against 50 in the 3 months before")
+        #expect(arms.dot == StudyHistory.muscleGroups.firstIndex { $0.name == "Arms" })
+        #expect(rows.repRangeRows.last?.link == .group("Legs"))
+        #expect(rows.repRangeRows.last?.change == -10)
+        let pie = try #require(rows.repsPie)
+        #expect(pie.slices.map(\.name) == ["Arms", "Legs"])
+        #expect(pie.total == 50)
+        #expect(pie.slices.first?.color == arms.dot, "a row's dot matches its slice")
+        #expect(rows.headline == "Arms 80% of reps")
+    }
+
+    @Test("A one-muscle group opens its muscle page; a group page lists its muscles")
+    func groupLinks() throws {
+        let result = sample.result(for: .repRanges)
+        #expect(result.repRangeRows.map(\.link) == [.muscle(.shoulders), .muscle(.chest)])
+        let arms = history([
+            session("curl", "Curl", .biceps, reps: [10, 10, 10]),
+            session("push", "Pushdown", .triceps, reps: [10]),
+        ])
+        let muscles = arms.repRangeMuscleRows(muscles: [.biceps, .triceps, .forearms])
+        #expect(muscles.map(\.name) == ["Biceps", "Triceps"])
+        #expect(muscles.map(\.share) == [0.75, 0.25])
+        let page = arms.repRangeLifts(for: [.biceps, .triceps, .forearms], name: "Arms")
+        #expect(page.overall?.reps == 40)
+        #expect(page.overall?.share == 1)
+        #expect(page.lifts.map(\.name) == ["Curl", "Pushdown"])
+    }
+
+    @Test("Changes and Muscle Volume leave the gallery but still open from saved favorites and views")
+    func hiddenCharts() throws {
+        #expect(TrainingStudy.galleryTiles.contains(.repRanges))
+        #expect(!TrainingStudy.galleryTiles.contains(.changes))
+        #expect(!TrainingStudy.galleryTiles.contains(.muscleVolume))
+        let favorites = try FavoriteCharts(data: Data()).toggling(.muscleVolume, options: StudyOptions(range: .week), name: "Reps")
+        #expect(FavoriteCharts(data: favorites).charts.first?.study == .muscleVolume)
+        #expect(sample.result(for: .muscleVolume).figure != nil)
+        #expect(sample.result(for: .changes).figure != nil)
+    }
+
+    @Test("All history has nothing before it, so no change shows")
+    func allHidesChange() {
+        var parts = HistoryParts()
+        parts.imported = [session("curl", "Curl", .biceps, reps: [10, 10])]
+        let all = StudyHistory(parts: parts, unit: .pounds, today: Self.today, calendar: Self.calendar)
+            .configured(for: StudyOptions(range: .all), study: .repRanges)
+        #expect(all.repRangeMuscleRows(muscles: Muscle.allCases).map(\.change) == [nil])
+        #expect(all.repRangeLifts(for: .biceps).overall?.change == nil)
+        #expect(all.result(for: .repRanges, options: StudyOptions(range: .all)).repRangeRows.first?.change == nil)
+        #expect(all.result(for: .repRanges, options: StudyOptions(range: .all)).repRangeRows.first?.share == 1)
     }
 
     @Test("A chart draws in once per launch, remembered in memory only")
