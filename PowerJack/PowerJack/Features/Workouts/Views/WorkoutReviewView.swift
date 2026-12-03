@@ -71,15 +71,7 @@ struct WorkoutReviewView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .confirmationDialog(
-            "\(remainingSets) \(remainingSets == 1 ? "set isn't" : "sets aren't") logged",
-            isPresented: $isConfirmingFinish,
-            titleVisibility: .visible
-        ) {
-            Button("Skip and Finish", role: .destructive, action: onFinish)
-        } message: {
-            Text("Unlogged sets are skipped when the workout finishes.")
-        }
+        .finishWorkoutDialog(isPresented: $isConfirmingFinish, remainingSets: remainingSets, onFinish: onFinish)
     }
 
     /// Asks first when sets are still waiting, so nothing is skipped by accident.
