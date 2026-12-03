@@ -17,6 +17,8 @@ struct WatchExerciseView: View {
 
     @Bindable var workoutExercise: WorkoutExercise
     let onSetLogged: () -> Void
+    /// Opens the exercise's actions (swap, skip and the rest) from a tap on its name.
+    let onShowActions: () -> Void
 
     @State private var entry: SetEntry?
     @State private var editing: SetField?
@@ -46,21 +48,30 @@ struct WatchExerciseView: View {
                             WorkoutHeartRateLabel(bpm: bpm, font: .system(size: heartRateSize, weight: .medium))
                                 .frame(maxWidth: .infinity, alignment: .center)
                         }
-                        exerciseHeading
+                        Button(action: onShowActions) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                exerciseHeading
+                                if workoutExercise.checkInPending {
+                                    Label("Check-in required", systemImage: "cross.case")
+                                        .font(.footnote)
+                                        .foregroundStyle(.orange)
+                                } else if let workoutSet, entry != nil {
+                                    setHeader(workoutSet)
+                                } else {
+                                    Label(workoutExercise.workingSetsDoneText, systemImage: Self.doneSymbol(workoutExercise))
+                                        .font(.footnote)
+                                }
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens exercise actions")
 
-                        if workoutExercise.checkInPending {
-                            Label("Check-in required", systemImage: "cross.case")
-                                .font(.footnote)
-                                .foregroundStyle(.orange)
-                        } else if let workoutSet, let entry {
-                            setHeader(workoutSet)
+                        if !workoutExercise.checkInPending, let entry {
                             Spacer(minLength: 2)
                             values(entry)
                                 .frame(maxWidth: .infinity, alignment: .center)
                             Spacer(minLength: 4)
-                        } else {
-                            Label(workoutExercise.workingSetsDoneText, systemImage: Self.doneSymbol(workoutExercise))
-                                .font(.footnote)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .topLeading)
@@ -125,7 +136,16 @@ struct WatchExerciseView: View {
     }
 
     private func setHeader(_ workoutSet: WorkoutSet) -> some View {
-        let counter = setCounter(workoutSet)
+        let counter = HStack(spacing: 4) {
+            if let equipment = exercise?.watchEquipmentName {
+                Text(equipment)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text("·")
+                    .accessibilityHidden(true)
+            }
+            setCounter(workoutSet)
+        }
         return Group {
             if let index = workoutExercise.supersetIndex {
                 let superset = HStack(spacing: 3) {
@@ -141,12 +161,18 @@ struct WatchExerciseView: View {
                         superset
                     }
                 } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        counter
-                        Spacer(minLength: 0)
-                        superset
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.65)
+                    // Superset joins the line when it fits, else drops below it.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            counter
+                            Spacer(minLength: 0)
+                            superset
+                                .lineLimit(1)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            counter
+                            superset
+                        }
                     }
                 }
             } else {
