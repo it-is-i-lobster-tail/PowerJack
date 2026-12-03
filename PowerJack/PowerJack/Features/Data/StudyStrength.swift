@@ -138,7 +138,9 @@ extension StudyHistory {
             let from = offset(end, days: -7 * Self.trendWeeks)
             if includes(start) || includes(offset(end, days: -1)),
                let best = days.filter({ $0.date >= from && $0.date < end }).map(\.value).max() {
-                points.append(StudyPoint(max(start, selectedRange?.start ?? start).timeIntervalSince1970, best))
+                // Never before the range or the lift's first day, so the axis stays inside both.
+                points.append(StudyPoint(max(start, selectedRange?.start ?? calendar.startOfDay(for: first)).timeIntervalSince1970,
+                                         best))
             }
             start = end
         }
