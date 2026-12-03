@@ -27,6 +27,8 @@ struct WorkoutDetailContent: View {
         let hidden = idleControls?.isHidden == true
         let revealing = hidden && pageScroll.swipeStartPage != nil
         let offset = pageScroll.swipeOffset(lastPage: review == nil ? workoutExercises.count - 1 : workoutExercises.count)
+        // The cards fade out as the Review page swipes in, so they never sit over Finish Workout.
+        let onReview = review == nil ? 0 : ExercisePreviewStrip.focus(ofCard: workoutExercises.count, pagePosition: pageScroll.position)
         WorkoutExercisePager(
             screenWidth: screenWidth,
             workoutExercises: workoutExercises,
@@ -60,9 +62,9 @@ struct WorkoutDetailContent: View {
                 Rectangle().scaleEffect(x: revealing ? abs(offset) : 1, y: 1,
                                         anchor: offset < 0 ? .leading : .trailing)
             }
-            .opacity(hidden && !revealing ? 0 : 1)
-            .allowsHitTesting(!hidden)
-            .accessibilityHidden(hidden)
+            .opacity(hidden && !revealing ? 0 : 1 - onReview)
+            .allowsHitTesting(!hidden && onReview < 0.5)
+            .accessibilityHidden(hidden || onReview >= 0.5)
             .frame(height: idleControls?.previewStripCollapsed == true && !revealing ? 0 : nil)
         }
         .frame(width: screenWidth)
