@@ -104,9 +104,9 @@ struct LoadableBodyweightTests {
         #expect(workoutSet.status == .complete)
         #expect(workoutSet.weightTenthsPounds == 0)
 
-        #expect(WorkoutSetView.weightInput("02", previous: "0") == "2")
-        #expect(WorkoutSetView.weightInput("0.5", previous: "0.") == "0.5")
-        #expect(WorkoutSetView.weightInput("00", previous: "0") == "0")
+        #expect(SetInput.weightInput("02", previous: "0") == "2")
+        #expect(SetInput.weightInput("0.5", previous: "0.") == "0.5")
+        #expect(SetInput.weightInput("00", previous: "0") == "0")
     }
 
     @Test("The Live Activity and rest timer say BW for bodyweight alone, and the voice leaves it out")
@@ -188,7 +188,7 @@ struct LoadableBodyweightTests {
     @Test("PowerJack keeps loadable bodyweight off main lifts")
     func powerJackRoles() throws {
         let dip = try #require(ExerciseCatalog.entries.first { $0.id == "weighted-dip" }).makeExercise()
-        let exercise = PowerJackPlanner.exercise(dip)
+        let exercise = PowerJackExercise(dip)
         #expect(exercise.addsToBodyweight && exercise.pattern == .verticalPush)
         #expect(!exercise.isMainLiftEligible)
     }

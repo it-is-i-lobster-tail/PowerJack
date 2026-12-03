@@ -53,8 +53,8 @@ struct WorkoutSetView: View {
         self.repsOnly = repsOnly
         self.number = number ?? workoutSet.order + 1
         self.onWeightChange = onWeightChange
-        _repsText = State(initialValue: Self.text(forReps: workoutSet.reps, timed: workoutSet.workoutExerciseValue?.isTimed == true))
-        _weightText = State(initialValue: Self.text(forWeight: workoutSet.weightTenthsPounds, in: .current))
+        _repsText = State(initialValue: SetInput.text(forReps: workoutSet.reps, timed: workoutSet.workoutExerciseValue?.isTimed == true))
+        _weightText = State(initialValue: SetInput.text(forWeight: workoutSet.weightTenthsPounds, in: .current))
     }
 
     /// A timed hold shows its reps as time, 5 seconds a rep, and takes time typed like a microwave.
@@ -110,7 +110,7 @@ struct WorkoutSetView: View {
     /// Zero reps are shown as invalid and never saved. A time is only checked once it's typed,
     /// since "130" starts as 0:01.
     private var repsInvalid: Bool {
-        guard !(isTimed && repsIsFocused), let reps = Self.enteredReps(repsText, timed: isTimed) else { return false }
+        guard !(isTimed && repsIsFocused), let reps = SetInput.enteredReps(repsText, timed: isTimed) else { return false }
         return !WorkoutSet.isValidReps(reps)
     }
 
@@ -319,15 +319,15 @@ struct WorkoutSetView: View {
             // A fix that can't be saved, such as an emptied box, shows what's logged again.
             if isCorrecting {
                 if field != .weight(workoutSet.id) {
-                    weightText = Self.text(forWeight: workoutSet.weightTenthsPounds, in: weightUnit)
+                    weightText = SetInput.text(forWeight: workoutSet.weightTenthsPounds, in: weightUnit)
                 }
                 if field != .reps(workoutSet.id) {
-                    repsText = Self.text(forReps: workoutSet.reps, timed: isTimed)
+                    repsText = SetInput.text(forReps: workoutSet.reps, timed: isTimed)
                 }
             }
             // Typed time reads back as the 5 second step it was saved as, such as 47 as 0:45.
             if isTimed, field != .reps(workoutSet.id), !repsInvalid {
-                repsText = Self.text(forReps: workoutSet.reps, timed: true)
+                repsText = SetInput.text(forReps: workoutSet.reps, timed: true)
             }
         }
         .onChange(of: repsText) { oldValue, newValue in
@@ -339,27 +339,27 @@ struct WorkoutSetView: View {
         .onChange(of: workoutSet.reps) { _, newValue in
             // Keep text in sync when the model changes elsewhere, e.g. completing with planned values.
             // A time being typed rounds as it goes ("1" is 0:00), so it's left as typed until done.
-            if Self.enteredReps(repsText, timed: isTimed) != newValue, !repsInvalid, !(isTimed && repsIsFocused) {
-                repsText = Self.text(forReps: newValue, timed: isTimed)
+            if SetInput.enteredReps(repsText, timed: isTimed) != newValue, !repsInvalid, !(isTimed && repsIsFocused) {
+                repsText = SetInput.text(forReps: newValue, timed: isTimed)
             }
         }
         .onChange(of: workoutSet.weightTenthsPounds) { _, newValue in
             if enteredWeight(weightText) != newValue {
-                weightText = Self.text(forWeight: newValue, in: weightUnit)
+                weightText = SetInput.text(forWeight: newValue, in: weightUnit)
             }
         }
         .onChange(of: isTimed) { _, timed in
             // A substitute or an edit can switch the exercise between reps and time.
-            repsText = Self.text(forReps: workoutSet.reps, timed: timed)
+            repsText = SetInput.text(forReps: workoutSet.reps, timed: timed)
         }
         .onChange(of: weightUnit) { _, unit in
             // Switching units in Settings mid-workout shows the same weight in the new unit.
-            weightText = Self.text(forWeight: workoutSet.weightTenthsPounds, in: unit)
+            weightText = SetInput.text(forWeight: workoutSet.weightTenthsPounds, in: unit)
         }
         .onChange(of: weightIsFocused) { _, isFocused in
             // Tapping "BW" empties the box, so typed weight replaces the 0 instead of joining it.
             guard workoutSet.addsToBodyweight, workoutSet.weightTenthsPounds == 0 else { return }
-            weightText = isFocused ? "" : Self.text(forWeight: 0, in: weightUnit)
+            weightText = isFocused ? "" : SetInput.text(forWeight: 0, in: weightUnit)
         }
     }
 
@@ -380,13 +380,13 @@ struct WorkoutSetView: View {
 
     private func updateReps(from text: String, previous: String) {
         guard isEditable else { return }
-        let allowed = isTimed ? Self.timeInput(text, previous: previous) : Self.repsInput(text, previous: previous)
+        let allowed = isTimed ? SetInput.timeInput(text, previous: previous) : SetInput.repsInput(text, previous: previous)
         if allowed != text {
             repsText = allowed
             return
         }
         // Zero reps are stored as nil so they can never be saved.
-        let newValue = Self.enteredReps(allowed, timed: isTimed)
+        let newValue = SetInput.enteredReps(allowed, timed: isTimed)
         guard newValue != workoutSet.reps else { return }
         if isCorrecting {
             if let newValue, WorkoutSet.isValidReps(newValue), workoutSet.correctReps(newValue) {
@@ -400,13 +400,13 @@ struct WorkoutSetView: View {
 
     private func updateWeight(from text: String, previous: String) {
         guard isEditable else { return }
-        let allowed = Self.weightInput(text, previous: previous, unit: weightUnit)
+        let allowed = SetInput.weightInput(text, previous: previous, unit: weightUnit)
         if allowed != text {
             weightText = allowed
             return
         }
         // The box already shows the stored weight, e.g. after a unit switch. Reading it back would round it.
-        guard text != Self.text(forWeight: workoutSet.weightTenthsPounds, in: weightUnit) else { return }
+        guard text != SetInput.text(forWeight: workoutSet.weightTenthsPounds, in: weightUnit) else { return }
         // Stored in tenths of a pound whatever the unit, so a typed weight keeps its value.
         let newValue = enteredWeight(text)
         let previousValue = workoutSet.weightTenthsPounds
@@ -445,52 +445,6 @@ struct WorkoutSetView: View {
         let value = Double(text.replacingOccurrences(of: ",", with: ".")) ?? 0
         if value > 0 { return weightUnit.tenthsPounds(from: value) }
         return workoutSet.addsToBodyweight ? 0 : nil
-    }
-
-    /// Keeps typed reps to whole numbers from 0 to `WorkoutSet.maxReps`; anything else keeps `previous`.
-    static func repsInput(_ text: String, previous: String) -> String {
-        let digits = text.filter(\.isNumber)
-        guard !digits.isEmpty else { return "" }
-        guard digits.count <= String(WorkoutSet.maxReps).count,
-              let reps = Int(digits), reps <= WorkoutSet.maxReps
-        else { return previous }
-        return digits
-    }
-
-    /// Keeps typed time to digits, with the colon it's shown with, up to `WorkoutSet.maxReps` (4:10);
-    /// anything else keeps `previous`. Read like a microwave: "130" is 1:30 (see `HoldTime`).
-    static func timeInput(_ text: String, previous: String) -> String {
-        guard text.allSatisfy({ $0.isNumber || $0 == ":" }), text.filter({ $0 == ":" }).count <= 1 else { return previous }
-        let digits = text.filter(\.isNumber)
-        guard !digits.isEmpty else { return "" }
-        guard String(digits.drop { $0 == "0" }).count <= 3,
-              let seconds = HoldTime.seconds(typed: digits),
-              seconds <= HoldTime.seconds(reps: WorkoutSet.maxReps)
-        else { return previous }
-        return text
-    }
-
-    /// The reps in a reps or time box: "9", or "0:45" and "45" for a timed set, rounded to the nearest 5 seconds.
-    static func enteredReps(_ text: String, timed: Bool) -> Int? {
-        timed ? HoldTime.reps(typed: text.filter(\.isNumber)) : Int(text)
-    }
-
-    /// Keeps typed weight from 0 to the heaviest weight a set can log in `unit`, to one decimal;
-    /// anything else keeps `previous`. A digit typed after a lone 0 replaces it, so "0" then "2" reads "2".
-    static func weightInput(_ text: String, previous: String, unit: WeightUnit = .pounds) -> String {
-        let parts = text.split(omittingEmptySubsequences: false) { $0 == "." || $0 == "," }
-        guard parts.count <= 2,
-              parts.allSatisfy({ $0.allSatisfy(\.isNumber) }),
-              parts[0].count <= String(Int(unit.maxEntry)).count,
-              parts.count == 1 || parts[1].count <= 1
-        else { return previous }
-
-        let value = Double(text.replacingOccurrences(of: ",", with: ".")) ?? 0
-        guard value <= unit.maxEntry else { return previous }
-        if text.count > 1, text.first == "0", text.dropFirst().first?.isNumber == true {
-            return String(text.dropFirst())
-        }
-        return text
     }
 
     private var completionHint: String {
@@ -545,14 +499,6 @@ struct WorkoutSetView: View {
 
     private static func selectingAll(_ text: String) -> TextSelection {
         TextSelection(range: text.startIndex..<text.endIndex)
-    }
-
-    private static func text(forReps reps: Int?, timed: Bool) -> String {
-        reps.map { HoldTime.repsText($0, timed: timed) } ?? ""
-    }
-
-    private static func text(forWeight tenthsPounds: Int?, in unit: WeightUnit) -> String {
-        tenthsPounds.map(unit.format(tenthsPounds:)) ?? ""
     }
 }
 

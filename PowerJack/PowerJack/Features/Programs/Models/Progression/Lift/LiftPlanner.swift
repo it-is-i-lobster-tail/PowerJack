@@ -22,13 +22,7 @@ enum LiftPlanner: WeekPlanner {
         for workout in week.workouts {
             for workoutExercise in workout.liftExercises {
                 guard let kind = kinds[ObjectIdentifier(workoutExercise)] else { continue }
-                if kind == .strength {
-                    planStrength(workoutExercise, in: program)
-                } else {
-                    // Week 1 keeps the template's sets, as Build does.
-                    workoutExercise.setProgression(rirTarget: nil, code: code(for: kind, deload: false), note: nil)
-                    workoutExercise.suggestStartingWeights()
-                }
+                planFirstWeek(workoutExercise, as: kind, in: program)
             }
         }
         Logger.program.info("Set up week 1 of a lift program")
@@ -55,14 +49,14 @@ enum LiftPlanner: WeekPlanner {
         }
     }
 
-    static func canReplan(_ week: ProgramWeek, in program: Program) -> Bool {
-        week.order > 0
-    }
-
     static func replan(_ workouts: [Workout], of week: ProgramWeek, in program: Program) {
         let weeks = program.programWeeks
-        guard let index = weeks.firstIndex(where: { $0 === week }), index > 0 else { return }
+        guard let index = weeks.firstIndex(where: { $0 === week }) else { return }
         placeInBlock(week, at: index, in: program)
+        if index == 0 {
+            replanFirstWeek(workouts, of: week, in: program)
+            return
+        }
         let source = weeks[index - 1]
         let kinds = kinds(in: source, of: program)
         for workout in workouts {
@@ -77,23 +71,36 @@ enum LiftPlanner: WeekPlanner {
         Logger.program.info("Replanned \(workouts.count) lift workouts of week \(index + 1)")
     }
 
+    /// Week 1 has no week before it, so its days that haven't started are planned again as `setUpFirstWeek`
+    /// plans them, keeping the sets of every lift but the strength ones.
+    private static func replanFirstWeek(_ workouts: [Workout], of week: ProgramWeek, in program: Program) {
+        let kinds = kinds(in: week, of: program)
+        for workout in workouts {
+            for workoutExercise in workout.liftExercises where !workoutExercise.keepsHandChanges {
+                guard let kind = kinds[ObjectIdentifier(workoutExercise)] else { continue }
+                workoutExercise.clearPlannedProgression()
+                planFirstWeek(workoutExercise, as: kind, in: program)
+            }
+        }
+        Logger.program.info("Replanned \(workouts.count) lift workouts of week 1")
+    }
+
     // MARK: Kinds
 
-    /// Each lift's job in `week`, by its row. Strength programs pick strength lifts as Strengthen did; PowerJack
-    /// picks its main lifts, and a main lift's second time in the week is hypertrophy focus.
+    /// Each lift's job in `week`, by its row. Strength programs pick strength lifts as Strengthen did. PowerJack
+    /// picks its main lifts and alternates their days through the week: the 1st, 3rd, 5th… are strength and the
+    /// 2nd, 4th… hypertrophy focus. A second entry of a main lift in the same workout is hypertrophy focus.
     static func kinds(in week: ProgramWeek, of program: Program) -> [ObjectIdentifier: LiftKind] {
         let rows = week.workouts.map { $0.liftExercises.filter { $0.exercise != nil } }
         var kinds: [ObjectIdentifier: LiftKind] = [:]
         switch program.templateType {
         case .powerJack:
-            let roles = PowerJackRoles.assign(rows.map { $0.compactMap(\.exercise).map(PowerJackPlanner.exercise) })
-            var seen: Set<ObjectIdentifier> = []
+            let roles = PowerJackRoles.assign(rows.map { $0.compactMap(\.exercise).map(PowerJackExercise.init) })
             for (dayRows, dayRoles) in zip(rows, roles) {
                 for (row, role) in zip(dayRows, dayRoles) {
-                    guard let exercise = row.exercise else { continue }
                     switch role.role {
                     case .main:
-                        kinds[ObjectIdentifier(row)] = seen.insert(ObjectIdentifier(exercise)).inserted ? .strength : .focus
+                        kinds[ObjectIdentifier(row)] = role.tag == .volume ? .focus : .strength
                     case .secondary:
                         kinds[ObjectIdentifier(row)] = .focus
                     case .accessory:
@@ -116,6 +123,16 @@ enum LiftPlanner: WeekPlanner {
     }
 
     // MARK: Planning a slot
+
+    /// A week 1 slot: strength lifts from their max; the rest keep the template's sets, as Build does.
+    private static func planFirstWeek(_ workoutExercise: WorkoutExercise, as kind: LiftKind, in program: Program) {
+        if kind == .strength {
+            planStrength(workoutExercise, in: program)
+        } else {
+            workoutExercise.setProgression(rirTarget: nil, code: code(for: kind, deload: false), note: nil)
+            workoutExercise.suggestStartingWeights()
+        }
+    }
 
     private static func plan(
         _ workoutExercise: WorkoutExercise,
@@ -288,14 +305,16 @@ enum LiftPlanner: WeekPlanner {
 /// A lift's one-rep max, from every program's logs.
 enum LiftMax {
     /// After a strength session, the average of its set estimates with the reps left counted on every set, rising
-    /// at most the lifting level allows and never dropping when the plan was met (`LiftRules.nextMax`). Pain of moderate or worse holds the max. Before the first one, the best set of the last 12 weeks in any
-    /// program or import, or Strengthen's record. Deload weeks never count. Nil when there's nothing to go on.
+    /// at most the lifting level allows and never dropping when the plan was met (`LiftRules.nextMax`). Pain of
+    /// moderate or worse holds the max. Hypertrophy sessions in between don't move it, so the cap always holds.
+    /// Before the first strength session, the best set of the last 12 weeks in any program or import, or
+    /// Strengthen's record. Deload weeks never count. Nil when there's nothing to go on.
     /// A max the lifter entered wins until a strength session started after it.
     static func current(for exercise: Exercise, excluding slot: WorkoutExercise? = nil, now: Date = .now) -> Double? {
         let sessions = sessions(of: exercise, excluding: slot)
         if let entered = entered(for: exercise, sessions: sessions) { return entered }
 
-        if let last = sessions.last, last.row.liftKind == .strength {
+        if let last = sessions.last(where: { $0.row.liftKind == .strength }) {
             let planned = last.row.liftMaxPounds
             guard let estimate = LiftRules.nextMax(planned: planned, sets: last.sets, repsLeft: last.repsLeft, metPlan: last.metPlan, level: LiftingLevel.current(in: exercise.modelContext, now: now)) else { return nil }
             if last.row.feedback?.levelOfPain.rawValue ?? 0 >= LevelOfPain.moderate.rawValue, let planned {
