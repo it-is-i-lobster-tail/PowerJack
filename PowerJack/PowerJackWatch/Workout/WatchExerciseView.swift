@@ -67,7 +67,8 @@ struct WatchExerciseView: View {
                         .accessibilityHint("Opens exercise actions")
 
                         if !workoutExercise.checkInPending, let entry {
-                            Spacer(minLength: 2)
+                            // The pills' 44 pt tap frames already leave room above and below them.
+                            Spacer(minLength: 0)
                             values(entry)
                                 .frame(maxWidth: .infinity, alignment: .center)
                             Spacer(minLength: 0)
@@ -75,16 +76,21 @@ struct WatchExerciseView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .topLeading)
                 }
-                .scrollEdgeEffectHidden(true, for: .top)
+                .scrollEdgeEffectHidden(true, for: .all)
+                // Still when everything fits, so the crown doesn't nudge the screen.
+                .scrollBounceBehavior(.basedOnSize)
             }
-            if !workoutExercise.checkInPending, let workoutSet, let entry {
-                primaryAction(entry, on: workoutSet)
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, 6)
-                    .padding(.bottom, 8)
-                    // Dimmed on a lowered wrist, the set and rest stay; the button returns with the raise.
-                    .opacity(isLuminanceReduced ? 0 : 1)
+            // An inset, not a separate row: anything taller than the screen scrolls under the button
+            // instead of stopping at a hard edge above it.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !workoutExercise.checkInPending, let workoutSet, let entry {
+                    primaryAction(entry, on: workoutSet)
+                        .controlSize(.small)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.bottom, 8)
+                        // Dimmed on a lowered wrist, the set and rest stay; the button returns with the raise.
+                        .opacity(isLuminanceReduced ? 0 : 1)
+                }
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)
