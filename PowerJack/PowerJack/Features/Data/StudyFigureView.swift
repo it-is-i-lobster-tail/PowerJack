@@ -46,7 +46,10 @@ struct StudyFigureView: View {
                         } else if trace.style == .dots || trace.points.count == 1 {
                             PointMark(x: .value("Date", date), y: .value(study.yLabel, point.y)).foregroundStyle(ink(index))
                         } else {
-                            LineMark(x: .value("Date", date), y: .value(study.yLabel, point.y)).foregroundStyle(ink(index))
+                            LineMark(x: .value("Date", date), y: .value(study.yLabel, point.y))
+                                .interpolationMethod(.monotone)
+                                .lineStyle(StrokeStyle(lineWidth: compact ? 1.8 : 2.5, lineCap: .round))
+                                .foregroundStyle(ink(index))
                         }
                     }
                     .modifier(StudyValueAxis(compact: compact, values: values, seconds: trace.seconds))
@@ -193,17 +196,28 @@ extension StudyFigureView {
     /// One lift's title, its star on a page of several graphs, and its expand control.
     private func panelTitle(_ trace: StudySeries, whole: StudySeries, onlyGraph: Bool) -> some View {
         let title = "\(trace.name) · \(study.yLabel)"
-        return HStack(spacing: 0) {
-            Text(title).font(.headline)
-            Spacer(minLength: 8)
-            if !onlyGraph, let graphFavorites, let key = trace.exerciseKey {
-                GraphFavoriteButton(title: title, key: key, favorites: graphFavorites)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 0) {
+                Text(trace.best?.lift ?? title).font(.headline)
+                Spacer(minLength: 8)
+                if !onlyGraph, let graphFavorites, let key = trace.exerciseKey {
+                    GraphFavoriteButton(title: title, key: key, favorites: graphFavorites)
+                }
+                if let expandPanel {
+                    ExpandChartButton(title: title) {
+                        var panel = study
+                        panel.figure = .liftPanels([whole])
+                        expandPanel(panel, title)
+                    }
+                }
             }
-            if let expandPanel {
-                ExpandChartButton(title: title) {
-                    var panel = study
-                    panel.figure = .liftPanels([whole])
-                    expandPanel(panel, title)
+            if let best = trace.best {
+                Text(best.value).font(.title.weight(.semibold)).monospacedDigit()
+                Text(best.label).font(.subheadline).foregroundStyle(.secondary)
+                if let change = best.change {
+                    Text(change.text).font(.subheadline.weight(.medium))
+                        .foregroundStyle(change.delta == 0 ? AnyShapeStyle(.secondary)
+                                         : AnyShapeStyle(ChartPalette.change(change.delta, largest: abs(change.delta), scheme: scheme)))
                 }
             }
         }

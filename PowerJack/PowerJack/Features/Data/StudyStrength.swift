@@ -36,43 +36,71 @@ extension StudyHistory {
         var rows: [[String]] = []
         var weighted = 0
         for key in keys {
-            let lift = sessions.filter { $0.key == key && includes($0.date) && charted($0) && !$0.done.isEmpty }
-            guard let name = lift.last?.name else { continue }
-            if lift.contains(where: { EstimatedMax.estimates($0) }) {
+            // All of the lift's history, so the all-time best and the trend's first weeks see days before the range.
+            let history = sessions.filter { $0.key == key && charted($0) && !$0.done.isEmpty }
+            guard let name = history.last?.name, history.contains(where: { includes($0.date) }) else { continue }
+            let byDay = Dictionary(grouping: history) { calendar.startOfDay(for: $0.date) }
+            if history.contains(where: { EstimatedMax.estimates($0) }) {
                 weighted += 1
-                series.append(StudySeries(name: name, points: estimatePoints(lift.filter { EstimatedMax.estimates($0) }),
-                                          exerciseKey: key))
-                for session in lift {
-                    guard let best = session.best,
-                          let set = session.done.first(where: {
-                              ProgramExerciseHistory.estimate(load: $0.load, reps: $0.reps, rating: $0.rating)?.tenthsPounds
-                                  == best.tenthsPounds
-                          })
+                // Each day's best set, as a one-rep max in tenths of a pound.
+                var days: [(date: Date, set: StudySet, tenths: Int)] = []
+                for (_, sessions) in byDay {
+                    let sets = sessions.filter { EstimatedMax.estimates($0) }.flatMap { session in
+                        session.done.compactMap { set in Self.oneRepMax(set).map { (session.date, set, $0) } }
+                    }
+                    // A real single wins a tie, so a lifted max shows as lifted.
+                    guard let best = sets.max(by: { ($0.2, $0.1.reps == 1 ? 1 : 0) < ($1.2, $1.1.reps == 1 ? 1 : 0) })
                     else { continue }
-                    rows.append([day(session.date), name, set.load.map(loadText) ?? "—", set.reps.map(String.init) ?? "—",
-                                 loadText(best.tenthsPounds)])
+                    days.append(best)
                 }
+                days.sort { $0.date < $1.date }
+                for entry in days where includes(entry.date) {
+                    rows.append([day(entry.date), name, entry.set.load.map(loadText) ?? "—",
+                                 entry.set.reps.map(String.init) ?? "—", loadText(entry.tenths)])
+                }
+                var trace = StudySeries(name: name, points: trend(days.map { ($0.date, weight($0.tenths)) }),
+                                        exerciseKey: key)
+                if let top = days.max(by: { ($0.tenths, $0.set.reps == 1 ? 1 : 0) < ($1.tenths, $1.set.reps == 1 ? 1 : 0) }) {
+                    let lifted = top.set.reps == 1
+                    let set = top.set.load.map { "\(unit.format(tenthsPounds: $0)) × \(top.set.reps ?? 0) · " } ?? ""
+                    trace.best = StudyBest(
+                        lift: name, value: "\(Int(weight(top.tenths).rounded())) \(unit.symbol)",
+                        label: lifted ? "Best 1RM, lifted \(longDay(top.date))" : "Best est. 1RM · \(set)\(longDay(top.date))",
+                        change: change(trace.points) { "\(Int($0.rounded())) \(unit.symbol)" })
+                }
+                series.append(trace)
             } else {
-                let timed = lift.contains(where: \.timed)
-                let points = Dictionary(grouping: lift, by: \.workout).values.compactMap { workout -> StudyPoint? in
-                    guard let date = workout.first?.date, let best = workout.flatMap(\.done).compactMap(\.reps).max()
+                let timed = history.contains(where: \.timed)
+                let days = byDay.values.compactMap { sessions -> (date: Date, reps: Int)? in
+                    guard let date = sessions.first?.date, let best = sessions.flatMap(\.done).compactMap(\.reps).max()
                     else { return nil }
-                    rows.append([day(date), name, "—", HoldTime.repsText(best, timed: timed), "—"])
-                    return StudyPoint(date.timeIntervalSince1970, Double(timed ? HoldTime.seconds(reps: best) : best))
-                }.sorted { $0.x < $1.x }
-                series.append(StudySeries(name: "\(name) · \(timed ? Self.longestHold : Self.bestSetReps)", points: points,
-                                          exerciseKey: key, seconds: timed))
+                    return (date, best)
+                }.sorted { $0.date < $1.date }
+                for entry in days where includes(entry.date) {
+                    rows.append([day(entry.date), name, "—", HoldTime.repsText(entry.reps, timed: timed), "—"])
+                }
+                let value = { (reps: Int) in Double(timed ? HoldTime.seconds(reps: reps) : reps) }
+                let text = { (value: Double) in timed ? HoldTime.text(seconds: Int(value)) : "\(Int(value)) reps" }
+                var trace = StudySeries(name: "\(name) · \(timed ? Self.longestHold : Self.bestSetReps)",
+                                        points: trend(days.map { ($0.date, value($0.reps)) }), exerciseKey: key,
+                                        seconds: timed)
+                if let top = days.max(by: { $0.reps < $1.reps }) {
+                    trace.best = StudyBest(lift: name, value: text(value(top.reps)),
+                                           label: "\(timed ? "Longest hold" : "Best set") · \(longDay(top.date))",
+                                           change: change(trace.points) { (timed ? HoldTime.text(seconds: Int($0)) : "\(Int($0)) reps") })
+                }
+                series.append(trace)
             }
         }
         let holds = series.filter(\.seconds).count
-        let yLabel = weighted == series.count ? "Estimated max (\(unit.symbol))"
+        let yLabel = weighted == series.count ? "Estimated 1RM (\(unit.symbol))"
             : holds == series.count ? "Longest hold"
             : weighted == 0 ? (holds == 0 ? "Best set reps" : "Best set reps or longest hold")
-            : "Estimated max (\(unit.symbol)) or reps"
+            : "Estimated 1RM (\(unit.symbol)) or reps"
         let names = series.map(\.name)
         var result = traces(
-            id, names.isEmpty ? "Top lifts" : shortNames(names), "Workout date", yLabel, series, dates: true,
-            summary: "Each lift's best estimated one-rep max in each workout.",
+            id, names.isEmpty ? "Estimated 1RM" : shortNames(names), "Date", yLabel, series, dates: true,
+            summary: "Each lift's best estimated one-rep max over the 4 weeks before each week.",
             detail: StudyTable(columns: ["Date", "Lift", "Load", "Reps", "Estimate"], rows: rows.sorted { $0[0] > $1[0] }))
         if case .traces(let eligible, _) = result.figure { result.figure = .liftPanels(eligible) }
         if let first = series.first, let last = first.points.last {
@@ -80,9 +108,52 @@ extension StudyHistory {
             result.headline = first.seconds ? HoldTime.text(seconds: Int(last.y))
                 : reps ? "\(Int(last.y)) reps" : "\(Int(last.y.rounded())) \(unit.symbol)"
             result.subject = "\(shortName(Self.liftName(first.name))) · "
-                + (first.seconds ? Self.longestHold : reps ? "best set" : "est. max")
+                + (first.seconds ? Self.longestHold : reps ? "best set" : "est. 1RM")
         }
         return result
+    }
+
+    /// A set's one-rep max in tenths of a pound. A single is the max itself; more reps use the same Epley formula
+    /// the planner uses. Any set with weight and reps counts, so every day with a weighted set has a best.
+    static func oneRepMax(_ set: StudySet) -> Int? {
+        guard let load = set.load, load > 0, let reps = set.reps, reps > 0 else { return nil }
+        if reps == 1 { return load }
+        guard let pounds = LiftRules.oneRepMax(pounds: Double(load) / 10, reps: reps) else { return nil }
+        return Int((pounds * 10).rounded())
+    }
+
+    private func longDay(_ date: Date) -> String { date.formatted(.dateTime.month(.abbreviated).day().year()) }
+
+    /// Weeks the trend looks back over, so a light day or deload week doesn't read as a drop.
+    static let trendWeeks = 4
+
+    /// One point a week, at the week's start: the best day in the `trendWeeks` weeks up to the week's end.
+    /// Only weeks in the chart's range are kept.
+    func trend(_ days: [(date: Date, value: Double)]) -> [StudyPoint] {
+        guard let first = days.first?.date else { return [] }
+        var points: [StudyPoint] = []
+        var start = week(first)
+        while start <= today {
+            let end = offset(start, days: 7)
+            let from = offset(end, days: -7 * Self.trendWeeks)
+            if includes(start) || includes(offset(end, days: -1)),
+               let best = days.filter({ $0.date >= from && $0.date < end }).map(\.value).max() {
+                // Never before the range or the lift's first day, so the axis stays inside both.
+                points.append(StudyPoint(max(start, selectedRange?.start ?? calendar.startOfDay(for: first)).timeIntervalSince1970,
+                                         best))
+            }
+            start = end
+        }
+        return points
+    }
+
+    /// How much the trend rose or fell across the range, such as "+12 lb · Last 3 months".
+    private func change(_ points: [StudyPoint], _ text: (Double) -> String) -> StudyBest.Change? {
+        guard let first = points.first, let last = points.last, points.count > 1 else { return nil }
+        let delta = last.y - first.y
+        let shown = text(abs(delta))
+        let amount = shown.hasPrefix("0 ") || shown == "0:00" ? "No change" : (delta > 0 ? "+" : "−") + shown
+        return StudyBest.Change(text: "\(amount) · \(rangeLabel)", delta: shown.hasPrefix("0 ") ? 0 : delta)
     }
 
     private static let bestSetReps = "best set reps"
