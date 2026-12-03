@@ -274,6 +274,8 @@ struct StudyResult: Identifiable, Equatable {
     var subject: String?
     /// Reps by Muscle's rows, drawn as split bars rather than a generic bar chart.
     var repRangeRows: [RepRangeRow] = []
+    /// Reps by Muscle's donut of reps by muscle group, above its rows.
+    var repsPie: StudyPie?
     /// Set Volume's muscles, drawn as bars above its pie.
     var setVolumeRows: [SetVolumeRow] = []
     /// The weeks Set Volume averages over, for its group pages.

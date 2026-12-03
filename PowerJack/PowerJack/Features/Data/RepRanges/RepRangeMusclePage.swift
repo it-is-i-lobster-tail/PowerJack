@@ -1,16 +1,28 @@
 import SwiftUI
 
-/// One muscle's reps: its share and change, its rep ranges as a pie, then each exercise that trains it most,
-/// for the same dates as the chart it was opened from.
+/// One muscle's or muscle group's reps: its share and change, its rep ranges as a pie, a group's muscles,
+/// then each exercise that trains it most, for the same dates as the chart it was opened from.
 struct RepRangeMusclePage: View {
-    let muscle: Muscle
+    let name: String
+    let muscles: [Muscle]
     /// The chart's history, already set to its dates and lifts.
     let history: StudyHistory
     /// The range picked in the legend, highlighted in every bar on the page.
     @State private var focus: Int?
 
+    init(muscle: Muscle, history: StudyHistory) {
+        self.init(name: muscle.rawValue.capitalized, muscles: [muscle], history: history)
+    }
+
+    init(name: String, muscles: [Muscle], history: StudyHistory) {
+        self.name = name
+        self.muscles = muscles
+        self.history = history
+    }
+
     var body: some View {
-        let split = history.repRangeLifts(for: muscle)
+        let split = history.repRangeLifts(for: muscles, name: name)
+        let muscleRows = muscles.count > 1 ? history.repRangeMuscleRows(muscles: muscles) : []
         let span = history.rangeLabel
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -26,9 +38,15 @@ struct RepRangeMusclePage: View {
                         RepRangeLegend(focus: $focus)
                     }
                 }
+                if !muscleRows.isEmpty {
+                    section("By muscle") {
+                        RepRangeBars(rows: muscleRows, drawKey: "repRanges.\(name).muscles", showsLegend: false,
+                                     focus: $focus)
+                    }
+                }
                 if !split.lifts.isEmpty {
                     section("By exercise") {
-                        RepRangeBars(rows: split.lifts, drawKey: "repRanges.\(muscle.rawValue).lifts", showsLegend: false,
+                        RepRangeBars(rows: split.lifts, drawKey: "repRanges.\(name).lifts", showsLegend: false,
                                      focus: $focus)
                     }
                 }
@@ -42,10 +60,10 @@ struct RepRangeMusclePage: View {
         .overlay {
             if split.overall == nil {
                 ContentUnavailableView("No Sets", systemImage: "chart.bar",
-                                       description: Text("No working sets for \(muscle.rawValue) in these dates."))
+                                       description: Text("No working sets for \(name.lowercased()) in these dates."))
             }
         }
-        .navigationTitle(muscle.rawValue.capitalized)
+        .navigationTitle(name)
         .accessibilityIdentifier("data.repRanges.muscle")
     }
 
