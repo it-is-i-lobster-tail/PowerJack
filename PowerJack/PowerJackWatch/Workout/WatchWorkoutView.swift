@@ -87,6 +87,7 @@ struct WatchWorkoutView: View {
             ForEach(Array(exercises.enumerated()), id: \.element.id) { index, workoutExercise in
                 WatchExerciseView(
                     workoutExercise: workoutExercise,
+                    rest: workout.rest(shownOn: workoutExercise),
                     onSetLogged: { setLogged(on: workoutExercise) },
                     onShowActions: { showActions(for: workoutExercise) }
                 )
@@ -99,16 +100,11 @@ struct WatchWorkoutView: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .overlay {
             GeometryReader { geometry in
-                HStack(spacing: 1) {
-                    navigationButton("Back", symbol: "chevron.backward") { dismiss() }
-                        .foregroundStyle(.tint)
-                        .opacity(isLuminanceReduced ? 0 : 1)
-                    restTimer
-                        .frame(maxWidth: .infinity)
-                }
-                .padding(.leading, 2)
-                .padding(.trailing, 49)
-                .frame(width: geometry.size.width, alignment: .leading)
+                navigationButton("Back", symbol: "chevron.backward") { dismiss() }
+                    .foregroundStyle(.tint)
+                    .opacity(isLuminanceReduced ? 0 : 1)
+                    .padding(.leading, 2)
+                    .frame(width: geometry.size.width, alignment: .leading)
             }
             .ignoresSafeArea(.container, edges: .top)
         }
@@ -195,34 +191,6 @@ struct WatchWorkoutView: View {
             WatchFeedbackView(workoutExercise: workoutExercise) { finishedSheet() }
         case .checkIn(let workoutExercise):
             WatchCheckInView(workoutExercise: workoutExercise) { finishedSheet() }
-        }
-    }
-
-    /// Counts down the rest of the exercise on screen, just under the top bar and clear of the system status icons.
-    @ViewBuilder private var restTimer: some View {
-        let rest = exerciseOnScreen.flatMap { workout.rest(shownOn: $0) }
-        TimelineView(.periodic(from: rest?.startedAt ?? .now, by: 1)) { context in
-            let resting = rest?.isResting(at: context.date) == true
-            let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
-            let remaining = Duration.seconds(seconds)
-
-            Color.clear
-                .frame(height: 21)
-                .overlay(alignment: .top) {
-                    if resting {
-                        Label(remaining.formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
-                            .font(.caption2.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.orange)
-                            .fixedSize()
-                            .offset(y: 24)
-                            .transition(.opacity)
-                            .accessibilityLabel("Rest, \(remaining.formatted(.units(allowed: [.minutes, .seconds])))")
-                    }
-                }
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: resting)
-                .frame(minHeight: 40)
-                .allowsHitTesting(false)
         }
     }
 
