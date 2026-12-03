@@ -14,6 +14,8 @@ struct ExerciseDraft {
     var customEquipmentName: String?
     var primaryMuscle: Muscle?
     var secondaryMuscles: [Muscle] = []
+    /// Counts time instead of reps, 5 seconds a rep. See `HoldTime`.
+    var isTimed = false
     var minReps: Int = Exercise.defaultMinReps
     var maxReps: Int = Exercise.defaultMaxReps
     var fatigueLevel: FatigueLevel = Exercise.defaultFatigueLevel {
@@ -25,7 +27,7 @@ struct ExerciseDraft {
     }
     // Seconds of rest that replace the fatigue level's rest. Nil uses the fatigue level.
     var customRestTime: Int?
-    // Built-in exercises keep their name, equipment and muscles. Only rep range, fatigue and rest change.
+    // Built-in exercises keep their name, equipment, muscles and count. Only rep range, fatigue and rest change.
     private(set) var isBuiltIn = false
     /// The built-in lifts (their sync keys), up to three, whose joint actions this one copies,
     /// the first also its pattern and style. Proposed from the name until the lifter picks, or None.
@@ -56,8 +58,9 @@ struct ExerciseDraft {
         name = exercise.exerciseName
         equipment = exercise.equipment
         customEquipmentName = exercise.customEquipmentName
-        primaryMuscle = exercise.primaryMuscleFocus
-        secondaryMuscles = exercise.secondaryMusclesValue
+        primaryMuscle = exercise.primaryMuscle
+        secondaryMuscles = exercise.secondaryMusclesInOrder
+        isTimed = exercise.isTimed
         minReps = exercise.minReps
         maxReps = exercise.maxReps
         fatigueLevel = exercise.fatigueLevel
@@ -190,6 +193,7 @@ struct ExerciseDraft {
         )
         exercise.customEquipmentName = customEquipmentName
         exercise.customRestTime = customRestTime
+        exercise.isTimed = isTimed
         return exercise
     }
 
@@ -202,8 +206,9 @@ struct ExerciseDraft {
             exercise.exerciseName = trimmedName
             exercise.equipment = equipment
             exercise.customEquipmentName = customEquipmentName
-            exercise.primaryMuscleFocus = primaryMuscle
+            exercise.primaryMuscle = primaryMuscle
             exercise.secondaryMuscles = secondaryMuscles
+            exercise.isTimed = isTimed
         }
         exercise.minReps = minReps
         exercise.maxReps = maxReps

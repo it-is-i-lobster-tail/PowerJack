@@ -41,6 +41,9 @@ final class WorkoutSet {
     private var bandPlannedIDValue: UUID? = nil
     // The planned band exercise's planned band while a one-time substitute holds the set (see `WorkoutExercise+Substitute`).
     private var originalPlannedBandIDValue: UUID? = nil
+    // When play was tapped on a timed set still to do: its Get Set and hold run from here (see `HoldClock`).
+    // Cleared when the set is logged or the hold cancelled. Nil on every row saved before it existed.
+    private var holdStartedAtValue: Date? = nil
 
     init(
         order: Int,
@@ -139,6 +142,11 @@ extension WorkoutSet {
     var completedAt: Date? { completedAtValue }
     // Started At
     var startedAt: Date? { startedAtValue }
+    /// When play was tapped on a timed set, while its Get Set or hold runs. See `holdClock`.
+    var holdStartedAt: Date? {
+        get { holdStartedAtValue }
+        set { holdStartedAtValue = newValue }
+    }
     // Original Planned Weight
     var originalPlannedWeightTenthsPounds: Int? { originalPlannedWeightTenthsPoundsValue }
 }
@@ -177,6 +185,16 @@ extension WorkoutSet {
         )
         descriptor.fetchLimit = 1
         return (try? context.fetch(descriptor))?.first?.completedAt
+    }
+
+    /// Up to `limit` logged sets from any program, the latest first.
+    static func latestLogged(limit: Int, in context: ModelContext) -> [WorkoutSet] {
+        var descriptor = FetchDescriptor<WorkoutSet>(
+            predicate: #Predicate { $0.completedAtValue != nil },
+            sortBy: [SortDescriptor(\.completedAtValue, order: .reverse)]
+        )
+        descriptor.fetchLimit = limit
+        return (try? context.fetch(descriptor)) ?? []
     }
     /// Weights above `maxWeightPounds` can never be logged. A weight of 0 is only kept on a loadable bodyweight
     /// exercise, where it means bodyweight alone (see `addsToBodyweight`).
@@ -270,6 +288,7 @@ extension WorkoutSet {
         statusValue = Status.complete
         completedAtValue = date
         startedAtValue = startedAt
+        holdStartedAtValue = nil
         Logger.workoutSet.debug("WorkoutSet Completed")
         TraceLog.record(.workout, "Completed \(traceDescription)")
     }
@@ -378,6 +397,7 @@ extension WorkoutSet {
         statusValue = Status.active
         completedAtValue = nil
         startedAtValue = nil
+        holdStartedAtValue = nil
         // A set starts out holding its target, so the lifter only edits it when they go off plan.
         // Loadable bodyweight with no target starts at bodyweight alone.
         if wasPlanned {
@@ -483,7 +503,8 @@ extension WorkoutSet {
             status: statusValue,
             locked: lockedValue,
             completedAt: completedAtValue,
-            startedAt: startedAtValue
+            startedAt: startedAtValue,
+            holdStartedAt: holdStartedAtValue
         )
     }
 
@@ -496,21 +517,22 @@ extension WorkoutSet {
 
     /// Makes this set match the iPhone's copy of it.
     func apply(_ state: SetState) {
-        syncIDValue = state.syncID
-        orderValue = state.order
-        setTypeValue = state.setType
-        repsValue = state.reps
-        repsPlannedValue = state.repsPlanned
-        weightTenthsPoundsValue = state.weightTenthsPounds
-        weightTenthsPoundsPlannedValue = state.weightTenthsPoundsPlanned
-        originalPlannedWeightTenthsPoundsValue = state.originalWeightTenthsPoundsPlanned
-        bandIDValue = state.bandID
-        bandPlannedIDValue = state.bandPlannedID
-        originalPlannedBandIDValue = state.originalBandPlannedID
-        statusValue = state.status
-        lockedValue = state.locked
-        completedAtValue = state.completedAt
-        startedAtValue = state.startedAt
+        set(\.syncIDValue, state.syncID)
+        set(\.orderValue, state.order)
+        set(\.setTypeValue, state.setType)
+        set(\.repsValue, state.reps)
+        set(\.repsPlannedValue, state.repsPlanned)
+        set(\.weightTenthsPoundsValue, state.weightTenthsPounds)
+        set(\.weightTenthsPoundsPlannedValue, state.weightTenthsPoundsPlanned)
+        set(\.originalPlannedWeightTenthsPoundsValue, state.originalWeightTenthsPoundsPlanned)
+        set(\.bandIDValue, state.bandID)
+        set(\.bandPlannedIDValue, state.bandPlannedID)
+        set(\.originalPlannedBandIDValue, state.originalBandPlannedID)
+        set(\.statusValue, state.status)
+        set(\.lockedValue, state.locked)
+        set(\.completedAtValue, state.completedAt)
+        set(\.startedAtValue, state.startedAt)
+        set(\.holdStartedAtValue, state.holdStartedAt)
     }
 
     /// Takes over the other copy's log when it's newer: a logged set beats an unlogged one,
@@ -536,6 +558,7 @@ extension WorkoutSet {
         lockedValue = other.lockedValue
         completedAtValue = other.completedAtValue
         startedAtValue = other.startedAtValue
+        holdStartedAtValue = other.holdStartedAtValue
     }
 
     /// Shows `log` instead of what the set holds, when it was logged later. Rebuilds a set that an
@@ -560,11 +583,35 @@ extension WorkoutSet {
         completedAtValue = date
     }
 
+    /// Records a log the watch made apart on a set the iPhone skipped when it finished the workout.
+    /// The set stays locked, like the rest of the finished workout.
+    /// - Returns: false when the set isn't a skipped one or the log has no reps.
+    @discardableResult
+    func takeLateLog(_ log: SetLog) -> Bool {
+        guard status == .skipped, let reps = log.reps, Self.isValidReps(reps) else { return false }
+        repsValue = reps
+        if let weight = log.weightTenthsPounds { weightTenthsPoundsValue = weight }
+        if let band = log.bandID { bandIDValue = band }
+        statusValue = Status.complete
+        completedAtValue = log.completedAt
+        return true
+    }
+
     /// Logged sets whose log is at least as new as `date`.
     static func logged(since date: Date, in context: ModelContext) throws -> [WorkoutSet] {
         try context.fetch(FetchDescriptor<WorkoutSet>(predicate: #Predicate { workoutSet in
             if let completedAt = workoutSet.completedAtValue { completedAt >= date } else { false }
         }))
+    }
+
+    /// The set logged last, if any.
+    static func lastLogged(in context: ModelContext) throws -> WorkoutSet? {
+        var latest = FetchDescriptor<WorkoutSet>(
+            predicate: #Predicate { $0.completedAtValue != nil },
+            sortBy: [SortDescriptor(\.completedAtValue, order: .reverse)]
+        )
+        latest.fetchLimit = 1
+        return try context.fetch(latest).first
     }
 
     static func fromSnapshot(in context: ModelContext) throws -> [WorkoutSet] {

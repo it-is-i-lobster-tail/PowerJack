@@ -48,6 +48,15 @@ Before distributing the movement catalog update:
 Xcode Cloud builds every release. Merging a pull request into a branch is all it takes:
 
 - **main** builds for the internal testers ("Alpha" workflow).
-- **staging** builds for the external TestFlight group ("Beta" workflow). It only takes pull requests from main.
+- **staging** builds for the external TestFlight group ("Beta" workflow). It takes pull requests from a release branch (or main).
+
+To release, copy main into a release branch and open the pull request into staging from it:
+
+```bash
+git fetch origin main
+git push origin origin/main:refs/heads/release/1.0.140   # the version on main
+```
+
+The release branch stays put while main keeps taking merges, so the release checks (about 1.5 hours) run once instead of restarting on every merge. A fix found during a release goes into main first; then cut a new release branch from main. Merge the release pull request with a merge commit, never squash.
 
 Each merge into main raises the patch version and tags it `v<version>`, so a TestFlight build's version shows which main commit it came from. Xcode Cloud sets the build number. Each build's TestFlight "What to Test" notes list the changes it brings in; `PowerJack/ci_scripts/ci_post_xcodebuild.sh` writes them from the commit titles. To ship to the App Store, submit a tested Beta build in App Store Connect.

@@ -45,35 +45,16 @@ enum FitNotesMatcher {
     static let choiceCount = 3
     static let modelCandidateCount = 5
 
-    /// FitNotes names the search still reads as another lift.
-    private static let aliases = Dictionary(uniqueKeysWithValues: [
-        "machine bench press": "machine-chest-press",
-        "flat machine press": "machine-chest-press",
-        "lever chest press": "machine-chest-press",
-        "leverage chest press": "machine-chest-press",
-        "leverage machine chest press": "machine-chest-press",
-        "chest press leverage machine": "machine-chest-press",
-        "step back lunge": "reverse-lunge",
-        "two hand kettlebell swing": "kettlebell-swing",
-        "2 handed kettlebell swing": "kettlebell-swing",
-        "preacher bench ez bar curl": "ez-bar-preacher-curl",
-        "nordic curls": "nordic-hamstring-curl",
-        "good morning": "barbell-good-morning",
-        "backward lunge": "reverse-lunge",
-        "backward lunges": "reverse-lunge",
-        "side lunges": "lateral-lunge",
-        "burpies": "burpee",
-        "arnold shoulder press": "dumbbell-arnold-press",
-        "dumbbell row": "one-arm-dumbbell-row",
-        "barbell squat": "barbell-back-squat",
-        "cable overhead triceps extension": "cable-overhead-extension",
-        "dumbbell overhead triceps extension": "dumbbell-triceps-extension",
-        "flat barbell bench press": "barbell-bench-press",
-        "flat dumbbell bench press": "dumbbell-bench-press",
-        "pull ups reverse grip": "chin-up",
-        "pull ups forward grip": "pull-up",
-        "narrow bar bell bench": "close-grip-bench-press"
-    ].map { (ExerciseCatalog.matchingName($0.key), $0.value) })
+    /// Several variations can share a catalog alias, such as RDL.
+    private static let catalogAliasIDs: [String: Set<String>] = {
+        var ids: [String: Set<String>] = [:]
+        for entry in ExerciseCatalog.entries {
+            for alias in entry.aliases {
+                ids[ExerciseQuery.words(alias).joined(), default: []].insert(entry.id)
+            }
+        }
+        return ids
+    }()
 
     /// The FitNotes category as a muscle hint for search and for a new exercise.
     static func primaryMuscle(for name: String, category: String) -> Muscle? {
@@ -86,6 +67,7 @@ enum FitNotesMatcher {
             // FitNotes groups several PowerJack muscles under Legs.
             let words = Set(ExerciseQuery.words(name))
             if words.contains("calf") { return .calves }
+            if words.contains("adductor") || words.isSuperset(of: ["hip", "adduction"]) { return .adductors }
             if !words.isDisjoint(with: ["romanian", "hamstring", "nordic"]) || words.isSuperset(of: ["leg", "curl"]) { return .hamstrings }
             if words.contains("glute") || words.isSuperset(of: ["hip", "thrust"]) { return .glutes }
             if !words.isDisjoint(with: ["squat", "lunge"]) || words.isSuperset(of: ["leg", "extension"]) { return .quads }
@@ -106,7 +88,9 @@ enum FitNotesMatcher {
             let same = exercises.filter { ExerciseQuery.words($0.exerciseName) == words }
             if same.count == 1 { return same.first }
         }
-        guard let id = aliases[key] else { return nil }
+        // FitNotes uses this unqualified name for its one-arm row.
+        if key == "dumbbellrow" { return exercises.first { $0.catalogID == "one-arm-dumbbell-row" } }
+        guard let ids = catalogAliasIDs[ExerciseQuery.words(name).joined()], ids.count == 1, let id = ids.first else { return nil }
         return exercises.first { $0.catalogID == id }
     }
 

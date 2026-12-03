@@ -60,9 +60,9 @@
 		</dict>
 	</array>
 	<key>NSHealthShareUsageDescription</key>
-	<string>PowerJack uses your heart rate during a workout to show live beats per minute on your Apple Watch and iPhone.</string>
+	<string>PowerJack uses your heart rate during a workout, from your Apple Watch, AirPods or another heart rate sensor, to show live beats per minute.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>PowerJack follows the workout running on your Apple Watch, so your iPhone shows each set as you log it. Nothing is saved to Health.</string>
+	<string>PowerJack runs a workout while you lift, to show your live heart rate. When you finish, it saves the workout to Health with its time, heart rate and calories, so it shows in Fitness. Your sets and weights stay in PowerJack. You can turn saving off in Settings, Your Data.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

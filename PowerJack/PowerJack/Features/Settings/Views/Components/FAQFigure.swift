@@ -6,6 +6,7 @@
 //  progression rules: each one simplifies what all three kinds of programs do.
 //
 
+import Charts
 import SwiftUI
 
 struct FAQFigure: View {
@@ -13,6 +14,12 @@ struct FAQFigure: View {
 
     var body: some View {
         switch figure {
+        case .repSteps:
+            ExampleBars(title: "Working reps at 100 lb", unit: "reps", rows: [
+                ("Week 1 · set 1", 8), ("Week 1 · set 2", 9),
+                ("Week 2 · set 1", 9), ("Week 2 · set 2", 10),
+                ("Week 3 · set 1", 10), ("Week 3 · set 2", 11),
+            ])
         case .weeklyLoop:
             WeeklyLoopChart()
         case .block:
@@ -29,6 +36,34 @@ struct FAQFigure: View {
             PainChart()
         case .breaks:
             BreaksChart()
+        }
+    }
+}
+
+private struct ExampleBars: View {
+    let title: String
+    let unit: String
+    let rows: [(label: String, value: Double)]
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.subheadline.weight(.semibold))
+            ForEach(rows, id: \.label) { row in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(row.label) · \(row.value.formatted()) \(unit)")
+                        .font(.caption)
+                    Chart {
+                        BarMark(x: .value(unit, row.value))
+                            .foregroundStyle(ChartPalette.primary(scheme))
+                    }
+                    .chartXScale(domain: 0...(rows.map(\.value).max() ?? 1))
+                    .chartXAxis(.hidden)
+                    .chartYAxis(.hidden)
+                    .frame(height: 8)
+                    .accessibilityHidden(true)
+                }
+            }
         }
     }
 }
@@ -203,7 +238,7 @@ private struct HypertrophyChart: View {
             FlowQuestion(title: "2 or more reps left two weeks running?", detail: "One week is enough for muscles you're focusing on.")
             FlowOutcome(tone: .stepUp, when: "Yes", title: "Add a set", detail: "At the same weight, 3 reps lower, on top of the step below. Up to 25 sets a week for each muscle.")
             FlowArrow(label: "Either way")
-            FlowQuestion(title: "Ready for more weight?", detail: "Any set near the top of the range, or every set past its middle. From 200 lb, every set past its middle.")
+            FlowQuestion(title: "Ready for more weight?", detail: "Any set near the top of the range, or every set at or above its middle. From 200 lb, every set at or above its middle.")
             FlowOutcome(tone: .stepUp, when: "Yes", title: "Add weight", detail: "The next weight you can load, at least 5\u{00A0}lb more. Same reps, or fewer after a big jump.")
             FlowOutcome(tone: .stepUp, when: "Not yet", title: "Add a rep", detail: "One more on every set, never past the top of the range. From 200 lb, one more on the set with the fewest reps.")
             FlowOutcome(tone: .stepUp, when: "Bodyweight", title: "Add reps", detail: "Half the reps you had left, saved up until they make a whole rep.", isLast: true)
@@ -211,36 +246,32 @@ private struct HypertrophyChart: View {
     }
 }
 
-/// Main lifts: a top set that gets heavier through the block, then back-offs that follow how it went.
+/// Strength lifts: 3 × 5 at 85% of the max, and the max moves with what was logged.
 private struct StrengthChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowStep(title: "Heavy top set", detail: "Triples early in the block, then a double, then a heavy single. A lift you train twice a week also gets a volume day of 4 or 5 reps.")
+            FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max. Odd blocks add a set of 5 a week up to 5; even blocks add a set of 3 at 90%, up to 2.")
             FlowArrow()
-            FlowQuestion(title: "How did the top set feel?", detail: "Rate it right after, compared with its aim")
-            FlowOutcome(tone: .easeOff, when: "Harder than the aim, or reps short", title: "Lighter back-offs", detail: "About 4% lighter for each rep, up to 12%.")
-            FlowOutcome(tone: .hold, when: "Right on the aim", title: "Back-offs as planned", detail: "3 sets at about 90% of the top set.")
-            FlowOutcome(tone: .stepUp, when: "Easier than the aim", title: "Heavier back-offs", detail: "About 2.5% heavier for each rep, up to 5%.")
+            FlowQuestion(title: "Reps left on your last set?", detail: "Counted as extra reps on every set, up to 3")
+            FlowOutcome(tone: .hold, when: "0", title: "Same weight", detail: "Every rep done holds your max.")
+            FlowOutcome(tone: .stepUp, when: "1 or more", title: "Heavier soon", detail: "Your max goes up, by at most 1–3% a week for your lifting level, so the weight climbs steadily.")
+            FlowOutcome(tone: .easeOff, when: "Reps short", title: "Lighter next week", detail: "Your max comes down with them.")
             FlowArrow()
-            FlowStep(title: "Next week", detail: "Your best top set of the week shows how strong you are now, and next week's weights are worked out from it.")
+            FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, and the weight is 85% of it. Lighter weeks run 3 × 5 at 70% and don't change it.")
         }
     }
 }
 
-/// Main lifts: a heavy top set, then volume, with the weight moving week to week. Everything else: reps, then weight.
+/// Strength lifts run 3 × 5 from their max. Everything else: reps, then weight.
 private struct PowerJackChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             FlowQuestion(title: "Is it a main lift?", detail: "Up to four big lifts, like squats, deadlifts and presses")
-            FlowOutcome(tone: .info, when: "No", title: "Reps first, then weight", detail: "Reps climb through the exercise's range, then the weight goes up, like in Hypertrophy programs.")
+            FlowOutcome(tone: .info, when: "No", title: "Reps first, then weight", detail: "Like in Hypertrophy programs. Big lifts like rows add sets faster than smaller ones.")
             FlowArrow(label: "Yes")
-            FlowStep(title: "Heavy top set, then volume", detail: "One heavy set of around 5 reps, then lighter sets of around 8. A lift you train twice a week gets a heavy day and a volume day.")
+            FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max, building through the block, the first time you train it each week. A second time that week builds muscle instead.")
             FlowArrow()
-            FlowQuestion(title: "How did it feel?", detail: "Compared with its aim")
-            FlowOutcome(tone: .easeOff, when: "2 or more reps short", title: "Less weight", detail: "About 2.5% lighter for each rep you missed, up to 10%. One rep short twice running counts too.")
-            FlowOutcome(tone: .hold, when: "Harder, or a rep short", title: "Same weight")
-            FlowOutcome(tone: .stepUp, when: "Right on the aim", title: "Up with the block", detail: "The weight rises as the aim moves closer to your limit.")
-            FlowOutcome(tone: .stepUp, when: "Easier than the aim", title: "Extra weight", detail: "About 2.5% more on top.", isLast: true)
+            FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, with the reps you had left counted on each, rising at most 1–3% a week for your lifting level.")
         }
     }
 }

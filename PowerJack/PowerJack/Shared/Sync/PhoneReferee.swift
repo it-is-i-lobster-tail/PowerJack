@@ -46,7 +46,7 @@ final class PhoneReferee {
             }
             // A program the iPhone doesn't have is never mistaken for the running one.
             let program = change.row.program.map { id in programs.first { $0.syncID == id } } ?? programs.active
-            if program.map({ change.apply(to: $0, in: context) }) != true {
+            if program.map({ change.apply(to: $0, in: context, defaults: defaults) }) != true {
                 // Counted as applied all the same, so one the iPhone can't place never holds up the rest.
                 Logger.sync.warning("Couldn't find the row a watch change names")
                 TraceLog.record(.watch, "Couldn't place watch change \(change.id) (\(change.action.traceName)), counted as applied")
@@ -69,7 +69,26 @@ final class PhoneReferee {
 extension WatchChange {
     /// Does on the iPhone what the watch did, the same way the watch's screens did it.
     /// - Returns: false when the iPhone has no row where the change names one.
-    func apply(to program: Program, in context: ModelContext) -> Bool {
+    func apply(to program: Program, in context: ModelContext, defaults: UserDefaults = .standard) -> Bool {
+        if let liftingSince {
+            // A choice already made on the iPhone stands.
+            LiftingLevel.chooseFromWatch(since: liftingSince, defaults: defaults)
+            return true
+        }
+        if let confirmedMax {
+            guard let workoutExercise = program.workoutExercise(at: row) else { return false }
+            // Answered on the iPhone first, or sets logged there: that stands.
+            workoutExercise.confirmLiftMax(pounds: confirmedMax.pounds)
+            return true
+        }
+        if let hold {
+            guard let workoutSet = program.workoutSet(at: row) else { return false }
+            switch hold {
+            case .start: workoutSet.startHold(at: date)
+            case .cancel: workoutSet.cancelHold()
+            }
+            return true
+        }
         if let exerciseEdit {
             guard let exercise = program.workoutExercise(at: row), let workout = exercise.workoutValue else { return false }
             return exerciseEdit.apply(to: exercise, in: workout, program: program)
@@ -82,7 +101,10 @@ extension WatchChange {
                 workout.startAndCascade(at: date, on: SyncDevice.watch)
             }
         case .logSet(let log):
-            guard let workoutSet = program.workoutSet(at: row), let workoutExercise = workoutSet.workoutExerciseValue else { return false }
+            guard
+                let workoutSet = program.workoutSet(at: row) ?? restoreRemovedSet(for: log, in: program),
+                let workoutExercise = workoutSet.workoutExerciseValue
+            else { return false }
             referee(log, on: workoutSet, of: workoutExercise, in: context)
         case .skipWarmups:
             guard let workoutExercise = program.workoutExercise(at: row) else { return false }
@@ -117,6 +139,20 @@ extension WatchChange {
         return true
     }
 
+    /// The iPhone removed the set while the lifter was logging it on the watch. What the lifter did
+    /// stands, so the set comes back, with the watch's sync ID so both devices name the same row.
+    private func restoreRemovedSet(for log: SetLog, in program: Program) -> WorkoutSet? {
+        guard
+            log.reps != nil,
+            let workoutExercise = program.workoutExercise(at: row),
+            let type = row.setType.flatMap(SetType.init(rawValue:)),
+            let workoutSet = workoutExercise.addSet(type: type)
+        else { return nil }
+        if let id = row.set { workoutSet.syncIDValue = id }
+        TraceLog.record(.watch, "Brought back removed set \(TraceLog.id(workoutSet.syncID)) for a watch log")
+        return workoutSet
+    }
+
     /// A set the iPhone hasn't logged takes the watch's log. One both logged keeps the referee's
     /// winner, stamped after both logs, so the receipts (latest log wins) agree with it later.
     private func referee(_ log: SetLog, on workoutSet: WorkoutSet, of workoutExercise: WorkoutExercise, in context: ModelContext) {
@@ -129,7 +165,14 @@ extension WatchChange {
             workoutExercise.log(weightTenthsPounds: log.weightTenthsPounds, reps: reps, bandID: log.bandID, on: workoutSet, at: log.completedAt, device: SyncDevice.watch)
             if workoutSet.status != .complete {
                 if reopens { workoutSet.skip() }
-                Logger.sync.warning("Couldn't place a set logged on the watch: the iPhone had already closed it")
+                // The iPhone finished the workout first. The set keeps the watch's log all the same,
+                // without opening the workout again, so the lift isn't lost.
+                if workoutSet.takeLateLog(log) {
+                    context.insert(SetReceipt(for: workoutSet, device: SyncDevice.watch))
+                    TraceLog.record(.watch, "Kept watch log on closed set \(TraceLog.id(workoutSet.syncID))")
+                } else {
+                    Logger.sync.warning("Couldn't place a set logged on the watch: the iPhone had already closed it")
+                }
             }
             return
         }

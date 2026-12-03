@@ -16,6 +16,7 @@ private enum WorkoutSheet: Identifiable, Hashable {
     case overview
     case feedback(WorkoutExercise)
     case checkIn(WorkoutExercise)
+    case confirmMax(WorkoutExercise)
 
     var id: Self { self }
 
@@ -25,6 +26,7 @@ private enum WorkoutSheet: Identifiable, Hashable {
         case .overview: false
         case .feedback(let workoutExercise): !workoutExercise.needsFeedback
         case .checkIn(let workoutExercise): !workoutExercise.checkInPending
+        case .confirmMax(let workoutExercise): !workoutExercise.needsLiftMaxConfirmation
         }
     }
 }
@@ -44,20 +46,27 @@ struct WatchWorkoutView: View {
     let program: Program
     @Bindable var workout: Workout
     let onFinished: () -> Void
+    /// Syncing deleted `workout`, the watch's copy of the day, once iCloud brought the iPhone's own row.
+    let onGone: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var scrollPosition: CGFloat?
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @Environment(\.scenePhase) private var scenePhase
     @State private var page: Int
+    @ScaledMetric(relativeTo: .caption2) private var heartRateSize: CGFloat = 11
     @State private var sheet: WorkoutSheet?
+    /// The sheet actually on screen, to notice one watchOS dropped (see `StuckSheet`).
+    @State private var sheetShown: WorkoutSheet?
     @State private var menuExercise: WorkoutExercise?
     @State private var isPresentingMenu = false
     /// Opening another sheet waits until watchOS has dismissed the current one.
     @State private var afterDismiss: AfterDismiss?
 
-    init(program: Program, workout: Workout, onFinished: @escaping () -> Void) {
+    init(program: Program, workout: Workout, onFinished: @escaping () -> Void, onGone: @escaping () -> Void) {
         self.program = program
         self.workout = workout
         self.onFinished = onFinished
+        self.onGone = onGone
         _page = State(initialValue: workout.currentExerciseIndex)
     }
 
@@ -67,24 +76,33 @@ struct WatchWorkoutView: View {
         exercises.indices.contains(page) ? exercises[page] : nil
     }
 
+    /// What the exercise on screen waits to be asked: feedback, a check-in, its first max.
+    private var questionsWaiting: [Bool]? {
+        exerciseOnScreen.map { [$0.needsFeedback, $0.checkInPending, $0.needsLiftMaxConfirmation] }
+    }
+
     var body: some View {
+        // A deleted row can't be read, so nothing is drawn from it until the surviving row takes its place.
+        if workout.isGone {
+            Color.clear.onAppear(perform: onGone)
+        } else {
+            workoutPages
+        }
+    }
+
+    private var workoutPages: some View {
         TabView(selection: $page) {
             ForEach(Array(exercises.enumerated()), id: \.element.id) { index, workoutExercise in
-                WatchExerciseView(workoutExercise: workoutExercise, onSetLogged: { setLogged(on: workoutExercise) })
-                    .background {
-                        GeometryReader { geometry in
-                            let width = geometry.size.width
-                            let offset = geometry.frame(in: .named("workoutPages")).minX
-                            Color.clear.preference(key: WatchPagePosition.self, value: width > 0 && abs(offset) <= width / 2 + 1
-                                ? CGFloat(index) - offset / width : nil)
-                        }
-                    }
-                    .tag(index)
+                WatchExerciseView(
+                    workoutExercise: workoutExercise,
+                    rest: workout.rest(shownOn: workoutExercise),
+                    onSetLogged: { setLogged(on: workoutExercise) },
+                    onShowActions: { showActions(for: workoutExercise) }
+                )
+                .tag(index)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .coordinateSpace(name: "workoutPages")
-        .onPreferenceChange(WatchPagePosition.self) { scrollPosition = $0 }
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarVisibility(.hidden, for: .navigationBar)
@@ -93,8 +111,15 @@ struct WatchWorkoutView: View {
                 HStack(spacing: 1) {
                     navigationButton("Back", symbol: "chevron.backward") { dismiss() }
                         .foregroundStyle(.tint)
-                    equipmentPill
-                        .frame(maxWidth: .infinity)
+                        .opacity(isLuminanceReduced ? 0 : 1)
+                    // Only the label reads each new beat, so a reading redraws it alone, not the workout.
+                    if WorkoutHeartRate.shared.hasReading {
+                        WatchHeartRate(size: heartRateSize)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .padding(.leading, 2)
                 .padding(.trailing, 49)
@@ -111,29 +136,11 @@ struct WatchWorkoutView: View {
             }
         }
         .sheet(item: $sheet, onDismiss: sheetDismissed) { presented in
-            switch presented {
-            case .overview:
-                WatchFinishView(
-                    workout: workout,
-                    selectedExercise: exerciseOnScreen,
-                    onSelectExercise: { index in
-                        afterDismiss = .select(index)
-                        sheet = nil
-                    },
-                    onSkipWarmups: { exercise in
-                        if exercise.nextSet?.isWarmup == true, !exercise.checkInPending {
-                            WKInterfaceDevice.current().play(.click)
-                            sync.perform { $0.skipWarmups(of: exercise) }
-                        }
-                        sheet = nil
-                    },
-                    onFinish: finish
-                )
-            case .feedback(let workoutExercise):
-                WatchFeedbackView(workoutExercise: workoutExercise) { finishedSheet() }
-            case .checkIn(let workoutExercise):
-                WatchCheckInView(workoutExercise: workoutExercise) { finishedSheet() }
-            }
+            sheetContent(presented)
+                .onAppear { sheetShown = presented }
+                .onDisappear {
+                    if sheetShown == presented { sheetShown = nil }
+                }
         }
         .onAppear(perform: presentSheetIfNeeded)
         .onChange(of: workout.allExercisesFinished, initial: true) { _, finished in
@@ -146,15 +153,32 @@ struct WatchWorkoutView: View {
             }
         }
         .onChange(of: page) { presentSheetIfNeeded() }
-        .onChange(of: exerciseOnScreen?.needsFeedback) { presentSheetIfNeeded() }
-        .onChange(of: exerciseOnScreen?.checkInPending) { presentSheetIfNeeded() }
+        .onChange(of: questionsWaiting) { presentSheetIfNeeded() }
         .onChange(of: workout.currentSet?.workoutSet.id) { followSuperset() }
         // The iPhone answered the open sheet first: close it and move on, as if answered here.
         .onChange(of: sheet?.isAnswered == true) { _, isAnswered in
             if isAnswered { finishedSheet() }
         }
+        // A sheet asked for while the app was covered comes back on wake.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { checkSheet() }
+        }
+        // Gives a sheet a moment to appear, then asks again if watchOS dropped it.
+        .task(id: sheet) {
+            guard sheet != nil else { return }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            if scenePhase == .active { checkSheet() }
+        }
         .task(id: workout.currentRest?.endsAt) {
             await RestAlert.schedule(for: workout.currentRest)
+        }
+        // A hold logs itself when its time is up, then rest starts from its end.
+        .task(id: workout.runningHold?.holdClock) {
+            let workoutSet = workout.runningHold
+            await HoldAlert.run(workoutSet?.holdClock) {
+                guard let workoutSet else { return }
+                sync.perform { $0.finishHold(on: workoutSet) }
+            }
         }
         .task {
             // Keeps the app on screen and links it to the iPhone while the workout runs.
@@ -162,64 +186,37 @@ struct WatchWorkoutView: View {
         }
     }
 
-    @ViewBuilder private var equipmentPill: some View {
-        if !exercises.isEmpty {
-            let position = min(max(0, reduceMotion ? CGFloat(page) : scrollPosition ?? CGFloat(page)), CGFloat(exercises.count - 1))
-            let from = Int(position)
-            let progress = position - CGFloat(from)
-            let sliding = progress > 0.001 && from + 1 < exercises.count
-            let rest = exerciseOnScreen.flatMap { workout.rest(shownOn: $0) }
-            TimelineView(.periodic(from: rest?.startedAt ?? .now, by: 1)) { context in
-                let resting = rest?.isResting(at: context.date) == true
-                let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
-                let remaining = Duration.seconds(seconds)
-
-                Button {
-                    guard let exerciseOnScreen else { return }
-                    isPresentingMenu = true
-                    menuExercise = exerciseOnScreen
-                } label: {
-                    SwipeWidthLayout(progress: progress) {
-                        equipmentLabel(at: Int(position.rounded())).opacity(sliding ? 0 : 1)
-                        if sliding {
-                            equipmentLabel(at: from)
-                            equipmentLabel(at: from + 1)
-                        }
+    @ViewBuilder private func sheetContent(_ presented: WorkoutSheet) -> some View {
+        switch presented {
+        case .overview:
+            WatchFinishView(
+                workout: workout,
+                selectedExercise: exerciseOnScreen,
+                onSelectExercise: { index in
+                    afterDismiss = .select(index)
+                    sheet = nil
+                },
+                onSkipWarmups: { exercise in
+                    if exercise.nextSet?.isWarmup == true, !exercise.checkInPending {
+                        WKInterfaceDevice.current().play(.click)
+                        sync.perform { $0.skipWarmups(of: exercise) }
                     }
-                    .clipShape(.capsule)
-                    .glassEffect(.regular.interactive(), in: .capsule)
-                    .overlay(alignment: .top) {
-                        if resting {
-                            Label(remaining.formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
-                                .font(.caption2.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(.orange)
-                                .fixedSize()
-                                .offset(y: 24)
-                                .allowsHitTesting(false)
-                                .transition(.opacity)
-                        }
-                    }
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: resting)
-                    .foregroundStyle(.primary)
-                    .frame(minHeight: 40)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(exerciseOnScreen?.shownExercise?.watchEquipmentName ?? "")
-                .accessibilityValue(resting ? "Rest, \(remaining.formatted(.units(allowed: [.minutes, .seconds])))" : "")
-                .accessibilityHint("Opens exercise actions")
-            }
+                    sheet = nil
+                },
+                onFinish: finish
+            )
+        case .feedback(let workoutExercise):
+            WatchFeedbackView(workoutExercise: workoutExercise) { finishedSheet() }
+        case .checkIn(let workoutExercise):
+            WatchCheckInView(workoutExercise: workoutExercise) { finishedSheet() }
+        case .confirmMax(let workoutExercise):
+            WatchConfirmMaxView(workoutExercise: workoutExercise) { finishedSheet() }
         }
     }
 
-    private func equipmentLabel(at index: Int) -> some View {
-        Text(exercises[index].shownExercise?.watchEquipmentName ?? "")
-            .font(.caption.weight(.medium))
-            .lineLimit(1)
-            .minimumScaleFactor(0.4)
-            .padding(.horizontal, 8)
-            .frame(height: 21)
+    private func showActions(for workoutExercise: WorkoutExercise) {
+        isPresentingMenu = true
+        menuExercise = workoutExercise
     }
 
     private func navigationButton(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
@@ -288,13 +285,38 @@ struct WatchWorkoutView: View {
         }
     }
 
-    /// Feedback or a check-in waits on the exercise on screen, e.g. after relaunching mid-workout.
+    /// Feedback, a check-in or a strength exercise's first max waits on the exercise on screen, e.g. after
+    /// relaunching mid-workout.
     private func presentSheetIfNeeded() {
         guard !isPresentingMenu, sheet == nil, afterDismiss == nil, let exerciseOnScreen else { return }
         if exerciseOnScreen.needsFeedback {
             sheet = .feedback(exerciseOnScreen)
         } else if exerciseOnScreen.checkInPending {
             sheet = .checkIn(exerciseOnScreen)
+        } else if exerciseOnScreen.needsLiftMaxConfirmation, workout.status == .active {
+            sheet = .confirmMax(exerciseOnScreen)
+        }
+    }
+
+    private func checkSheet() {
+        switch StuckSheet.check(requested: sheet, shown: sheetShown, menuIsUp: isPresentingMenu) {
+        case .none: break
+        case .presentIfNeeded: presentSheetIfNeeded()
+        case .recover: recoverStuckSheet()
+        }
+    }
+
+    /// Clears a sheet watchOS never showed, then carries on as if it had closed, which asks for it again.
+    private func recoverStuckSheet() {
+        TraceLog.record(.watch, "Workout sheet was set but never appeared; asking again")
+        if sheet == .overview, afterDismiss == nil {
+            afterDismiss = .overview
+        }
+        sheet = nil
+        Task {
+            // onDismiss may already have run for the dropped sheet and asked for the next one.
+            guard sheet == nil else { return }
+            sheetDismissed()
         }
     }
 
@@ -351,7 +373,7 @@ struct WatchWorkoutView: View {
         }
         afterDismiss = nil
         sync.perform { $0.finish(workout, in: program) }
-        WorkoutMirroring.shared.end()
+        WorkoutMirroring.shared.end(finished: true)
         Task { await RestAlert.schedule(for: nil) }
         onFinished()
     }
@@ -361,9 +383,11 @@ struct WatchWorkoutView: View {
     }
 }
 
-private struct WatchPagePosition: PreferenceKey {
-    static let defaultValue: CGFloat? = nil
-    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) {
-        value = nextValue() ?? value
+/// The live heart rate. A short dropout keeps its place, with a faint heart.
+private struct WatchHeartRate: View {
+    let size: CGFloat
+
+    var body: some View {
+        WorkoutHeartRateLabel(bpm: WorkoutHeartRate.shared.bpm, font: .system(size: size, weight: .medium))
     }
 }

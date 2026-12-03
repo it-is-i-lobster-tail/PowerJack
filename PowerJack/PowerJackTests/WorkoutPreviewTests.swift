@@ -160,12 +160,8 @@ struct WorkoutPreviewTests {
         #expect(WorkoutReminderCopy.validSummary("Bench pressing leads tonight’s work.", for: facts))
         #expect(!WorkoutReminderCopy.validSummary("Explain the main lift in one short sentence.", for: facts))
         let sets = bench.sets.map { $0.text(unit: .pounds) }
-        if type == .hypertrophy {
-            #expect(sets == ["2 × 5 at 225 lb", "1 × 8 at 185 lb"])
-        } else {
-            #expect(sets == ["1 × 5 at 225 lb", "1 × 5 at 225 lb", "1 × 8 at 185 lb"])
-            #expect(bench.sets.map(\.role) == [.top, .backOff, .backOff])
-        }
+        // No style plans top sets any more, so equal sets group together.
+        #expect(sets == ["2 × 5 at 225 lb", "1 × 8 at 185 lb"])
         #expect(WorkoutPreviewCopy.fallback(for: preview, variation: 0).focus.contains("Bench Press"))
         #expect(WorkoutPreviewCopy.fallback(for: preview, variation: 0).tagline !=
                 WorkoutPreviewCopy.fallback(for: preview, variation: 1).tagline)

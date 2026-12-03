@@ -20,8 +20,8 @@ extension WorkoutExercise {
         !locked && status == .active && completedWorkingSets == 0
     }
 
-    /// Swaps `substitute` in for this workout. Sets still to do take its weights from the last time it was done.
-    /// Reps keep the plan.
+    /// Swaps `substitute` in for this workout. Sets still to do take its weights from the last time it was done,
+    /// or ones suggested from its history (see `StartingWeights`). Reps keep the plan.
     func substitute(with substitute: Exercise) {
         guard canSubstitute, substitute !== exercise else {
             Logger.workoutExercise.warning("Can only substitute an exercise before its working sets are logged.")
@@ -29,9 +29,13 @@ extension WorkoutExercise {
         }
         let keepsPlanned = substituteValue == nil
         substituteValue = substitute
+        // Never logged in the app (say, only imported): a hypertrophy lift takes weights suggested from its max.
+        let neverLogged = Self.lastWeights(of: substitute, type: .working, excluding: self).isEmpty
+        let suggested = neverLogged && takesStartingWeights ? StartingWeights.plan(for: substitute, excluding: self) : nil
         for type in [SetType.warmup, .working] {
             let sets = workoutSets.filter { $0.setType == type }
-            let weights = Self.lastWeights(of: substitute, type: type, excluding: self)
+            let weights = suggested.map { type == .warmup ? $0.warmups : [$0.working] }
+                ?? Self.lastWeights(of: substitute, type: type, excluding: self)
             // A band substitute shows the bands it last used and no weight; any other shows no band.
             let bands = substitute.usesBands ? Self.lastBands(of: substitute, type: type, excluding: self) : []
             for (index, workoutSet) in sets.enumerated() {

@@ -46,8 +46,7 @@ struct ExerciseRemovalTests {
 
     /// The training history's own exercise, which every program logged.
     private func lunge(in context: ModelContext) throws -> Exercise {
-        // The sample history's own lifts are the reverse lunge and a band exercise.
-        try #require(try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.userCreatedValue })).first { !$0.usesBands })
+        try #require(try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.userCreatedValue })).first)
     }
 
     private func pickerNames(in context: ModelContext, query: String = "") throws -> [String] {
@@ -208,7 +207,8 @@ struct ExerciseRemovalTests {
         let moved = try ExerciseRemoval.merge(lunge, into: squat, in: context, defaults: defaults)
 
         #expect(moved == usage.loggedSets)
-        #expect(try context.fetch(FetchDescriptor<Exercise>(predicate: #Predicate { $0.userCreatedValue })).map(\.exerciseName) == ["Band Pull-Apart"])
+        #expect(try context.fetchCount(FetchDescriptor<Exercise>(predicate: #Predicate { $0.userCreatedValue })) == 0)
+        #expect(try catalog("band-pull-apart", in: context).usesBands)
         #expect(template.templateWorkouts.first?.templateExercises.first?.exercise === squat)
         // A substitute that is now the planned lift itself is no substitute.
         #expect(substituted.substitute == nil && substituted.exercise === squat)

@@ -16,35 +16,12 @@ enum StudyPresentation: String, CaseIterable, Codable {
 
 extension StudyResult {
     var availablePresentations: [StudyPresentation] {
-        // A sparse relationship may have paired rows before there are enough observations for its fitted chart.
-        if case .table = figure, alternateBars.isEmpty { return [.original] }
         switch id {
-        case .armReps, .legMax, .fixedSquat, .repeatBench, .benchSets, .returnToSquat, .blocks, .forecast, .pushups:
-            return [.original, .bar, .line, .scatter, .table]
-        case .legWork, .frequency, .repRanges, .repChanges, .yearlyRecords, .recency, .squatSuccess:
-            return [.original, .bar, .scatter, .table]
-        case .effort, .exerciseOrder, .relationship, .typicalBench:
-            return [.original, .scatter, .table]
-        case .duration, .goal, .milestones:
-            return [.original, .line, .scatter, .table]
-        case .gluteSources, .records, .skipped, .substitutions, .repMix, .tonnage:
-            return [.original, .bar, .scatter]
-        case .lastCurl, .missingEstimates:
-            return [.original, .bar, .line, .scatter]
-        case .sessionLedger, .bands:
-            return [.original]
+        case .strength: [.original, .bar, .line, .scatter, .table]
+        case .workouts, .totalLifted: [.original, .line, .table]
+        case .weeklySets, .records, .repRanges, .changes, .muscleVolume: [.original, .table]
         }
     }
-
-    var transposeLabel: String? {
-        switch id {
-        case .legWork, .frequency, .repRanges: "Swap rows and columns"
-        case .armReps, .repChanges, .recency: "Swap axes"
-        default: nil
-        }
-    }
-
-    var supportsTranspose: Bool { transposeLabel != nil }
 
     func presented(as style: StudyPresentation, transpose: Bool) -> Self {
         var result = self
@@ -63,33 +40,17 @@ extension StudyResult {
         if style == .table {
             // These source tables include observations such as the actual set or the paired week.
             let sourceTable: StudyTable?
-            switch id {
-            case .legMax, .relationship, .exerciseOrder, .yearlyRecords, .repeatBench, .pushups, .blocks, .benchSets, .effort:
-                sourceTable = detail
-            default:
-                sourceTable = nil
-            }
+            sourceTable = id == .strength ? detail : nil
             if let values = sourceTable ?? result.plottedValues {
-                if sourceTable == nil {
-                    switch result.figure {
-                    case .traces, .attempts, .matrix: result.readingFigure = result.figure
-                    default: break
-                    }
-                }
                 result.figure = .table(values)
             }
             result.detail = nil
-            if id == .squatSuccess {
-                result.summary =
-                    "For each actual opening load, Made counts the sets that reached the prescribed reps. Attempts includes every logged opening set with that target."
-            }
             return result
         }
 
         switch result.figure {
         case .traces(let series, let dates) where style != .original:
-            let visible = id == .relationship && style == .scatter ? series.filter { $0.style != .fit } : series
-            result.figure = .traces(visible.map { $0.presented(as: style) }, dates: dates)
+            result.figure = .traces(series.map { $0.presented(as: style) }, dates: dates)
         case .liftPanels(let series) where style != .original:
             result.figure = .liftPanels(series.map { $0.presented(as: style) })
         case .matrix(let columns, let rows, let values) where style != .original:
@@ -98,14 +59,7 @@ extension StudyResult {
             result.yLabel = axis.value
             let timeIsRows = timeline.map { $0.buckets.map(\.label) == rows } ?? false
             var bars: [StudyBar]
-            if timeIsRows && id == .frequency {
-                // One series per weekday: the weekday totals, or one dot for each week.
-                bars = columns.indices.flatMap { col in
-                    let cells = rows.indices.compactMap { values[$0][col] }
-                    return style == .bar ? [StudyBar(label: columns[col], value: cells.reduce(0, +))]
-                        : cells.map { StudyBar(label: columns[col], value: $0) }
-                }
-            } else if timeIsRows {
+            if timeIsRows {
                 // Time stays on its own axis and the other dimension names the series, so a legend never lists weeks.
                 bars = rows.indices.flatMap { row in
                     columns.indices.compactMap { col in
@@ -132,7 +86,6 @@ extension StudyResult {
         case .attempts(let counts) where style != .original:
             result.xLabel = "Opening load"
             result.yLabel = "Reached target (%)"
-            result.readingFigure = result.figure
             result.figure = .bars(
                 counts.filter { $0.attempts > 0 }.map {
                     StudyBar(label: $0.label, value: 100 * Double($0.made) / Double($0.attempts))
@@ -219,12 +172,14 @@ extension StudyResult {
                 })
         case .table(let table):
             return table
-        case .bandSets(let chart):
-            return StudyTable(columns: ["Date", "Band", "Reps"], rows: chart.points.map { point in
-                [point.date.formatted(date: .abbreviated, time: .omitted),
-                 chart.bands.first { $0.rank == point.rank }?.name ?? "—",
-                 point.reps.map(String.init) ?? "—"]
-            })
+        case .pies(let pies, _):
+            // One row per muscle, its amount in each pie.
+            let names = pies.flatMap { $0.slices.map(\.name) }.studyUnique
+            return StudyTable(
+                columns: ["Muscle"] + pies.map(\.title),
+                rows: names.map { name in
+                    [name] + pies.map { pie in pie.slices.first { $0.name == name }?.text ?? "0" }
+                })
         case nil:
             return nil
         }
@@ -245,11 +200,7 @@ extension StudyResult {
 
     private func matrixAxes(transposed: Bool) -> (column: String, row: String, value: String) {
         let week = timeline?.noun ?? "Week"
-        return switch id {
-        case .legWork: (transposed ? "Muscle" : week, transposed ? week : "Muscle", "Credited sets")
-        case .frequency: (transposed ? week : "Weekday", transposed ? "Weekday" : week, "Working sets")
-        default: (transposed ? "Exercise" : "Rep range", transposed ? "Rep range" : "Exercise", "Working sets")
-        }
+        return (transposed ? "Muscle" : week, transposed ? week : "Muscle", "Working sets")
     }
 }
 

@@ -13,7 +13,7 @@ struct ImportedDataTests {
         set.sourceExercise = source
         set.exerciseKey = exercise.syncKey!
         set.exerciseName = exercise.exerciseName
-        set.muscle = exercise.primaryMuscleFocus.rawValue
+        set.muscle = exercise.primaryMuscle.rawValue
         set.weightTenthsPounds = weight
         set.reps = reps
         set.sourceOrder = order
@@ -72,6 +72,8 @@ struct ImportedDataTests {
         #expect(ImportedData.matching("", in: sets, index: index).count == 2)
         #expect(ImportedData.matching("squat", in: sets, index: index).map(\.exerciseKey) == [squat.syncKey])
         #expect(ImportedData.matching("flat bench", in: sets, index: index).map(\.exerciseKey) == [bench.syncKey])
+        let archivedIndex = ExerciseSearch.Index(ImportedData.documents(for: sets, exercises: []))
+        #expect(ImportedData.matching("BB bench", in: sets, index: archivedIndex).map(\.exerciseKey) == [bench.syncKey])
         // Before the index is built, plain name matching still finds the FitNotes name.
         #expect(ImportedData.matching("Flat", in: sets, index: nil).map(\.exerciseKey) == [bench.syncKey])
     }

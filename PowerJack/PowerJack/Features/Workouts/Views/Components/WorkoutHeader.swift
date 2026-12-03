@@ -54,12 +54,19 @@ enum WorkoutPageHeader {
 
 struct WorkoutHeader: View {
     @Environment(\.workoutHeaderRest) private var rest
+    @Environment(\.workoutHeaderHold) private var hold
 
     let pages: [WorkoutPageHeader]
     let pageScroll: ExercisePageScroll
     var showsHeartRate = false
+    /// Opens the page exercise's rep maxes. A running rest keeps the tap for itself.
+    var onTap: (() -> Void)? = nil
 
-    private var bpm: Int? { showsHeartRate ? WorkoutHeartRate.shared.bpm : nil }
+    /// Whether the pill keeps a slot for the heart rate. Only the slot reads each new reading,
+    /// so a changing number never redraws or resizes the rest of the pill.
+    private var heartRate: HeartRateSlot.Mode? {
+        showsHeartRate && WorkoutHeartRate.shared.hasReading ? .live : nil
+    }
 
     private var position: CGFloat {
         min(max(0, pageScroll.position), CGFloat(max(0, pages.count - 1)))
@@ -70,7 +77,7 @@ struct WorkoutHeader: View {
     }
 
     private var pageLabel: String {
-        [visiblePage.title, visiblePage.superset.map { SupersetStyle.fullLabel(partners: $0.partners) }, visiblePage.equipment, bpm.map { "Heart rate, \($0) beats per minute" }]
+        [visiblePage.title, visiblePage.superset.map { SupersetStyle.fullLabel(partners: $0.partners) }, visiblePage.equipment]
             .compactMap(\.self)
             .joined(separator: ", ")
     }
@@ -89,37 +96,54 @@ struct WorkoutHeader: View {
             // Reserve the widest page title before the swipe starts. The toolbar can still
             // constrain long titles to the space between its leading and trailing buttons.
             ForEach(pages.indices, id: \.self) { index in
-                HeaderLabel(page: pages[index], rest: rest?.period, bpm: bpm)
+                HeaderLabel(page: pages[index], rest: rest?.period, heartRate: heartRate.map { _ in .placeholder })
                     .hidden()
                     .accessibilityHidden(true)
             }
         }
         .overlay {
             pill.fixedSize(horizontal: false, vertical: true)
+                .opacity(hold == nil ? 1 : 0)
+                .accessibilityHidden(hold != nil)
+                .allowsHitTesting(hold == nil)
+        }
+        // A running hold takes the whole pill, in its own colors.
+        .overlay {
+            if let hold {
+                HoldPill(clock: hold)
+                    .transition(.opacity)
+            }
         }
         .animation(.easeInOut(duration: 0.18), value: rest != nil)
+        .animation(.easeInOut(duration: 0.25), value: hold)
     }
 
     private var pill: some View {
         let swipe = swipe
         return SwipeWidthLayout(progress: swipe?.progress ?? 0) {
-            HeaderLabel(page: visiblePage, rest: rest?.period, bpm: bpm, showsCountdown: swipe == nil, showsPageText: swipe == nil)
+            HeaderLabel(page: visiblePage, rest: rest?.period, heartRate: heartRate, showsCountdown: swipe == nil, showsPageText: swipe == nil)
             // Mid-swipe each page carries its own timer, so it slides with that page's superset tag.
             if let swipe {
-                HeaderLabel(page: swipe.from, rest: rest?.period, bpm: bpm, showsCountdown: true)
+                HeaderLabel(page: swipe.from, rest: rest?.period, heartRate: heartRate, showsCountdown: true)
                     .accessibilityHidden(true)
-                HeaderLabel(page: swipe.to, rest: rest?.period, bpm: bpm, showsCountdown: true)
+                HeaderLabel(page: swipe.to, rest: rest?.period, heartRate: heartRate, showsCountdown: true)
                     .accessibilityHidden(true)
             }
         }
         .clipShape(.capsule)
         .background { Color.clear.glassEffect(.powerJackBar, in: .capsule) }
         .contentShape(.capsule)
-        .gesture(TapGesture().onEnded { rest?.onTap() }, isEnabled: rest != nil)
+        .gesture(TapGesture().onEnded(tap), isEnabled: rest != nil || onTap != nil)
         .accessibilityElement(children: rest == nil ? .ignore : .combine)
-        .accessibilityLabel(pageLabel, isEnabled: rest == nil)
-        .accessibilityAddTraits(rest == nil ? [] : .isButton)
+        .modifier(HeartRateAccessibilityLabel(pageLabel: pageLabel, includesHeartRate: heartRate != nil, isEnabled: rest == nil))
+        .accessibilityAddTraits(rest == nil && onTap == nil ? [] : .isButton)
+        .accessibilityHint(rest == nil && onTap != nil ? "Shows your best weights" : "")
         .accessibilityAddTraits(.isHeader)
+        .accessibilityAction(.default, tap)
+    }
+
+    private func tap() {
+        if let rest { rest.onTap() } else { onTap?() }
     }
 }
 
@@ -128,7 +152,7 @@ struct WorkoutHeader: View {
 private struct HeaderLabel: View {
     let page: WorkoutPageHeader
     let rest: RestPeriod?
-    let bpm: Int?
+    let heartRate: HeartRateSlot.Mode?
     var showsCountdown = false
     var showsPageText = true
 
@@ -138,14 +162,8 @@ private struct HeaderLabel: View {
                 Text(page.title)
                     .font(.headline)
                     .minimumScaleFactor(0.01)
-                if let bpm {
-                    WorkoutHeartRateLabel(
-                        bpm: bpm,
-                        font: .caption2.weight(.medium),
-                        showsUnit: false,
-                        usesZoneStyle: true
-                    )
-                    .foregroundStyle(.secondary)
+                if let heartRate {
+                    HeartRateSlot(mode: heartRate)
                 }
             }
             .opacity(showsPageText ? 1 : 0)
@@ -188,6 +206,38 @@ private struct HeaderLabel: View {
                 .foregroundStyle(.secondary)
                 .opacity(showsPageText ? 1 : 0)
         }
+    }
+}
+
+/// The heart and number beside the exercise name, always the same size. Its own view, so each new
+/// reading redraws only this.
+private struct HeartRateSlot: View {
+    enum Mode { case live, placeholder }
+
+    let mode: Mode
+
+    var body: some View {
+        WorkoutHeartRateLabel(
+            bpm: mode == .live ? WorkoutHeartRate.shared.bpm : nil,
+            font: .caption2.weight(.medium),
+            showsUnit: false,
+            usesZoneStyle: true
+        )
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// The pill's spoken label. Reads the heart rate here rather than in the header, so a new reading
+/// only updates the label.
+private struct HeartRateAccessibilityLabel: ViewModifier {
+    let pageLabel: String
+    let includesHeartRate: Bool
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        let bpm = includesHeartRate ? WorkoutHeartRate.shared.bpm : nil
+        let label = [pageLabel, bpm.map { "Heart rate, \($0) beats per minute" }].compactMap(\.self).joined(separator: ", ")
+        content.accessibilityLabel(label, isEnabled: isEnabled)
     }
 }
 

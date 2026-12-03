@@ -26,7 +26,7 @@ extension Workout {
             .sorted { lhs, rhs in
                 if lhs.sets != rhs.sets { return lhs.sets > rhs.sets }
                 // Ties keep the catalog's muscle order so the list doesn't shuffle.
-                return Muscle.allCases.firstIndex(of: lhs.muscle)! < Muscle.allCases.firstIndex(of: rhs.muscle)!
+                return Muscle.displayOrder.firstIndex(of: lhs.muscle)! < Muscle.displayOrder.firstIndex(of: rhs.muscle)!
             }
     }
 }

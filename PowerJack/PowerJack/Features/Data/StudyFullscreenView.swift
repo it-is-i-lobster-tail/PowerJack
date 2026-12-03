@@ -19,7 +19,7 @@ struct StudyFullscreenView: View {
         }) {
             VStack(alignment: .leading, spacing: 10) {
                 figure.modifier(ExportableChart())
-                if study.legendLabels.count > 1 { legend }
+                if study.legendLabels.count > 1 && !study.usesRepRangeBars { legend }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
@@ -31,6 +31,8 @@ struct StudyFullscreenView: View {
         case .table(let table):
             ScrollView { StudyTableView(table: table) }
         case .matrix:
+            ScrollView { view }
+        case .bars where study.usesRepRangeBars:
             ScrollView { view }
         case .attempts:
             ScrollView([.horizontal, .vertical]) { view }
@@ -55,7 +57,7 @@ struct StudyFullscreenView: View {
             HStack(spacing: 12) {
                 ForEach(Array(study.legendLabels.enumerated()), id: \.offset) { index, label in
                     HStack(spacing: 6) {
-                        Circle().fill(WorkoutChartPalette.color(at: index, scheme: scheme)).frame(width: 8, height: 8)
+                        Circle().fill(ChartPalette.color(at: index, scheme: scheme)).frame(width: 8, height: 8)
                         Text(label).font(.caption)
                     }
                 }
