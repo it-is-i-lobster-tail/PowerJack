@@ -54,9 +54,9 @@ struct SetInputLimitTests {
         let set = WorkoutSet(order: 0, plannedReps: nil, plannedWeightTenthsPounds: nil)
         set.start()
 
-        set.weightInPounds = 1000
+        set.weightTenthsPounds = 10_000
         #expect(set.weightTenthsPounds == 10_000)
-        set.weightInPounds = 1000.1
+        set.weightTenthsPounds = 10_001
         #expect(set.weightTenthsPounds == nil)
 
         set.reps = 50

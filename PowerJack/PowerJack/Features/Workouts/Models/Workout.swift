@@ -107,18 +107,6 @@ extension Workout {
         if status == .skipped { return workingSetCount - completedWorkingSets }
         return workoutExercises.reduce(0) { $0 + $1.workingSets.count(where: { $0.status == .skipped }) }
     }
-    /// Completed working sets out of all working sets, 0-100. Warmups and skipped sets don't count.
-    var percentComplete: Int {
-        let total = workingSetCount
-        guard total > 0 else { return 0 }
-        return Int((Double(completedWorkingSets) / Double(total) * 100).rounded())
-    }
-    /// Share of working sets completed and skipped. Both count as resolved.
-    var setProgress: (completed: Double, skipped: Double) {
-        let total = workingSetCount
-        guard total > 0 else { return (0, status == .skipped ? 1 : 0) }
-        return (Double(completedWorkingSets) / Double(total), Double(skippedWorkingSets) / Double(total))
-    }
     /// Where the user should be: the first exercise still being logged or waiting on feedback.
     /// In a superset, that's the exercise whose turn it is. Derived from stored state so it survives relaunches.
     var currentExerciseIndex: Int {
@@ -341,11 +329,6 @@ extension Workout {
         Logger.workout.debug("Added new WorkoutExercise to Workout")
         return newWorkoutExercise
     }
-    func removeWorkoutExercise(index: Int) {
-        let exercises = workoutExercises
-        guard exercises.indices.contains(index) else { return }
-        deleteWorkoutExercise(exercises[index])
-    }
     /// Takes `workoutExercise` out of the workout and deletes its row too, so it doesn't linger (or sync) as an orphan.
     private func deleteWorkoutExercise(_ workoutExercise: WorkoutExercise) {
         workoutExercisesValue?.removeAll { $0 === workoutExercise }
@@ -434,13 +417,6 @@ extension Workout {
         }
         source.clearNextWeekLayout()
     }
-    // Move WorkoutExercises
-    func moveWorkoutExercises(from source: IndexSet, to destination: Int) {
-        var ordered = workoutExercises
-        ordered.moveAndReorder(from: source, to: destination)
-        workoutExercisesValue = ordered
-    }
-
 }
 
 //

@@ -48,21 +48,6 @@ extension WorkoutExercise {
         StrengthPlanner.didRateTopSet(in: self)
     }
 
-    /// Records the engine's plan for this planned slot.
-    func setPowerJackPlan(_ plan: PowerJackEntryPlan) {
-        guard status == .planned else {
-            Logger.workoutExercise.warning("Can only set the PowerJack plan of a planned WorkoutExercise.")
-            return
-        }
-        powerJackRoleValue = plan.role.role.storedValue
-        powerJackTagValue = plan.role.tag?.rawValue
-        powerJackTopSetsValue = plan.topSets
-        powerJackTopRIRValue = nil
-        powerJackLoadTargetValue = plan.loadTarget
-        powerJackTopLoadTargetValue = plan.topLoadTarget
-        powerJackCalibratingValue = plan.calibrating
-    }
-
     /// A replaced exercise starts its own plan.
     func clearPowerJackPlan() {
         powerJackRoleValue = nil
