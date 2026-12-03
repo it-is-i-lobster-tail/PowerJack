@@ -1,71 +1,136 @@
+import SwiftData
 import SwiftUI
 
 /// Picks the exercises a page of lift graphs shows. Each tap adds or removes one at once.
 /// Rows stay where they started, so a tapped row never jumps away under the finger.
+/// Search is the same exercise search as the exercise picker, so "legs" finds leg exercises.
 struct GraphExercisesSheet: View {
-    /// Every exercise the page can graph, most-trained first.
-    let choices: [(key: String, name: String)]
+    /// Exercises with graphable sets, most-trained first, with their names.
+    let charted: [(key: String, name: String)]
     /// The exercises on the page, in page order.
     let shown: [String]
-    /// Exercises on the page with no sets in the chosen range.
-    let empty: Set<String>
+    /// Exercises on the page with sets, but none in the chosen range.
+    let emptyInRange: Set<String>
     let apply: ([String]) -> Void
 
+    @Query private var exercises: [Exercise]
+    @State private var index: ExerciseSearch.Index?
+    @State private var familiarity = ExerciseFamiliarity.none
     @State private var picked: [String] = []
     @State private var firstShown: [String] = []
     @State private var search = ""
+    @FocusState private var searching: Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let order = rowOrder
+        let onPage = order.filter { firstShown.contains($0) }
+            .sorted { (firstShown.firstIndex(of: $0) ?? 0) < (firstShown.firstIndex(of: $1) ?? 0) }
+        let others = order.filter { !firstShown.contains($0) }
         NavigationStack {
             List {
-                let onPage = rows(firstShown)
-                let others = rows(choices.map(\.key).filter { !firstShown.contains($0) })
                 if !onPage.isEmpty {
-                    Section("On This Page") { ForEach(onPage, id: \.key, content: row) }
+                    Section("On This Page") { ForEach(onPage, id: \.self, content: row) }
                 }
                 if !others.isEmpty {
-                    Section("More Exercises") { ForEach(others, id: \.key, content: row) }
+                    Section("More Exercises") { ForEach(others, id: \.self, content: row) }
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) { searchField }
+            .scrollDismissesKeyboard(.immediately)
             .overlay {
-                if !search.isEmpty && rows(choices.map(\.key) + firstShown).isEmpty {
-                    ContentUnavailableView.search(text: search)
-                }
+                if order.isEmpty && !query.isEmpty { ContentUnavailableView.search(text: query) }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Exercise")
             .navigationTitle("Exercises")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", systemImage: "checkmark", role: .confirm) { dismiss() }
+                        .accessibilityIdentifier("data.graphs.done")
+                }
             }
         }
+        .background { ExerciseSearchIndexLoader(index: $index, familiarity: $familiarity) }
         .onAppear {
             picked = shown
             firstShown = shown
         }
     }
 
-    private func name(_ key: String) -> String { choices.first { $0.key == key }?.name ?? key }
-
-    /// The keys whose names match the search.
-    private func rows(_ keys: [String]) -> [(key: String, name: String)] {
-        let text = search.trimmingCharacters(in: .whitespaces)
-        return keys.map { ($0, name($0)) }.filter { text.isEmpty || $0.name.localizedStandardContains(text) }
+    /// A plain field under the title, so the sheet's only top button is the checkmark that closes it.
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search", text: $search)
+                .focused($searching)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .submitLabel(.search)
+                .accessibilityIdentifier("data.graphs.search")
+            if !search.isEmpty {
+                Button("Clear", systemImage: "xmark.circle.fill") { search = "" }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.secondary)
+                    .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 44)
+        // The whole capsule focuses the field, so a tap near its edge never reaches a row behind it.
+        .contentShape(.capsule)
+        .onTapGesture { searching = true }
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
     }
 
-    private func row(_ choice: (key: String, name: String)) -> some View {
-        let isPicked = picked.contains(choice.key)
+    private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var hasData: Set<String> { Set(charted.map(\.key)) }
+
+    /// Every exercise by key: the lifter's exercises, and any logged only under a name.
+    private var names: [String: String] {
+        var names = Dictionary(charted.map { ($0.key, $0.name) }, uniquingKeysWith: { first, _ in first })
+        for exercise in exercises where !exercise.isArchived && !exercise.isCardio {
+            names[exercise.searchKey] = names[exercise.searchKey] ?? exercise.exerciseName
+        }
+        return names
+    }
+
+    /// With no search: exercises with sets, most trained first, then the rest by name.
+    /// A search ranks with the exercise search, then adds names it can't index.
+    private var rowOrder: [String] {
+        let names = names
+        let withData = charted.map(\.key)
+        guard !query.isEmpty else {
+            let rest = names.keys.filter { !hasData.contains($0) }
+                .sorted { names[$0, default: $0].localizedStandardCompare(names[$1, default: $1]) == .orderedAscending }
+            return (withData + rest).uniqued()
+        }
+        let found = ExercisePickerResults(exercises: exercises, index: index, familiarity: familiarity, query: query,
+                                          muscles: [], mode: .add).matches.map(\.searchKey)
+        let unindexed = names.filter { key, name in
+            !exercises.contains { $0.searchKey == key } && name.localizedStandardContains(query)
+        }.map(\.key)
+        return (found + unindexed).filter { names[$0] != nil }.uniqued()
+    }
+
+    private func row(_ key: String) -> some View {
+        let name = names[key] ?? key
+        let isPicked = picked.contains(key)
+        let noData = !hasData.contains(key)
         // The page always keeps one graph.
         let locked = isPicked && picked.count == 1
         return Button {
-            if isPicked { picked.removeAll { $0 == choice.key } } else { picked.append(choice.key) }
+            if isPicked { picked.removeAll { $0 == key } } else { picked.append(key) }
             apply(picked)
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(choice.name).foregroundStyle(.primary).lineLimit(2)
-                    if isPicked && empty.contains(choice.key) {
+                    Text("\(name)\(Text(noData ? " (No Data)" : "").foregroundStyle(.secondary))")
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                    if isPicked && !noData && emptyInRange.contains(key) {
                         Text("No sets in this range").font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -75,7 +140,6 @@ struct GraphExercisesSheet: View {
                     .foregroundStyle(isPicked ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
                     .contentTransition(.symbolEffect(.replace))
             }
-            .frame(minHeight: 44)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -84,6 +148,6 @@ struct GraphExercisesSheet: View {
         .accessibilityAddTraits(isPicked ? .isSelected : [])
         .accessibilityHint(locked ? "The page keeps at least one exercise."
                            : isPicked ? "Removes it from the page." : "Adds it to the page.")
-        .accessibilityIdentifier("data.graphs.exercise.\(choice.key)")
+        .accessibilityIdentifier("data.graphs.exercise.\(key)")
     }
 }
