@@ -32,6 +32,9 @@ struct ChartInterest: Codable, Equatable {
     func score(lift key: String, now: Date = .now) -> Double { Self.decayed(lifts[key], now) }
     func score(muscle: Muscle, now: Date = .now) -> Double { Self.decayed(muscles[muscle.rawValue], now) }
 
+    /// Every lift's score as of `now`. Pages of lift graphs show the highest first.
+    func liftScores(now: Date = .now) -> [String: Double] { lifts.mapValues { Self.decayed($0, now) } }
+
     /// One look at the lifts and muscles a chart shows.
     func noting(lifts keys: [String], muscles: [Muscle], now: Date = .now) -> Self {
         var updated = self

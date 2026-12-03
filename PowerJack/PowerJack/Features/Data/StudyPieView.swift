@@ -75,9 +75,11 @@ struct StudyPieSection: View {
     }
 }
 
-/// Same muscle, same color, in every pie. "Other" is gray.
-private func sliceColor(_ slice: StudyPie.Slice, _ scheme: ColorScheme) -> Color {
-    slice.color.map { ChartPalette.color(at: $0, scheme: scheme) } ?? Color(.systemGray3)
+extension StudyPie.Slice {
+    /// Same muscle, same color, in every pie. "Other" is gray.
+    func ink(_ scheme: ColorScheme) -> Color {
+        color.map { ChartPalette.color(at: $0, scheme: scheme) } ?? Color(.systemGray3)
+    }
 }
 
 private struct StudyDonut: View {
@@ -96,7 +98,7 @@ private struct StudyDonut: View {
             SectorMark(angle: .value(pie.title, slice.value), innerRadius: .ratio(0.6),
                        outerRadius: .ratio(on || tapPicked == nil ? 1 : 0.92), angularInset: tapPicked == nil ? 1 : 1.5)
                 .cornerRadius(tapPicked == nil ? 2 : 3)
-                .foregroundStyle(sliceColor(slice, scheme))
+                .foregroundStyle(slice.ink(scheme))
                 .opacity(selected == nil || on ? 1 : 0.35)
                 .accessibilityLabel(slice.name)
                 .accessibilityValue(StudyPie.percent(pie.share(slice)))
@@ -193,7 +195,7 @@ private struct StudyPieTable: View {
                 let on = pie.isPicked(slice, by: selected)
                 Button { tap(slice.name) } label: {
                     HStack(spacing: 12) {
-                        Circle().fill(sliceColor(slice, scheme)).frame(width: 10, height: 10)
+                        Circle().fill(slice.ink(scheme)).frame(width: 10, height: 10)
                         Text(slice.name).frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
                         Text(slice.text).monospacedDigit()
                         Text(StudyPie.percent(pie.share(slice))).monospacedDigit().foregroundStyle(.secondary)
