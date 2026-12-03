@@ -10,7 +10,7 @@ enum GraphMeaning {
 
 /// What the Custom Graph measures. Saved by its raw value.
 enum GraphMetric: String, Codable, CaseIterable, Identifiable {
-    case sets, reps, weightMoved, heaviest, estimatedMax
+    case sets, reps, weightMoved, heaviest, estimatedMax, setTime
 
     var id: Self { self }
 
@@ -21,6 +21,7 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
         case .weightMoved: "Weight Moved"
         case .heaviest: "Heaviest Set"
         case .estimatedMax: "Est. Max"
+        case .setTime: "Set Duration"
         }
     }
 
@@ -32,6 +33,7 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
         case .weightMoved: "Weight × reps, added up"
         case .heaviest: "Most weight in one set"
         case .estimatedMax: "Best 1RM from your sets"
+        case .setTime: "Minutes from set to set"
         }
     }
 
@@ -43,6 +45,7 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
         case .weightMoved: "scalemass"
         case .heaviest: "dumbbell"
         case .estimatedMax: "trophy"
+        case .setTime: "timer"
         }
     }
 
@@ -52,6 +55,12 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
     /// Values in tenths of a pound, shown in the lifter's unit.
     var isWeight: Bool { self == .weightMoved || self == .heaviest || self == .estimatedMax }
 
+    /// Values in seconds, shown in minutes.
+    var isTime: Bool { self == .setTime }
+
+    /// The unit named beside the axis: the lifter's weight unit, "min", or nothing for counts.
+    func axisUnit(_ unit: WeightUnit) -> String { isWeight ? unit.symbol : isTime ? "min" : "" }
+
     /// Whether a set counts toward this metric: a weight metric needs a weighed set.
     func counts(_ set: GraphSet) -> Bool {
         switch self {
@@ -60,23 +69,27 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
         case .weightMoved: set.moved > 0
         case .heaviest: set.load != nil
         case .estimatedMax: set.estimate != nil
+        case .setTime: set.seconds != nil
         }
     }
 
-    /// The metric over some sets, raw: a count, or tenths of a pound.
+    /// The metric over some sets, raw: a count, tenths of a pound, or an average in seconds.
     func value(_ sets: [GraphSet]) -> Double {
         switch self {
-        case .sets: Double(sets.count)
-        case .reps: Double(sets.reduce(0) { $0 + ($1.reps ?? 0) })
-        case .weightMoved: Double(sets.reduce(0) { $0 + $1.moved })
-        case .heaviest: Double(sets.compactMap(\.load).max() ?? 0)
-        case .estimatedMax: Double(sets.compactMap(\.estimate).max() ?? 0)
+        case .sets: return Double(sets.count)
+        case .reps: return Double(sets.reduce(0) { $0 + ($1.reps ?? 0) })
+        case .weightMoved: return Double(sets.reduce(0) { $0 + $1.moved })
+        case .heaviest: return Double(sets.compactMap(\.load).max() ?? 0)
+        case .estimatedMax: return Double(sets.compactMap(\.estimate).max() ?? 0)
+        case .setTime:
+            let seconds = sets.compactMap(\.seconds)
+            return seconds.isEmpty ? 0 : seconds.reduce(0, +) / Double(seconds.count)
         }
     }
 
     /// A raw value in the units the graph shows: a count, or the lifter's weight unit.
     func shown(_ raw: Double, unit: WeightUnit) -> Double {
-        isWeight ? unit.value(fromTenthsPounds: Int(raw)) : raw
+        isWeight ? unit.value(fromTenthsPounds: Int(raw)) : isTime ? raw / 60 : raw
     }
 }
 
@@ -84,7 +97,7 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
 enum GraphAxis: String, Codable, CaseIterable, Identifiable {
     case date, weekday, lift, muscle, reps, weight
     /// Any metric along the bottom too, one point per workout, so anything can plot against anything.
-    case workoutSets, workoutReps, workoutMoved, workoutHeaviest, workoutMax
+    case workoutSets, workoutReps, workoutMoved, workoutHeaviest, workoutMax, workoutSetTime
 
     var id: Self { self }
 
@@ -138,13 +151,15 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         case .workoutMoved: .weightMoved
         case .workoutHeaviest: .heaviest
         case .workoutMax: .estimatedMax
+        case .workoutSetTime: .setTime
         default: nil
         }
     }
 
     /// The axes that read each set, then the metrics that read each workout.
     static let perSet: [GraphAxis] = [.date, .weekday, .lift, .muscle, .reps, .weight]
-    static let perWorkout: [GraphAxis] = [.workoutSets, .workoutReps, .workoutMoved, .workoutHeaviest, .workoutMax]
+    static let perWorkout: [GraphAxis] = [.workoutSets, .workoutReps, .workoutMoved, .workoutHeaviest, .workoutMax,
+                                          .workoutSetTime]
 
     /// Lifts and muscles are names with no order, so they draw as rows sorted by size.
     var isCategory: Bool { self == .lift || self == .muscle }
@@ -278,6 +293,8 @@ struct GraphSet: Equatable {
     let moved: Int
     /// Estimated one-rep max in tenths of a pound, when the set allows one.
     let estimate: Int?
+    /// Seconds on the set clock, rest included. Nil for sets logged without one, such as imports.
+    var seconds: Double? = nil
 
     static func sets(from sessions: [StudySession]) -> [GraphSet] {
         sessions.flatMap { session in
@@ -290,10 +307,14 @@ struct GraphSet: Equatable {
                     moved: weighed ? TotalLifted.tenths(set) * (session.twoDumbbells ? 2 : 1) : 0,
                     estimate: weighed
                         ? ProgramExerciseHistory.estimate(load: set.load, reps: set.reps, rating: set.rating)?.tenthsPounds
-                        : nil)
+                        : nil,
+                    seconds: set.seconds.flatMap { $0 > 0 && $0 <= Self.longestSet ? $0 : nil })
             }
         }
     }
+
+    /// Longer than this on the set clock was a break, not a set, so it's left out of Set Duration.
+    static let longestSet: Double = 30 * 60
 
     private static var kept: (revision: Int, sets: [GraphSet])?
 
@@ -544,7 +565,8 @@ struct CustomGraph: Equatable {
 
     /// A raw number along the bottom in the units the graph shows.
     func shownAlong(_ raw: Double) -> Double {
-        settings.axis.isWeight ? unit.value(fromTenthsPounds: Int(raw)) : raw
+        if let metric = settings.axis.metric { return metric.shown(raw, unit: unit) }
+        return settings.axis.isWeight ? unit.value(fromTenthsPounds: Int(raw)) : raw
     }
 
     /// The place along the bottom as words, for pie slices: "Mon", "Squat", "Oct 6" or "225 lb".
@@ -567,7 +589,7 @@ struct CustomGraph: Equatable {
         for point in points {
             let label = label(point)
             if totals[label] == nil, !names.contains(label) { order.append(label) }
-            totals[label, default: 0] += point.value
+            totals[label, default: 0] += settings.metric.isTime ? point.value / 60 : point.value
         }
         if names.isEmpty { order.sort { totals[$0, default: 0] > totals[$1, default: 0] } }
         let measure: StudyPie.Measure = settings.metric.isWeight ? .weight(unit) : .count
