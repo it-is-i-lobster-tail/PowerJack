@@ -64,7 +64,7 @@ extension TrainingStudy {
         case .strength:
             "Each workout's best set gives an estimated one-rep max from its weight, reps and, when logged, reps left in the tank. Lifts without weight show the most reps in one set."
         case .weeklySets:
-            "Completed working sets, warmups left out. Each set counts once, for its lift's main muscle."
+            "Completed working sets, warmups left out. Each set counts once, for its lift's main muscle. Sets per week is the total over the chosen dates divided by its weeks, so weeks off pull it down. Usual is the middle of your last 8 weeks with a workout. Slices under 3% join Other in the pie; the table lists them all."
         case .records:
             "The heaviest completed working set at each exact rep count, and when you first lifted it."
         case .repRanges:
@@ -76,7 +76,7 @@ extension TrainingStudy {
         case .changes:
             "Reps in completed working sets in the chosen period minus reps in the equally long period before it."
         case .muscleVolume:
-            "Reps and completed working sets in the chosen dates, warmups left out. Each set counts once, for its lift's main muscle. Slices under 3% join Other in the pie; the table lists them all."
+            "Reps in completed working sets in the chosen dates, warmups and holds left out. Each set counts once, for its lift's main muscle. Slices under 3% join Other in the pie; the table lists them all."
         }
     }
 
@@ -85,7 +85,7 @@ extension TrainingStudy {
         case .strength:
             ("Am I getting stronger?", "A rising line means the same effort moves more weight. One low day is normal.")
         case .weeklySets:
-            ("Is each muscle getting enough work?", "Compare weeks with each other. A run of low weeks is worth a look.")
+            ("Is each muscle getting enough work?", "Most muscles grow on 6 to 25 sets a week. Tap a muscle group to see it alone.")
         case .records:
             ("What's my heaviest set for these reps?", "Gaps between neighbours show rep counts you could push.")
         case .repRanges:
@@ -97,7 +97,7 @@ extension TrainingStudy {
         case .changes:
             ("Which lifts got more or fewer reps?", "Bars to the right gained reps. A big drop may be a lift you swapped out.")
         case .muscleVolume:
-            ("Where does my work go?", "A big slice is where most of your training goes. A small one may be a muscle you're skipping.")
+            ("Where do my reps go?", "A big slice is where most of your reps go. A small one may be a muscle you're skipping.")
         }
     }
 }

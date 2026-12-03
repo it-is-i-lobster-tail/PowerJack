@@ -80,36 +80,35 @@ extension StudyHistory {
 }
 
 extension StudyHistory {
-    /// Completed working sets in each bucket, each counted once for its lift's main muscle.
+    /// Each muscle's working sets per week, averaged over the chosen dates, against its usual week, and the
+    /// sets' split between muscle groups. Each set counts once, for its lift's main muscle.
     fileprivate func weeklySets(_ id: TrainingStudy) -> StudyResult {
-        let (muscles, name, each) = chosenMuscles
-        let timeline = weeklyTimeline(series: each ? muscles.count : 1)
-        let matching = sessions.filter {
+        let parts = muscleParts
+        let matches = sessions.filter {
             includes($0.date) && $0.date <= today && exerciseMatches($0) && !$0.done.isEmpty
-                && $0.primary.map(muscles.contains) == true
+                && $0.primary.map { muscle in parts.contains { $0.muscles.contains(muscle) } } == true
         }
-        let byBucket = Dictionary(grouping: matching) { timeline.bucket(containing: $0.date)?.label }
-        var data: [StudyBar] = []
-        var rows: [[String]] = []
-        for bucket in timeline.buckets {
-            let week = byBucket[bucket.label] ?? []
-            let groups: [(String, [StudySession])] = each
-                ? muscles.map { muscle in (muscle.rawValue.capitalized, week.filter { $0.primary == muscle }) }
-                : [("", week)]
-            for (group, sessions) in groups {
-                data.append(StudyBar(label: bucket.label, value: Double(sessions.flatMap(\.done).count), group: group))
-            }
-            rows.append([bucket.label, String(week.flatMap(\.done).count)])
+        let pie = musclePie("Total sets", .count, parts: parts, matches) { $0.done.count }
+        // A history shorter than a week still counts as one week, so a first workout isn't multiplied up.
+        let weeks = max(1, Double(days(span.start, span.end)) / 7)
+        let trainingWeeks = TrainingWeeks(calendar: calendar)
+        let trained = sessions.filter { $0.date <= today && !$0.done.isEmpty }
+        let usual = DataSummary.usualSets(trained, activeWeeks: DataSummary.usualWeeks(trained, today: today, weeks: trainingWeeks),
+                                          weeks: trainingWeeks)
+        let rows = DataSummary.setsByMuscle(matches).compactMap { muscle, sets -> SetVolumeRow? in
+            guard let group = parts.first(where: { $0.muscles.contains(muscle) })?.name else { return nil }
+            return SetVolumeRow(muscle: muscle, perWeek: Double(sets) / weeks, usual: usual[muscle] ?? 0, group: group)
         }
-        let total = matching.flatMap(\.done).count
-        let average = Double(total) / Double(max(1, timeline.buckets.count))
-        let noun = timeline.noun.lowercased()
-        var result = bars(id, "\(name) · \(rangeLabel)", timeline.noun, "Working sets", matching.isEmpty ? [] : data,
-                          summary: "\(total) working sets, \(average.studyNumber) a \(noun) on average.",
-                          detail: StudyTable(columns: [timeline.noun, "Working sets"], rows: rows.reversed()))
-        result.timeline = timeline
-        result.headline = "\(average.studyNumber) a \(noun)"
-        result.subject = "\(name) · \(rangeLabel)"
+        .sorted { ($0.perWeek, $1.muscle.rawValue) > ($1.perWeek, $0.muscle.rawValue) }
+
+        let name = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty ? muscleLabel(Muscle.allCases, "") : "All muscles"
+        var result = StudyResult(id: id, scope: "\(name) · \(rangeLabel)", figure: rows.isEmpty ? nil : .pies([pie], note: nil))
+        result.setVolumeRows = rows
+        result.summary = "\(pie.totalText) working sets, \((pie.total / weeks).studyNumber) a week."
+        if let top = rows.first {
+            result.headline = "\(top.muscle.rawValue.capitalized) \(top.perWeek.studyNumber) a week"
+        }
+        result.subject = "Most sets · \(rangeLabel)"
         return result
     }
 
@@ -213,8 +212,8 @@ extension StudyHistory {
         return pie.total > 0 ? pie : nil
     }
 
-    /// Reps and working sets in the chosen dates, each split between muscle groups, or between the
-    /// chosen muscles. Each set counts once, for its lift's main muscle.
+    /// Reps in the chosen dates, split between muscle groups, or between the chosen muscles.
+    /// Each set counts once, for its lift's main muscle. Set Volume splits the sets.
     fileprivate func muscleVolume(_ id: TrainingStudy) -> StudyResult {
         let chosen = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty
         let parts = muscleParts
@@ -224,11 +223,10 @@ extension StudyHistory {
         }
         // A hold's reps are seconds, so holds count as sets but not as reps.
         let reps = musclePie("Reps", .count, parts: parts, matches) { $0.timed ? 0 : $0.done.compactMap(\.reps).reduce(0, +) }
-        let sets = musclePie("Sets", .count, parts: parts, matches) { $0.done.count }
 
         let name = chosen ? muscleLabel(Muscle.allCases, "") : "All muscles"
-        var result = StudyResult(id: id, scope: "\(name) · \(rangeLabel)", figure: matches.isEmpty ? nil : .pies([reps, sets], note: nil))
-        result.summary = "\(reps.totalText) reps in \(sets.totalText) working sets."
+        var result = StudyResult(id: id, scope: "\(name) · \(rangeLabel)", figure: reps.slices.isEmpty ? nil : .pies([reps], note: nil))
+        result.summary = "\(reps.totalText) reps in \(matches.reduce(0) { $0 + $1.done.count }.formatted()) working sets."
         if let slice = reps.slices.first {
             result.headline = "\(slice.name) \(StudyPie.percent(reps.share(slice)))"
         }

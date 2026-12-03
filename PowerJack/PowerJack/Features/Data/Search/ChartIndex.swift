@@ -88,9 +88,9 @@ extension TrainingStudy {
              "strength progress over time", "e1rm 1rm estimated max", "are my bodyweight exercises improving",
              "bodyweight reps over time"]
         case .weeklySets:
-            ["How many sets did each muscle get each week?", "weekly sets per muscle group",
+            ["How many sets did each muscle get each week?", "weekly sets per muscle group", "set volume",
              "weekly training volume by muscle", "am I doing enough volume for this muscle",
-             "which muscles am I neglecting"]
+             "which muscles am I neglecting", "sets by muscle", "sets per muscle group"]
         case .records:
             ["What is my heaviest set for this many reps?", "personal records by rep count", "my best lift ever",
              "PRs", "most weight I have lifted", "lifetime records"]
@@ -107,7 +107,7 @@ extension TrainingStudy {
             ["Which exercises gained or lost reps?", "change in reps between two periods", "did my reps go up or down"]
         case .muscleVolume:
             ["How is my training split between muscles?", "muscle volume", "volume", "pie chart split by muscle",
-             "total reps by muscle", "sets by muscle", "rep count per muscle",
+             "total reps by muscle", "rep count per muscle",
              "which muscle gets the most work"]
         }
     }

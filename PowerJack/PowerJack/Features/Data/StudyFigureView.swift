@@ -136,6 +136,8 @@ struct StudyFigureView: View {
             StudyMatrix(study: study, columns: cols, rows: rows, values: values, compact: compact)
         case .table(let table):
             StudyTableView(table: table, compact: compact)
+        case .pies(let pies, _) where study.usesSetVolume:
+            if let pie = pies.first { SetVolumeView(rows: study.setVolumeRows, pie: pie, compact: compact) }
         case .pies(let pies, let note):
             StudyPiesView(pies: pies, note: note, compact: compact)
         case nil:
