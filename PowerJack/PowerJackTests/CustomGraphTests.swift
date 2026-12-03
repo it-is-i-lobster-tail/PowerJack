@@ -41,7 +41,7 @@ struct CustomGraphTests {
         let graph = Self.graph(GraphSettings(metric: .sets, axis: .lift))
         #expect(graph.names == ["Squat", "Bench", "Pullup"])
         #expect(Self.value(graph, "Squat") == 4)
-        #expect(graph.title == "Sets by Lift")
+        #expect(graph.title == "Sets by Exercise")
     }
 
     @Test("Weight metrics leave out sets without a weight")
