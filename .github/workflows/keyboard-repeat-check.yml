@@ -1,0 +1,69 @@
+name: Keyboard test repeat check (temporary)
+
+# Temporary proof for the KeyboardLayoutTests wait fix: runs the suite 20 times with the
+# old helper and 20 times with the fixed one. Removed before merge.
+on:
+  pull_request:
+    paths: [.github/workflows/keyboard-repeat-check.yml]
+
+env:
+  XCODE_PATH: /Applications/Xcode_27.2.app
+  SIMULATOR: iPhone 17e
+  IOS_VERSION: "27.2"
+
+jobs:
+  repeat:
+    name: Keyboard tests x20 (${{ matrix.helper }} helper)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        helper: [old, fixed]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Use the old helper
+        if: matrix.helper == 'old'
+        run: git checkout origin/main -- PowerJack/PowerJackTests/KeyboardLayoutTests.swift
+
+      - name: Select Xcode
+        run: sudo xcode-select --switch "$XCODE_PATH"
+
+      - name: Create simulator
+        run: |
+          runtime=$(xcrun simctl list runtimes --json | jq -r --arg device "$SIMULATOR" --arg version "$IOS_VERSION" '
+            [.runtimes[]
+              | select(.platform == "iOS" and .isAvailable and .version == $version)
+              | select(any(.supportedDeviceTypes[]; .name == $device))]
+            | last | .identifier // empty')
+          udid=$(xcrun simctl create "CI $SIMULATOR" "$SIMULATOR" "$runtime")
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project PowerJack/PowerJack.xcodeproj -scheme PowerJack \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" ARCHS=arm64
+
+      - name: Boot simulator
+        run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+
+      - name: Run KeyboardLayoutTests 20 times
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project PowerJack/PowerJack.xcodeproj -scheme PowerJack \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO \
+            -only-testing:PowerJackTests/KeyboardLayoutTests \
+            -test-iterations 20 \
+            2>&1 | tee test.log | grep -E "✘|✔ Suite|Test run with" || true
+          echo "Failed iterations: $(grep -c '✘ Suite KeyboardLayoutTests' test.log)" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -A3 "recorded an issue" test.log | head -40 >> "$GITHUB_STEP_SUMMARY" || true
+          ! grep -q '✘ Suite KeyboardLayoutTests' test.log
