@@ -105,8 +105,9 @@ struct WatchWorkoutView: View {
                     navigationButton("Back", symbol: "chevron.backward") { dismiss() }
                         .foregroundStyle(.tint)
                         .opacity(isLuminanceReduced ? 0 : 1)
-                    if let bpm = WorkoutHeartRate.shared.bpm {
-                        WorkoutHeartRateLabel(bpm: bpm, font: .system(size: heartRateSize, weight: .medium))
+                    // Only the label reads each new beat, so a reading redraws it alone, not the workout.
+                    if WorkoutHeartRate.shared.hasReading {
+                        WatchHeartRate(size: heartRateSize)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity)
@@ -368,5 +369,14 @@ struct WatchWorkoutView: View {
 
     private func save() {
         modelContext.saveTraced("watch workout")
+    }
+}
+
+/// The live heart rate. A short dropout keeps its place, with a faint heart.
+private struct WatchHeartRate: View {
+    let size: CGFloat
+
+    var body: some View {
+        WorkoutHeartRateLabel(bpm: WorkoutHeartRate.shared.bpm, font: .system(size: size, weight: .medium))
     }
 }

@@ -114,7 +114,7 @@ struct WatchExerciseView: View {
     /// The equipment above the exercise name, with the rest countdown on the right of the same line.
     /// The line keeps its height, so the exercise below doesn't jump as rest comes and goes.
     private var statusRow: some View {
-        TimelineView(.periodic(from: rest?.startedAt ?? .now, by: 1)) { context in
+        TimelineView(RestTicks(rest: rest)) { context in
             let resting = rest?.isResting(at: context.date) == true
             let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
             let remaining = Duration.seconds(seconds)
