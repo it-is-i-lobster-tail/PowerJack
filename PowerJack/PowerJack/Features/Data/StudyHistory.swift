@@ -9,6 +9,8 @@ struct StudySet: Codable, Equatable {
     var status: Status
     var logged: Date?
     var rating: RepsInReserve?
+    /// Seconds on the set clock: from the set logged before it, or the workout's start, to this one. Rest included.
+    var seconds: Double? = nil
 }
 
 struct StudySession: Codable, Equatable {
@@ -46,11 +48,6 @@ struct StudySession: Codable, Equatable {
         guard loaded, !timed else { return nil }
         return .best(
             in: done.compactMap { ProgramExerciseHistory.estimate(load: $0.load, reps: $0.reps, rating: $0.rating) })
-    }
-    var perLegLunge: Bool {
-        let text = name.lowercased()
-        return loaded && text.contains("barbell") && text.contains("reverse") && text.contains("lunge")
-            && text.contains("per leg")
     }
 }
 
