@@ -16,7 +16,11 @@ struct WatchExerciseView: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     @Bindable var workoutExercise: WorkoutExercise
+    /// The rest running before this exercise's next set, counted down under the top bar.
+    let rest: RestPeriod?
     let onSetLogged: () -> Void
+    /// Opens the exercise's actions (swap, skip and the rest) from a tap on its name.
+    let onShowActions: () -> Void
 
     @State private var entry: SetEntry?
     @State private var editing: SetField?
@@ -39,43 +43,54 @@ struct WatchExerciseView: View {
 
     private var setScreen: some View {
         VStack(spacing: 0) {
+            statusRow
             GeometryReader { viewport in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        if let bpm = WorkoutHeartRate.shared.bpm {
-                            WorkoutHeartRateLabel(bpm: bpm, font: .system(size: heartRateSize, weight: .medium))
-                                .frame(maxWidth: .infinity, alignment: .center)
+                        Button(action: onShowActions) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                exerciseHeading
+                                if workoutExercise.checkInPending {
+                                    Label("Check-in required", systemImage: "cross.case")
+                                        .font(.footnote)
+                                        .foregroundStyle(.orange)
+                                } else if let workoutSet, entry != nil {
+                                    setHeader(workoutSet)
+                                } else {
+                                    Label(workoutExercise.workingSetsDoneText, systemImage: Self.doneSymbol(workoutExercise))
+                                        .font(.footnote)
+                                }
+                            }
+                            .contentShape(.rect)
                         }
-                        exerciseHeading
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens exercise actions")
 
-                        if workoutExercise.checkInPending {
-                            Label("Check-in required", systemImage: "cross.case")
-                                .font(.footnote)
-                                .foregroundStyle(.orange)
-                        } else if let workoutSet, let entry {
-                            setHeader(workoutSet)
-                            Spacer(minLength: 2)
+                        if !workoutExercise.checkInPending, let entry {
+                            // The pills' 44 pt tap frames already leave room above and below them.
+                            Spacer(minLength: 0)
                             values(entry)
                                 .frame(maxWidth: .infinity, alignment: .center)
-                            Spacer(minLength: 4)
-                        } else {
-                            Label(workoutExercise.workingSetsDoneText, systemImage: Self.doneSymbol(workoutExercise))
-                                .font(.footnote)
+                            Spacer(minLength: 0)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .topLeading)
                 }
-                .scrollEdgeEffectHidden(true, for: .top)
+                .scrollEdgeEffectHidden(true, for: .all)
+                // Still when everything fits, so the crown doesn't nudge the screen.
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.top, WorkoutHeartRate.shared.bpm == nil ? 20 : 2)
-            if !workoutExercise.checkInPending, let workoutSet, let entry {
-                primaryAction(entry, on: workoutSet)
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, 6)
-                    .padding(.bottom, 8)
-                    // Dimmed on a lowered wrist, the set and rest stay; the button returns with the raise.
-                    .opacity(isLuminanceReduced ? 0 : 1)
+            // An inset, not a separate row: anything taller than the screen scrolls under the button
+            // instead of stopping at a hard edge above it.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !workoutExercise.checkInPending, let workoutSet, let entry {
+                    primaryAction(entry, on: workoutSet)
+                        .controlSize(.small)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.bottom, 8)
+                        // Dimmed on a lowered wrist, the set and rest stay; the button returns with the raise.
+                        .opacity(isLuminanceReduced ? 0 : 1)
+                }
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)
@@ -94,7 +109,37 @@ struct WatchExerciseView: View {
         .onChange(of: shownValues) { followSet() }
     }
 
-    @ScaledMetric(relativeTo: .caption2) private var heartRateSize: CGFloat = 11
+    @ScaledMetric(relativeTo: .caption2) private var statusRowHeight: CGFloat = 18
+
+    /// The equipment above the exercise name, with the rest countdown on the right of the same line.
+    /// The line keeps its height, so the exercise below doesn't jump as rest comes and goes.
+    private var statusRow: some View {
+        TimelineView(RestTicks(rest: rest)) { context in
+            let resting = rest?.isResting(at: context.date) == true
+            let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
+            let remaining = Duration.seconds(seconds)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let equipment = exercise?.watchEquipmentName {
+                    Text(equipment)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if resting {
+                    Label(remaining.formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
+                        .font(.footnote.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.orange)
+                        .fixedSize()
+                        .transition(.opacity)
+                        .accessibilityLabel("Rest, \(remaining.formatted(.units(allowed: [.minutes, .seconds])))")
+                }
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: resting)
+            .frame(maxWidth: .infinity, minHeight: statusRowHeight, alignment: .leading)
+        }
+    }
     @ScaledMetric(relativeTo: .subheadline) private var headingSize: CGFloat = 15
     @ScaledMetric(relativeTo: .subheadline) private var wrappedHeadingSize: CGFloat = 14
     @ScaledMetric(relativeTo: .caption2) private var supersetLabelSize: CGFloat = 10
@@ -141,12 +186,18 @@ struct WatchExerciseView: View {
                         superset
                     }
                 } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        counter
-                        Spacer(minLength: 0)
-                        superset
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.65)
+                    // Superset joins the line when it fits, else drops below it.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            counter
+                            Spacer(minLength: 0)
+                            superset
+                                .lineLimit(1)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            counter
+                            superset
+                        }
                     }
                 }
             } else {

@@ -128,6 +128,34 @@ struct WorkoutPauseTests {
         #expect(workout.activityState(at: start + 240) != nil)
     }
 
+    @Test("Pausing stops the rest, and resuming brings back only the time left on it")
+    func pauseStopsRest() throws {
+        let workout = try makeWorkout()
+        workout.startAndCascade(at: start)
+        let bench = workout.workoutExercises[0]
+        bench.completeSet(bench.workingSets[0], at: start + 100)
+        let rest = try #require(workout.currentRest)
+        #expect(rest.isResting(at: start + 110))
+        #expect(workout.restCallout != nil)
+
+        // Paused mid-rest: no timer, buzzes, voice or watch alert.
+        workout.pause(at: start + 110)
+        #expect(workout.currentRest == nil)
+        #expect(workout.rest(shownOn: bench) == nil)
+        #expect(workout.restCallout == nil)
+
+        // Resumed before it ran out: the same rest, ending when it always would have.
+        workout.resume(at: start + 120)
+        #expect(workout.currentRest?.endsAt == rest.endsAt)
+        #expect(workout.currentRest?.isResting(at: start + 120) == true)
+
+        // Resumed long after: the rest stays over instead of starting again.
+        workout.pause(at: start + 130)
+        let later = rest.endsAt + 600
+        workout.resume(at: later)
+        #expect(workout.currentRest?.isResting(at: later) != true)
+    }
+
     @Test("Only a workout in progress pauses")
     func pauseNeedsWorkoutInProgress() throws {
         let workout = try makeWorkout()

@@ -74,12 +74,12 @@ final class Band {
 
     /// Makes this band match the iPhone's copy of it.
     func apply(_ state: BandState) {
-        idValue = state.id
-        nameValue = state.name
-        colorValue = state.color
-        orderValue = state.order
-        hiddenValue = state.hidden
-        categoryValue = state.category
+        set(\.idValue, state.id)
+        set(\.nameValue, state.name)
+        set(\.colorValue, state.color)
+        set(\.orderValue, state.order)
+        set(\.hiddenValue, state.hidden)
+        set(\.categoryValue, state.category)
     }
 }
 

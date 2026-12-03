@@ -517,22 +517,22 @@ extension WorkoutSet {
 
     /// Makes this set match the iPhone's copy of it.
     func apply(_ state: SetState) {
-        syncIDValue = state.syncID
-        orderValue = state.order
-        setTypeValue = state.setType
-        repsValue = state.reps
-        repsPlannedValue = state.repsPlanned
-        weightTenthsPoundsValue = state.weightTenthsPounds
-        weightTenthsPoundsPlannedValue = state.weightTenthsPoundsPlanned
-        originalPlannedWeightTenthsPoundsValue = state.originalWeightTenthsPoundsPlanned
-        bandIDValue = state.bandID
-        bandPlannedIDValue = state.bandPlannedID
-        originalPlannedBandIDValue = state.originalBandPlannedID
-        statusValue = state.status
-        lockedValue = state.locked
-        completedAtValue = state.completedAt
-        startedAtValue = state.startedAt
-        holdStartedAtValue = state.holdStartedAt
+        set(\.syncIDValue, state.syncID)
+        set(\.orderValue, state.order)
+        set(\.setTypeValue, state.setType)
+        set(\.repsValue, state.reps)
+        set(\.repsPlannedValue, state.repsPlanned)
+        set(\.weightTenthsPoundsValue, state.weightTenthsPounds)
+        set(\.weightTenthsPoundsPlannedValue, state.weightTenthsPoundsPlanned)
+        set(\.originalPlannedWeightTenthsPoundsValue, state.originalWeightTenthsPoundsPlanned)
+        set(\.bandIDValue, state.bandID)
+        set(\.bandPlannedIDValue, state.bandPlannedID)
+        set(\.originalPlannedBandIDValue, state.originalBandPlannedID)
+        set(\.statusValue, state.status)
+        set(\.lockedValue, state.locked)
+        set(\.completedAtValue, state.completedAt)
+        set(\.startedAtValue, state.startedAt)
+        set(\.holdStartedAtValue, state.holdStartedAt)
     }
 
     /// Takes over the other copy's log when it's newer: a logged set beats an unlogged one,

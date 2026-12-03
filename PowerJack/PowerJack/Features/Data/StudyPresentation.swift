@@ -18,8 +18,8 @@ extension StudyResult {
     var availablePresentations: [StudyPresentation] {
         switch id {
         case .strength: [.original, .bar, .line, .scatter, .table]
-        case .weeklySets, .workouts, .totalLifted: [.original, .line, .table]
-        case .records, .repRanges, .changes, .muscleVolume: [.original, .table]
+        case .workouts, .totalLifted: [.original, .line, .table]
+        case .weeklySets, .records, .repRanges, .changes, .muscleVolume: [.original, .table]
         }
     }
 

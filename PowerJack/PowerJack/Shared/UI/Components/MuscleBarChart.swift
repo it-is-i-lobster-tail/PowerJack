@@ -2,14 +2,18 @@
 //  MuscleBarChart.swift
 //  PowerJack
 //
-//  One labeled bar per muscle, sized against the longest bar, with the value riding at its end.
-//  Used by the workout summary and the Data tab's sets-per-muscle card.
+//  One labeled bar per muscle or lift, sized against the longest bar, with the value riding at its end.
+//  Used by the workout summary, the Data tab's sets-per-muscle card and Set Volume.
 //
 
 import SwiftUI
 
 struct MuscleBar: Identifiable, Equatable {
-    let muscle: Muscle
+    /// The muscle's raw value, or another stable key such as a lift's name.
+    let id: String
+    let name: String
+    /// Nil for a bar that isn't a muscle, such as a lift.
+    let muscle: Muscle?
     let value: Double
     /// `nil` uses the app's tint.
     var color: Color? = nil
@@ -19,8 +23,27 @@ struct MuscleBar: Identifiable, Equatable {
     var note: String? = nil
     /// Read by VoiceOver after the value, e.g. a volume tier.
     var accessibilityNote: String? = nil
+    /// Dimmed while another row has the focus.
+    var faded = false
 
-    var id: Muscle { muscle }
+    init(muscle: Muscle, value: Double, color: Color? = nil, valueColor: Color? = nil, note: String? = nil,
+         accessibilityNote: String? = nil, faded: Bool = false) {
+        self.init(id: muscle.rawValue, name: muscle.rawValue.capitalized, muscle: muscle, value: value, color: color,
+                  valueColor: valueColor, note: note, accessibilityNote: accessibilityNote, faded: faded)
+    }
+
+    init(id: String, name: String, muscle: Muscle? = nil, value: Double, color: Color? = nil, valueColor: Color? = nil,
+         note: String? = nil, accessibilityNote: String? = nil, faded: Bool = false) {
+        self.id = id
+        self.name = name
+        self.muscle = muscle
+        self.value = value
+        self.color = color
+        self.valueColor = valueColor
+        self.note = note
+        self.accessibilityNote = accessibilityNote
+        self.faded = faded
+    }
 }
 
 struct MuscleBarChart: View {
@@ -59,8 +82,12 @@ struct MuscleBarChart: View {
     var spokenUnit: (Double) -> String = { $0 == 1 ? "set" : "sets" }
     /// The navigation value each row opens. `nil` leaves the rows still.
     var link: ((Muscle) -> any Hashable)? = nil
+    /// Runs with the row's id when a row is tapped, for rows that don't open a page.
+    var tap: ((String) -> Void)? = nil
     /// At accessibility text sizes, put each name above its bar so the bar keeps its room.
     var stacksAtLargeText = false
+    /// Always put each name above its bar, for long names such as lifts.
+    var namesAbove = false
 
     /// Rows whose label is on screen.
     @State private var shownRows = 0
@@ -70,13 +97,16 @@ struct MuscleBarChart: View {
     @State private var grown = MuscleBarChart.hasGrown
 
     private var longestValue: Double { max(bars.map(\.value).max() ?? 0, 1) }
-    private var stacked: Bool { stacksAtLargeText && typeSize.isAccessibilitySize }
+    private var stacked: Bool { namesAbove || (stacksAtLargeText && typeSize.isAccessibilitySize) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: stacked ? 28 : 14) {
+        VStack(alignment: .leading, spacing: namesAbove ? 18 : stacked ? 28 : 14) {
             ForEach(Array(bars.enumerated()), id: \.element.id) { index, bar in
-                if let link {
-                    linked(link(bar.muscle)) { row(bar, index: index) }
+                if let link, let muscle = bar.muscle {
+                    linked(link(muscle)) { row(bar, index: index) }
+                        .buttonStyle(.plain)
+                } else if let tap {
+                    Button { tap(bar.id) } label: { row(bar, index: index) }
                         .buttonStyle(.plain)
                 } else {
                     row(bar, index: index)
@@ -99,7 +129,7 @@ struct MuscleBarChart: View {
     }
 
     private func row(_ bar: MuscleBar, index: Int) -> some View {
-        let name = Text(bar.muscle.rawValue.capitalized)
+        let name = Text(bar.name)
             .font(.headline)
             .opacity(reveal == .oncePerLaunch || index < shownRows ? 1 : 0)
         let valueBar = ValueBar(
@@ -127,7 +157,7 @@ struct MuscleBarChart: View {
                 HStack(spacing: 12) {
                     // The hidden names keep this column as wide as the widest, so every bar starts at the same x.
                     ZStack(alignment: .leading) {
-                        ForEach(bars) { Text($0.muscle.rawValue.capitalized).font(.headline).hidden() }
+                        ForEach(bars) { Text($0.name).font(.headline).hidden() }
                         name
                     }
                     valueBar
@@ -135,9 +165,10 @@ struct MuscleBarChart: View {
                 }
             }
         }
+        .opacity(bar.faded ? 0.35 : 1)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(bar.muscle.rawValue.capitalized)
+        .accessibilityLabel(bar.name)
         .accessibilityValue(accessibilityValue(for: bar))
     }
 

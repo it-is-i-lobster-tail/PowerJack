@@ -60,3 +60,4 @@ FitNotesMatchingTests
 SameNameExerciseTests
 SubstituteTests
 MovesLikeTests
+WatchTrainingSoakTests
