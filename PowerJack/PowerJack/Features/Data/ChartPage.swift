@@ -29,3 +29,13 @@ extension ChartPage where Header == EmptyView, Actions == EmptyView {
         self.init(range: range, header: { EmptyView() }, content: content, actions: { EmptyView() })
     }
 }
+
+/// The top-right sliders button on a chart page. It opens the chart's adjustments sheet directly.
+struct ChartCustomizeButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button("Customize Chart", systemImage: "slider.horizontal.3", action: action)
+            .accessibilityIdentifier("data.chart.customize")
+    }
+}
