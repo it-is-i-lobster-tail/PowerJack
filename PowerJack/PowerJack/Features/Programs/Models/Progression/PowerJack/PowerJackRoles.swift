@@ -42,6 +42,24 @@ struct PowerJackExercise: Equatable {
 }
 
 extension PowerJackExercise {
+    /// What the role picker needs to know about `exercise`.
+    init(_ exercise: Exercise) {
+        let traits = Self.traits(catalogID: exercise.catalogID, primary: exercise.primaryMuscle, fatigue: exercise.fatigueLevel)
+        self.init(
+            id: AnyHashable(ObjectIdentifier(exercise)),
+            pattern: traits.0,
+            multiJoint: traits.1,
+            // A band exercise plans its bands as loads, and never as a main lift.
+            repsOnly: exercise.repsOnly && !exercise.usesBands,
+            addsToBodyweight: exercise.addsToBodyweight,
+            usesBands: exercise.usesBands,
+            isBarbell: exercise.equipment == .barbell,
+            fatigue: exercise.fatigueLevel,
+            primary: exercise.primaryMuscle,
+            secondaries: exercise.secondaryMuscles
+        )
+    }
+
     /// Library fields the catalog doesn't store yet, keyed by its permanent IDs. Custom exercises
     /// fall back to R1.1's reading of the primary muscle and fatigue level.
     static func traits(catalogID: String?, primary: Muscle, fatigue: FatigueLevel) -> (PowerJackPattern?, Bool) {
@@ -197,13 +215,16 @@ struct PowerJackSlotRole: Equatable {
 }
 
 enum PowerJackRoles {
+    /// A week has at most this many main lifts, one per pattern (R1.1).
+    static let mainLiftsMax = 4
+
     /// Roles and tags for every slot, in the week's workout and entry order.
     static func assign(_ workouts: [[PowerJackExercise]]) -> [[PowerJackSlotRole]] {
         let slots = workouts.joined()
         var mainLifts: [PowerJackExercise] = []
         for exercise in slots where exercise.isMainLiftEligible
             && !mainLifts.contains(where: { $0.pattern == exercise.pattern })
-            && mainLifts.count < PowerJackRules.mainLiftsMax {
+            && mainLifts.count < mainLiftsMax {
             mainLifts.append(exercise)
         }
         let mainIDs = Set(mainLifts.map(\.id))
