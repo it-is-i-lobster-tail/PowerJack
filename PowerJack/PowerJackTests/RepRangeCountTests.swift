@@ -73,13 +73,13 @@ struct RepRangeCountTests {
     @Test("The chart's rows and table come from the same counts")
     func chartMatchesHelper() {
         let result = sample.result(for: .repRanges)
-        #expect(result.repRangeRows == sample.repRangeRows(parts: StudyHistory.muscleGroups, dots: true))
+        #expect(result.repRangeRows == sample.repRangeRows(parts: StudyHistory.mainMuscles, dots: true))
         #expect(result.usesRepRangeBars)
         #expect(result.detail?.rows.first == ["Shoulders", "91%", "128", "3", "2", "4", "2"])
         #expect(result.summary.hasPrefix("140 reps"))
     }
 
-    @Test("Reps by Muscle rows are muscle groups by reps, with share, change and their pie color")
+    @Test("Reps by Muscle rows are single muscles by reps, with share, change and their pie color")
     func groupRows() throws {
         let rows = history([
             session("curl", "Curl", .biceps, reps: [10, 10]),
@@ -88,20 +88,20 @@ struct RepRangeCountTests {
             session("squat", "Squat", .quads, reps: [5, 5, 5, 5], daysAgo: 120),
             session("curl", "Curl", .biceps, reps: [10, 10, 10, 10, 10], daysAgo: 120),
         ]).result(for: .repRanges)
-        #expect(rows.repRangeRows.map(\.name) == ["Arms", "Legs"])
-        let arms = try #require(rows.repRangeRows.first)
-        #expect(arms.link == .group("Arms"))
-        #expect(arms.reps == 40)
-        #expect(arms.share == 0.8)
-        #expect(arms.change == -10, "40 reps now against 50 in the 3 months before")
-        #expect(arms.dot == StudyHistory.muscleGroups.firstIndex { $0.name == "Arms" })
-        #expect(rows.repRangeRows.last?.link == .group("Legs"))
+        #expect(Set(rows.repRangeRows.map(\.name)) == ["Biceps", "Triceps", "Quads"])
+        let biceps = try #require(rows.repRangeRows.first { $0.name == "Biceps" })
+        #expect(biceps.link == .muscle(.biceps))
+        #expect(biceps.reps == 20)
+        #expect(biceps.share == 0.4)
+        #expect(biceps.change == -30, "20 reps now against 50 in the 3 months before")
+        #expect(biceps.dot == StudyHistory.mainMuscles.firstIndex { $0.name == "Biceps" })
+        #expect(rows.repRangeRows.last?.link == .muscle(.quads))
         #expect(rows.repRangeRows.last?.change == -10)
         let pie = try #require(rows.repsPie)
-        #expect(pie.slices.map(\.name) == ["Arms", "Legs"])
+        #expect(pie.title == "All reps")
+        #expect(Set(pie.slices.map(\.name)) == ["Biceps", "Triceps", "Quads"])
         #expect(pie.total == 50)
-        #expect(pie.slices.first?.color == arms.dot, "a row's dot matches its slice")
-        #expect(rows.headline == "Arms 80% of reps")
+        #expect(pie.slices.first { $0.name == "Biceps" }?.color == biceps.dot, "a row's dot matches its slice")
     }
 
     @Test("A one-muscle group opens its muscle page; a group page lists its muscles")
@@ -130,6 +130,17 @@ struct RepRangeCountTests {
         #expect(FavoriteCharts(data: favorites).charts.first?.study == .muscleVolume)
         #expect(sample.result(for: .muscleVolume).figure != nil)
         #expect(sample.result(for: .changes).figure != nil)
+    }
+
+    @Test("Core joins abs and obliques in one row and one slice that opens its exercises")
+    func coreRow() {
+        let rows = history([
+            session("crunch", "Crunch", .abs, reps: [15]),
+            session("twist", "Twist", .obliques, reps: [10]),
+        ]).result(for: .repRanges)
+        #expect(rows.repRangeRows.map(\.name) == ["Core"])
+        #expect(rows.repRangeRows.first?.link == .group("Core"))
+        #expect(rows.repsPie?.slices.first?.parts.map(\.name).sorted() == ["Crunch", "Twist"])
     }
 
     @Test("All history has nothing before it, so no change shows")
