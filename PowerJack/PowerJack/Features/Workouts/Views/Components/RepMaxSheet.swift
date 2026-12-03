@@ -137,7 +137,7 @@ struct RepMaxSheet: View {
     }
 
     private func weightText(_ pounds: Double) -> String {
-        "\(unit.format(tenthsPounds: Int((pounds * 10).rounded()))) \(unit.symbol)"
+        "\(unit.format(tenthsPounds: WeightUnit.tenthsPounds(fromPounds: pounds))) \(unit.symbol)"
     }
 }
 
