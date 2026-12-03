@@ -293,7 +293,7 @@ struct LiftPlannerTests {
 
     // MARK: PowerJack
 
-    @Test("PowerJack: a main lift's second time in the week is hypertrophy focus, big pulls are focus")
+    @Test("PowerJack: a main lift alternates strength and hypertrophy focus days, big pulls are focus")
     func powerJackKinds() throws {
         let template = TemplateProgram(templateName: "Jack", workoutsPerWeek: 2, templateMuscleFocus: [], templateType: .powerJack)
         let dayOne = template.addTemplateWorkout()
@@ -309,6 +309,55 @@ struct LiftPlannerTests {
         #expect(try slot("barbell-row", in: program).liftKind == .focus)
         #expect(try slot("dumbbell-curl", in: program).liftKind == .other)
         #expect(try slot("barbell-back-squat", day: 1, in: program).liftKind == .focus)
+    }
+
+    @Test(
+        "PowerJack alternates a main lift's days through the week: strength, hypertrophy, strength…",
+        arguments: [(1, 1, 0), (2, 1, 1), (3, 2, 1), (4, 2, 2), (5, 3, 2), (6, 3, 3), (7, 4, 3)]
+    )
+    func powerJackAlternatingDays(days: Int, strength: Int, hypertrophy: Int) throws {
+        let program = try makePowerJack(Array(repeating: ["barbell-deadlift"], count: days))
+        let kinds = try (0..<days).map { try slot("barbell-deadlift", day: $0, in: program).liftKind }
+        #expect(kinds.filter { $0 == .strength }.count == strength)
+        #expect(kinds.filter { $0 == .focus }.count == hypertrophy)
+        #expect(kinds == (0..<days).map { $0.isMultiple(of: 2) ? LiftKind.strength : .focus })
+    }
+
+    @Test("PowerJack: a main lift entered twice in one workout is strength first, then hypertrophy focus")
+    func powerJackTwiceInOneDay() throws {
+        let program = try makePowerJack([["barbell-deadlift", "barbell-deadlift"]])
+        let workout = try #require(program.programWeeks[0].workouts.first)
+        let kinds = workout.workoutExercises.filter { $0.exercise?.catalogID == "barbell-deadlift" }.map(\.liftKind)
+        #expect(kinds == [.strength, .focus])
+    }
+
+    @Test("A heavy hypertrophy day after a strength day can't lift the max past the level's cap")
+    func hypertrophyDayKeepsCap() throws {
+        logRecord("barbell-deadlift", pounds: 300)
+        let program = try makePowerJack([["barbell-deadlift"], ["barbell-deadlift"]])
+        #expect(try slot("barbell-deadlift", day: 1, in: program).liftKind == .focus)
+        // Strength day: as planned, nothing left.
+        try finishNextWorkout(of: program, repsLeft: 0)
+        let planned = try #require(try slot("barbell-deadlift", in: program).liftMaxPounds)
+        // Hypertrophy day: far heavier than the max allows (330 × 8 reads as about 418).
+        try finishNextWorkout(of: program, repsLeft: 3, sets: (pounds: 330, reps: 8))
+
+        let max = try #require(LiftMax.current(for: try exercise("barbell-deadlift")))
+        #expect(max >= planned)
+        #expect(max <= planned * (1 + LiftingLevel.intermediate.maxRiseShare) + 0.001)
+        // Next week's strength day plans from the capped max.
+        let next = try slot("barbell-deadlift", in: program, week: 1)
+        #expect(next.liftKind == .strength)
+        #expect(try #require(next.liftMaxPounds) <= planned * (1 + LiftingLevel.intermediate.maxRiseShare) + 0.001)
+    }
+
+    @Test("With no strength session yet, the max is still the best recent set")
+    func noStrengthSessionFallback() throws {
+        let program = try makePowerJack([["barbell-row"]])
+        #expect(try slot("barbell-row", in: program).liftKind == .focus)
+        try finishNextWorkout(of: program, repsLeft: 1, sets: (pounds: 200, reps: 8))
+        // 200 × 8 with 1 left on the last set reads as 200 × 9.
+        #expect(LiftMax.current(for: try exercise("barbell-row")) == LiftRules.oneRepMax(pounds: 200, reps: 9))
     }
 
     @Test("Strength programs run a lift trained twice a week as strength both times")
@@ -402,12 +451,18 @@ struct LiftPlannerTests {
         #expect(program.rulesVersion == ProgressionRulesVersion.current)
     }
 
-    /// Writes week 1 again with the planner Strength and PowerJack programs used before lift rules.
+    /// Writes week 1 again as the planners Strength and PowerJack programs used before lift rules left it.
+    /// The old PowerJack engine is gone, so its week is written by hand: its reason code ("blockStart") and
+    /// 2 × 8 at 100 lb on every row.
     private func writeOldFirstWeek(of program: Program) {
         let week = program.programWeeks[0]
         for workoutExercise in week.workouts.flatMap(\.liftExercises) { workoutExercise.clearPlannedProgression() }
         switch program.templateType {
-        case .powerJack: PowerJackPlanner.setUpFirstWeek(week, in: program)
+        case .powerJack:
+            for workoutExercise in week.workouts.flatMap(\.liftExercises) {
+                workoutExercise.replacePlannedWorkingSets([(8, 1000), (8, 1000)])
+                workoutExercise.setProgression(rirTarget: 2, code: "blockStart", note: nil)
+            }
         case .strength, .hypertrophy: StrengthPlanner.setUpFirstWeek(week, in: program)
         }
     }
@@ -425,6 +480,47 @@ struct LiftPlannerTests {
         try context.insertAndSave(program)
         program.start()
         return program
+    }
+
+    /// A PowerJack program with one workout per entry of `days`, each holding those exercises in order.
+    private func makePowerJack(_ days: [[String]], weeks: Int = 4) throws -> Program {
+        let template = TemplateProgram(templateName: "Jack", workoutsPerWeek: days.count, templateMuscleFocus: [], templateType: .powerJack)
+        for ids in days {
+            let day = template.addTemplateWorkout()
+            for id in ids { day.addTemplateExercise(exercise: try exercise(id)) }
+        }
+        context.insert(template)
+        let program = Program(programLengthWeeks: weeks, templateProgram: template)
+        try context.insertAndSave(program)
+        program.start()
+        return program
+    }
+
+    /// Logs the program's next workout: every working set at `sets` when given, else at its planned weight
+    /// (30 lb when none) and reps, with `repsLeft` on each exercise's feedback.
+    private func finishNextWorkout(of program: Program, repsLeft: Int, sets: (pounds: Double, reps: Int)? = nil) throws {
+        let workout = try #require(program.nextWorkout)
+        program.prepareToStart(workout)
+        workout.startAndCascade()
+        for workoutExercise in workout.workoutExercises {
+            if workoutExercise.needsLiftMaxConfirmation {
+                workoutExercise.confirmLiftMax(pounds: workoutExercise.liftMaxPounds)
+            }
+            for set in workoutExercise.workingSets {
+                if let sets {
+                    set.weightTenthsPounds = Int(sets.pounds * 10)
+                    set.reps = sets.reps
+                } else {
+                    set.weightTenthsPounds = set.weightTenthsPounds ?? set.weightTenthsPlannedPounds ?? 300
+                    set.reps = set.repsPlanned ?? 8
+                }
+                workoutExercise.completeSet(set)
+            }
+            let left = try #require(RepsInReserve(rawValue: repsLeft))
+            workoutExercise.addFeedback(feedback: ExerciseFeedback(repsInReserve: left, levelOfPain: .none))
+        }
+        program.finishWorkout(workout)
+        try context.save()
     }
 
     private static func day(daysAgo: Int) -> String {
