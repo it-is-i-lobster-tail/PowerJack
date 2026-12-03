@@ -89,7 +89,7 @@ struct WatchSyncStabilityTests {
         #expect(workout.status == .complete)
     }
 
-    @Test("A set the watch logged while the iPhone removed it isn't kept on one device only")
+    @Test("A set the watch logged while the iPhone removed it comes back on the iPhone with the watch's log")
     func loggedOnWatchRemovedOnPhone() throws {
         let (devices, _, watchExercise) = try startedOnWatch()
         let last = try #require(watchExercise.workingSets.last)
@@ -104,10 +104,45 @@ struct WatchSyncStabilityTests {
 
         let onPhone = try devices.phoneContext.fetch(FetchDescriptor<WorkoutSet>()).contains { $0.syncID == setID }
         let onWatch = try devices.watchContext.fetch(FetchDescriptor<WorkoutSet>()).contains { $0.syncID == setID }
-        withKnownIssue("The iPhone can't place the log and counts it applied, while the watch keeps its logged row") {
-            #expect(onPhone == onWatch)
-        }
-        #expect(devices.replica.pending.isEmpty)
+        #expect(onPhone && onWatch)
+        #expect(last.status == .complete && last.reps == 8)
+        try expectAgree(devices, logged: [last])
+    }
+
+    @Test("A day each device planned apart, logged on the watch, leaves one logged row for the set on the watch")
+    func dayPlannedApartKeepsOneRow() throws {
+        let (devices, watchSet, watchExercise) = try startedOnWatch()
+        // The iPhone planned the day's sets itself, so its rows carry their own sync IDs.
+        let phoneSet = try devices.onPhone(watchSet)
+        phoneSet.syncIDValue = UUID()
+        try devices.phoneContext.save()
+        logOnWatch(devices, watchSet, of: watchExercise, reps: 8, at: t0, together: false)
+
+        try devices.sendChanges()
+
+        #expect(phoneSet.status == .complete && phoneSet.reps == 8)
+        let logged = watchExercise.workingSets.filter { $0.status == .complete }
+        #expect(logged.count == 1)
+        #expect(logged.first?.syncID == phoneSet.syncID)
+        try expectAgree(devices, logged: [phoneSet])
+    }
+
+    @Test("A program ended on the iPhone still gives the watch's copy the iPhone's last values")
+    func endedProgramReachesWatch() throws {
+        let (devices, watchSet, _) = try startedOnWatch()
+        let phoneSet = try devices.onPhone(watchSet)
+        let phoneProgram = try devices.phoneProgram
+        let watchProgram = try devices.watchProgram
+        logOnPhone(phoneSet, reps: 6, at: t0)
+        phoneProgram.stop()
+        phoneProgram.stopAndCascade()
+        try devices.phoneContext.save()
+
+        try devices.sendProgram()
+
+        #expect(phoneProgram.status == .stopped)
+        #expect(watchProgram.status == .stopped)
+        #expect(watchSet.status == .complete && watchSet.reps == 6 && watchSet.weightTenthsPounds == 1000)
     }
 
     @Test("The same answer arriving again after the watch made another change leaves that change alone")
