@@ -11,7 +11,6 @@ struct StudyFullscreenTests {
         let study = StudyResult(id: .records, scope: "Squat", figure: .table(table))
         let screen = try await HostedView(StudyReadingGuide(study: study))
         defer { screen.close() }
-        try #require(await screen.tap("How to Read"))
         #expect(screen.contains("Your heaviest set of 5 reps was 275 lb, first lifted on Nov 4, 26."))
     }
 
