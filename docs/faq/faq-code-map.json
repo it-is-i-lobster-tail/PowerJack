@@ -718,7 +718,7 @@
     ],
     "fingerprint": "6c163f5478722f75"
   },
-  "Can I use kilograms?": {
+  "Can I use kg instead of lb?": {
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",

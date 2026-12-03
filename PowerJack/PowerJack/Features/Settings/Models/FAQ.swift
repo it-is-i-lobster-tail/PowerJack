@@ -727,7 +727,7 @@ extension FAQ {
                 ]
             ),
             Entry(
-                question: "Can I use kilograms?",
+                question: "Can I use kg instead of lb?",
                 answer: [
                     "Yes. Go to Settings > My Gym > Weight Unit and pick kg or lb. Weights you've already logged switch over too.",
                     .screenshot(.init(image: "FAQ/weight-unit", description: "Settings, My Gym, with Weight Unit circled.")),
