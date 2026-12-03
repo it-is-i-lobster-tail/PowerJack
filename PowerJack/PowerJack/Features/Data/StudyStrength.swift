@@ -23,15 +23,16 @@ extension StudyHistory {
     /// Each lift's estimated max over time. A lift without weight shows its best set's reps instead,
     /// and a hold its longest set.
     private func strengthTrend(_ id: TrainingStudy) -> StudyResult {
-        let charted: (StudySession) -> Bool = { !$0.usesBands && ($0.repsOnly || EstimatedMax.estimates($0)) }
-        let keys: [String]
+        let charted = Self.chartsStrength
+        let chosen: [String]
         if !options.exerciseKeys.isEmpty {
-            keys = options.exerciseKeys
+            chosen = options.exerciseKeys
         } else if !options.muscles.isEmpty {
-            keys = Array(mostTrainedLifts { charted($0) && $0.primary.map(options.muscles.contains) == true }.prefix(4))
+            chosen = Array(mostTrainedLifts { charted($0) && $0.primary.map(options.muscles.contains) == true }.prefix(4))
         } else {
-            keys = Array(mostTrainedLifts(where: charted).prefix(3))
+            chosen = Array(mostTrainedLifts(where: charted).prefix(3))
         }
+        let keys = Self.ordered(chosen, by: liftRank)
         var series: [StudySeries] = []
         var rows: [[String]] = []
         var weighted = 0
@@ -111,6 +112,24 @@ extension StudyHistory {
                 + (first.seconds ? Self.longestHold : reps ? "best set" : "est. 1RM")
         }
         return result
+    }
+
+    /// Sessions the Estimated 1RM chart can draw: an estimate, or reps for a lift without weight.
+    static let chartsStrength: (StudySession) -> Bool = { !$0.usesBands && ($0.repsOnly || EstimatedMax.estimates($0)) }
+
+    /// The lifts looked at most first. Ties keep their order, so a page with no looks yet stays as chosen.
+    static func ordered(_ keys: [String], by rank: [String: Double]) -> [String] {
+        keys.enumerated().sorted { a, b in
+            let (x, y) = (rank[a.element] ?? 0, rank[b.element] ?? 0)
+            return x != y ? x > y : a.offset < b.offset
+        }.map(\.element)
+    }
+
+    /// Every lift the Estimated 1RM chart can draw, most-trained first, with its name.
+    func strengthChoices() -> [(key: String, name: String)] {
+        configured(for: StudyOptions(range: .all), study: .strength)
+            .mostTrainedLifts(where: Self.chartsStrength)
+            .map { ($0, exerciseName(for: $0)) }
     }
 
     /// A set's one-rep max in tenths of a pound. A single is the max itself; more reps use the same Epley formula
@@ -266,6 +285,6 @@ extension StudyHistory {
 
     private func shortNames(_ names: [String]) -> String {
         let short = names.map { shortName(Self.liftName($0)) }
-        return short.count <= 2 ? short.joined(separator: " and ") : short.prefix(2).joined(separator: ", ") + " +\(short.count - 2)"
+        return short.count <= 2 ? short.joined(separator: " and ") : "\(short.count) exercises"
     }
 }
