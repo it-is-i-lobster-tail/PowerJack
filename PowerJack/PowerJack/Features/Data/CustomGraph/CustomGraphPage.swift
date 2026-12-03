@@ -51,7 +51,7 @@ struct CustomGraphPage: View {
                 .animation(.snappy(duration: 0.3), value: graph)
             Group {
                 if let note = graph.note { Text(note) }
-                Text("Single-arm and single-leg lifts count reps for one side.")
+                Text("Single-arm and single-leg exercises count reps for one side.")
             }
             .font(.footnote).foregroundStyle(.secondary)
             controls(config.settings)
@@ -140,7 +140,7 @@ struct CustomGraphPage: View {
         .overlay(alignment: .center) { Text("–").foregroundStyle(.secondary) }
     }
 
-    /// "Last 3 months · All lifts".
+    /// "Last 3 months · All exercises".
     private func scope(_ config: GraphConfig) -> String {
         "\(config.spanName(today: history.today, calendar: history.calendar)) · \(filterName(config.settings.filter))"
     }
@@ -181,7 +181,7 @@ struct CustomGraphPage: View {
                 .disabled(settings.style == .pie)
             }
             Divider().padding(.leading, 16)
-            row("Lifts", id: "filter") { filterPicker }
+            row("Exercises", id: "filter") { filterPicker }
         }
         .powerJackGroupedCard()
     }
@@ -220,12 +220,12 @@ struct CustomGraphPage: View {
     // MARK: Lifts
 
     private var filterPicker: some View {
-        Picker("Lifts", selection: pick(\.settings.filter)) {
-            Text("All lifts").tag(GraphFilter.all)
+        Picker("Exercises", selection: pick(\.settings.filter)) {
+            Text("All exercises").tag(GraphFilter.all)
             Section("Muscles") {
                 ForEach(muscles) { Text($0.rawValue.capitalized).tag(GraphFilter.muscle($0)) }
             }
-            Section("Lifts") {
+            Section("Exercises") {
                 ForEach(lifts, id: \.key) { Text($0.name).tag(GraphFilter.lift($0.key)) }
             }
         }
@@ -246,9 +246,9 @@ struct CustomGraphPage: View {
 
     private func filterName(_ filter: GraphFilter) -> String {
         switch filter {
-        case .all: "All lifts"
+        case .all: "All exercises"
         case .muscle(let muscle): muscle.rawValue.capitalized
-        case .lift(let key): GraphSet.sets(in: history).first { $0.key == key }?.lift ?? "One lift"
+        case .lift(let key): GraphSet.sets(in: history).first { $0.key == key }?.lift ?? "One exercise"
         }
     }
 }

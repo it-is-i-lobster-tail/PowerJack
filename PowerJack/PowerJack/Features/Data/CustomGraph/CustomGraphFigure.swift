@@ -14,7 +14,7 @@ struct CustomGraphFigure: View {
                 Text("No sets in these dates.").font(.footnote).foregroundStyle(.secondary)
             } else {
                 ContentUnavailableView("No Sets", systemImage: "chart.xyaxis.line",
-                                       description: Text("Nothing logged matches. Try a longer range or other lifts."))
+                                       description: Text("Nothing logged matches. Try a longer range or other exercises."))
                     .frame(height: chartHeight)
             }
         } else if graph.settings.style == .pie {
