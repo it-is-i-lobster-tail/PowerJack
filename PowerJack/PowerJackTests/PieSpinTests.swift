@@ -1,0 +1,44 @@
+import CoreGraphics
+import SwiftUI
+import Testing
+@testable import PowerJack
+
+@Suite("Spinning a pie")
+struct PieSpinTests {
+    private let center = CGPoint(x: 100, y: 100)
+
+    @Test("Turns run clockwise from twelve o'clock")
+    func turns() {
+        #expect(PieTurn.turn(of: CGPoint(x: 100, y: 0), from: center) == 0)
+        #expect(abs(PieTurn.turn(of: CGPoint(x: 200, y: 100), from: center) - 0.25) < 1e-9)
+        #expect(abs(PieTurn.turn(of: CGPoint(x: 100, y: 200), from: center) - 0.5) < 1e-9)
+        #expect(abs(PieTurn.turn(of: CGPoint(x: 0, y: 100), from: center) - 0.75) < 1e-9)
+    }
+
+    @Test("Passing twelve o'clock is a small step, not a whole circle")
+    func stepWraps() {
+        #expect(abs(PieTurn.step(from: 0.95, to: 0.05) - 0.1) < 1e-9)
+        #expect(abs(PieTurn.step(from: 0.05, to: 0.95) + 0.1) < 1e-9)
+        #expect(abs(PieTurn.step(from: 0.2, to: 0.3) - 0.1) < 1e-9)
+    }
+
+    @Test("A turned pie picks the slice that has moved under the finger")
+    func sliceUnderTurnedPie() {
+        let pie = StudyPie(title: "Reps", slices: [
+            .init(name: "Legs", value: 50, text: "50", color: 5), .init(name: "Back", value: 50, text: "50", color: 3),
+        ])
+        #expect(pie.slice(atTurn: 0.25, rotatedBy: .zero)?.name == "Legs")
+        #expect(pie.slice(atTurn: 0.25, rotatedBy: .degrees(180))?.name == "Back")
+        #expect(pie.slice(atTurn: 0.25, rotatedBy: .degrees(-180))?.name == "Back")
+        #expect(pie.slice(atTurn: 0.25, rotatedBy: .degrees(720))?.name == "Legs")
+    }
+
+    @Test("Only motion round the ring spins it, clockwise positive")
+    func spinSpeed() {
+        let top = CGPoint(x: 100, y: 0)
+        // At twelve o'clock, moving right is clockwise: 100 pt/s at 100 pt out is 1 radian a second.
+        #expect(abs(PieTurn.spinSpeed(of: CGSize(width: 100, height: 0), at: top, from: center) - 180 / .pi) < 1e-9)
+        #expect(PieTurn.spinSpeed(of: CGSize(width: -100, height: 0), at: top, from: center) < 0)
+        #expect(abs(PieTurn.spinSpeed(of: CGSize(width: 0, height: 100), at: top, from: center)) < 1e-9)
+    }
+}
