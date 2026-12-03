@@ -8,6 +8,8 @@ re-reads the answer, fixes it if needed, and stamps it again.
 
 This is book-keeping for developers only. Nothing here is shown in the app.
 
+An entry that explains no particular code (general training advice) says why in "noCode" instead.
+
 Each code link is a file, optionally narrowed with "lines": a regular expression. Only the lines
 that match it (plus two lines either side) count, so an unrelated edit elsewhere in a big file
 doesn't flag the entry.
@@ -77,6 +79,8 @@ def save_map(mapping):
 def stamp(mapping, questions):
     for question in questions:
         entry = mapping.get(question)
+        if entry and entry.get("noCode"):
+            continue
         if not entry or not entry.get("code"):
             sys.exit(f'Add code links for "{question}" in {MAP.relative_to(ROOT)} first.')
         value, error = fingerprint(entry)
@@ -92,6 +96,8 @@ def check(mapping):
     problems = []
     for question in questions:
         entry = mapping.get(question)
+        if entry and entry.get("noCode"):
+            continue
         if not entry or not entry.get("code"):
             problems.append(f'UNMAPPED  "{question}": add the code it explains to the map.')
             continue
