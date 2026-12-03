@@ -22,6 +22,13 @@ final class WorkoutMirroring: NSObject {
     private var session: HKWorkoutSession?
     var workoutIsPaused: (() -> Bool)?
 
+    /// Whether a change resumed the workout, so the watch's session should start. Logging a set on
+    /// a paused workout resumes it, on either device, as Resume Workout does.
+    static func resumes(wasPaused: Bool, workout: Workout?) -> Bool {
+        guard let workout else { return false }
+        return wasPaused && workout.status == .active && !workout.isPaused
+    }
+
     static var configuration: HKWorkoutConfiguration {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
@@ -36,6 +43,8 @@ final class WorkoutMirroring: NSObject {
 
     /// Takes the program the iPhone sent back. Set by `WatchSync`.
     var onData: ((Data) -> Void)?
+    /// Called once the session reaches the iPhone. Set by `WatchSync`.
+    var onMirroring: (() -> Void)?
 
     private var pendingStart: UUID?
 
@@ -71,7 +80,10 @@ final class WorkoutMirroring: NSObject {
             session.startActivity(with: .now)
             if HealthAccess.savesWorkouts { await collect(session) }
             try await session.startMirroringToCompanionDevice()
-            if self.session === session { isMirroring = true }
+            guard self.session === session else { return }
+            isMirroring = true
+            TraceLog.record(.watch, "Workout session mirrored to the iPhone")
+            onMirroring?()
         } catch {
             // Health permission declined, or no iPhone to mirror to: the link still works without it.
             Logger.sync.info("Workout session not mirrored: \(error.localizedDescription)")
@@ -160,15 +172,19 @@ final class WorkoutMirroring: NSObject {
     }
 
     private func adopt(_ session: HKWorkoutSession) {
-        // The watch can finish mirroring after Pause Workout has already been tapped.
-        guard workoutIsPaused?() != true else {
-            session.end()
-            return
-        }
         session.delegate = self
         WorkoutHeartRate.shared.clear()
         self.session = session
         PhoneHeartRate.shared.watchIsMirroring(true)
+        TraceLog.record(.watch, "The watch's workout session mirrored here")
+        // The watch can finish mirroring after Pause Workout was tapped, or before the set that
+        // resumed the workout there reaches here. Give that set time to arrive before ending it.
+        guard workoutIsPaused?() == true else { return }
+        Task {
+            try? await Task.sleep(for: PhoneHeartRate.window)
+            guard self.session === session, workoutIsPaused?() == true else { return }
+            endWatchWorkout()
+        }
     }
 
     /// Ends the watch's workout session, as when the workout finishes there: Health stops showing
