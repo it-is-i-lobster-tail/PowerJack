@@ -44,4 +44,41 @@ struct DataHomeScreenTests {
         #expect(await screen.tap(muscle, settleFor: .milliseconds(800)))
         #expect(await screen.waitUntil { screen.labels.contains { $0.contains("Usual week") } }, "\(screen.labels)")
     }
+
+    @Test("Unstarring a favorite from its page keeps the page open, and the chart returns to All charts")
+    func unfavoriteKeepsPage() async throws {
+        let suite = "PowerJackUnfavoriteTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let study = TrainingStudy.weeklySets
+        defaults.set(try FavoriteCharts(data: Data()).toggling(study, options: StudyOptions(), name: "Sets"),
+                     forKey: FavoriteCharts.storageKey)
+        let store = PowerJackStore(inMemory: true)
+        let container = try #require(store.container)
+        try SimulatorTrainingHistory.populate(in: container.mainContext)
+        StudyHistory.forget()
+        let favoriteTile = StudyHistory.current(in: container.mainContext, unit: .pounds)
+            .result(for: study, options: StudyOptions()).galleryAccessibilityName(fixed: false)
+
+        let screen = try await HostedView(ProgramDataView().defaultAppStorage(defaults).modelContainer(container))
+        defer { screen.close() }
+        _ = await screen.waitUntil(timeout: .seconds(10)) { screen.label(startingWith: "Strength.") != nil }
+
+        // The starred chart shows under Favorites, not under All charts.
+        try #require(await screen.scroll(toShow: "Favorites"), "\(screen.labels)")
+        try #require(await screen.scroll(toShow: favoriteTile), "\(screen.labels)")
+        #expect(await screen.tap(favoriteTile, settleFor: .milliseconds(800)))
+        try #require(await screen.waitUntil { screen.contains("Remove from Favorites") }, "\(screen.labels)")
+
+        // Unstarring leaves the page open with an empty star.
+        #expect(await screen.tapBarButton("Remove from Favorites", settleFor: .milliseconds(800)))
+        #expect(await screen.waitUntil { screen.contains("Add to Favorites") }, "\(screen.labels)")
+        #expect(screen.contains("Customize Chart"), "\(screen.labels)")
+        #expect(FavoriteCharts(data: defaults.data(forKey: FavoriteCharts.storageKey) ?? Data()).charts.isEmpty)
+
+        // Back on the gallery, the chart is in All charts again.
+        #expect(await screen.goBack())
+        #expect(await screen.scroll(toShow: study.genericName), "\(screen.labels)")
+        #expect(!screen.contains("Favorites"), "\(screen.labels)")
+    }
 }
