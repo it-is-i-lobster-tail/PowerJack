@@ -1,6 +1,6 @@
 import Foundation
 
-/// One lift's history for its page: estimated max over time, best sets, recent workouts.
+/// One lift's history for its page: estimated max over time, work and best sets.
 struct LiftSummary {
     struct BestSet: Identifiable, Equatable {
         let reps: Int
@@ -8,17 +8,6 @@ struct LiftSummary {
         let date: Date
         let isNew: Bool
         var id: Int { reps }
-    }
-
-    struct RecentWorkout: Identifiable, Equatable {
-        let date: Date
-        /// Each run of sets at one load: "275 × 5, 5, 5". Reps-only lifts have no load.
-        let groups: [(load: Int?, reps: [Int])]
-        var id: Date { date }
-
-        static func == (a: Self, b: Self) -> Bool {
-            a.date == b.date && a.groups.map(\.load) == b.groups.map(\.load) && a.groups.map(\.reps) == b.groups.map(\.reps)
-        }
     }
 
     let key: String
@@ -204,24 +193,6 @@ struct LiftSummary {
         let newSince = calendar.date(byAdding: .day, value: -Self.newDays, to: today) ?? today
         return Self.bestReps.compactMap { reps in
             best[reps].map { BestSet(reps: reps, load: $0.load, date: $0.date, isNew: $0.date >= newSince) }
-        }
-    }
-
-    /// The last 5 sessions, newest first.
-    var recent: [RecentWorkout] {
-        sessions.suffix(5).reversed().map { session in
-            let usesLoad = EstimatedMax.estimates(session)
-            var groups: [(load: Int?, reps: [Int])] = []
-            for set in session.done {
-                let load = usesLoad ? set.load : nil
-                let reps = set.reps ?? 0
-                if let last = groups.last, last.load == load {
-                    groups[groups.count - 1].reps.append(reps)
-                } else {
-                    groups.append((load, [reps]))
-                }
-            }
-            return RecentWorkout(date: session.date, groups: groups)
         }
     }
 }

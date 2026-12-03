@@ -1,12 +1,11 @@
 import Charts
 import SwiftUI
 
-/// One lift: its estimated max over time, its best sets and its last few workouts.
+/// One lift: its estimated max over time, its work and its best sets.
 struct LiftPage: View {
     let lift: LiftSummary
     let unit: WeightUnit
     @AppStorage(ChartRange.pageStorageKey) private var range = ChartRange.pageDefault
-    @Environment(\.dynamicTypeSize) private var typeSize
     /// How fast the estimated max is changing, fitted off the main thread when the page opens.
     @State private var strengthTrend: StrengthTrend?
 
@@ -21,7 +20,6 @@ struct LiftPage: View {
             let loaded = lift.loadedSets(range)
             if !loaded.isEmpty { RepsWeightCard(sets: loaded, unit: unit) }
             if lift.estimates && !lift.bestSets.isEmpty { bestSets }
-            if !lift.recent.isEmpty { recentWorkouts }
         }
         .task(id: lift.key) {
             guard let inputs = lift.trendInputs() else { return }
@@ -45,7 +43,9 @@ struct LiftPage: View {
                         Text("\(set.reps) \(set.reps == 1 ? "rep" : "reps")").foregroundStyle(.secondary)
                         Spacer()
                         Text("\(DataFormat.load(set.load, unit)) \(unit.symbol)").font(.body.weight(.semibold)).monospacedDigit()
-                        Group {
+                        // Room for the longest date, so the weights line up whatever date sits beside them.
+                        ZStack(alignment: .trailing) {
+                            Text("Sep 30, 2026").font(.caption).hidden()
                             if set.isNew {
                                 Text("New").font(.caption.weight(.semibold)).foregroundStyle(.green)
                             } else {
@@ -53,32 +53,8 @@ struct LiftPage: View {
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }
-                        .frame(minWidth: 64, alignment: .trailing)
                     }
                     .frame(minHeight: 40)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-    }
-
-    private var recentWorkouts: some View {
-        DataCard(caption: "Recent workouts", chevron: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(lift.recent.enumerated()), id: \.element.id) { index, workout in
-                    if index > 0 { Divider() }
-                    // At large text sizes the day sits above the sets, so the sets keep a full line.
-                    let layout = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-                    layout {
-                        Text(DataFormat.day(workout.date, today: lift.today, calendar: lift.calendar))
-                            .foregroundStyle(.secondary)
-                            .frame(minWidth: 56, alignment: .leading)
-                        Text(DataFormat.sets(workout.groups, unit: unit, timed: lift.timed)).monospacedDigit()
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, 10)
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -99,28 +75,27 @@ private struct WorkCard: View {
     var body: some View {
         let now = lift.work(range)
         let before = lift.workBefore(range)
-        let untimed = lift.missingTime(range)
+        let untimed = lift.missingTime(range) && measure == .time
         let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: typeSize.isAccessibilitySize ? 2 : 4)
         DataCard(caption: "Work", chevron: false) {
             VStack(alignment: .leading, spacing: 14) {
                 LazyVGrid(columns: columns, spacing: 6) {
                     ForEach([LiftSummary.Measure.sets, .reps, .repsPerSet, .time], id: \.self) {
-                        tile($0, now: now, before: before, mark: $0 == .time && untimed)
+                        tile($0, now: now, before: before)
                     }
                 }
                 .sensoryFeedback(.selection, trigger: measure)
                 chart(lift.workWeeks(range)).frame(height: height)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(measure.weekly)
-                    if untimed { Text("* Time leaves out sets with no time, like imports") }
+                    if untimed { Text("Time leaves out sets with no time, like imports") }
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 
-    /// `mark` adds a "*" when the number leaves something out.
-    private func tile(_ tile: LiftSummary.Measure, now: LiftSummary.Work, before: LiftSummary.Work?, mark: Bool = false) -> some View {
+    private func tile(_ tile: LiftSummary.Measure, now: LiftSummary.Work, before: LiftSummary.Work?) -> some View {
         let on = tile == measure
         let ink = ChartPalette.primary(scheme)
         return Button {
@@ -129,7 +104,7 @@ private struct WorkCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(tile.title).font(.caption).foregroundStyle(on ? .primary : .secondary)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                Text(tile.text(now.value(tile)) + (mark ? "*" : ""))
+                Text(tile.text(now.value(tile)))
                     .font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
                 if let before { change(now.value(tile) - before.value(tile), tile).font(.caption2.weight(.medium)) }

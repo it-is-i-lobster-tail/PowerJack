@@ -59,13 +59,4 @@ enum DataFormat {
             ? date.formatted(.dateTime.month(.abbreviated).day())
             : date.formatted(.dateTime.month(.abbreviated).day().year())
     }
-
-    /// "275 × 5, 5, 5", or "12, 10, 8 reps" without a load. A hold's read "0:45, 0:45".
-    static func sets(_ groups: [(load: Int?, reps: [Int])], unit: WeightUnit, timed: Bool = false) -> String {
-        groups.map { group in
-            let reps = group.reps.map { HoldTime.repsText($0, timed: timed) }.joined(separator: ", ")
-            return group.load.map { "\(load($0, unit)) × \(reps)" } ?? (timed ? reps : "\(reps) reps")
-        }
-        .joined(separator: " · ")
-    }
 }
