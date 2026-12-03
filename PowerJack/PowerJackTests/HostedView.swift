@@ -289,6 +289,38 @@ final class HostedView {
         await settle()
     }
 
+    /// Scrolls the tallest vertical list down a page at a time until a label shows, so lazy rows get built.
+    @discardableResult
+    func scroll(toShow label: String) async -> Bool {
+        await scroll { contains(label) }
+    }
+
+    /// Scrolls the tallest vertical list from its top, half a page at a time, until the condition holds.
+    @discardableResult
+    func scroll(until condition: () -> Bool) async -> Bool {
+        func search(_ view: UIView) -> [UIScrollView] {
+            var found = view.subviews.flatMap(search)
+            if let scrollView = view as? UIScrollView,
+               scrollView.contentSize.height > scrollView.bounds.height + 1 {
+                found.append(scrollView)
+            }
+            return found
+        }
+        guard let scrollView = search(window).max(by: { $0.contentSize.height < $1.contentSize.height }) else {
+            return condition()
+        }
+        let top = -scrollView.adjustedContentInset.top
+        let bottom = scrollView.contentSize.height - scrollView.bounds.height + scrollView.adjustedContentInset.bottom
+        var offset = top
+        while true {
+            scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: min(offset, bottom)), animated: false)
+            await settle(.milliseconds(150))
+            if condition() { return true }
+            if offset >= bottom { return false }
+            offset += scrollView.bounds.height * 0.5
+        }
+    }
+
     /// Goes back one page in the front-most navigation stack, like the back button.
     @discardableResult
     func goBack(animated: Bool = false, settleFor duration: Duration = .milliseconds(600)) async -> Bool {
