@@ -90,19 +90,21 @@ enum ChartSearch {
     /// Every chart with its saved controls, for an empty search. A chart the lifter never set up
     /// opens on a lift or muscle that has data.
     static func gallery(history: StudyHistory, saved: SavedStudyViews, interest: ChartInterest = ChartInterest(),
-                        cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
+                        rank: [String: Double] = [:], cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
         ChartSearchResults(cards: TrainingStudy.galleryTiles.map { study in
             let options = saved.has(study) ? saved[study]
                 : cache.defaultOptions(for: study, in: history, interest: interest)
             return GalleryCard(id: GalleryCardID(study: study, exerciseKeys: []), options: options,
-                               result: cache.result(for: study, options: options, in: history))
+                               result: cache.result(for: study, options: options, in: history, rank: rank))
         })
     }
 
     static func results(for query: ChartQuery, plan: ChartSearchPlan? = nil, history: StudyHistory,
-                        saved: SavedStudyViews, interest: ChartInterest = ChartInterest(), index: ChartIndex = .shared,
-                        cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
-        guard !query.isEmpty else { return gallery(history: history, saved: saved, interest: interest, cache: cache) }
+                        saved: SavedStudyViews, interest: ChartInterest = ChartInterest(), liftRank: [String: Double] = [:],
+                        index: ChartIndex = .shared, cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
+        guard !query.isEmpty else {
+            return gallery(history: history, saved: saved, interest: interest, rank: liftRank, cache: cache)
+        }
         let answer = answer(for: query, plan: plan, history: history)
         let note = note(for: query, history: history)
         // "Did I sleep enough?" has no chart. "Did sleep help my bench?" still shows the bench's charts.
@@ -133,7 +135,7 @@ enum ChartSearch {
         let cards = studies.flatMap { study in
             (configurations[study] ?? []).map { options in
                 GalleryCard(id: GalleryCardID(study: study, exerciseKeys: options.exerciseKeys), options: options,
-                            result: cache.result(for: study, options: options, in: history))
+                            result: cache.result(for: study, options: options, in: history, rank: liftRank))
             }
         }
         // Charts with matching history come first, in ranked order.
@@ -180,7 +182,7 @@ enum ChartSearch {
 /// plan then computes only the charts it hasn't shown yet.
 final class ChartResultCache {
     private var revision: Int?
-    private var entries: [TrainingStudy: [(options: StudyOptions, result: StudyResult)]] = [:]
+    private var entries: [TrainingStudy: [(options: StudyOptions, rank: [String: Double], result: StudyResult)]] = [:]
     private var count = 0
     /// Each chart's automatic choices, worked out once per history and kept while the lifter's
     /// interest ranks the same lifts and muscles first.
@@ -188,7 +190,10 @@ final class ChartResultCache {
     private var picker: ChartDefaults?
     private var interest: ChartInterest?
 
-    func result(for study: TrainingStudy, options: StudyOptions, in history: StudyHistory) -> StudyResult {
+    /// `rank` orders a page of lift graphs, most looked at first. Other charts ignore it.
+    func result(for study: TrainingStudy, options: StudyOptions, in history: StudyHistory,
+                rank: [String: Double] = [:]) -> StudyResult {
+        let rank = study == .strength ? rank : [:]
         // New sets, a new day or another unit change every chart. A long session of searches starts over too.
         if revision != history.revision {
             defaults = [:]
@@ -201,9 +206,11 @@ final class ChartResultCache {
             entries = [:]
             count = 0
         }
-        if let saved = entries[study]?.first(where: { $0.options == options }) { return saved.result }
-        let result = history.result(for: study, options: options)
-        entries[study, default: []].append((options, result))
+        if let saved = entries[study]?.first(where: { $0.options == options && $0.rank == rank }) { return saved.result }
+        var ranked = history
+        ranked.liftRank = rank
+        let result = ranked.result(for: study, options: options)
+        entries[study, default: []].append((options, rank, result))
         count += 1
         return result
     }
