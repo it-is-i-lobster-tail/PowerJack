@@ -16,6 +16,7 @@ private enum WorkoutSheet: Identifiable, Hashable {
     case overview
     case feedback(WorkoutExercise)
     case checkIn(WorkoutExercise)
+    case confirmMax(WorkoutExercise)
 
     var id: Self { self }
 
@@ -25,6 +26,7 @@ private enum WorkoutSheet: Identifiable, Hashable {
         case .overview: false
         case .feedback(let workoutExercise): !workoutExercise.needsFeedback
         case .checkIn(let workoutExercise): !workoutExercise.checkInPending
+        case .confirmMax(let workoutExercise): !workoutExercise.needsLiftMaxConfirmation
         }
     }
 }
@@ -72,6 +74,11 @@ struct WatchWorkoutView: View {
 
     private var exerciseOnScreen: WorkoutExercise? {
         exercises.indices.contains(page) ? exercises[page] : nil
+    }
+
+    /// What the exercise on screen waits to be asked: feedback, a check-in, its first max.
+    private var questionsWaiting: [Bool]? {
+        exerciseOnScreen.map { [$0.needsFeedback, $0.checkInPending, $0.needsLiftMaxConfirmation] }
     }
 
     var body: some View {
@@ -146,8 +153,7 @@ struct WatchWorkoutView: View {
             }
         }
         .onChange(of: page) { presentSheetIfNeeded() }
-        .onChange(of: exerciseOnScreen?.needsFeedback) { presentSheetIfNeeded() }
-        .onChange(of: exerciseOnScreen?.checkInPending) { presentSheetIfNeeded() }
+        .onChange(of: questionsWaiting) { presentSheetIfNeeded() }
         .onChange(of: workout.currentSet?.workoutSet.id) { followSuperset() }
         // The iPhone answered the open sheet first: close it and move on, as if answered here.
         .onChange(of: sheet?.isAnswered == true) { _, isAnswered in
@@ -203,6 +209,8 @@ struct WatchWorkoutView: View {
             WatchFeedbackView(workoutExercise: workoutExercise) { finishedSheet() }
         case .checkIn(let workoutExercise):
             WatchCheckInView(workoutExercise: workoutExercise) { finishedSheet() }
+        case .confirmMax(let workoutExercise):
+            WatchConfirmMaxView(workoutExercise: workoutExercise) { finishedSheet() }
         }
     }
 
@@ -277,13 +285,16 @@ struct WatchWorkoutView: View {
         }
     }
 
-    /// Feedback or a check-in waits on the exercise on screen, e.g. after relaunching mid-workout.
+    /// Feedback, a check-in or a strength exercise's first max waits on the exercise on screen, e.g. after
+    /// relaunching mid-workout.
     private func presentSheetIfNeeded() {
         guard !isPresentingMenu, sheet == nil, afterDismiss == nil, let exerciseOnScreen else { return }
         if exerciseOnScreen.needsFeedback {
             sheet = .feedback(exerciseOnScreen)
         } else if exerciseOnScreen.checkInPending {
             sheet = .checkIn(exerciseOnScreen)
+        } else if exerciseOnScreen.needsLiftMaxConfirmation, workout.status == .active {
+            sheet = .confirmMax(exerciseOnScreen)
         }
     }
 
