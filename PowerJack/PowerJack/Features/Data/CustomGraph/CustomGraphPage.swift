@@ -213,7 +213,7 @@ struct CustomGraphPage: View {
         HStack {
             Text(title)
             Spacer(minLength: 12)
-            picker().pickerStyle(.menu).labelsHidden()
+            picker().pickerStyle(.menu).labelsHidden().fixedSize()
         }
         .padding(.leading, 16).padding(.trailing, 4)
         .frame(minHeight: 48)
