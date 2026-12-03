@@ -39,6 +39,8 @@ struct RepRangeSplit: Equatable {
 struct RepRangeRow: Equatable, Identifiable {
     enum Link: Hashable {
         case muscle(Muscle)
+        /// A muscle group of several muscles, such as Arms, by its name in `StudyHistory.muscleGroups`.
+        case group(String)
         case lift(String)
     }
 
@@ -51,6 +53,8 @@ struct RepRangeRow: Equatable, Identifiable {
     var share: Double?
     /// Reps against the equally long span before. Nil over all history, which has no span before.
     var change: Int?
+    /// The row's color in the chart's pie, drawn as a dot by its name. Nil draws no dot.
+    var dot: Int?
 
     var id: String { link.map { "\($0)" } ?? name }
 }
@@ -67,26 +71,40 @@ extension StudyHistory {
 
     /// One row per muscle, most reps first, with its share of all reps and its change from the span before.
     func repRangeMuscleRows(muscles: [Muscle]) -> [RepRangeRow] {
-        let byMuscle = Dictionary(grouping: repRangeSessions(muscles: muscles)) { $0.primary ?? .chest }
-        let before = Dictionary(grouping: repRangeSessionsBefore(muscles: muscles)) { $0.primary ?? .chest }
-        let rows = byMuscle.compactMap { muscle, group -> RepRangeRow? in
-            let split = Self.repSplit(group)
+        repRangeRows(parts: muscles.map { ($0.rawValue.capitalized, [$0]) })
+    }
+
+    /// One row per part, such as a muscle group, most reps first, with its share of the parts' reps and
+    /// its change from the span before. A part's dot is its place in `parts`, the same as its pie color.
+    func repRangeRows(parts: [(name: String, muscles: [Muscle])], dots: Bool = false) -> [RepRangeRow] {
+        let all = parts.flatMap(\.muscles)
+        let now = repRangeSessions(muscles: all)
+        let before = repRangeSessionsBefore(muscles: all)
+        let rows = parts.enumerated().compactMap { index, part -> RepRangeRow? in
+            let mine = now.filter { $0.primary.map(part.muscles.contains) == true }
+            let split = Self.repSplit(mine)
             guard split.total > 0 else { return nil }
-            return RepRangeRow(name: muscle.rawValue.capitalized, split: split, link: .muscle(muscle),
-                               reps: Self.reps(group), change: change(group, before[muscle]))
+            let link: RepRangeRow.Link = part.muscles.count == 1 ? .muscle(part.muscles[0]) : .group(part.name)
+            return RepRangeRow(name: part.name, split: split, link: link, reps: Self.reps(mine),
+                               change: change(mine, before.filter { $0.primary.map(part.muscles.contains) == true }),
+                               dot: dots ? index : nil)
         }
         return Self.shared(rows)
     }
 
-    /// One muscle's rows: the muscle as a whole, then each exercise with it as main muscle, most reps first.
-    /// The whole muscle's share is of every muscle's reps; an exercise's share is of the muscle's reps.
     func repRangeLifts(for muscle: Muscle) -> (overall: RepRangeRow?, lifts: [RepRangeRow]) {
-        let sessions = repRangeSessions(muscles: [muscle])
-        let before = repRangeSessionsBefore(muscles: [muscle])
+        repRangeLifts(for: [muscle], name: muscle.rawValue.capitalized)
+    }
+
+    /// One group's rows: the group as a whole, then each exercise with one of its muscles as main muscle,
+    /// most reps first. The whole group's share is of every muscle's reps; an exercise's share is of the group's.
+    func repRangeLifts(for muscles: [Muscle], name: String) -> (overall: RepRangeRow?, lifts: [RepRangeRow]) {
+        let sessions = repRangeSessions(muscles: muscles)
+        let before = repRangeSessionsBefore(muscles: muscles)
         let whole = Self.repSplit(sessions)
         let everyMuscle = Self.reps(repRangeSessions(muscles: Muscle.allCases))
         let overall = whole.total > 0
-            ? RepRangeRow(name: muscle.rawValue.capitalized, split: whole, reps: Self.reps(sessions),
+            ? RepRangeRow(name: name, split: whole, reps: Self.reps(sessions),
                           share: everyMuscle > 0 ? Double(Self.reps(sessions)) / Double(everyMuscle) : nil,
                           change: change(sessions, before))
             : nil

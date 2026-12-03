@@ -117,7 +117,8 @@ extension StudyHistory {
     fileprivate func repRanges(_ id: TrainingStudy) -> StudyResult {
         let chosen = chosenMuscles
         let ranges = RepRangeSplit.ranges
-        let shown = repRangeMuscleRows(muscles: chosen.muscles)
+        let parts = muscleParts
+        let shown = repRangeRows(parts: parts, dots: true)
         var data: [StudyBar] = []
         for row in shown {
             for index in ranges.indices {
@@ -141,6 +142,11 @@ extension StudyHistory {
         }
         result.subject = "Most reps · \(rangeLabel)"
         result.repRangeRows = shown
+        // A hold's reps are seconds, so holds stay out, the same as in the rows.
+        let pie = musclePie("Reps", .count, parts: parts, repRangeSessions(muscles: parts.flatMap(\.muscles))) {
+            $0.done.compactMap(\.reps).reduce(0, +)
+        }
+        result.repsPie = pie.slices.isEmpty ? nil : pie
         return result
     }
 
