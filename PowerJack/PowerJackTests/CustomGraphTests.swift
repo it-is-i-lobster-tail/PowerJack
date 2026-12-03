@@ -53,6 +53,21 @@ struct CustomGraphTests {
         #expect(Self.value(heaviest, "Squat") == 2450)
     }
 
+    @Test("Set Duration averages the set clock in minutes, leaving out sets without one and long breaks")
+    func setDuration() {
+        var timed = Self.session(1, "squat", muscle: .quads, [(5, 225), (5, 225), (5, 225), (5, 225)])
+        timed.sets[0].seconds = 120
+        timed.sets[1].seconds = 180
+        timed.sets[3].seconds = GraphSet.longestSet + 1
+        let graph = CustomGraph(sets: GraphSet.sets(from: [timed]), settings: GraphSettings(metric: .setTime, axis: .lift),
+                                interval: nil, unit: .pounds, calendar: Self.calendar)
+        let raw = Self.value(graph, "Squat") ?? 0
+        #expect(raw == 150)
+        #expect(graph.shown(raw) == 2.5)
+        #expect(GraphMetric.setTime.axisUnit(.pounds) == "min")
+        #expect(graph.title == "Set Duration by Exercise")
+    }
+
     @Test("Dates outside the range are left out, and a short range counts by day")
     func range() {
         let week = ChartRange.week.interval(today: Self.today, calendar: Self.calendar)

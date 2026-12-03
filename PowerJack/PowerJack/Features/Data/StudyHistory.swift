@@ -9,6 +9,8 @@ struct StudySet: Codable, Equatable {
     var status: Status
     var logged: Date?
     var rating: RepsInReserve?
+    /// Seconds on the set clock: from the set logged before it, or the workout's start, to this one. Rest included.
+    var seconds: Double? = nil
 }
 
 struct StudySession: Codable, Equatable {
