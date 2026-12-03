@@ -1,0 +1,94 @@
+import Foundation
+import Testing
+
+@testable import PowerJack
+
+/// The Custom Graph groups completed working sets by any axis and measures them by any metric.
+@MainActor
+struct CustomGraphTests {
+    private static let calendar = DataSummaryTests.calendar
+    private static let today = DataSummaryTests.today
+
+    private static func day(_ daysAgo: Int) -> Date {
+        calendar.date(byAdding: .day, value: -daysAgo, to: today)!
+    }
+
+    private static func session(_ daysAgo: Int, _ key: String, muscle: Muscle, loaded: Bool = true,
+                                _ sets: [(reps: Int, pounds: Int?)]) -> StudySession {
+        StudySession(date: day(daysAgo), workout: "w\(daysAgo)", routine: "", block: nil, blockWeek: nil, seconds: nil,
+                     finished: true, slot: 0, superset: false, key: key, name: key.capitalized, planned: nil,
+                     primary: muscle, assisting: nil, loaded: loaded, targetRIR: nil,
+                     sets: sets.map { StudySet(reps: $0.reps, load: $0.pounds.map { $0 * 10 }, status: .complete) })
+    }
+
+    private static let sets = GraphSet.sets(from: [
+        session(1, "squat", muscle: .quads, [(5, 225), (5, 225), (3, 245)]),
+        session(1, "bench", muscle: .chest, [(8, 185), (8, 185)]),
+        session(3, "pullup", muscle: .back, loaded: false, [(10, nil), (9, nil)]),
+        session(60, "squat", muscle: .quads, [(5, 205)]),
+    ])
+
+    private static func graph(_ settings: GraphSettings, interval: DateInterval? = nil) -> CustomGraph {
+        CustomGraph(sets: sets, settings: settings, interval: interval, unit: .pounds, calendar: calendar)
+    }
+
+    private static func value(_ graph: CustomGraph, _ name: String) -> Double? {
+        graph.points.first { $0.name == name }?.value
+    }
+
+    @Test("Sets by lift counts every completed set, largest first")
+    func setsByLift() {
+        let graph = Self.graph(GraphSettings(metric: .sets, axis: .lift))
+        #expect(graph.names == ["Squat", "Bench", "Pullup"])
+        #expect(Self.value(graph, "Squat") == 4)
+        #expect(graph.title == "Sets by Lift")
+    }
+
+    @Test("Weight metrics leave out sets without a weight")
+    func weightMetrics() {
+        let moved = Self.graph(GraphSettings(metric: .weightMoved, axis: .muscle))
+        #expect(Self.value(moved, "Back") == nil)
+        #expect(Self.value(moved, "Chest") == Double(2 * 8 * 1850))
+        let heaviest = Self.graph(GraphSettings(metric: .heaviest, axis: .lift))
+        #expect(Self.value(heaviest, "Squat") == 2450)
+    }
+
+    @Test("Dates outside the range are left out, and a short range counts by day")
+    func range() {
+        let week = ChartRange.week.interval(today: Self.today, calendar: Self.calendar)
+        let graph = Self.graph(GraphSettings(metric: .sets, axis: .date), interval: week)
+        #expect(graph.bucket == .day)
+        #expect(graph.points.reduce(0) { $0 + $1.value } == 7)
+        #expect(graph.title == "Sets by Day")
+    }
+
+    @Test("Coloring splits each place into one series per group")
+    func coloring() {
+        let graph = Self.graph(GraphSettings(metric: .reps, axis: .reps, grouping: .lift))
+        #expect(graph.groups == ["Pullup", "Squat", "Bench"])
+        #expect(graph.points.first { $0.number == 5 && $0.group == "Squat" }?.value == 15)
+    }
+
+    @Test("Styles that can't show the pick fall back, and a pie drops coloring")
+    func resolvedStyle() {
+        #expect(GraphSettings(metric: .estimatedMax, axis: .lift, style: .pie).resolved.style == .bar)
+        #expect(GraphSettings(metric: .sets, axis: .lift, style: .line).resolved.style == .bar)
+        #expect(GraphSettings(metric: .sets, axis: .weekday, grouping: .lift, style: .pie).resolved.grouping == .none)
+        #expect(GraphSettings(axis: .lift, grouping: .lift).resolved.grouping == .none)
+    }
+
+    @Test("A lift or muscle filter keeps only its sets")
+    func filter() {
+        let graph = Self.graph(GraphSettings(metric: .sets, axis: .lift, filter: .muscle(.quads)))
+        #expect(graph.names == ["Squat"])
+        #expect(GraphFilter(saved: GraphFilter.lift("catalog:a").saved) == .lift("catalog:a"))
+        #expect(GraphFilter(saved: "muscle:nope") == .all)
+    }
+
+    @Test("The pie splits the total between names")
+    func pie() {
+        let pie = Self.graph(GraphSettings(metric: .sets, axis: .muscle, style: .pie)).pie(unit: .pounds)
+        #expect(pie.slices.map(\.name) == ["Quads", "Back", "Chest"])
+        #expect(pie.total == 8)
+    }
+}
