@@ -166,10 +166,19 @@ struct StudyPie: Hashable {
         }
     }
 
+    /// Which colors the slices take.
+    enum Palette: Hashable {
+        /// The shared chart palette: the same muscle, the same color, in every pie.
+        case chart
+        /// The rep ranges' own colors, matching their bars and legend. Slices keep `RepRangeSplit.ranges` order.
+        case repRanges
+    }
+
     let title: String
     /// Largest first. The table lists every slice.
     let slices: [Slice]
     var measure = Measure.count
+    var palette = Palette.chart
 
     /// The whole amount, short enough for the middle of the donut, such as "86K lb".
     var totalText: String { measure.short(total) }
@@ -185,7 +194,8 @@ struct StudyPie: Hashable {
     /// "Other" splits into the slices it holds.
     var drawn: [Slice] {
         let small = slices.filter { share($0) < 0.03 }
-        guard small.count > 1 else { return slices }
+        // Rep ranges are only four, and each keeps its own slice however small.
+        guard palette == .chart, small.count > 1 else { return slices }
         let other = small.reduce(0) { $0 + $1.value }
         return slices.filter { share($0) >= 0.03 }
             + [Slice(name: Self.other, value: other, text: measure.exact(other), color: nil, parts: small)]
@@ -215,7 +225,26 @@ struct StudyPie: Hashable {
 
     /// The pie one level into a slice, such as Arms split into biceps, triceps and forearms.
     func drilled(into slice: Slice) -> StudyPie {
-        StudyPie(title: title, slices: slice.parts, measure: measure)
+        StudyPie(title: title, slices: slice.parts, measure: measure, palette: palette)
+    }
+}
+
+extension StudyPie {
+    /// Sets by rep range, one slice per range that has sets, heaviest first.
+    init(title: String, repRanges split: RepRangeSplit) {
+        self.init(title: title, slices: RepRangeSplit.ranges.indices.compactMap { index in
+            let count = split.counts[index]
+            guard count > 0 else { return nil }
+            return Slice(name: Self.repRangeName(index), value: Double(count), text: count.formatted(), color: index)
+        }, palette: .repRanges)
+    }
+
+    /// A rep-range slice's name, such as "6–10 reps".
+    static func repRangeName(_ index: Int) -> String { RepRangeSplit.ranges[index].name + " reps" }
+
+    /// The rep range a rep-range slice stands for, by its place in `RepRangeSplit.ranges`.
+    static func repRange(named name: String) -> Int? {
+        RepRangeSplit.ranges.indices.first { repRangeName($0) == name }
     }
 }
 
