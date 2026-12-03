@@ -183,7 +183,8 @@ private struct StudyGallery: View {
                 switch route {
                 case .lift(let key):
                     LiftPage(lift: LiftSummary(key: key, sessions: history.sessions, today: history.today,
-                                               calendar: history.calendar), unit: history.unit)
+                                               calendar: history.calendar,
+                                               seconds: history.setSeconds(forExercise: key)), unit: history.unit)
                         .onAppear { noteInterest(StudyOptions(exerciseKeys: [key])) }
                 case .muscle(let muscle):
                     MusclePage(muscle: muscle, sessions: history.sessions, today: history.today, calendar: history.calendar)

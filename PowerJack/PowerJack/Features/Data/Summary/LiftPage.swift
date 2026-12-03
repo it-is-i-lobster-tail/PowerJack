@@ -9,11 +9,14 @@ struct LiftPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ChartPage(range: lift.estimates ? $range : nil) {
+        ChartPage(range: $range) {
             if lift.estimates {
                 EstimatedMaxCard(points: lift.trend(range), change: lift.change(range), range: range, unit: unit)
-                if !lift.bestSets.isEmpty { bestSets }
             }
+            WorkCard(lift: lift, range: range)
+            let split = lift.repSplit(range)
+            if split.total > 0 { RepRangeCard(split: split) }
+            if lift.estimates && !lift.bestSets.isEmpty { bestSets }
             if !lift.recent.isEmpty { recentWorkouts }
         }
         .navigationTitle(lift.name)
@@ -68,6 +71,121 @@ struct LiftPage: View {
                     .padding(.vertical, 10)
                     .accessibilityElement(children: .combine)
                 }
+            }
+        }
+    }
+}
+
+/// Sets, reps, reps a set and time in the range, each against the span before.
+/// Tapping a number shows it week by week in the bars below.
+private struct WorkCard: View {
+    let lift: LiftSummary
+    let range: ChartRange
+    @State private var measure = LiftSummary.Measure.sets
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 140
+
+    var body: some View {
+        let now = lift.work(range)
+        let before = lift.workBefore(range)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: typeSize.isAccessibilitySize ? 2 : 4)
+        DataCard(caption: "Work", chevron: false) {
+            VStack(alignment: .leading, spacing: 14) {
+                LazyVGrid(columns: columns, spacing: 6) {
+                    ForEach(LiftSummary.Measure.allCases, id: \.self) { tile($0, now: now, before: before) }
+                }
+                .sensoryFeedback(.selection, trigger: measure)
+                chart(lift.workWeeks(range)).frame(height: height)
+                Text(footnote).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var footnote: String {
+        let each = measure == .time ? "Minutes" : measure.title
+        return range == .all ? "\(each) each week" : "\(each) each week · change vs \(range.before)"
+    }
+
+    private func tile(_ tile: LiftSummary.Measure, now: LiftSummary.Work, before: LiftSummary.Work?) -> some View {
+        let on = tile == measure
+        let ink = ChartPalette.primary(scheme)
+        return Button {
+            withAnimation(.snappy(duration: 0.3)) { measure = tile }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tile.title).font(.caption).foregroundStyle(on ? .primary : .secondary).lineLimit(1)
+                Text(Self.text(now.value(tile), tile))
+                    .font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                if let before { change(now.value(tile) - before.value(tile), tile).font(.caption2.weight(.medium)) }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(on ? AnyShapeStyle(ink.opacity(0.14)) : AnyShapeStyle(.clear),
+                        in: .rect(cornerRadius: 10, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ink, lineWidth: 1).opacity(on ? 1 : 0) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityHint("Shows it week by week")
+    }
+
+    /// "▲ 4" in green, "▼ 0.5" in gray, or "— flat".
+    private func change(_ delta: Double, _ measure: LiftSummary.Measure) -> Text {
+        let shown = Self.text(abs(delta), measure)
+        if shown == Self.text(0, measure) { return Text("— flat").foregroundStyle(.secondary) }
+        return delta > 0 ? Text("▲ \(shown)").foregroundStyle(.green) : Text("▼ \(shown)").foregroundStyle(.secondary)
+    }
+
+    /// Whole sets and reps, reps a set to one decimal, time as "1h 5m".
+    private static func text(_ value: Double, _ measure: LiftSummary.Measure) -> String {
+        switch measure {
+        case .sets, .reps: value.formatted(.number.precision(.fractionLength(0)))
+        case .repsPerSet: value.formatted(.number.precision(.fractionLength(1)))
+        case .time: WorkoutTime.text(minutes: value)
+        }
+    }
+
+    private func chart(_ weeks: [LiftSummary.WorkWeek]) -> some View {
+        Chart(weeks) { week in
+            BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value(measure.title, week.work.value(measure)))
+                .foregroundStyle(ChartPalette.primary(scheme))
+                .cornerRadius(3)
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) {
+                AxisGridLine()
+                AxisValueLabel()
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
+                AxisGridLine()
+                AxisValueLabel()
+            }
+        }
+        .animation(.snappy(duration: 0.3), value: measure)
+        .accessibilityLabel("\(measure.title) by week")
+    }
+}
+
+/// This exercise's working sets split by rep range, in one bar.
+private struct RepRangeCard: View {
+    let split: RepRangeSplit
+    @State private var focus: Int?
+
+    var body: some View {
+        DataCard(caption: "Rep ranges", chevron: false) {
+            VStack(alignment: .leading, spacing: 12) {
+                RepRangeLegend(focus: $focus)
+                RepRangeBar(split: split, height: 22, showsLabels: true, progress: 1)
+                    .environment(\.repRangeFocus, focus)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(zip(RepRangeSplit.ranges, split.percents).filter { $1 > 0 }
+                        .map { "\($1)% \($0.name) reps" }.joined(separator: ", "))
             }
         }
     }

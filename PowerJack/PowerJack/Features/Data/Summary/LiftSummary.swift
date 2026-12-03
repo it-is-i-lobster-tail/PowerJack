@@ -28,12 +28,14 @@ struct LiftSummary {
     let sessions: [StudySession]
     let today: Date
     let calendar: Calendar
+    /// Seconds each session's sets claimed, keyed by `StudyHistory.timeID`.
+    let seconds: [String: Int]
 
     /// The rep counts the best sets card lists, when logged.
     static let bestReps = [1, 3, 5, 8, 10, 12]
     static let newDays = 30
 
-    init(key: String, sessions all: [StudySession], today: Date, calendar: Calendar) {
+    init(key: String, sessions all: [StudySession], today: Date, calendar: Calendar, seconds: [String: Int] = [:]) {
         let sessions = all.filter { $0.key == key && !$0.done.isEmpty && $0.date <= today }.sorted { $0.date < $1.date }
         self.key = key
         name = sessions.last?.name ?? key
@@ -41,6 +43,81 @@ struct LiftSummary {
         self.sessions = sessions
         self.today = today
         self.calendar = calendar
+        self.seconds = seconds
+    }
+
+    // MARK: Work
+
+    /// What the Work card counts. Working sets only, never warm-ups. Time includes the rest before each set.
+    enum Measure: CaseIterable {
+        case sets, reps, repsPerSet, time
+
+        var title: String {
+            switch self {
+            case .sets: "Sets"
+            case .reps: "Reps"
+            case .repsPerSet: "Reps a set"
+            case .time: "Time"
+            }
+        }
+    }
+
+    struct Work: Equatable {
+        var sets = 0
+        var reps = 0
+        var seconds = 0
+
+        func value(_ measure: Measure) -> Double {
+            switch measure {
+            case .sets: Double(sets)
+            case .reps: Double(reps)
+            case .repsPerSet: sets > 0 ? Double(reps) / Double(sets) : 0
+            case .time: Double(seconds) / 60
+            }
+        }
+    }
+
+    struct WorkWeek: Identifiable, Equatable {
+        let start: Date
+        let work: Work
+        var id: Date { start }
+    }
+
+    /// The work done in the range.
+    func work(_ range: ChartRange) -> Work { work(of: sessions(in: range.interval(today: today, calendar: calendar))) }
+
+    /// The work done in the equally long span before the range. Nil for all history.
+    func workBefore(_ range: ChartRange) -> Work? {
+        range.previousInterval(today: today, calendar: calendar).map { work(of: sessions(in: $0)) }
+    }
+
+    /// Each week's work in the range, oldest first, empty weeks included.
+    func workWeeks(_ range: ChartRange) -> [WorkWeek] {
+        let weeks = TrainingWeeks(calendar: calendar)
+        let interval = range.interval(today: today, calendar: calendar)
+        let byWeek = Dictionary(grouping: sessions(in: interval)) { weeks.start(of: $0.date) }
+        return weeks.starts(from: interval?.start ?? sessions.first?.date ?? today, through: today).map {
+            WorkWeek(start: $0, work: work(of: byWeek[$0] ?? []))
+        }
+    }
+
+    /// The range's working sets split by rep range. Holds have none: their reps are seconds.
+    func repSplit(_ range: ChartRange) -> RepRangeSplit {
+        let done = sessions(in: range.interval(today: today, calendar: calendar)).flatMap(\.done)
+        return RepRangeSplit(reps: timed ? [] : done.compactMap(\.reps))
+    }
+
+    private func sessions(in interval: DateInterval?) -> [StudySession] {
+        guard let interval else { return sessions }
+        return sessions.filter { interval.contains($0.date) }
+    }
+
+    private func work(of sessions: [StudySession]) -> Work {
+        sessions.reduce(into: Work()) { work, session in
+            work.sets += session.done.count
+            work.reps += session.done.reduce(0) { $0 + ($1.reps ?? 0) }
+            work.seconds += seconds[StudyHistory.timeID(session)] ?? 0
+        }
     }
 
     var lastTrained: Date? { sessions.last?.date }
