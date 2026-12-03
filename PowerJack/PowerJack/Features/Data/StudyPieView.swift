@@ -122,7 +122,7 @@ private struct StudyDonut: View {
                     let frame = geometry[anchor]
                     let radius = min(frame.width, frame.height) / 2
                     let center = CGPoint(x: frame.midX, y: frame.midY)
-                    middle.frame(width: radius * 1.1).position(center)
+                    middle.frame(width: radius).position(center)
                     Color.clear
                         .contentShape(Ring(center: center, inner: radius * 0.5, outer: radius * 1.05), eoFill: true)
                         .gesture(scrub(center: center))
@@ -131,7 +131,7 @@ private struct StudyDonut: View {
         }
     }
 
-    /// The picked slice's amount and share, or the whole amount when nothing is picked.
+    /// The picked slice's amount, name and share, one per line, or the whole amount when nothing is picked.
     private var middle: some View {
         let slice = selected.flatMap(pie.slice(named:))
         return VStack(spacing: 0) {
@@ -139,10 +139,11 @@ private struct StudyDonut: View {
                 .contentTransition(.numericText())
             if let slice {
                 HStack(spacing: 3) {
-                    Text("\(slice.name) · \(StudyPie.percent(pie.share(slice)))")
+                    Text(slice.name).lineLimit(2)
                     if !slice.parts.isEmpty { Image(systemName: "chevron.right").imageScale(.small) }
                 }
                 .font(.caption).foregroundStyle(.secondary)
+                Text(StudyPie.percent(pie.share(slice))).font(.caption).monospacedDigit().foregroundStyle(.secondary)
             } else {
                 Text(pie.title.lowercased()).font(.caption).foregroundStyle(.secondary)
             }
