@@ -28,7 +28,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         case .weeklySets: "Set Volume"
         case .records: "Records"
         case .repRanges: "Rep Ranges"
-        case .workouts: "Workouts"
+        case .workouts: "Workout Time"
         case .totalLifted: "Weight Moved"
         case .changes: "Changes"
         case .muscleVolume: "Muscle Volume"
@@ -144,12 +144,15 @@ struct StudyPie: Hashable {
     enum Measure: Hashable {
         case count
         case weight(WeightUnit)
+        /// Seconds, shown as "1h 5m".
+        case time
 
         /// "1,240" or "38,500 lb".
         func exact(_ value: Double) -> String {
             switch self {
             case .count: Int(value).formatted()
             case .weight(let unit): TotalLifted.exact(Int(value), unit)
+            case .time: WorkoutTime.text(minutes: value / 60)
             }
         }
 
@@ -158,6 +161,7 @@ struct StudyPie: Hashable {
             switch self {
             case .count: Int(value).formatted()
             case .weight(let unit): TotalLifted.compact(Int(value), unit)
+            case .time: WorkoutTime.text(minutes: value / 60)
             }
         }
     }
