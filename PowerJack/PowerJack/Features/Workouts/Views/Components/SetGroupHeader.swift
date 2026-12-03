@@ -107,7 +107,7 @@ struct SetGroupHeader: View {
         Button {
             withAnimation { update { workoutExercise.disableWarmups() } }
         } label: {
-            Label("Turn Off Warmups on This Day", systemImage: "nosign")
+            Label("Turn Off Warmups", systemImage: "nosign")
             Text(Hint.turnOffWarmups)
         }
         .disabled(isLocked)
