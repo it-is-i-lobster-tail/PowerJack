@@ -62,15 +62,19 @@ private struct KeepsFocusAboveKeyboard<ID: Hashable>: ViewModifier {
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
             content
+                // Scroll once the scroll view has the new bottom room, not when the keyboard reports
+                // its frame: a scroll that lands before the room is laid out can stop under the keyboard.
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.bottom } action: { _, _ in
+                    scrollToFocus(proxy)
+                }
                 .safeAreaPadding(.bottom, bottomRoom)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { bottomEdge = $0 }
                 // The frame a keyboard reports as it starts to move can be short of where it settles
                 // (the number pad has come to rest 19 points higher), so read the settled frame too.
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification), perform: readKeyboardTop)
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification), perform: readKeyboardTop)
-                // Focus changes before the keyboard reports its frame, so scroll after either one.
+                // Moving focus while the keyboard is already up doesn't change the room, so scroll then too.
                 .onChange(of: focusedID) { scrollToFocus(proxy) }
-                .onChange(of: coveredHeight) { scrollToFocus(proxy) }
         }
     }
 
