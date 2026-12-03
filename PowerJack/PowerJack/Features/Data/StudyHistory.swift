@@ -9,6 +9,8 @@ struct StudySet: Codable, Equatable {
     var status: Status
     var logged: Date?
     var rating: RepsInReserve?
+    /// Seconds on the set clock: from the set logged before it, or the workout's start, to this one. Rest included.
+    var seconds: Double? = nil
 }
 
 struct StudySession: Codable, Equatable {
@@ -47,11 +49,6 @@ struct StudySession: Codable, Equatable {
         return .best(
             in: done.compactMap { ProgramExerciseHistory.estimate(load: $0.load, reps: $0.reps, rating: $0.rating) })
     }
-    var perLegLunge: Bool {
-        let text = name.lowercased()
-        return loaded && text.contains("barbell") && text.contains("reverse") && text.contains("lunge")
-            && text.contains("per leg")
-    }
 }
 
 /// One planned or logged workout, for answers that count workouts or their minutes.
@@ -66,6 +63,8 @@ struct StudyWorkout: Codable, Equatable {
 
 struct StudyHistory {
     var options = StudyOptions()
+    /// How much the lifter looks at each lift, by key. A page of lift graphs shows the highest first.
+    var liftRank: [String: Double] = [:]
     private(set) var range = ChartRange.all
     /// The range's days, or nil for all history.
     private(set) var selectedRange: DateInterval?
