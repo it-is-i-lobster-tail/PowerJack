@@ -16,7 +16,7 @@ struct WatchExerciseView: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     @Bindable var workoutExercise: WorkoutExercise
-    /// The rest running before this exercise's next set, counted down beside the heart rate.
+    /// The rest running before this exercise's next set, counted down under the top bar.
     let rest: RestPeriod?
     let onSetLogged: () -> Void
     /// Opens the exercise's actions (swap, skip and the rest) from a tap on its name.
@@ -106,14 +106,14 @@ struct WatchExerciseView: View {
     @ScaledMetric(relativeTo: .caption2) private var heartRateSize: CGFloat = 11
     @ScaledMetric(relativeTo: .caption2) private var statusRowHeight: CGFloat = 18
 
-    /// Rest countdown and heart rate share one line under the top bar, so they never sit on each other.
-    /// The line keeps its height when empty, so the exercise below doesn't jump as they come and go.
+    /// The rest countdown, on its own line under the top bar (the heart rate sits in the top bar).
+    /// The line keeps its height when empty, so the exercise below doesn't jump as rest comes and goes.
     private var statusRow: some View {
         TimelineView(.periodic(from: rest?.startedAt ?? .now, by: 1)) { context in
             let resting = rest?.isResting(at: context.date) == true
             let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
             let remaining = Duration.seconds(seconds)
-            HStack(spacing: 10) {
+            ZStack {
                 if resting {
                     Label(remaining.formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
                         .font(.system(size: heartRateSize, weight: .semibold))
@@ -122,10 +122,6 @@ struct WatchExerciseView: View {
                         .fixedSize()
                         .transition(.opacity)
                         .accessibilityLabel("Rest, \(remaining.formatted(.units(allowed: [.minutes, .seconds])))")
-                }
-                if let bpm = WorkoutHeartRate.shared.bpm {
-                    WorkoutHeartRateLabel(bpm: bpm, font: .system(size: heartRateSize, weight: .medium))
-                        .fixedSize()
                 }
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: resting)
