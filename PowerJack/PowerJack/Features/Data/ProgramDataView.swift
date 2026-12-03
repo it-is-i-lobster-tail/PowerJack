@@ -705,8 +705,14 @@ private struct StudyDetail: View {
             .presentationDetents([.medium, .large])
         }
         .navigationDestination(for: RepRangeRow.Link.self) { link in
-            if case .muscle(let muscle) = link {
+            switch link {
+            case .muscle(let muscle):
                 RepRangeMusclePage(muscle: muscle, history: history.configured(for: options, study: study.id))
+            case .group(let name):
+                RepRangeMusclePage(name: name, muscles: StudyHistory.muscleGroups.first { $0.name == name }?.muscles ?? [],
+                                   history: history.configured(for: options, study: study.id))
+            case .lift:
+                EmptyView()
             }
         }
         .fullScreenCover(item: $expanded) { graph in
