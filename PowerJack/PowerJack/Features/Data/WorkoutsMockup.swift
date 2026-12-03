@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Which look the Workouts tile and page use while the prototypes are compared.
 enum WorkoutsMockup: String, CaseIterable, Identifiable {
-    case streak, time, current
+    case time, streak, current
     static let storageKey = "data.workoutsMockup"
     var id: Self { self }
     var label: String {
@@ -23,6 +23,10 @@ struct TrainingCalendar {
         let id: String
         let date: Date
         let minutes: Double?
+        /// Exercises with at least one finished working set.
+        var exercises = 0
+        /// Finished working sets.
+        var sets = 0
     }
 
     let sessions: [Session]
@@ -34,9 +38,12 @@ struct TrainingCalendar {
     init(history: StudyHistory) {
         calendar = history.calendar
         today = history.today
+        let lifts = Dictionary(grouping: history.sessions.filter { !$0.done.isEmpty }, by: \.workout)
         sessions = history.workouts.compactMap { workout in
             guard workout.status == .complete, let date = workout.date, date <= history.today else { return nil }
-            return Session(id: workout.key, date: date, minutes: workout.seconds.map { $0 / 60 })
+            let own = lifts[workout.key] ?? []
+            return Session(id: workout.key, date: date, minutes: workout.seconds.map { $0 / 60 },
+                           exercises: Set(own.map(\.key)).count, sets: own.reduce(0) { $0 + $1.done.count })
         }
         days = Dictionary(grouping: sessions) { history.calendar.startOfDay(for: $0.date) }.mapValues(\.count)
     }
@@ -107,6 +114,32 @@ struct TrainingCalendar {
     func minutesByWeek(_ weeks: [Date]) -> [(week: Date, minutes: Double)] {
         let grouped = Dictionary(grouping: sessions(in: weeks)) { weekStart($0.date) }
         return weeks.map { ($0, (grouped[$0] ?? []).compactMap(\.minutes).reduce(0, +)) }
+    }
+}
+
+extension StudyHistory {
+    /// Where workout time went, by muscle group, muscle and exercise. Each set gets the time since the
+    /// set logged before it (or the workout's start), so rest before a set counts toward that set's muscle.
+    func timePie(from start: Date) -> StudyPie? {
+        let began = Dictionary(workouts.compactMap { w in w.began.map { (w.key, $0) } }, uniquingKeysWith: { a, _ in a })
+        let shown = sessions.filter { $0.date >= start && $0.date <= today && $0.primary != nil }
+        var seconds: [String: Int] = [:]
+        func id(_ session: StudySession) -> String { "\(session.workout)#\(session.slot)#\(session.key)" }
+        for (workout, lifts) in Dictionary(grouping: shown, by: \.workout) {
+            let logged = lifts.flatMap { lift in
+                (lift.warmups + lift.sets).filter { $0.status == .complete }.compactMap { set in set.logged.map { (id(lift), $0) } }
+            }.sorted { $0.1 < $1.1 }
+            var previous = began[workout]
+            for (lift, date) in logged {
+                if let previous {
+                    // A long gap is a pause or a forgotten check-off, not training time.
+                    seconds[lift, default: 0] += Int(min(900, max(0, date.timeIntervalSince(previous))))
+                }
+                previous = date
+            }
+        }
+        let pie = musclePie("Time spent", .time, parts: muscleParts, shown) { seconds[id($0)] ?? 0 }
+        return pie.total > 0 ? pie : nil
     }
 }
 
@@ -294,6 +327,7 @@ struct TimeHeader: View {
 
 struct TimePageContent: View {
     let calendar: TrainingCalendar
+    let history: StudyHistory
     let range: ChartRange
     @Environment(\.colorScheme) private var scheme
 
@@ -349,6 +383,16 @@ struct TimePageContent: View {
                     stat("\(sessions.count)", "workouts")
                 }
                 .padding(.top, 4)
+            }
+            WorkoutSizeChart(sessions: sessions)
+            if let pie = history.timePie(from: weeks.first?.week ?? calendar.today) {
+                VStack(alignment: .leading, spacing: 10) {
+                    StudyPiesView(pies: [pie], note: nil, compact: false)
+                    Text("Each set counts the time since the set before it, rest included, toward the muscle its exercise works most. Tap a slice, then tap it again to see its muscles and exercises.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                .padding(14)
+                .powerJackGroupedCard()
             }
         }
     }
@@ -417,5 +461,84 @@ struct WorkoutsMockupTile: View {
         default:
             return "Best run \(calendar.longestRun) weeks"
         }
+    }
+}
+
+/// Workout length against how much the workout held, one dot per workout, with a fitted line.
+struct WorkoutSizeChart: View {
+    let sessions: [TrainingCalendar.Session]
+    enum Count: String, CaseIterable, Identifiable {
+        case exercises = "Exercises", sets = "Sets"
+        var id: Self { self }
+    }
+    @AppStorage("data.workoutTime.sizeCount") private var count = Count.exercises
+    @Environment(\.colorScheme) private var scheme
+
+    private func size(_ session: TrainingCalendar.Session) -> Double {
+        Double(count == .exercises ? session.exercises : session.sets)
+    }
+
+    var body: some View {
+        let points = sessions.compactMap { s in s.minutes.map { (x: size(s), y: $0, id: s.id) } }.filter { $0.x > 0 }
+        let fit = Self.fit(points.map { ($0.x, $0.y) })
+        let xs = points.map(\.x)
+        let color = ChartPalette.primary(scheme)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Time vs \(count.rawValue.lowercased())").font(.headline).accessibilityAddTraits(.isHeader)
+            Picker("Count", selection: $count) {
+                ForEach(Count.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Chart {
+                ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
+                    // Whole-number counts stack up, so each dot shifts a little sideways to stay visible.
+                    let spread = count == .exercises ? 0.3 : 0.6
+                    PointMark(x: .value(count.rawValue, point.x + (Double(index * 37 % 11) / 10 - 0.5) * spread),
+                              y: .value("Minutes", point.y))
+                        .foregroundStyle(color.opacity(0.75))
+                        .symbolSize(40)
+                }
+                if let fit, let low = xs.min(), let high = xs.max(), high > low {
+                    ForEach([low, high], id: \.self) { x in
+                        LineMark(x: .value(count.rawValue, x), y: .value("Minutes", fit.base + fit.slope * x), series: .value("Fit", "fit"))
+                            .foregroundStyle(Color.primary.opacity(0.45))
+                            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                    }
+                }
+            }
+            .chartXScale(domain: max(0, (xs.min() ?? 0) - 1)...((xs.max() ?? 1) + 1))
+            .chartXAxis {
+                AxisMarks(values: .stride(by: count == .exercises ? 1 : 2)) { value in
+                    AxisGridLine()
+                    AxisValueLabel { if let n = value.as(Double.self) { Text("\(Int(n))") } }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading) { value in
+                    AxisGridLine()
+                    AxisValueLabel { if let minutes = value.as(Double.self) { Text("\(Int(minutes))m") } }
+                }
+            }
+            .chartYScale(domain: .automatic(includesZero: false))
+            .frame(height: 200)
+            if let fit, fit.slope > 0 {
+                Text("Each extra \(count == .exercises ? "exercise" : "set") adds about \(WorkoutTime.text(minutes: fit.slope)).")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+        .powerJackGroupedCard()
+        .animation(.default, value: count)
+    }
+
+    /// Least-squares line through the points. Nil when every point has the same x.
+    static func fit(_ points: [(Double, Double)]) -> (base: Double, slope: Double)? {
+        guard points.count > 1 else { return nil }
+        let n = Double(points.count)
+        let mx = points.map(\.0).reduce(0, +) / n, my = points.map(\.1).reduce(0, +) / n
+        let sxx = points.reduce(0) { $0 + ($1.0 - mx) * ($1.0 - mx) }
+        guard sxx > 0 else { return nil }
+        let slope = points.reduce(0) { $0 + ($1.0 - mx) * ($1.1 - my) } / sxx
+        return (my - slope * mx, slope)
     }
 }
