@@ -229,17 +229,17 @@ private struct RepsWeightCard: View {
                 .modifier(WeeklyAxes(yCount: 4))
                 .frame(height: height)
                 .accessibilityLabel("Weight against reps per set")
-                Text(trend.map { Self.summary($0.slope, unit: unit) } ?? "Each dot is a set: \(unit.symbol) up, reps across")
+                Text(trend.map { Self.summary($0.slope, unit: unit) } ?? "Each dot is a set")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 
-    /// "Each dot is a set: lb up, reps across · trend: 6 lb less per extra rep".
+    /// "Each dot is a set · trend: 6 lb less per extra rep".
     private static func summary(_ slope: Double, unit: WeightUnit) -> String {
         let amount = abs(slope).formatted(.number.precision(.fractionLength(abs(slope) < 10 ? 1 : 0)))
         let direction = slope < 0 ? "less" : "more"
-        return "Each dot is a set: \(unit.symbol) up, reps across · trend: \(amount) \(unit.symbol) \(direction) per extra rep"
+        return "Each dot is a set · trend: \(amount) \(unit.symbol) \(direction) per extra rep"
     }
 
     /// The least-squares line, or nil when every set is at one weight.
