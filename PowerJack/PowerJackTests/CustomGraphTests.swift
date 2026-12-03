@@ -69,12 +69,34 @@ struct CustomGraphTests {
         #expect(graph.points.first { $0.number == 5 && $0.group == "Squat" }?.value == 15)
     }
 
-    @Test("Styles that can't show the pick fall back, and a pie drops coloring")
+    @Test("Every style works with every axis, and a pie or a repeated axis drops coloring")
     func resolvedStyle() {
-        #expect(GraphSettings(metric: .estimatedMax, axis: .lift, style: .pie).resolved.style == .bar)
-        #expect(GraphSettings(metric: .sets, axis: .lift, style: .line).resolved.style == .bar)
+        #expect(GraphSettings(metric: .estimatedMax, axis: .lift, style: .pie).resolved.style == .pie)
         #expect(GraphSettings(metric: .sets, axis: .weekday, grouping: .lift, style: .pie).resolved.grouping == .none)
         #expect(GraphSettings(axis: .lift, grouping: .lift).resolved.grouping == .none)
+    }
+
+    @Test("A workout's metric along the bottom plots one point per workout, even reps against reps")
+    func metricAgainstMetric() {
+        let graph = Self.graph(GraphSettings(metric: .reps, axis: .workoutReps, style: .scatter))
+        #expect(graph.points.count == 3)
+        #expect(graph.points.allSatisfy { $0.number == $0.value })
+        #expect(graph.title == "Reps vs Workout Reps")
+        let moved = Self.graph(GraphSettings(metric: .sets, axis: .workoutMoved))
+        // The pull-up workout moved no weight, so it has no place along the bottom.
+        #expect(moved.points.map(\.value).sorted() == [1, 5])
+    }
+
+    @Test("Saved charts round-trip through storage")
+    func savedRoundTrip() {
+        var config = GraphConfig()
+        config.settings = GraphSettings(metric: .heaviest, axis: .workoutMax, grouping: .lift, style: .line,
+                                        filter: .muscle(.quads))
+        config.span = .dates
+        config.from = Self.day(30)
+        let saved = [SavedGraph(name: "Squat days", config: config)]
+        #expect(CustomGraphStore.saved(CustomGraphStore.encode(saved)) == saved)
+        #expect(CustomGraphStore.scratch(Data()) == GraphConfig())
     }
 
     @Test("A lift or muscle filter keeps only its sets")
@@ -85,9 +107,9 @@ struct CustomGraphTests {
         #expect(GraphFilter(saved: "muscle:nope") == .all)
     }
 
-    @Test("The pie splits the total between names")
+    @Test("The pie splits the total between the places along the bottom")
     func pie() {
-        let pie = Self.graph(GraphSettings(metric: .sets, axis: .muscle, style: .pie)).pie(unit: .pounds)
+        let pie = Self.graph(GraphSettings(metric: .sets, axis: .muscle, style: .pie)).pie()
         #expect(pie.slices.map(\.name) == ["Quads", "Back", "Chest"])
         #expect(pie.total == 8)
     }
