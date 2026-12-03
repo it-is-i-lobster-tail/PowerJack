@@ -1,8 +1,10 @@
 import Foundation
 
-/// The one-line notes under the Custom Graph stay this short so they never wrap on the narrowest iPhone.
+/// Short lines that say what a Custom Graph choice means. A menu subtitle stays within `limit` so it never wraps,
+/// and the notes under the graph stay within `noteLimit`.
 enum GraphMeaning {
-    static let limit = 46
+    static let limit = 26
+    static let noteLimit = 46
     static let oneSide = "Single-arm and single-leg reps count one side."
 }
 
@@ -22,14 +24,14 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// What the metric means, in one short line under the graph. Kept to `GraphMeaning.limit` so it never wraps.
+    /// What the metric means, as its menu subtitle.
     var meaning: String {
         switch self {
-        case .sets: "Total Sets: each completed set counts once."
-        case .reps: "Total Reps: every rep of every completed set."
-        case .weightMoved: "Weight Moved: weight × reps, added up."
-        case .heaviest: "Heaviest Set: the most weight in one set."
-        case .estimatedMax: "Est. Max: best one-rep max from your sets."
+        case .sets: "Every completed set"
+        case .reps: "Every rep of every set"
+        case .weightMoved: "Weight × reps, added up"
+        case .heaviest: "Most weight in one set"
+        case .estimatedMax: "Best 1RM from your sets"
         }
     }
 
@@ -87,15 +89,20 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// What the axis means, in one short line under the graph, or nil when its name says it all.
-    var meaning: String? {
+    /// What the axis means, as its menu subtitle.
+    var meaning: String {
         switch self {
-        case .date, .lift: nil
-        case .weekday: "Weekday: totals for each day of the week."
-        case .muscle: "Muscle: each exercise counts for its main one."
-        case .reps: "Reps per Set: sets grouped by their reps."
-        case .weight: "Set Weight: sets grouped by the weight lifted."
-        default: "\(label): one dot per workout."
+        case .date: "By day, week or month"
+        case .weekday: "Totals for each weekday"
+        case .lift: "One row per exercise"
+        case .muscle: "By main muscle worked"
+        case .reps: "Sets grouped by their reps"
+        case .weight: "Sets grouped by weight"
+        case .workoutSets: "Total sets per workout"
+        case .workoutReps: "Total reps per workout"
+        case .workoutMoved: "Weight moved per workout"
+        case .workoutHeaviest: "Heaviest set per workout"
+        case .workoutMax: "Best est. max per workout"
         }
     }
 
@@ -134,6 +141,15 @@ enum GraphGrouping: String, Codable, CaseIterable, Identifiable {
         case .none: "None"
         case .lift: "Exercise"
         case .muscle: "Muscle"
+        }
+    }
+
+    /// What the coloring means, as its menu subtitle.
+    var meaning: String {
+        switch self {
+        case .none: "One color"
+        case .lift: "A color for each exercise"
+        case .muscle: "A color for each muscle"
         }
     }
 

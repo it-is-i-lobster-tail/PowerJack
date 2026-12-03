@@ -117,11 +117,13 @@ struct CustomGraphTests {
         #expect(pie.total == 8)
     }
 
-    @Test("Every note under the graph fits on one line")
+    @Test("Every menu subtitle and note fits on one line")
     func meaningsFitOneLine() {
-        var lines = GraphMetric.allCases.map(\.meaning) + GraphAxis.allCases.compactMap(\.meaning) + [GraphMeaning.oneSide]
-        lines.append("Top 12 exercises shown.")
-        lines.append("Top 6 exercises colored.")
-        for line in lines { #expect(line.count <= GraphMeaning.limit, "\(line) is \(line.count) characters") }
+        let subtitles = GraphMetric.allCases.map(\.meaning) + GraphAxis.allCases.map(\.meaning)
+            + GraphGrouping.allCases.map(\.meaning)
+        for line in subtitles { #expect(line.count <= GraphMeaning.limit, "\(line) is \(line.count) characters") }
+        for line in [GraphMeaning.oneSide, "Top 12 exercises shown.", "Top 6 exercises colored."] {
+            #expect(line.count <= GraphMeaning.noteLimit, "\(line) is \(line.count) characters")
+        }
     }
 }
