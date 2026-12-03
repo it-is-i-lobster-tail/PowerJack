@@ -592,11 +592,7 @@ struct WatchTrainingSoakTests {
 
     /// Faults the soak finds that are known bugs in the app, each with why it happens. They stay
     /// recorded as known issues until the app is fixed, so the soak still fails on anything new.
-    static let knownBugs: [SoakFinding.Kind: String] = [
-        .duplicateLogged: "Apart, each device plans rows with its own sync IDs (a new week, or LiftPlanner.prepareToStart replacing a day's sets), and ProgramSnapshot keeps the watch's logged rows beside the iPhone's",
-        .lostAfterPhoneClosed: "PhoneReferee only reopens a skipped set when the exercise is unlocked, so a log the watch made apart is dropped once the iPhone finished that workout",
-        .staleAfterEnd: "Once the program ends the iPhone sends no program, so the watch's copy never takes the referee's last values",
-    ]
+    static let knownBugs: [SoakFinding.Kind: String] = [:]
 
     @Test("Seeded weeks of training on the watch and the iPhone keep both devices whole", arguments: runs)
     func soak(_ run: Run) throws {
