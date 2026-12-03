@@ -45,7 +45,7 @@ struct CustomGraphFigure: View {
         .chartXScale(range: .plotDimension(endPadding: 8))
         .chartYAxis(.hidden)
         .chartXAxis(compact ? .hidden : .automatic)
-        .chartXAxisLabel(settings.metric.isWeight && !compact ? graph.unit.symbol : "")
+        .chartXAxisLabel(compact ? "" : settings.metric.axisUnit(graph.unit))
         .modifier(SeriesColors(graph: graph, compact: compact))
         return Group {
             if compact {
@@ -102,8 +102,8 @@ struct CustomGraphFigure: View {
         .modifier(XScale(axis: graph.settings.axis, names: graph.names))
         .chartXAxis(compact ? .hidden : .automatic)
         .chartYAxis(compact ? .hidden : .automatic)
-        .chartYAxisLabel(graph.settings.metric.isWeight && !compact ? graph.unit.symbol : "")
-        .chartXAxisLabel(graph.settings.axis.isWeight && !compact ? graph.unit.symbol : "")
+        .chartYAxisLabel(compact ? "" : graph.settings.metric.axisUnit(graph.unit))
+        .chartXAxisLabel(compact ? "" : graph.settings.axis.metric?.axisUnit(graph.unit) ?? (graph.settings.axis.isWeight ? graph.unit.symbol : ""))
         .modifier(SeriesColors(graph: graph, compact: compact))
         .frame(height: compact ? nil : chartHeight)
     }
