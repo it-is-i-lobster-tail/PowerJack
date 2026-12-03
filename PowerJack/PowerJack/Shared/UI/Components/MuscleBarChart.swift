@@ -19,6 +19,8 @@ struct MuscleBar: Identifiable, Equatable {
     var note: String? = nil
     /// Read by VoiceOver after the value, e.g. a volume tier.
     var accessibilityNote: String? = nil
+    /// Dimmed while another row has the focus.
+    var faded = false
 
     var id: Muscle { muscle }
 }
@@ -59,6 +61,8 @@ struct MuscleBarChart: View {
     var spokenUnit: (Double) -> String = { $0 == 1 ? "set" : "sets" }
     /// The navigation value each row opens. `nil` leaves the rows still.
     var link: ((Muscle) -> any Hashable)? = nil
+    /// Runs when a row is tapped, for rows that don't open a page.
+    var tap: ((Muscle) -> Void)? = nil
     /// At accessibility text sizes, put each name above its bar so the bar keeps its room.
     var stacksAtLargeText = false
 
@@ -77,6 +81,9 @@ struct MuscleBarChart: View {
             ForEach(Array(bars.enumerated()), id: \.element.id) { index, bar in
                 if let link {
                     linked(link(bar.muscle)) { row(bar, index: index) }
+                        .buttonStyle(.plain)
+                } else if let tap {
+                    Button { tap(bar.muscle) } label: { row(bar, index: index) }
                         .buttonStyle(.plain)
                 } else {
                     row(bar, index: index)
@@ -135,6 +142,7 @@ struct MuscleBarChart: View {
                 }
             }
         }
+        .opacity(bar.faded ? 0.35 : 1)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(bar.muscle.rawValue.capitalized)
