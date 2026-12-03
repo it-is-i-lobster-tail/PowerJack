@@ -51,14 +51,18 @@ struct StudyPiesView: View {
 struct StudyPieSection: View {
     let pie: StudyPie
     @Binding var selected: String?
+    /// False draws the donut alone, for a page that names the slices some other way.
+    var showsTable = true
     let open: (StudyPie.Slice) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(pie.title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
             StudyDonut(pie: pie, selected: $selected, tapPicked: tapPicked).frame(height: 220)
-            StudyPieTable(pie: pie, selected: selected) { name in
-                if selected == name { tapPicked(name) } else { selected = name }
+            if showsTable {
+                StudyPieTable(pie: pie, selected: selected) { name in
+                    if selected == name { tapPicked(name) } else { selected = name }
+                }
             }
         }
         .sensoryFeedback(.selection, trigger: selected)
@@ -82,6 +86,14 @@ extension StudyPie.Slice {
     }
 }
 
+private extension StudyPie {
+    /// A slice's color in this pie. Rep ranges keep their own colors.
+    func ink(_ slice: Slice, _ scheme: ColorScheme) -> Color {
+        if palette == .repRanges, let index = slice.color { return RepRangePalette.color(index, scheme: scheme) }
+        return slice.ink(scheme)
+    }
+}
+
 private struct StudyDonut: View {
     let pie: StudyPie
     @Binding var selected: String?
@@ -98,7 +110,7 @@ private struct StudyDonut: View {
             SectorMark(angle: .value(pie.title, slice.value), innerRadius: .ratio(0.6),
                        outerRadius: .ratio(on || tapPicked == nil ? 1 : 0.92), angularInset: tapPicked == nil ? 1 : 1.5)
                 .cornerRadius(tapPicked == nil ? 2 : 3)
-                .foregroundStyle(slice.ink(scheme))
+                .foregroundStyle(pie.ink(slice, scheme))
                 .opacity(selected == nil || on ? 1 : 0.35)
                 .accessibilityLabel(slice.name)
                 .accessibilityValue(StudyPie.percent(pie.share(slice)))
@@ -194,7 +206,7 @@ private struct StudyPieTable: View {
                 let on = pie.isPicked(slice, by: selected)
                 Button { tap(slice.name) } label: {
                     HStack(spacing: 12) {
-                        Circle().fill(slice.ink(scheme)).frame(width: 10, height: 10)
+                        Circle().fill(pie.ink(slice, scheme)).frame(width: 10, height: 10)
                         Text(slice.name).frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
                         Text(slice.text).monospacedDigit()
                         Text(StudyPie.percent(pie.share(slice))).monospacedDigit().foregroundStyle(.secondary)
