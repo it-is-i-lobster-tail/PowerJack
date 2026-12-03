@@ -381,6 +381,10 @@ private struct StudyGallery: View {
             : cache.result(for: card.id.study, options: options, in: history, rank: liftRank)
         let display = study.presented(as: options.presentation, transpose: options.transpose)
         return NavigationLink(value: card.id) {
+          Group {
+            if card.id.study == .workouts, !expanded, study.figure != nil {
+                WorkoutTimeTile(calendar: TrainingCalendar(history: history))
+            } else {
             // Title, what it's about, one big number, then a clean mini chart.
             VStack(alignment: .leading, spacing: 4) {
                 Text(study.galleryName(fixed: fixedName))
@@ -414,6 +418,8 @@ private struct StudyGallery: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            }
+          }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .powerJackGroupedCard()
@@ -630,15 +636,24 @@ private struct StudyDetail: View {
     @State private var customizing = false
     @State private var choosingExercises = false
     @State private var expanded: ExpandedGraph?
+    /// Workouts shows time spent training rather than its generic bars, unless it answers a search question.
+    private var showsTime: Bool { study.id == .workouts && study.question == nil && study.figure != nil }
     @Environment(\.colorScheme) private var scheme
     /// Charts grow with the reader's text size so axis labels never crowd.
     @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 290
 
     var body: some View {
         ChartPage(range: study.question == nil ? range : nil, ranges: study.id.ranges) {
-            Text(study.displayTitle).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
-            Text(study.scope).font(.subheadline).foregroundStyle(.secondary)
-            if study.question == nil {
+            if showsTime {
+                Text(study.id.caption).font(.largeTitle.bold())
+                TimeHeader(calendar: TrainingCalendar(history: history), range: range.wrappedValue)
+            } else {
+                Text(study.displayTitle).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
+                Text(study.scope).font(.subheadline).foregroundStyle(.secondary)
+            }
+            if showsTime {
+                // The time header says it all.
+            } else if study.question == nil {
                 Text(study.explanation).font(.body)
             } else if !study.summary.isEmpty {
                 Text(study.summary).font(.body)
@@ -650,7 +665,10 @@ private struct StudyDetail: View {
                 StudyPiesView(pies: [byMuscle], note: nil, compact: false)
                 Text("Weight over time").font(.title3.bold()).accessibilityAddTraits(.isHeader).padding(.top, 10)
             }
-            if study.question == nil && study.figure == nil && !waitingGraphs.isEmpty {
+            if showsTime {
+                TimePageContent(calendar: TrainingCalendar(history: history),
+                                history: history.configured(for: options, study: study.id), range: range.wrappedValue)
+            } else if study.question == nil && study.figure == nil && !waitingGraphs.isEmpty {
                 // Only picked exercises without sets: their notes stand in for the empty chart.
             } else if study.question == nil || study.figure != nil {
                 chart
