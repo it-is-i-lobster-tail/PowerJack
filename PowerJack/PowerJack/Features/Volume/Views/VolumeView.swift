@@ -228,7 +228,7 @@ private struct WeeklySetsPlot: View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 0) {
             ForEach(bars) { bar in
                 GridRow {
-                    Text(bar.muscle.rawValue.capitalized)
+                    Text(bar.name)
                     GeometryReader { geometry in
                         let portion = (bar.value - domain.lowerBound) / (domain.upperBound - domain.lowerBound)
                         Capsule()
@@ -243,7 +243,7 @@ private struct WeeklySetsPlot: View {
                 }
                 .font(.subheadline)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(bar.muscle.rawValue.capitalized)
+                .accessibilityLabel(bar.name)
                 .accessibilityValue("\(bar.value.formatted(.number.precision(.fractionLength(0...1)))) sets per week, \(bar.accessibilityNote ?? "")")
             }
             GridRow {
