@@ -220,6 +220,10 @@ struct StudyResult: Identifiable, Equatable {
     var repRangeRows: [RepRangeRow] = []
     /// Set Volume's muscles, drawn as bars above its pie.
     var setVolumeRows: [SetVolumeRow] = []
+    /// The weeks Set Volume averages over, for its group pages.
+    var setVolumeWeeks = 1.0
+    /// Each muscle group's lifts, for Set Volume's group pages.
+    var setVolumeLifts: [String: StudyPie] = [:]
 
     /// Rep Ranges draws its own split bars instead of the generic bar chart.
     var usesRepRangeBars: Bool { id == .repRanges && !repRangeRows.isEmpty }
