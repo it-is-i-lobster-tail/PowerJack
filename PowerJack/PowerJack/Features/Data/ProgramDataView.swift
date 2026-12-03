@@ -188,6 +188,8 @@ private struct StudyGallery: View {
                     }
                     .navigationTitle("Charts")
                     .accessibilityIdentifier("data.charts")
+                case .customGraph:
+                    CustomGraphPage(history: history)
                 }
             }
             .navigationDestination(for: GalleryCardID.self) { id in
@@ -284,6 +286,7 @@ private struct StudyGallery: View {
         }
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
+            if !searching, !shown.isEmpty { CustomGraphTile() }
         }
         if shown.count < layout.filledCount {
             Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
