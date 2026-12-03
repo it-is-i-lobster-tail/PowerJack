@@ -136,8 +136,8 @@ extension TrainingStudy {
     /// The chart's measure, its short form, and what it shows when nothing is chosen.
     fileprivate var titleMetric: (full: String, short: String, subject: String) {
         switch self {
-        case .strength: ("Strength", "est. max", "top lifts")
-        case .weeklySets: ("Weekly sets", "weekly sets", "all muscles")
+        case .strength: ("Estimated 1RM", "est. 1RM", "")
+        case .weeklySets: ("Set volume", "set volume", "all muscles")
         case .records: ("Records", "records", "")
         case .repRanges: ("Rep ranges", "rep ranges", "all muscles")
         case .workouts: ("Workouts per week", "workouts", "")
