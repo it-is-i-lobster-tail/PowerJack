@@ -50,8 +50,6 @@ struct CustomGraphPage: View {
             CustomGraphFigure(graph: graph)
                 .animation(.snappy(duration: 0.3), value: graph)
             VStack(alignment: .leading, spacing: 4) {
-                Text(config.settings.metric.meaning)
-                if let meaning = config.settings.axis.meaning { Text(meaning) }
                 ForEach(graph.notes, id: \.self) { Text($0) }
                 Text(GraphMeaning.oneSide)
             }
@@ -163,25 +161,18 @@ struct CustomGraphPage: View {
             .accessibilityIdentifier("data.customGraph.style")
             Divider().padding(.leading, 16)
             row("Show", id: "metric") {
-                Picker("Show", selection: metric) {
-                    ForEach(aToZ(GraphMetric.allCases, \.label)) { Text($0.label).tag($0) }
-                }
+                described(metric, aToZ(GraphMetric.allCases, \.label), title: \.label, meaning: \.meaning)
             }
             Divider().padding(.leading, 16)
             row("By", id: "axis") {
-                Picker("By", selection: axis) {
-                    ForEach(aToZ(GraphAxis.perSet, \.label)) { Text($0.label).tag($0) }
-                    Section("Per workout") {
-                        ForEach(aToZ(GraphSettings.perWorkoutAxes(for: settings.metric), \.label)) { Text($0.label).tag($0) }
-                    }
-                }
+                described(axis, aToZ(GraphAxis.perSet, \.label), title: \.label, meaning: \.meaning,
+                          more: ("Per workout", aToZ(GraphSettings.perWorkoutAxes(for: settings.metric), \.label)))
             }
             Divider().padding(.leading, 16)
             row("Color by", id: "grouping") {
-                Picker("Color by", selection: pick(\.settings.grouping)) {
-                    ForEach(GraphGrouping.choices(for: settings.axis)) { Text($0.label).tag($0) }
-                }
-                .disabled(settings.style == .pie)
+                described(pick(\.settings.grouping), GraphGrouping.choices(for: settings.axis),
+                          title: \.label, meaning: \.meaning)
+                    .disabled(settings.style == .pie)
             }
             Divider().padding(.leading, 16)
             row("Filter", id: "filter") { filterPicker }
@@ -218,6 +209,36 @@ struct CustomGraphPage: View {
         .padding(.leading, 16).padding(.trailing, 4)
         .frame(minHeight: 48)
         .accessibilityIdentifier("data.customGraph.\(id)")
+    }
+
+    /// A menu whose choices each carry a one-line subtitle. Picker items drop subtitles, so each choice is a
+    /// checkmark toggle, and the button shows only the chosen title.
+    private func described<Item: Hashable>(_ selection: Binding<Item>, _ items: [Item],
+                                           title: @escaping (Item) -> String, meaning: @escaping (Item) -> String,
+                                           more: (String, [Item])? = nil) -> some View {
+        Menu {
+            choices(selection, items, title: title, meaning: meaning)
+            if let more {
+                Section(more.0) { choices(selection, more.1, title: title, meaning: meaning) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(title(selection.wrappedValue))
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+        }
+    }
+
+    private func choices<Item: Hashable>(_ selection: Binding<Item>, _ items: [Item],
+                                         title: @escaping (Item) -> String, meaning: @escaping (Item) -> String) -> some View {
+        ForEach(items, id: \.self) { item in
+            Toggle(isOn: Binding(get: { selection.wrappedValue == item }, set: { if $0 { selection.wrappedValue = item } })) {
+                Text(title(item))
+                Text(meaning(item))
+            }
+        }
     }
 
     /// Menu choices A to Z, so a long list is easy to scan.
