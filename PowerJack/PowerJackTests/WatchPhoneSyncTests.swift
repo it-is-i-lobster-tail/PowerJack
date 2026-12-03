@@ -472,7 +472,7 @@ struct WatchPhoneSyncTests {
         #expect(receipts.contains { $0.setID == phoneSet.syncID && $0.device == SyncDevice.watch })
     }
 
-    @Test("A watch log for a set of a workout the iPhone already finished leaves that workout as it was")
+    @Test("A watch log for a set of a workout the iPhone already finished keeps the log, and the workout stays finished")
     func watchLogIntoFinishedWorkout() throws {
         let (devices, watchSet, watchExercise) = try startedOnWatch()
         let phoneSet = try devices.onPhone(watchSet)
@@ -484,8 +484,12 @@ struct WatchPhoneSyncTests {
 
         try devices.sendChanges()
 
-        #expect(phoneSet.status == .skipped)
+        #expect(phoneWorkout.status == .complete)
+        #expect(phoneSet.status == .complete && phoneSet.reps == 8)
         #expect(phoneSet.locked)
+        #expect(watchSet.status == .complete && watchSet.reps == 8)
+        let receipts = try devices.phoneContext.fetch(FetchDescriptor<SetReceipt>())
+        #expect(receipts.contains { $0.setID == phoneSet.syncID && $0.device == SyncDevice.watch })
         #expect(devices.replica.pending.isEmpty)
     }
 
