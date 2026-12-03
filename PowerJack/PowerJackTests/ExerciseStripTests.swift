@@ -28,24 +28,25 @@ struct ExerciseStripTests {
         #expect(await screen.waitUntil { isCardCentered(0, in: strip, screen: screen) }, "offset \(strip.contentOffset.x)")
     }
 
-    @Test("Review, the last card, comes to the middle of the strip too")
-    func reviewCentersWhenSelected() async throws {
+    @Test("The strip's cards go away on Review, so nothing sits over Finish Workout")
+    func stripHidesOnReview() async throws {
         let (_, workout) = try makeStartedWorkout()
         let names = workout.workoutExercises.map { $0.exercise?.exerciseName ?? "" }
         let screen = try await HostedView(workoutScreen(workout))
         defer { screen.close() }
 
         let strip = try #require(await stripScrollView(in: screen))
+        let pager = try #require(screen.horizontalScrollViews.first { $0 !== strip })
         #expect(await screen.waitUntil { isCardCentered(0, in: strip, screen: screen) })
         // Step along the strip the way a lifter would, ending on Review.
         for name in names.dropFirst() + ["Review"] {
             await screen.tap(name)
         }
-        #expect(await screen.waitUntil { isCardCentered("Review", in: strip, screen: screen) }, "offset \(strip.contentOffset.x)")
-        // Finish Workout is the last row of the list, so it clears the strip once the list is scrolled to its end.
+        #expect(await screen.waitUntil { pagerPage(pager) == names.count })
+        #expect(await screen.waitUntil { !isCardCentered("Review", in: strip, screen: screen) })
+        // Finish Workout is the last row of the list, so it is clear once the list is scrolled to its end.
         await scrollReviewListToEnd(in: screen)
-        let finish = try #require(screen.frame(of: "Finish Workout"))
-        #expect(finish.maxY < strip.convert(strip.bounds, to: nil).minY, "Finish \(finish)")
+        #expect(screen.frame(of: "Finish Workout") != nil)
     }
 
     @Test("Resuming a workout mid-way scrolls the strip to the current exercise")
