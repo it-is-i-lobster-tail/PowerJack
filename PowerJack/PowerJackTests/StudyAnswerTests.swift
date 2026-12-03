@@ -71,7 +71,10 @@ struct StudyAnswerTests {
             Issue.record("Expected a squat panel")
             return
         }
-        #expect(series.first?.points.map(\.y) == [233.3, 222])
+        // A point a week, each the best day of the 4 weeks before it: the imported day stays the best.
+        #expect(series.first?.points.map(\.y) == [233.3, 233.3, 233.3])
+        #expect(series.first?.best?.value == "233 lb")
+        #expect(series.first?.best?.label.hasPrefix("Best est. 1RM · 200 × 5 · ") == true)
         #expect(result.detail?.rows.count == 2)
     }
 
@@ -83,6 +86,17 @@ struct StudyAnswerTests {
             return
         }
         #expect(series.first?.points.map(\.y) == [259])
+    }
+
+    @Test("A single is the lift's real max, and shows as lifted when it's the best")
+    func liftedSingle() {
+        let source = history(key: StudyHistory.squat, workouts: [[[1]]])
+        guard case .liftPanels(let series) = source.result(for: .strength).figure else {
+            Issue.record("Expected a squat panel")
+            return
+        }
+        #expect(series.first?.best?.value == "185 lb")
+        #expect(series.first?.best?.label.hasPrefix("Best 1RM, lifted") == true)
     }
 
     @Test("Total lifted adds weight × reps, and rep ranges count working sets")

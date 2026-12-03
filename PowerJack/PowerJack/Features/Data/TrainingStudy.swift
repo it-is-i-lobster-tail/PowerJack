@@ -36,7 +36,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     /// One plain sentence on what the chart shows, counting each `grain`, such as "day".
     func explanation(each grain: String) -> String {
         switch self {
-        case .strength: "Your estimated one-rep max from each day's best set, or that set's reps for lifts without weight."
+        case .strength: "Whether each lift is getting stronger: the line is your best estimated one-rep max over the last 4 weeks."
         case .weeklySets: "Completed working sets each \(grain), counted once for each lift's main muscle."
         case .records: "The heaviest weight you've lifted for each number of reps."
         case .repRanges: "How your working sets split between heavy, moderate and high-rep work."
@@ -66,6 +66,25 @@ struct StudySeries: Equatable {
     var exerciseKey: String?
     /// Values are seconds, shown as time such as 0:45: a hold's longest set.
     var seconds = false
+    /// A lift panel's all-time best and its change over the range, shown above its graph.
+    var best: StudyBest?
+}
+
+/// A lift's all-time best, read at a glance, and how its trend moved in the chart's range.
+struct StudyBest: Equatable {
+    struct Change: Equatable {
+        /// Such as "+12 lb · Last 3 months".
+        let text: String
+        /// Above zero is a gain.
+        let delta: Double
+    }
+
+    let lift: String
+    /// Such as "245 lb".
+    let value: String
+    /// Such as "Best est. 1RM · 225 × 5 · Mar 3, 26".
+    let label: String
+    let change: Change?
 }
 
 struct StudyBar: Equatable {
