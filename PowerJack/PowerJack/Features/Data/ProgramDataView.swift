@@ -26,6 +26,7 @@ private struct StudyGallery: View {
     @AppStorage(SavedStudyViews.storageKey) private var storedOptions = Data()
     @AppStorage(FavoriteCharts.storageKey) private var storedFavorites = Data()
     @AppStorage(ChartInterest.storageKey) private var storedInterest = Data()
+    @AppStorage(CustomGraphStore.savedKey) private var storedGraphs = Data()
 
     private let journal = GallerySearchJournal.shared
     private let model = ChartSearchModel.shared
@@ -188,8 +189,8 @@ private struct StudyGallery: View {
                     }
                     .navigationTitle("Charts")
                     .accessibilityIdentifier("data.charts")
-                case .customGraph:
-                    CustomGraphPage(history: history)
+                case .customGraph(let id):
+                    CustomGraphPage(history: history, savedID: id)
                 }
             }
             .navigationDestination(for: GalleryCardID.self) { id in
@@ -286,7 +287,15 @@ private struct StudyGallery: View {
         }
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
-            if !searching, !shown.isEmpty { CustomGraphTile() }
+            // Saved graphs, then the Custom Graph tile, always last.
+            if !searching {
+                ForEach(CustomGraphStore.saved(storedGraphs)) { saved in
+                    SavedGraphTile(saved: saved, history: history) {
+                        storedGraphs = CustomGraphStore.encode(CustomGraphStore.saved(storedGraphs).filter { $0.id != saved.id })
+                    }
+                }
+            }
+            if !shown.isEmpty { CustomGraphTile() }
         }
         if shown.count < layout.filledCount {
             Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
