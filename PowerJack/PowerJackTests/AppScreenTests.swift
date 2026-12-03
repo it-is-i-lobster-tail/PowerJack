@@ -283,11 +283,12 @@ struct AppScreenTests {
         // The gallery shows only charts with data, so give it some.
         try SimulatorTrainingHistory.populate(in: container.mainContext)
         await screen.selectTab("Data")
-        // The Data tab opens on its summary. Every chart is one row away.
-        try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.contains("More charts") }, "\(screen.labels)")
-        try #require(await screen.tap("More charts", settleFor: .milliseconds(800)))
+        // The Data tab opens on its summary, with the chart tiles right below it.
+        try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.label(startingWith: "Strength.") != nil },
+                     "\(screen.labels)")
         let left = TrainingStudy.strength.genericName
         let right = TrainingStudy.weeklySets.genericName
+        try #require(await screen.scroll(toShow: right), "\(screen.labels)")
         try #require(await screen.waitUntil { screen.contains(left) && screen.contains(right) })
         let first = try #require(screen.frame(of: left))
         let second = try #require(screen.frame(of: right))
@@ -319,10 +320,10 @@ struct AppScreenTests {
 
         try SimulatorTrainingHistory.populate(in: container.mainContext)
         await screen.selectTab("Data")
-        try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.contains("More charts") }, "\(screen.labels)")
-        try #require(await screen.tap("More charts", settleFor: .milliseconds(800)))
+        try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.label(startingWith: "Strength.") != nil },
+                     "\(screen.labels)")
         let chart = TrainingStudy.muscleVolume.genericName
-        try #require(await screen.waitUntil { screen.contains(chart) })
+        try #require(await screen.scroll(toShow: chart), "\(screen.labels)")
         #expect(screen.showsTabBar)
 
         // Open a chart and go back, quickly and then with the usual animation.
@@ -355,14 +356,14 @@ struct AppScreenTests {
         let creditsTitle = history.result(for: .weeklySets, options: credits).displayTitle
         func gallery() async throws -> HostedView {
             let screen = try await HostedView(ProgramDataView().defaultAppStorage(defaults).modelContainer(container))
-            _ = await screen.waitUntil(timeout: .seconds(10)) { screen.contains("More charts") }
-            await screen.tap("More charts", settleFor: .milliseconds(800))
+            _ = await screen.waitUntil(timeout: .seconds(10)) { screen.label(startingWith: "Strength.") != nil }
             return screen
         }
 
         do {
             let first = try await gallery()
             defer { first.close() }
+            try #require(await first.scroll(toShow: TrainingStudy.muscleVolume.genericName), "\(first.labels)")
             try #require(await first.tap(TrainingStudy.muscleVolume.genericName))
             #expect(await first.waitUntil { first.contains(repsTitle) && first.contains("Chart options") })
         }
@@ -370,7 +371,8 @@ struct AppScreenTests {
         defaults.set(reset, forKey: SavedStudyViews.storageKey)
         let reopened = try await gallery()
         defer { reopened.close() }
-        #expect(reopened.contains(TrainingStudy.muscleVolume.genericName))
+        #expect(await reopened.scroll(toShow: TrainingStudy.muscleVolume.genericName), "\(reopened.labels)")
+        try #require(await reopened.scroll(toShow: TrainingStudy.weeklySets.genericName), "\(reopened.labels)")
         try #require(await reopened.tap(TrainingStudy.weeklySets.genericName))
         #expect(await reopened.waitUntil { reopened.contains(creditsTitle) && reopened.contains("Chart options") })
     }
