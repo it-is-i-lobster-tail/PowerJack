@@ -17,7 +17,7 @@ struct ChartSearchTests {
     @Test("An empty search shows every chart in gallery order")
     func emptySearch() {
         let results = search("")
-        #expect(results.cards.map(\.id.study) == TrainingStudy.allCases)
+        #expect(results.cards.map(\.id.study) == TrainingStudy.galleryTiles)
         #expect(results.answer == nil)
     }
 
