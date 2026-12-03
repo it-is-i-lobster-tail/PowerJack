@@ -239,7 +239,7 @@ struct TemplateRulesTests {
             let entry = try #require(ExerciseCatalog.entries.first { $0.id == exercise.catalogID })
             #expect(snapshot == BuilderExercise(entry), "\(entry.id)")
             #expect(snapshot.isStrengthMainLift == StrengthLifts.isCompound(exercise), "\(entry.id)")
-            #expect((snapshot.powerJackMainPattern != nil) == PowerJackPlanner.exercise(exercise).isMainLiftEligible, "\(entry.id)")
+            #expect((snapshot.powerJackMainPattern != nil) == PowerJackExercise(exercise).isMainLiftEligible, "\(entry.id)")
         }
     }
 
