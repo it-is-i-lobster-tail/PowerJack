@@ -5,6 +5,8 @@ enum DataRoute: Hashable {
     case lift(String)
     case muscle(Muscle)
     case records
+    /// A saved Custom Graph, or nil for the unsaved one.
+    case customGraph(UUID?)
 }
 
 /// Words and numbers the Data home and its pages share.
