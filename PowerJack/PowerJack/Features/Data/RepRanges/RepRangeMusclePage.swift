@@ -24,13 +24,6 @@ struct RepRangeMusclePage: View {
                                      focus: $focus)
                     }
                 }
-                if !split.few.isEmpty {
-                    section("A few sets") {
-                        RepRangeBars(rows: split.few, drawKey: "repRanges.\(muscle.rawValue).few", showsLegend: false,
-                                     focus: $focus)
-                    }
-                    .opacity(0.85)
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
