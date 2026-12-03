@@ -89,7 +89,7 @@
         "lines": "keepScreenOn"
       }
     ],
-    "fingerprint": "17489a01284cf25d"
+    "fingerprint": "6dd813fb86593ac0"
   },
   "What if I can't do an exercise today?": {
     "code": [
@@ -525,7 +525,7 @@
         "lines": "repMax"
       }
     ],
-    "fingerprint": "9dff55e3601908ef"
+    "fingerprint": "d4bb441bac4b782f"
   },
   "What if I don't know my max?": {
     "code": [
@@ -533,7 +533,7 @@
         "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/ConfirmMaxSheet.swift"
       }
     ],
-    "fingerprint": "9621cab1fac5aefe"
+    "fingerprint": "8cde2e39c793f110"
   },
   "How long will my workout take?": {
     "code": [
