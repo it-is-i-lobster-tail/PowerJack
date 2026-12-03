@@ -301,7 +301,7 @@ private extension PowerJackSimDriver {
             let sets = workoutExercise.workingSets
             let firsts = workoutExercise.topSets > 0 ? [sets.first, sets.dropFirst(workoutExercise.topSets).first] : [sets.first]
             for set in firsts.compactMap({ $0 }) {
-                guard let reps = set.repsPlanned, let slack = lifter.slack(exercise, pounds: set.weightInPoundsPlanned, reps: reps) else { continue }
+                guard let reps = set.repsPlanned, let slack = lifter.slack(exercise, pounds: set.weightTenthsPlannedPounds.map { Double($0) / 10 }, reps: reps) else { continue }
                 report.record(slack: slack)
             }
         }
@@ -368,13 +368,13 @@ private extension PowerJackSimDriver {
                 set.weightTenthsPounds = load
                 if !isTop { typed = load }
             }
-            var capacity = lifter.repsToFailure(exercise, pounds: set.weightInPounds, setIndex: index)
+            var capacity = lifter.repsToFailure(exercise, pounds: set.weightTenthsPounds.map { Double($0) / 10 }, setIndex: index)
             // Not even one rep: the lifter strips the bar a little and tries again, twice at most.
             for _ in 0..<2 where capacity < 1 && !exercise.repsOnly {
                 guard let load = set.weightTenthsPounds else { break }
                 set.weightTenthsPounds = lifter.lighter(load)
                 if !isTop { typed = set.weightTenthsPounds }
-                capacity = lifter.repsToFailure(exercise, pounds: set.weightInPounds, setIndex: index)
+                capacity = lifter.repsToFailure(exercise, pounds: set.weightTenthsPounds.map { Double($0) / 10 }, setIndex: index)
             }
             guard let reps = lifter.reps(planned: plannedReps, repsToFailure: capacity, isLast: index == sets.count - 1, aim: aim) else { break }
             set.reps = reps

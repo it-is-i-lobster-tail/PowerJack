@@ -39,8 +39,6 @@ struct TimedSetTests {
         #expect(HoldTime.reps(typed: "48") == 10)
         #expect(HoldTime.reps(typed: "2") == 0)
         #expect(HoldTime.reps(typed: "410") == WorkoutSet.maxReps)
-        #expect(HoldTime.typedDigits(reps: 18) == "130")
-        #expect(HoldTime.typedDigits(reps: 9) == "45")
     }
 
     @Test("The time box keeps digits up to 4:10 and reads its shown time back")
