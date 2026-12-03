@@ -41,7 +41,7 @@ enum SimulatorTrainingHistory {
 
     private static let squat = "barbell-back-squat"
     private static let bench = "barbell-bench-press"
-    private static let lunge = "barbell-reverse-lunge"
+    private static let lunge = "reverse-lunge-per-leg"
     private static let curl = "cable-curl"
     private static let pullApart = "band-pull-apart"
 
@@ -62,9 +62,15 @@ enum SimulatorTrainingHistory {
 
     static func populate(in context: ModelContext, now: Date = .now) throws {
         let catalog = try context.fetch(FetchDescriptor<Exercise>())
-        let exercises = Dictionary(catalog.compactMap { exercise in
+        var exercises = Dictionary(catalog.compactMap { exercise in
             exercise.catalogID.map { ($0, exercise) }
         }, uniquingKeysWith: { first, _ in first })
+        let reverseLunge = Exercise(exerciseName: "Barbell Reverse Lunge (reps per leg)", exerciseEquipment: .barbell,
+                                    primaryMuscleFocus: .quads, secondaryMuscles: [.glutes, .hamstrings],
+                                    userCreated: true, fatigueLevel: .high)
+        reverseLunge.assignSyncID()
+        context.insert(reverseLunge)
+        exercises[lunge] = reverseLunge
         BandList.seed(in: context, oncePerDevice: nil)
 
         // All completed days precede this local Monday. A three-week gap separates the second and third programs.
