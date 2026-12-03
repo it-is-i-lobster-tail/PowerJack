@@ -99,7 +99,8 @@ extension TrainingStudy {
              "rep range distribution", "how many reps per set do I usually do"]
         case .workouts:
             ["How many workouts do I do each week?", "workouts per week", "how often do I train",
-             "training frequency and consistency", "how many times did I go to the gym", "workout history"]
+             "training frequency and consistency", "how many times did I go to the gym", "workout history",
+             "workout time", "how long are my workouts", "time per exercise", "where does my workout time go"]
         case .totalLifted:
             ["How much weight did I lift in total?", "total weight lifted", "tonnage", "volume load",
              "weight times reps added up", "pounds moved", "weight moved", "tonnage by muscle"]
