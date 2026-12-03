@@ -28,7 +28,7 @@ struct MaxWheel: View {
 
         /// The step nearest `pounds`, or 135 lb / 60 kg with nothing to start from.
         func steps(nearest pounds: Double?) -> Int {
-            let start = pounds.map { unit.value(fromTenthsPounds: Int(($0 * 10).rounded())) } ?? (unit == .pounds ? 135 : 60)
+            let start = pounds.map { unit.value(fromTenthsPounds: WeightUnit.tenthsPounds(fromPounds: $0)) } ?? (unit == .pounds ? 135 : 60)
             return min(max(Int((start / step).rounded()), 1), count)
         }
 

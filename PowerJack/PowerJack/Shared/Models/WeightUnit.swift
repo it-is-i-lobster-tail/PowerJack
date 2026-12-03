@@ -70,6 +70,11 @@ enum WeightUnit: String, Codable, CaseIterable, Identifiable {
         Double(tenths) / 10 * Self.kilogramsPerPound / kilograms
     }
 
+    /// `pounds` in tenths of a pound, the way sets store weight.
+    nonisolated static func tenthsPounds(fromPounds pounds: Double) -> Int {
+        Int((pounds * 10).rounded())
+    }
+
     nonisolated func tenthsPounds(from value: Double) -> Int {
         Int((value * kilograms / Self.kilogramsPerPound * 10).rounded())
     }

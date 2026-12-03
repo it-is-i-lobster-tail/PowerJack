@@ -29,10 +29,10 @@ struct ConfirmMaxSheet: View {
     init(workoutExercise: WorkoutExercise, onConfirmed: @escaping () -> Void) {
         self.workoutExercise = workoutExercise
         self.onConfirmed = onConfirmed
-        _asksLevel = State(initialValue: !LiftingLevel.isKnown(in: workoutExercise.exercise?.modelContext))
-        let scale = MaxWheel.Scale(for: workoutExercise.exercise)
-        self.scale = scale
-        _steps = State(initialValue: scale.steps(nearest: workoutExercise.liftMaxPounds))
+        let setup = ConfirmMaxSetup(for: workoutExercise)
+        _asksLevel = State(initialValue: setup.asksLevel)
+        scale = setup.scale
+        _steps = State(initialValue: setup.startingSteps)
     }
 
     var body: some View {
