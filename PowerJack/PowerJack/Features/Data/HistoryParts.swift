@@ -156,7 +156,8 @@ extension HistoryParts {
                 return StudySet(
                     reps: set.reps, load: exercise.usesBands ? nil : set.weightTenthsPounds, target: set.repsPlanned,
                     targetLoad: exercise.usesBands ? nil : set.weightTenthsPlannedPounds, status: set.status, logged: set.completedAt,
-                    rating: set.status == .complete && completed == rated ? feedback?.repsInReserve : nil)
+                    rating: set.status == .complete && completed == rated ? feedback?.repsInReserve : nil,
+                    seconds: set.duration)
             }
             sessions.append(
                 StudySession(
@@ -223,7 +224,8 @@ extension HistoryParts {
                     reps: row.reps, load: row.weightTenthsPounds, target: row.targetReps,
                     targetLoad: row.targetWeightTenthsPounds,
                     status: Status(rawValue: row.setStatus.lowercased()) ?? .planned,
-                    logged: row.setLogged)
+                    logged: row.setLogged,
+                    seconds: row.setStarted.flatMap { start in row.setLogged.map { max(0, $0.timeIntervalSince(start)) } })
             }
             if let last = sets.lastIndex(where: { $0.status == .complete }) {
                 sets[last].rating = RepsInReserve.allCases.first { $0.label == first.effort }
