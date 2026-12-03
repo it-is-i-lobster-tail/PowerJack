@@ -1,0 +1,44 @@
+{
+  "settings-fade-light.png": {
+    "control": "Fade Controls When Idle (toggle row)",
+    "x": 48,
+    "y": 1111,
+    "w": 1110,
+    "h": 344
+  },
+  "settings-fade-dark.png": {
+    "control": "Fade Controls When Idle (toggle row)",
+    "x": 48,
+    "y": 1111,
+    "w": 1110,
+    "h": 344
+  },
+  "program-menu-travel-light.png": {
+    "control": "Travel Mode (menu item)",
+    "x": 408,
+    "y": 216,
+    "w": 750,
+    "h": 126
+  },
+  "program-menu-travel-dark.png": {
+    "control": "Travel Mode (menu item)",
+    "x": 408,
+    "y": 216,
+    "w": 750,
+    "h": 126
+  },
+  "workout-menu-substitute-light.png": {
+    "control": "One-Time Substitute (menu item)",
+    "x": 413,
+    "y": 396,
+    "w": 750,
+    "h": 180
+  },
+  "workout-menu-substitute-dark.png": {
+    "control": "One-Time Substitute (menu item)",
+    "x": 413,
+    "y": 396,
+    "w": 750,
+    "h": 180
+  }
+}
