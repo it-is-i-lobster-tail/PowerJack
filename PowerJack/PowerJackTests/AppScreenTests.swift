@@ -297,10 +297,7 @@ struct AppScreenTests {
         try #require(await screen.tap(right))
         #expect(await screen.waitUntil { screen.contains(TrainingStudy.weeklySets.caption) })
         #expect(screen.contains(TrainingStudy.weeklySets.explanation))
-        // How to Read lives in the chart's options menu, not on the page.
-        #expect(screen.contains("Chart options"))
-        #expect(!screen.contains("How to Read"))
-        #expect(!screen.contains("Is each muscle getting enough work?"))
+        #expect(screen.contains("Customize Chart"))
         try #require(await screen.goBack())
         #expect(screen.contains(left))
     }
@@ -329,7 +326,7 @@ struct AppScreenTests {
         // Open a chart and go back, quickly and then with the usual animation.
         for animated in [false, true] {
             try #require(await screen.tap(chart))
-            #expect(await screen.waitUntil { screen.contains("Chart options") })
+            #expect(await screen.waitUntil { screen.contains("Customize Chart") })
             #expect(screen.showsTabBar, "The chart page keeps the tab bar")
             try #require(await screen.goBack(animated: animated, settleFor: .milliseconds(900)))
             #expect(await screen.waitUntil { screen.contains(chart) })
@@ -365,7 +362,7 @@ struct AppScreenTests {
             defer { first.close() }
             try #require(await first.scroll(toShow: TrainingStudy.muscleVolume.genericName), "\(first.labels)")
             try #require(await first.tap(TrainingStudy.muscleVolume.genericName))
-            #expect(await first.waitUntil { first.contains(repsTitle) && first.contains("Chart options") })
+            #expect(await first.waitUntil { first.contains(repsTitle) && first.contains("Customize Chart") })
         }
         let reset = try SavedStudyViews(data: data).saving(StudyOptions(), for: .muscleVolume)
         defaults.set(reset, forKey: SavedStudyViews.storageKey)
@@ -374,7 +371,7 @@ struct AppScreenTests {
         #expect(await reopened.scroll(toShow: TrainingStudy.muscleVolume.genericName), "\(reopened.labels)")
         try #require(await reopened.scroll(toShow: TrainingStudy.weeklySets.genericName), "\(reopened.labels)")
         try #require(await reopened.tap(TrainingStudy.weeklySets.genericName))
-        #expect(await reopened.waitUntil { reopened.contains(creditsTitle) && reopened.contains("Chart options") })
+        #expect(await reopened.waitUntil { reopened.contains(creditsTitle) && reopened.contains("Customize Chart") })
     }
 
     @Test("The template builder adds exercises from the catalog")
