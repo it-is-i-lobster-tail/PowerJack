@@ -564,7 +564,7 @@ struct StudyCategoryPlot: View {
         let nameHeight = row - Self.barBand
         let plot = Chart(Array(bars.enumerated()), id: \.offset) { _, bar in
             mark(x: .value(study.xLabel, bar.value), y: .value(study.yLabel, bar.label), group: bar.group)
-                .foregroundStyle(color(bar.group))
+                .foregroundStyle(study.id == .changes ? ChartPalette.change(bar.value, scheme: scheme) : color(bar.group))
                 .offset(y: compact ? 0 : nameHeight / 2)
         }
         .chartXScale(domain: values.domain)

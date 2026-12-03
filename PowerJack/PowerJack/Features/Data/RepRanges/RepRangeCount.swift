@@ -47,8 +47,6 @@ struct RepRangeRow: Equatable, Identifiable {
     var link: Link?
 
     var id: String { link.map { "\($0)" } ?? name }
-    /// Rows with fewer sets than this sit apart, under "A few sets".
-    static let fewSets = 3
 }
 
 extension StudyHistory {
@@ -73,8 +71,7 @@ extension StudyHistory {
     }
 
     /// One muscle's rows: the muscle as a whole, then each lift with it as main muscle, most sets first.
-    /// Lifts with only a few sets come apart at the end.
-    func repRangeLifts(for muscle: Muscle) -> (overall: RepRangeRow?, lifts: [RepRangeRow], few: [RepRangeRow]) {
+    func repRangeLifts(for muscle: Muscle) -> (overall: RepRangeRow?, lifts: [RepRangeRow]) {
         let sessions = repRangeSessions(muscles: [muscle])
         let whole = Self.repSplit(sessions)
         let overall = whole.total > 0 ? RepRangeRow(name: muscle.rawValue.capitalized, split: whole) : nil
@@ -86,9 +83,7 @@ extension StudyHistory {
             return RepRangeRow(name: name, split: split, link: .lift(key))
         }
         .sorted { ($0.split.total, $1.name) > ($1.split.total, $0.name) }
-        return (overall,
-                rows.filter { $0.split.total >= RepRangeRow.fewSets },
-                rows.filter { $0.split.total < RepRangeRow.fewSets })
+        return (overall, rows)
     }
 
     private static func repSplit(_ sessions: [StudySession]) -> RepRangeSplit {
