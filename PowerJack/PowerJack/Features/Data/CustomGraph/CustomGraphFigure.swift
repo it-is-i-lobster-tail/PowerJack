@@ -26,31 +26,56 @@ struct CustomGraphFigure: View {
         }
     }
 
-    /// Lifts and muscles run down the side as rows. Each row has a line through its middle, where its dots
-    /// and bars sit, with the name just above it at the left, so long names never squeeze the marks.
+    /// Lifts and muscles run down the side as rows. Names sit in their own column at the left, up to two lines,
+    /// and the plot starts after them, so 0 is never under a name. Each row's line runs through its marks.
     private var rows: some View {
         let settings = graph.settings
-        return Chart {
+        let chart = Chart {
             ForEach(graph.names, id: \.self) { name in
                 RuleMark(y: .value(settings.axis.label, name))
                     .foregroundStyle(Color.secondary.opacity(compact ? 0 : 0.3))
                     .lineStyle(StrokeStyle(lineWidth: 0.5))
-                    .annotation(position: .top, alignment: .leading, spacing: settings.style == .bar ? 12 : 4) {
-                        if !compact {
-                            Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                    }
             }
             ForEach(graph.points) { point in
                 rowMark(point).foregroundStyle(by: .value("Series", point.group))
             }
         }
         .chartYScale(domain: graph.names)
+        // A touch of room at the right, so the biggest dot isn't cut by the edge.
+        .chartXScale(range: .plotDimension(endPadding: 8))
         .chartYAxis(.hidden)
         .chartXAxis(compact ? .hidden : .automatic)
         .chartXAxisLabel(settings.metric.isWeight && !compact ? graph.unit.symbol : "")
         .modifier(SeriesColors(graph: graph, compact: compact))
-        .frame(height: compact ? nil : max(160, CGFloat(graph.names.count) * 44 + 30))
+        return Group {
+            if compact {
+                chart
+            } else {
+                // The plot is exactly one row tall per name, so the name column beside it lines up.
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(graph.names, id: \.self) { name in
+                            Text(Self.rowName(name))
+                                .font(.caption).foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .frame(width: Self.nameWidth, height: Self.rowHeight, alignment: .leading)
+                        }
+                    }
+                    chart.chartPlotStyle { $0.frame(height: CGFloat(graph.names.count) * Self.rowHeight) }
+                }
+            }
+        }
+    }
+
+    private static let rowHeight: CGFloat = 40
+
+    /// Wide enough for a 30-character name over two lines.
+    private static let nameWidth: CGFloat = 112
+    static let nameLimit = 30
+
+    /// A row's name, cut to 30 characters.
+    static func rowName(_ name: String) -> String {
+        name.count > nameLimit ? String(name.prefix(nameLimit - 1)).trimmingCharacters(in: .whitespaces) + "…" : name
     }
 
     @ChartContentBuilder private func rowMark(_ point: CustomGraph.Point) -> some ChartContent {
