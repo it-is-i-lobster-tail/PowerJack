@@ -19,6 +19,7 @@ final class WatchReplica {
         static let pending = "sync.pendingChanges"
         static let running = "sync.runningOnIPhone"
         static let heard = "sync.heardFromIPhone"
+        static let appliedMadeAt = "sync.appliedProgramMadeAt"
     }
 
     private let defaults: UserDefaults
@@ -97,7 +98,12 @@ final class WatchReplica {
             self.pending = pending
         }
         guard pending.isEmpty else { return false }
-        guard snapshot != lastApplied else { return true }
+        // The same program made again, say as the answer and then after the iPhone saved, is the same.
+        guard !snapshot.matches(lastApplied) else { return true }
+        guard !isOlderThanApplied(snapshot) else {
+            Logger.sync.debug("Skipped a program older than the one applied")
+            return false
+        }
         lastApplied = nil
         try snapshot.apply(to: context)
         if let running = snapshot.program?.syncID, runningOnIPhone != running {
@@ -105,7 +111,16 @@ final class WatchReplica {
         }
         try SyncTidyUp.run(in: context, running: runningOnIPhone, trigger: "iPhone program", scope: .recent)
         lastApplied = snapshot
+        if let madeAt = snapshot.madeAt { defaults.set(madeAt.timeIntervalSinceReferenceDate, forKey: Key.appliedMadeAt) }
         return true
+    }
+
+    /// Made before the program last applied, so it would undo what came since. A gap of more than a day
+    /// means the iPhone's clock was set back, not a late copy, so that program is taken.
+    private func isOlderThanApplied(_ snapshot: ProgramSnapshot) -> Bool {
+        guard let madeAt = snapshot.madeAt, defaults.object(forKey: Key.appliedMadeAt) != nil else { return false }
+        let applied = Date(timeIntervalSinceReferenceDate: defaults.double(forKey: Key.appliedMadeAt))
+        return madeAt < applied && applied.timeIntervalSince(madeAt) < 24 * 3600
     }
 
     /// Keeps weight and reps dialed in on a set until the iPhone has them. Turning the Digital Crown
