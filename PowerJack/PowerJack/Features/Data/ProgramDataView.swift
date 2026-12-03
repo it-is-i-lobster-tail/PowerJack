@@ -623,11 +623,13 @@ private struct StudyDetail: View {
             }
             if let lifted { TotalLiftedHeader(totals: lifted.totals, unit: history.unit) }
         } content: {
+            // Weight Moved leads with its muscle pie, then titles the weekly bars to match.
+            if let byMuscle = lifted?.byMuscle {
+                StudyPiesView(pies: [byMuscle], note: nil, compact: false)
+                Text("Weight over time").font(.title3.bold()).accessibilityAddTraits(.isHeader).padding(.top, 10)
+            }
             if study.question == nil { presentationMenu }
             if study.question == nil || study.figure != nil { chart }
-            if let byMuscle = lifted?.byMuscle {
-                StudyPiesView(pies: [byMuscle], note: nil, compact: false).padding(.top, 10)
-            }
             if let data = underlyingValues {
                 DisclosureGroup("Values (\(data.rows.count))") {
                     StudyTableView(table: data).padding(.top, 8)
