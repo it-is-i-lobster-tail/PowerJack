@@ -35,6 +35,9 @@ struct ProgramSnapshot: Codable, Equatable {
     /// When no program runs, the one the lifter trained on last, so the watch's copy ends with the
     /// iPhone's last values. Only a copy the watch already has takes it.
     var ended: ProgramState? = nil
+    /// The earliest lifting the iPhone knows of, so the watch knows how long the lifter has been lifting
+    /// without asking when the iPhone wouldn't. Optional, so a watch on an older version reads the rest.
+    var firstLifted: Date? = nil
 }
 
 extension ProgramSnapshot {
@@ -79,7 +82,8 @@ extension ProgramSnapshot {
             bands: try context.fetch(FetchDescriptor<Band>()).map(\.syncState),
             travel: travel?.syncState,
             madeAt: .now,
-            ended: ended?.syncState
+            ended: ended?.syncState,
+            firstLifted: LiftingLevel.firstLifted(in: context)
         )
     }
 

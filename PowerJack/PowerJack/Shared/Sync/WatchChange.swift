@@ -77,6 +77,18 @@ struct WatchChange: Codable, Equatable, Identifiable {
         case cancel
     }
 
+    /// How long the lifter has been lifting, as the date it started, answered before a strength exercise's
+    /// first max. Sent with an empty `enterSet` on the exercise, so older iPhones skip it.
+    var liftingSince: Date? = nil
+    /// A strength exercise's max, confirmed before its first set. Sent with an empty `enterSet` on the exercise,
+    /// so older iPhones skip it.
+    var confirmedMax: ConfirmedMax? = nil
+
+    struct ConfirmedMax: Codable, Equatable {
+        /// The max in pounds, or nil for "I Don't Know": the lifter works up by feel.
+        var pounds: Double?
+    }
+
     /// Counts up on each watch install, so the iPhone applies each change once and in order.
     var id: Int
     var install: UUID

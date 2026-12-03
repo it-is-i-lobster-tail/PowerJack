@@ -5,6 +5,7 @@
 //  How long someone has been lifting, which sets how fast a strength lift's max may rise. It's one stored date,
 //  "lifting since", so a beginner becomes intermediate a year later without being asked again. With no choice
 //  stored, history from PowerJack, imports or Apple Health stands in once it goes back at least a year.
+//  The watch gets the choice with the iPhone's settings, and the iPhone's history with its program.
 //
 
 import Foundation
@@ -80,9 +81,18 @@ enum LiftingLevel: Int, CaseIterable, Identifiable {
     }
 
     /// Saves a choice as the date its lifting started, so the level grows with time.
-    static func choose(_ level: LiftingLevel, now: Date = .now, defaults: UserDefaults = .standard) {
+    /// - Returns: The date saved.
+    @discardableResult
+    static func choose(_ level: LiftingLevel, now: Date = .now, defaults: UserDefaults = .standard) -> Date {
         let since = now.addingTimeInterval(-level.years * yearSeconds)
         defaults.set(since.timeIntervalSince1970, forKey: AppSettings.Key.liftingSince)
+        return since
+    }
+
+    /// Saves a choice made on the watch, unless one was made here first.
+    static func chooseFromWatch(since date: Date, defaults: UserDefaults = .standard) {
+        guard defaults.object(forKey: AppSettings.Key.liftingSince) == nil else { return }
+        defaults.set(date.timeIntervalSince1970, forKey: AppSettings.Key.liftingSince)
     }
 
     /// The chosen date, else the earliest lifting in history when it's at least a year back. Less than a year of
@@ -95,6 +105,9 @@ enum LiftingLevel: Int, CaseIterable, Identifiable {
         return first
     }
 
+    /// On the watch, the earliest lifting the iPhone knows of, which the watch's own store may not hold.
+    static let iPhoneFirstLiftedKey = "sync.iPhoneFirstLifted"
+
     /// The earliest lifting PowerJack knows of: a logged set, an imported set, or a strength workout in Apple Health.
     static func firstLifted(in context: ModelContext?, defaults: UserDefaults = .standard) -> Date? {
         var dates: [Date] = []
@@ -104,6 +117,9 @@ enum LiftingLevel: Int, CaseIterable, Identifiable {
         }
         if let health = defaults.object(forKey: AppSettings.Key.healthStrengthSince) as? Double {
             dates.append(Date(timeIntervalSince1970: health))
+        }
+        if let iPhone = defaults.object(forKey: iPhoneFirstLiftedKey) as? Double {
+            dates.append(Date(timeIntervalSince1970: iPhone))
         }
         return dates.min()
     }
