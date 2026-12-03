@@ -5,6 +5,7 @@ import Foundation
 enum TrainingStudy: Int, CaseIterable, Identifiable {
     // Gallery order. Raw values are saved on device: never reuse a retired one.
     case strength = 7
+    /// Set Volume. Kept under its first name so saved favorites and views still open it.
     case weeklySets = 1
     case records = 8
     case repRanges = 5
@@ -16,11 +17,15 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
 
     var id: Self { self }
 
+    /// The charts listed under All charts. Records stays out: the Data home's Records card already shows
+    /// them, and searches and favorites can still bring the chart up.
+    static var galleryTiles: [TrainingStudy] { allCases.filter { $0 != .records } }
+
     /// The chart's plain name.
     var caption: String {
         switch self {
-        case .strength: "Strength"
-        case .weeklySets: "Weekly Sets"
+        case .strength: "Estimated 1RM"
+        case .weeklySets: "Set Volume"
         case .records: "Records"
         case .repRanges: "Rep Ranges"
         case .workouts: "Workouts"
@@ -36,14 +41,14 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     /// One plain sentence on what the chart shows, counting each `grain`, such as "day".
     func explanation(each grain: String) -> String {
         switch self {
-        case .strength: "Your estimated one-rep max for each lift over time, or your best set's reps for lifts without weight."
-        case .weeklySets: "Completed working sets each \(grain), counted once for each lift's main muscle."
+        case .strength: "Whether each lift is getting stronger: the line is your best estimated one-rep max over the last 4 weeks."
+        case .weeklySets: "Each muscle's working sets per week on average, counted once for each lift's main muscle."
         case .records: "The heaviest weight you've lifted for each number of reps."
         case .repRanges: "How your working sets split between heavy, moderate and high-rep work."
         case .workouts: "How many workouts you finished each \(grain)."
         case .totalLifted: "All the weight you moved in working sets: weight × reps, added up."
         case .changes: "How many more or fewer reps each lift got than in the period before."
-        case .muscleVolume: "How your reps and sets split between muscles."
+        case .muscleVolume: "How your reps split between muscles."
         }
     }
 }
@@ -66,6 +71,25 @@ struct StudySeries: Equatable {
     var exerciseKey: String?
     /// Values are seconds, shown as time such as 0:45: a hold's longest set.
     var seconds = false
+    /// A lift panel's all-time best and its change over the range, shown above its graph.
+    var best: StudyBest?
+}
+
+/// A lift's all-time best, read at a glance, and how its trend moved in the chart's range.
+struct StudyBest: Equatable {
+    struct Change: Equatable {
+        /// Such as "+12 lb · Last 3 months".
+        let text: String
+        /// Above zero is a gain.
+        let delta: Double
+    }
+
+    let lift: String
+    /// Such as "245 lb".
+    let value: String
+    /// Such as "Best est. 1RM · 225 × 5 · Mar 3, 26".
+    let label: String
+    let change: Change?
 }
 
 struct StudyBar: Equatable {
@@ -217,9 +241,17 @@ struct StudyResult: Identifiable, Equatable {
     var subject: String?
     /// Rep Ranges' rows, drawn as split bars rather than a generic bar chart.
     var repRangeRows: [RepRangeRow] = []
+    /// Set Volume's muscles, drawn as bars above its pie.
+    var setVolumeRows: [SetVolumeRow] = []
+    /// The weeks Set Volume averages over, for its group pages.
+    var setVolumeWeeks = 1.0
+    /// Each muscle group's lifts, for Set Volume's group pages.
+    var setVolumeLifts: [String: StudyPie] = [:]
 
     /// Rep Ranges draws its own split bars instead of the generic bar chart.
     var usesRepRangeBars: Bool { id == .repRanges && !repRangeRows.isEmpty }
+    /// Set Volume draws its muscle bars, pie and table together, sharing one focus.
+    var usesSetVolume: Bool { id == .weeklySets && !setVolumeRows.isEmpty }
     var displayTitle: String { title?.full ?? id.caption }
     /// What the chart shows, naming the buckets its bars count, such as "each day" over a short range.
     var explanation: String { timeline.map { id.explanation(each: $0.noun.lowercased()) } ?? id.explanation }

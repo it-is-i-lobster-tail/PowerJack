@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SwiftData
 
 /// How a row's children find their match in the other copy.
 nonisolated enum SyncMatch {
@@ -35,5 +36,14 @@ enum SyncMerge {
                 move(other)
             }
         }
+    }
+}
+
+extension PersistentModel {
+    /// Writes `value` only when it differs. Writing an equal value still marks the row changed, so
+    /// it's saved again and every screen showing it redraws: on the watch, a program from the iPhone
+    /// that matched what it had rewrote every row each time it came.
+    func set<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<Self, Value>, _ value: Value) {
+        if self[keyPath: keyPath] != value { self[keyPath: keyPath] = value }
     }
 }
