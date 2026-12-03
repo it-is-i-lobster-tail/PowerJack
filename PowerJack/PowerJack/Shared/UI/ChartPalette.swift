@@ -12,9 +12,18 @@ enum ChartPalette {
     /// The ink for a chart with a single series.
     static func primary(_ scheme: ColorScheme) -> Color { color(at: 0, scheme: scheme) }
 
-    /// A change up or down: a gain takes the primary green, a drop the palette's red.
-    static func change(_ value: Double, scheme: ColorScheme) -> Color {
-        color(at: value < 0 ? 7 : 0, scheme: scheme)
+    // Shades for a change, from the smallest to the biggest. A bigger change stands out more
+    // from the background: deeper on light, brighter on dark.
+    private static let gainShades = (light: (small: 0xA6DDC2, big: 0x0B5235), dark: (small: 0x2C6A50, big: 0x7EEBB8))
+    private static let dropShades = (light: (small: 0xF3BBB1, big: 0x84291C), dark: (small: 0x7A3A30, big: 0xFFA898))
+
+    /// A change up or down, shaded by its size next to the biggest change shown:
+    /// light green for a small gain up to deep green for a big one, and the same in red for drops.
+    static func change(_ value: Double, largest: Double, scheme: ColorScheme) -> Color {
+        let shades = value < 0 ? dropShades : gainShades
+        let range = scheme == .dark ? shades.dark : shades.light
+        let size = largest > 0 ? min(abs(value) / largest, 1) : 1
+        return mix(range.small, into: range.big, size)
     }
 
     static func color(at index: Int, scheme: ColorScheme) -> Color {
@@ -22,5 +31,14 @@ enum ChartPalette {
         let rgb = scheme == .dark ? ink.dark : ink.light
         return Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,
                      blue: Double(rgb & 255) / 255)
+    }
+
+    /// The color a fraction of the way from one hex color to another.
+    private static func mix(_ from: Int, into to: Int, _ fraction: Double) -> Color {
+        func channel(_ shift: Int) -> Double {
+            let start = Double((from >> shift) & 255), end = Double((to >> shift) & 255)
+            return (start + (end - start) * fraction) / 255
+        }
+        return Color(red: channel(16), green: channel(8), blue: channel(0))
     }
 }
