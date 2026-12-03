@@ -16,6 +16,8 @@ struct WatchExerciseView: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     @Bindable var workoutExercise: WorkoutExercise
+    /// The rest running before this exercise's next set, counted down beside the heart rate.
+    let rest: RestPeriod?
     let onSetLogged: () -> Void
     /// Opens the exercise's actions (swap, skip and the rest) from a tap on its name.
     let onShowActions: () -> Void
@@ -41,13 +43,10 @@ struct WatchExerciseView: View {
 
     private var setScreen: some View {
         VStack(spacing: 0) {
+            statusRow
             GeometryReader { viewport in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        if let bpm = WorkoutHeartRate.shared.bpm {
-                            WorkoutHeartRateLabel(bpm: bpm, font: .system(size: heartRateSize, weight: .medium))
-                                .frame(maxWidth: .infinity, alignment: .center)
-                        }
                         Button(action: onShowActions) {
                             VStack(alignment: .leading, spacing: 0) {
                                 exerciseHeading
@@ -78,7 +77,6 @@ struct WatchExerciseView: View {
                 }
                 .scrollEdgeEffectHidden(true, for: .top)
             }
-            .padding(.top, WorkoutHeartRate.shared.bpm == nil ? 20 : 2)
             if !workoutExercise.checkInPending, let workoutSet, let entry {
                 primaryAction(entry, on: workoutSet)
                     .controlSize(.small)
@@ -106,6 +104,35 @@ struct WatchExerciseView: View {
     }
 
     @ScaledMetric(relativeTo: .caption2) private var heartRateSize: CGFloat = 11
+    @ScaledMetric(relativeTo: .caption2) private var statusRowHeight: CGFloat = 18
+
+    /// Rest countdown and heart rate share one line under the top bar, so they never sit on each other.
+    /// The line keeps its height when empty, so the exercise below doesn't jump as they come and go.
+    private var statusRow: some View {
+        TimelineView(.periodic(from: rest?.startedAt ?? .now, by: 1)) { context in
+            let resting = rest?.isResting(at: context.date) == true
+            let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
+            let remaining = Duration.seconds(seconds)
+            HStack(spacing: 10) {
+                if resting {
+                    Label(remaining.formatted(.time(pattern: .minuteSecond)), systemImage: "timer")
+                        .font(.system(size: heartRateSize, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.orange)
+                        .fixedSize()
+                        .transition(.opacity)
+                        .accessibilityLabel("Rest, \(remaining.formatted(.units(allowed: [.minutes, .seconds])))")
+                }
+                if let bpm = WorkoutHeartRate.shared.bpm {
+                    WorkoutHeartRateLabel(bpm: bpm, font: .system(size: heartRateSize, weight: .medium))
+                        .fixedSize()
+                }
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: resting)
+            .frame(maxWidth: .infinity, minHeight: statusRowHeight)
+            .padding(.top, 2)
+        }
+    }
     @ScaledMetric(relativeTo: .subheadline) private var headingSize: CGFloat = 15
     @ScaledMetric(relativeTo: .subheadline) private var wrappedHeadingSize: CGFloat = 14
     @ScaledMetric(relativeTo: .caption2) private var supersetLabelSize: CGFloat = 10
@@ -140,7 +167,6 @@ struct WatchExerciseView: View {
             if let equipment = exercise?.watchEquipmentName {
                 Text(equipment)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
                 Text("·")
                     .accessibilityHidden(true)
             }
