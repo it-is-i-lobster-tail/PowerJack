@@ -26,6 +26,7 @@ private struct StudyGallery: View {
     @AppStorage(SavedStudyViews.storageKey) private var storedOptions = Data()
     @AppStorage(FavoriteCharts.storageKey) private var storedFavorites = Data()
     @AppStorage(ChartInterest.storageKey) private var storedInterest = Data()
+    @AppStorage(WorkoutsMockup.storageKey) private var workoutsMockup = WorkoutsMockup.streak
 
     private let journal = GallerySearchJournal.shared
     private let model = ChartSearchModel.shared
@@ -180,6 +181,12 @@ private struct StudyGallery: View {
                     MusclePage(muscle: muscle, sessions: history.sessions, today: history.today, calendar: history.calendar)
                 case .records:
                     RecordsPage(records: summary.records, unit: history.unit, today: history.today, calendar: history.calendar)
+                }
+            }
+            .task {
+                // PROTOTYPE: -mockupOpenWorkouts opens the Workouts page, for screenshots.
+                if ProcessInfo.processInfo.arguments.contains("-mockupOpenWorkouts"), path.isEmpty {
+                    path.append(GalleryCardID(study: .workouts, exerciseKeys: []))
                 }
             }
             .navigationDestination(for: GalleryCardID.self) { id in
@@ -358,6 +365,10 @@ private struct StudyGallery: View {
         let study = searchEdits[card.id] == nil ? card.result : history.result(for: card.id.study, options: options)
         let display = study.presented(as: options.presentation, transpose: options.transpose)
         return NavigationLink(value: card.id) {
+          Group {
+            if card.id.study == .workouts, fixedName, card.id.favorite == nil, workoutsMockup != .current {
+                WorkoutsMockupTile(mockup: workoutsMockup, calendar: TrainingCalendar(history: history))
+            } else {
             // Title, what it's about, one big number, then a clean mini chart.
             VStack(alignment: .leading, spacing: 4) {
                 Text(study.galleryName(fixed: fixedName))
@@ -391,6 +402,8 @@ private struct StudyGallery: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            }
+          }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .powerJackGroupedCard()
@@ -605,15 +618,29 @@ private struct StudyDetail: View {
     @State private var customizing = false
     @State private var reading = false
     @State private var expanded: ExpandedGraph?
+    @AppStorage(WorkoutsMockup.storageKey) private var workoutsMockup = WorkoutsMockup.streak
+    private var activeMockup: WorkoutsMockup? {
+        study.id == .workouts && study.question == nil && workoutsMockup != .current ? workoutsMockup : nil
+    }
     @Environment(\.colorScheme) private var scheme
     /// Charts grow with the reader's text size so axis labels never crowd.
     @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 290
 
     var body: some View {
         ChartPage(range: study.question == nil ? range : nil, ranges: study.id.ranges) {
+            if let mockup = activeMockup {
+                Text(mockup == .time ? "Workout Time" : "Workouts").font(.largeTitle.bold())
+                if mockup == .time {
+                    TimeHeader(calendar: TrainingCalendar(history: history), range: range.wrappedValue)
+                } else {
+                    StreakHeader(calendar: TrainingCalendar(history: history))
+                }
+            } else {
             Text(study.displayTitle).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
             Text(study.scope).font(.subheadline).foregroundStyle(.secondary)
-            if study.question == nil {
+            }
+            if activeMockup != nil {
+            } else if study.question == nil {
                 Text(study.explanation).font(.body)
             } else if !study.summary.isEmpty {
                 Text(study.summary).font(.body)
@@ -625,8 +652,21 @@ private struct StudyDetail: View {
                 StudyPiesView(pies: [byMuscle], note: nil, compact: false)
                 Text("Weight over time").font(.title3.bold()).accessibilityAddTraits(.isHeader).padding(.top, 10)
             }
-            if study.question == nil || study.figure != nil { chart }
+            if let mockup = activeMockup {
+                if mockup == .time {
+                    TimePageContent(calendar: TrainingCalendar(history: history), range: range.wrappedValue)
+                } else {
+                    StreakPageContent(calendar: TrainingCalendar(history: history), range: range.wrappedValue)
+                }
+            } else if study.question == nil || study.figure != nil { chart }
         } actions: {
+            if study.id == .workouts {
+                Menu {
+                    Picker("Prototype", selection: $workoutsMockup) {
+                        ForEach(WorkoutsMockup.allCases) { Text($0.label).tag($0) }
+                    }
+                } label: { Label("Prototype", systemImage: "wand.and.stars") }
+            }
             Button(isFavorite ? "Remove from Favorites" : "Add to Favorites",
                    systemImage: isFavorite ? "star.fill" : "star", action: toggleFavorite)
                 .accessibilityIdentifier("data.detail.favorite")
