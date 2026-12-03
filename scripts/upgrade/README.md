@@ -34,7 +34,7 @@ Steps 1 and 2 give the same result every time for a version, so each version doe
 - Run the workflow by hand with mode `fresh` to do the same now, or `snapshots` to fill in missing ones.
 - Changing `UpgradeFixtureWriter.swift` or a patch renames the snapshots it affects, so they're built again.
 
-A release PR into staging waits while it's a draft, so merges to main don't keep restarting it. Mark it **Ready for review** when you want to release: that runs every upgrade, and any later push to the PR runs them again. The Unit tests check waits the same way.
+A release PR into staging comes from its own `release/<version>` branch (see Releases in the top README), so merges to main don't move it or restart its checks. It also waits while it's a draft. Mark it **Ready for review** when you want to release: that runs every upgrade, and any later push to the PR runs them again. The Unit tests check waits the same way.
 
 `UpgradeFixtureWriter.swift` has to compile against every version back to 1.0, so it only uses APIs that 1.0 already had.
 
