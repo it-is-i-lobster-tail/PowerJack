@@ -161,15 +161,15 @@ struct CustomGraphPage: View {
             Divider().padding(.leading, 16)
             row("Y axis", id: "metric") {
                 Picker("Y axis", selection: metric) {
-                    ForEach(GraphMetric.allCases) { Text($0.label).tag($0) }
+                    ForEach(aToZ(GraphMetric.allCases, \.label)) { Text($0.label).tag($0) }
                 }
             }
             Divider().padding(.leading, 16)
             row("X axis", id: "axis") {
                 Picker("X axis", selection: axis) {
-                    ForEach(GraphAxis.perSet) { Text($0.label).tag($0) }
+                    ForEach(aToZ(GraphAxis.perSet, \.label)) { Text($0.label).tag($0) }
                     Section("Per workout") {
-                        ForEach(GraphSettings.perWorkoutAxes(for: settings.metric)) { Text($0.label).tag($0) }
+                        ForEach(aToZ(GraphSettings.perWorkoutAxes(for: settings.metric), \.label)) { Text($0.label).tag($0) }
                     }
                 }
             }
@@ -217,13 +217,18 @@ struct CustomGraphPage: View {
         .accessibilityIdentifier("data.customGraph.\(id)")
     }
 
+    /// Menu choices A to Z, so a long list is easy to scan.
+    private func aToZ<Item>(_ items: [Item], _ name: (Item) -> String) -> [Item] {
+        items.sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
+    }
+
     // MARK: Lifts
 
     private var filterPicker: some View {
         Picker("Filter", selection: pick(\.settings.filter)) {
             Text("None").tag(GraphFilter.all)
             Section("Muscles") {
-                ForEach(muscles) { Text($0.rawValue.capitalized).tag(GraphFilter.muscle($0)) }
+                ForEach(aToZ(muscles, \.rawValue)) { Text($0.rawValue.capitalized).tag(GraphFilter.muscle($0)) }
             }
             Section("Exercises") {
                 ForEach(lifts, id: \.key) { Text($0.name).tag(GraphFilter.lift($0.key)) }
