@@ -14,6 +14,12 @@ struct LiftPage: View {
                 EstimatedMaxCard(points: lift.trend(range), change: lift.change(range), range: range, unit: unit)
             }
             WorkCard(lift: lift, range: range)
+            FrequencyCard(weeks: lift.workWeeks(range))
+            if lift.estimates {
+                MaxCompareCard(maxes: lift.trend(range), weeks: lift.workWeeks(range), unit: unit)
+            }
+            let loaded = lift.loadedSets(range)
+            if !loaded.isEmpty { RepsWeightCard(sets: loaded, unit: unit) }
             let split = lift.repSplit(range)
             if split.total > 0 { RepRangeCard(split: split) }
             if lift.estimates && !lift.bestSets.isEmpty { bestSets }
@@ -93,7 +99,7 @@ private struct WorkCard: View {
         DataCard(caption: "Work", chevron: false) {
             VStack(alignment: .leading, spacing: 14) {
                 LazyVGrid(columns: columns, spacing: 6) {
-                    ForEach(LiftSummary.Measure.allCases, id: \.self) { tile($0, now: now, before: before) }
+                    ForEach([LiftSummary.Measure.sets, .reps, .repsPerSet, .time], id: \.self) { tile($0, now: now, before: before) }
                 }
                 .sensoryFeedback(.selection, trigger: measure)
                 chart(lift.workWeeks(range)).frame(height: height)
@@ -103,8 +109,7 @@ private struct WorkCard: View {
     }
 
     private var footnote: String {
-        let each = measure == .time ? "Minutes" : measure.title
-        return range == .all ? "\(each) each week" : "\(each) each week · change vs \(range.before)"
+        range == .all ? measure.weekly : "\(measure.weekly) · change vs \(range.before)"
     }
 
     private func tile(_ tile: LiftSummary.Measure, now: LiftSummary.Work, before: LiftSummary.Work?) -> some View {
@@ -114,8 +119,9 @@ private struct WorkCard: View {
             withAnimation(.snappy(duration: 0.3)) { measure = tile }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(tile.title).font(.caption).foregroundStyle(on ? .primary : .secondary).lineLimit(1)
-                Text(Self.text(now.value(tile), tile))
+                Text(tile.title).font(.caption).foregroundStyle(on ? .primary : .secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(tile.text(now.value(tile)))
                     .font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
                 if let before { change(now.value(tile) - before.value(tile), tile).font(.caption2.weight(.medium)) }
@@ -135,18 +141,9 @@ private struct WorkCard: View {
 
     /// "▲ 4" in green, "▼ 0.5" in gray, or "— flat".
     private func change(_ delta: Double, _ measure: LiftSummary.Measure) -> Text {
-        let shown = Self.text(abs(delta), measure)
-        if shown == Self.text(0, measure) { return Text("— flat").foregroundStyle(.secondary) }
+        let shown = measure.text(abs(delta))
+        if shown == measure.text(0) { return Text("— flat").foregroundStyle(.secondary) }
         return delta > 0 ? Text("▲ \(shown)").foregroundStyle(.green) : Text("▼ \(shown)").foregroundStyle(.secondary)
-    }
-
-    /// Whole sets and reps, reps a set to one decimal, time as "1h 5m".
-    private static func text(_ value: Double, _ measure: LiftSummary.Measure) -> String {
-        switch measure {
-        case .sets, .reps: value.formatted(.number.precision(.fractionLength(0)))
-        case .repsPerSet: value.formatted(.number.precision(.fractionLength(1)))
-        case .time: WorkoutTime.text(minutes: value)
-        }
     }
 
     private func chart(_ weeks: [LiftSummary.WorkWeek]) -> some View {
@@ -169,6 +166,212 @@ private struct WorkCard: View {
         }
         .animation(.snappy(duration: 0.3), value: measure)
         .accessibilityLabel("\(measure.title) by week")
+    }
+}
+
+private extension LiftSummary.Measure {
+    /// Whole counts, reps per set to one decimal, time as "1h 5m".
+    func text(_ value: Double) -> String {
+        switch self {
+        case .sets, .reps, .times: value.formatted(.number.precision(.fractionLength(0)))
+        case .repsPerSet: value.formatted(.number.precision(.fractionLength(1)))
+        case .time: WorkoutTime.text(minutes: value)
+        }
+    }
+}
+
+/// The shared axes for the page's weekly charts.
+private struct WeeklyAxes: ViewModifier {
+    var yCount = 3
+
+    func body(content: Content) -> some View {
+        content
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 4)) {
+                    AxisGridLine()
+                    AxisValueLabel()
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .trailing, values: .automatic(desiredCount: yCount)) {
+                    AxisGridLine()
+                    AxisValueLabel()
+                }
+            }
+    }
+}
+
+/// How many workouts had this exercise each week.
+private struct FrequencyCard: View {
+    let weeks: [LiftSummary.WorkWeek]
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 120
+
+    var body: some View {
+        let average = weeks.isEmpty ? 0 : Double(weeks.reduce(0) { $0 + $1.work.times }) / Double(weeks.count)
+        DataCard(caption: "Weekly frequency", chevron: false) {
+            VStack(alignment: .leading, spacing: 12) {
+                BigNumber(value: average.formatted(.number.precision(.fractionLength(1))), unit: "times a week")
+                Chart(weeks) { week in
+                    BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Workouts", week.work.times))
+                        .foregroundStyle(ChartPalette.primary(scheme))
+                        .cornerRadius(3)
+                }
+                .modifier(WeeklyAxes())
+                .frame(height: height)
+                .accessibilityLabel("Workouts with this exercise by week")
+            }
+        }
+    }
+}
+
+/// One weekly number in bars with the estimated max as a line over them, on its own scale at the left.
+private struct MaxCompareCard: View {
+    let maxes: [MaxPoint]
+    let weeks: [LiftSummary.WorkWeek]
+    let unit: WeightUnit
+    @State private var measure = LiftSummary.Measure.times
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 200
+
+    private static let choices: [(LiftSummary.Measure, String)] = [(.times, "Frequency"), (.repsPerSet, "Reps per Set"), (.sets, "Sets")]
+
+    var body: some View {
+        DataCard(caption: "Against estimated max", chevron: false) {
+            VStack(alignment: .leading, spacing: 12) {
+                Picker("Compare", selection: $measure) {
+                    ForEach(Self.choices, id: \.0) { Text($0.1).tag($0.0) }
+                }
+                .pickerStyle(.segmented)
+                chart.frame(height: height)
+                HStack(spacing: 14) {
+                    key(1, "Est. max (\(unit.symbol)), left")
+                    key(0, "\(measure.weekly), right")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func key(_ color: Int, _ text: String) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(ChartPalette.color(at: color, scheme: scheme)).frame(width: 8, height: 8)
+            Text(text).lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
+
+    private var chart: some View {
+        let values = weeks.map { $0.work.value(measure) }
+        let top = Swift.max((values.max() ?? 1) * 1.15, 1)
+        let pounds = maxes.map { unit.value(fromTenthsPounds: $0.tenths) }
+        let low = (pounds.min() ?? 0) - 5
+        let high = (pounds.max() ?? 1) + 5
+        // The estimated max drawn on the bars' scale: `low` at the bottom, `high` at the top.
+        func place(_ value: Double) -> Double { (value - low) / Swift.max(high - low, 1) * top }
+        let ticks = stride(from: (low / 10).rounded(.up) * 10, through: high, by: Swift.max(((high - low) / 3 / 10).rounded() * 10, 5)).map { $0 }
+        let bars = ChartPalette.color(at: 0, scheme: scheme)
+        let line = ChartPalette.color(at: 1, scheme: scheme)
+        return Chart {
+            ForEach(weeks) { week in
+                BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value(measure.title, week.work.value(measure)))
+                    .foregroundStyle(bars.opacity(0.55))
+                    .cornerRadius(3)
+            }
+            ForEach(maxes) { point in
+                LineMark(x: .value("Week", point.date, unit: .weekOfYear),
+                         y: .value("Est. max", place(unit.value(fromTenthsPounds: point.tenths))))
+                    .foregroundStyle(line)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .interpolationMethod(.monotone)
+                PointMark(x: .value("Week", point.date, unit: .weekOfYear),
+                          y: .value("Est. max", place(unit.value(fromTenthsPounds: point.tenths))))
+                    .foregroundStyle(line).symbolSize(16)
+            }
+        }
+        .chartYScale(domain: 0...top)
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) {
+                AxisGridLine()
+                AxisValueLabel()
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
+                AxisGridLine()
+                AxisValueLabel()
+            }
+            AxisMarks(position: .leading, values: ticks.map(place)) { value in
+                AxisValueLabel {
+                    if let placed = value.as(Double.self) {
+                        Text((low + placed / top * (high - low)).formatted(.number.precision(.fractionLength(0))))
+                            .foregroundStyle(line)
+                    }
+                }
+            }
+        }
+        .animation(.snappy(duration: 0.3), value: measure)
+        .accessibilityLabel("\(measure.weekly) with the estimated max by week")
+    }
+}
+
+/// Each working set's reps against its weight, with a straight trend line through them.
+private struct RepsWeightCard: View {
+    let sets: [LiftSummary.LoadedSet]
+    let unit: WeightUnit
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 200
+
+    var body: some View {
+        let ink = ChartPalette.primary(scheme)
+        let points = sets.map { (x: unit.value(fromTenthsPounds: $0.load), y: Double($0.reps)) }
+        let xs = points.map(\.x)
+        let trend = Self.trend(points)
+        DataCard(caption: "Reps per set vs weight", chevron: false) {
+            VStack(alignment: .leading, spacing: 12) {
+                Chart {
+                    ForEach(sets) { set in
+                        PointMark(x: .value("Weight", unit.value(fromTenthsPounds: set.load)), y: .value("Reps", set.reps))
+                            .foregroundStyle(ink.opacity(0.45))
+                            .symbolSize(40)
+                    }
+                    if let trend, let first = xs.min(), let last = xs.max() {
+                        ForEach([first, last], id: \.self) { x in
+                            LineMark(x: .value("Weight", x), y: .value("Trend", trend.intercept + trend.slope * x),
+                                     series: .value("Line", "Trend"))
+                                .foregroundStyle(ChartPalette.color(at: 1, scheme: scheme))
+                                .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        }
+                    }
+                }
+                .chartXScale(domain: .automatic(includesZero: false))
+                .modifier(WeeklyAxes(yCount: 4))
+                .frame(height: height)
+                .accessibilityLabel("Reps per set against weight")
+                Text(trend.map { Self.summary($0.slope, unit: unit) } ?? "Each dot is a set: reps up, \(unit.symbol) across")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// "Each dot is a working set · about 1 rep fewer per 10 lb".
+    private static func summary(_ slope: Double, unit: WeightUnit) -> String {
+        let step = unit == .pounds ? 10.0 : 5.0
+        let reps = abs(slope * step)
+        let amount = reps.formatted(.number.precision(.fractionLength(reps < 10 ? 1 : 0)))
+        let direction = slope < 0 ? "fewer" : "more"
+        return "Each dot is a set: reps up, \(unit.symbol) across · trend: \(amount) \(direction) reps per \(step.formatted()) \(unit.symbol)"
+    }
+
+    /// The least-squares line, or nil when every set is at one weight.
+    private static func trend(_ points: [(x: Double, y: Double)]) -> (slope: Double, intercept: Double)? {
+        guard points.count >= 3 else { return nil }
+        let n = Double(points.count)
+        let meanX = points.reduce(0) { $0 + $1.x } / n
+        let meanY = points.reduce(0) { $0 + $1.y } / n
+        let spread = points.reduce(0) { $0 + ($1.x - meanX) * ($1.x - meanX) }
+        guard spread > 0 else { return nil }
+        let slope = points.reduce(0) { $0 + ($1.x - meanX) * ($1.y - meanY) } / spread
+        return (slope, meanY - slope * meanX)
     }
 }
 

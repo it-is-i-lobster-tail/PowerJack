@@ -50,14 +50,26 @@ struct LiftSummary {
 
     /// What the Work card counts. Working sets only, never warm-ups. Time includes the rest before each set.
     enum Measure: CaseIterable {
-        case sets, reps, repsPerSet, time
+        case sets, reps, repsPerSet, time, times
 
         var title: String {
             switch self {
-            case .sets: "Sets"
-            case .reps: "Reps"
-            case .repsPerSet: "Reps a set"
+            case .sets: "Total Sets"
+            case .reps: "Total Reps"
+            case .repsPerSet: "Reps per Set"
             case .time: "Time"
+            case .times: "Frequency"
+            }
+        }
+
+        /// What one week's bar counts: "Sets each week".
+        var weekly: String {
+            switch self {
+            case .sets: "Sets each week"
+            case .reps: "Reps each week"
+            case .repsPerSet: "Reps per set each week"
+            case .time: "Minutes each week"
+            case .times: "Workouts each week"
             }
         }
     }
@@ -66,6 +78,8 @@ struct LiftSummary {
         var sets = 0
         var reps = 0
         var seconds = 0
+        /// Workouts the exercise was in.
+        var times = 0
 
         func value(_ measure: Measure) -> Double {
             switch measure {
@@ -73,7 +87,25 @@ struct LiftSummary {
             case .reps: Double(reps)
             case .repsPerSet: sets > 0 ? Double(reps) / Double(sets) : 0
             case .time: Double(seconds) / 60
+            case .times: Double(times)
             }
+        }
+    }
+
+    /// One working set with a weight, for reps against weight.
+    struct LoadedSet: Identifiable, Equatable {
+        let id: Int
+        let load: Int
+        let reps: Int
+    }
+
+    /// The range's working sets that carry a weight.
+    func loadedSets(_ range: ChartRange) -> [LoadedSet] {
+        guard estimates else { return [] }
+        let done = sessions(in: range.interval(today: today, calendar: calendar)).filter(EstimatedMax.estimates).flatMap(\.done)
+        return done.enumerated().compactMap { index, set in
+            guard let load = set.load, load > 0, let reps = set.reps, reps > 0 else { return nil }
+            return LoadedSet(id: index, load: load, reps: reps)
         }
     }
 
@@ -113,11 +145,13 @@ struct LiftSummary {
     }
 
     private func work(of sessions: [StudySession]) -> Work {
-        sessions.reduce(into: Work()) { work, session in
+        var work = Work(times: Set(sessions.map(\.workout)).count)
+        for session in sessions {
             work.sets += session.done.count
             work.reps += session.done.reduce(0) { $0 + ($1.reps ?? 0) }
             work.seconds += seconds[StudyHistory.timeID(session)] ?? 0
         }
+        return work
     }
 
     var lastTrained: Date? { sessions.last?.date }
