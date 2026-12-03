@@ -13,7 +13,7 @@ import OSLog
 /// again with the new rules (see `Program.updateToCurrentRules`). Later weeks need nothing, since a week
 /// is only written once the week before it ends.
 enum ProgressionRulesVersion {
-    static let current = 3
+    static let current = 4
 }
 
 /// Writes a program's weeks for one template type.
