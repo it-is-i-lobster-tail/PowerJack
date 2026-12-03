@@ -155,7 +155,7 @@ struct SupersetTests {
         #expect(a.supersetPartners.map(\.exercise?.exerciseName) == ["B"])
         #expect(c.supersetPartners.isEmpty)
 
-        workout.moveWorkoutExercises(from: IndexSet(integer: 2), to: 1)
+        workout.applyLayout([a, c, b].map { ($0, $0.exercise!, $0.supersetID) })
 
         #expect(a.supersetPartners.isEmpty)
         #expect(b.supersetPartners.isEmpty)
