@@ -12,6 +12,11 @@ enum ChartPalette {
     /// The ink for a chart with a single series.
     static func primary(_ scheme: ColorScheme) -> Color { color(at: 0, scheme: scheme) }
 
+    /// A change up or down: a gain takes the primary green, a drop the palette's red.
+    static func change(_ value: Double, scheme: ColorScheme) -> Color {
+        color(at: value < 0 ? 7 : 0, scheme: scheme)
+    }
+
     static func color(at index: Int, scheme: ColorScheme) -> Color {
         let ink = inks[index % inks.count]
         let rgb = scheme == .dark ? ink.dark : ink.light
