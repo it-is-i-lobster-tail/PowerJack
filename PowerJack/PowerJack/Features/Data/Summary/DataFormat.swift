@@ -5,7 +5,6 @@ enum DataRoute: Hashable {
     case lift(String)
     case muscle(Muscle)
     case records
-    case charts
 }
 
 /// Words and numbers the Data home and its pages share.
