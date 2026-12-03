@@ -112,6 +112,7 @@ private struct StudyGallery: View {
                         }
                     } else if home {
                         DataHome(summary: summary, unit: history.unit)
+                        charts(layout, favorites: favorites, searching: false, belowHome: true)
                     } else {
                         charts(layout, favorites: favorites, searching: searching)
                     }
@@ -179,15 +180,6 @@ private struct StudyGallery: View {
                     MusclePage(muscle: muscle, sessions: history.sessions, today: history.today, calendar: history.calendar)
                 case .records:
                     RecordsPage(records: summary.records, unit: history.unit, today: history.today, calendar: history.calendar)
-                case .charts:
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 20) {
-                            charts(layout, favorites: favorites, searching: false)
-                        }
-                        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
-                    }
-                    .navigationTitle("Charts")
-                    .accessibilityIdentifier("data.charts")
                 }
             }
             .navigationDestination(for: GalleryCardID.self) { id in
@@ -266,17 +258,22 @@ private struct StudyGallery: View {
     }
 
     /// The chart gallery: favorites, then every chart, or a search's charts.
-    @ViewBuilder private func charts(_ layout: GalleryLayout, favorites: [GalleryCard], searching: Bool) -> some View {
+    /// Below the home cards, a heading sets the tiles apart from the cards above.
+    @ViewBuilder private func charts(_ layout: GalleryLayout, favorites: [GalleryCard], searching: Bool,
+                                     belowHome: Bool = false) -> some View {
         let shown = layout.shown
         let empty = layout.empty
         if searching { reading }
+        if belowHome, favorites.isEmpty, !shown.isEmpty {
+            Text("Charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
+        }
         if !favorites.isEmpty {
-            Text("Favorites").font(.title3.bold())
+            Text("Favorites").font(.title3.bold()).padding(.top, belowHome ? 8 : 0).accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                 ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
             }
             if !layout.shown.isEmpty {
-                Text("All charts").font(.title3.bold()).padding(.top, 8)
+                Text("All charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
             }
         }
         if let answer = results.answer {
