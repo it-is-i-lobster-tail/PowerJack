@@ -61,15 +61,11 @@ struct DataSummary {
 
         lifts = Self.lifts(trained, today: today, calendar: calendar, weeks: weeks)
 
-        // The usual week looks back over earlier weeks that had a workout.
-        let earlier = trained.filter { $0.date < thisWeek && $0.date >= weeks.start(weeksBefore: 52, today) }
-        let activeWeeks = Array(Set(earlier.map { weeks.start(of: $0.date) }).sorted().suffix(Usual.weeks))
-        let usualStart = activeWeeks.first ?? thisWeek
-        let window = earlier.filter { $0.date >= usualStart }
-
-        muscles = Self.muscles(window: window, thisWeek: trained.filter { $0.date >= thisWeek },
-                               activeWeeks: activeWeeks, recentStart: weeks.start(weeksBefore: Usual.weeks, today),
-                               all: trained, behind: weeks.isLastDay(today), weeks: weeks)
+        let activeWeeks = Self.usualWeeks(trained, today: today, weeks: weeks)
+        muscles = Self.muscles(usual: Self.usualSets(trained, activeWeeks: activeWeeks, weeks: weeks),
+                               thisWeek: trained.filter { $0.date >= thisWeek },
+                               recentStart: weeks.start(weeksBefore: Usual.weeks, today),
+                               all: trained, behind: weeks.isLastDay(today))
 
         let counts = Dictionary(grouping: trained, by: { weeks.start(of: $0.date) })
             .mapValues { Set($0.map(\.workout)).count }
@@ -124,23 +120,36 @@ struct DataSummary {
         return ranked.sorted { ($0.count, $1.lift.name) > ($1.count, $0.lift.name) }.prefix(3).map(\.lift)
     }
 
-    private static func muscles(window: [StudySession], thisWeek: [StudySession], activeWeeks: [Date],
-                                recentStart: Date, all: [StudySession], behind: Bool,
-                                weeks: TrainingWeeks) -> [MuscleWeek] {
+    private static func muscles(usual: [Muscle: Double], thisWeek: [StudySession], recentStart: Date,
+                                all: [StudySession], behind: Bool) -> [MuscleWeek] {
         let trainedLately = Set(all.filter { $0.date >= recentStart }.compactMap(\.primary))
         let now = setsByMuscle(thisWeek)
-        var perWeek: [Muscle: [Date: Int]] = [:]
-        for session in window {
-            guard let muscle = session.primary else { continue }
-            perWeek[muscle, default: [:]][weeks.start(of: session.date), default: 0] += session.done.count
-        }
         let rows = trainedLately.map { muscle -> MuscleWeek in
-            let usual = Usual.median(activeWeeks.map { Double(perWeek[muscle]?[$0] ?? 0) }) ?? 0
+            let usual = usual[muscle] ?? 0
             let sets = now[muscle] ?? 0
             return MuscleWeek(muscle: muscle, sets: sets, usual: usual, isBehind: behind && Double(sets) < usual / 2)
         }
         return Array(rows.sorted { ($0.usual, $0.sets, $1.muscle.rawValue) > ($1.usual, $1.sets, $0.muscle.rawValue) }
             .prefix(maxMuscles))
+    }
+
+    /// The weeks the usual week looks back over: the last 8 before this one that had a workout, within a year.
+    static func usualWeeks(_ trained: [StudySession], today: Date, weeks: TrainingWeeks) -> [Date] {
+        let thisWeek = weeks.start(of: today)
+        let earlier = trained.filter { $0.date < thisWeek && $0.date >= weeks.start(weeksBefore: 52, today) }
+        return Array(Set(earlier.map { weeks.start(of: $0.date) }).sorted().suffix(Usual.weeks))
+    }
+
+    /// Each muscle's usual week of sets: the median over `activeWeeks`, a week without that muscle counting as zero.
+    static func usualSets(_ trained: [StudySession], activeWeeks: [Date], weeks: TrainingWeeks) -> [Muscle: Double] {
+        let active = Set(activeWeeks)
+        var perWeek: [Muscle: [Date: Int]] = [:]
+        for session in trained {
+            let week = weeks.start(of: session.date)
+            guard let muscle = session.primary, active.contains(week) else { continue }
+            perWeek[muscle, default: [:]][week, default: 0] += session.done.count
+        }
+        return perWeek.mapValues { counts in Usual.median(activeWeeks.map { Double(counts[$0] ?? 0) }) ?? 0 }
     }
 
     /// Completed working sets, each counted once for its lift's primary muscle.
