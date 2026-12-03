@@ -25,7 +25,6 @@ struct TemplateBuilder: View {
     @State private var options: [BrowserOption]
     @State private var selection: BrowserOption
     @State private var isShowingWorkoutExerciseSheet = false
-    @State private var isShowingWorkoutExerciseEditSheet = false
     @State private var exerciseToEdit: Exercise?
     /// Learned from logged sets once the builder appears; the defaults until then.
     @State private var pace = SetPace.defaults
@@ -75,11 +74,6 @@ struct TemplateBuilder: View {
         return draft.templateWorkoutDraftsValue[selection.index].templateExerciseDrafts.count > 1 ? hint : nil
     }
 
-    private func handleUpdateExercise(_: Exercise) {
-        exerciseToEdit = nil
-        isShowingWorkoutExerciseEditSheet = false
-    }
-    
     private func handleShowEditExerciseSheet(exercise: Exercise) {
         TemplateBuilderHint().invalidate(reason: .actionPerformed)
         exerciseToEdit = exercise
