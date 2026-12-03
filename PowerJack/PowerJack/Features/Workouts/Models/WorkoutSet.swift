@@ -218,37 +218,6 @@ extension WorkoutSet {
         guard status == .complete, let startedAtValue, let completedAtValue else { return nil }
         return max(0, completedAtValue.timeIntervalSince(startedAtValue))
     }
-    // Weight In Pounds
-    var weightInPounds: Double? {
-        get {
-            guard let weightTenthsPoundsValue else { return nil }
-            return Double(weightTenthsPoundsValue) / 10.0
-        }
-        set {
-            guard status == .active else { return }
-            // The setter keeps 0 only for loadable bodyweight.
-            if let newValue, newValue >= 0 {
-                weightTenthsPounds = Int((newValue * 10).rounded())
-            } else {
-                weightTenthsPounds = nil
-            }
-        }
-    }
-    // Weight Planned In Pound
-    var weightInPoundsPlanned: Double? {
-        get {
-            guard let weightTenthsPoundsPlannedValue else { return nil }
-            return Double(weightTenthsPoundsPlannedValue) / 10.0
-        }
-        set {
-            guard status == .planned else { return }
-            if let newValue, newValue >= 0 {
-                weightTenthsPlannedPounds = Int((newValue * 10).rounded())
-            } else {
-                weightTenthsPlannedPounds = nil
-            }
-        }
-    }
 }
 
 //

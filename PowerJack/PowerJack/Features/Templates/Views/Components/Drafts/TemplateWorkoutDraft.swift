@@ -83,17 +83,8 @@ extension TemplateWorkoutDraft {
 // Mutations
 //
 extension TemplateWorkoutDraft {
-//    func contains(_ exercise: Exercise) -> Bool {
-//        templateExerciseDraftsValue.contains { draft in
-//            guard let existingExercise = draft.exercise else { return false }
-//            return existingExercise === exercise
-//        }
-//    }
-
     @discardableResult
     mutating func addTemplateExerciseDraft(exercise: Exercise, supersetID: UUID? = nil, cardio: CardioPlan? = nil) -> TemplateExerciseDraft? {
-        // guard !contains(exercise) else { return nil }
-
         let newTemplateExerciseDraft = TemplateExerciseDraft(
             order: templateExerciseDraftsValue.count,
             exercise: exercise,
