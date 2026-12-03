@@ -70,7 +70,7 @@ struct WatchExerciseView: View {
                             Spacer(minLength: 2)
                             values(entry)
                                 .frame(maxWidth: .infinity, alignment: .center)
-                            Spacer(minLength: 4)
+                            Spacer(minLength: 0)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .topLeading)
@@ -132,7 +132,6 @@ struct WatchExerciseView: View {
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: resting)
             .frame(maxWidth: .infinity, minHeight: statusRowHeight, alignment: .leading)
-            .padding(.top, 2)
         }
     }
     @ScaledMetric(relativeTo: .subheadline) private var headingSize: CGFloat = 15
