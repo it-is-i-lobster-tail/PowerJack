@@ -41,7 +41,7 @@ struct CustomGraphTests {
         let graph = Self.graph(GraphSettings(metric: .sets, axis: .lift))
         #expect(graph.names == ["Squat", "Bench", "Pullup"])
         #expect(Self.value(graph, "Squat") == 4)
-        #expect(graph.title == "Sets by Exercise")
+        #expect(graph.title == "Total Sets by Exercise")
     }
 
     @Test("Weight metrics leave out sets without a weight")
@@ -59,7 +59,7 @@ struct CustomGraphTests {
         let graph = Self.graph(GraphSettings(metric: .sets, axis: .date), interval: week)
         #expect(graph.bucket == .day)
         #expect(graph.points.reduce(0) { $0 + $1.value } == 7)
-        #expect(graph.title == "Sets by Day")
+        #expect(graph.title == "Total Sets by Day")
     }
 
     @Test("Coloring splits each place into one series per group")
@@ -81,7 +81,7 @@ struct CustomGraphTests {
         let graph = Self.graph(GraphSettings(metric: .sets, axis: .workoutReps, style: .scatter))
         #expect(graph.points.count == 3)
         #expect(graph.points.compactMap(\.number).sorted() == [5.0, 19, 29])
-        #expect(graph.title == "Sets vs Workout Reps")
+        #expect(graph.title == "Total Sets vs Workout Total Reps")
         // The same metric both ways would only draw a diagonal, so dates take the bottom instead.
         #expect(GraphSettings(metric: .reps, axis: .workoutReps).resolved.axis == .date)
         #expect(!GraphSettings.perWorkoutAxes(for: .reps).contains(.workoutReps))
@@ -115,5 +115,13 @@ struct CustomGraphTests {
         let pie = Self.graph(GraphSettings(metric: .sets, axis: .muscle, style: .pie)).pie()
         #expect(pie.slices.map(\.name) == ["Quads", "Back", "Chest"])
         #expect(pie.total == 8)
+    }
+
+    @Test("Every note under the graph fits on one line")
+    func meaningsFitOneLine() {
+        var lines = GraphMetric.allCases.map(\.meaning) + GraphAxis.allCases.compactMap(\.meaning) + [GraphMeaning.oneSide]
+        lines.append("Top 12 exercises shown.")
+        lines.append("Top 6 exercises colored.")
+        for line in lines { #expect(line.count <= GraphMeaning.limit, "\(line) is \(line.count) characters") }
     }
 }
