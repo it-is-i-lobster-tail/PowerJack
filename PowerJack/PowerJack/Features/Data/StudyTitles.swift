@@ -137,7 +137,7 @@ extension TrainingStudy {
     fileprivate var titleMetric: (full: String, short: String, subject: String) {
         switch self {
         case .strength: ("Estimated 1RM", "est. 1RM", "")
-        case .weeklySets: ("Weekly sets", "weekly sets", "all muscles")
+        case .weeklySets: ("Set volume", "set volume", "all muscles")
         case .records: ("Records", "records", "")
         case .repRanges: ("Rep ranges", "rep ranges", "all muscles")
         case .workouts: ("Workouts per week", "workouts", "")
