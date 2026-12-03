@@ -46,7 +46,7 @@ final class PhoneReferee {
             }
             // A program the iPhone doesn't have is never mistaken for the running one.
             let program = change.row.program.map { id in programs.first { $0.syncID == id } } ?? programs.active
-            if program.map({ change.apply(to: $0, in: context) }) != true {
+            if program.map({ change.apply(to: $0, in: context, defaults: defaults) }) != true {
                 // Counted as applied all the same, so one the iPhone can't place never holds up the rest.
                 Logger.sync.warning("Couldn't find the row a watch change names")
                 TraceLog.record(.watch, "Couldn't place watch change \(change.id) (\(change.action.traceName)), counted as applied")
@@ -69,7 +69,18 @@ final class PhoneReferee {
 extension WatchChange {
     /// Does on the iPhone what the watch did, the same way the watch's screens did it.
     /// - Returns: false when the iPhone has no row where the change names one.
-    func apply(to program: Program, in context: ModelContext) -> Bool {
+    func apply(to program: Program, in context: ModelContext, defaults: UserDefaults = .standard) -> Bool {
+        if let liftingSince {
+            // A choice already made on the iPhone stands.
+            LiftingLevel.chooseFromWatch(since: liftingSince, defaults: defaults)
+            return true
+        }
+        if let confirmedMax {
+            guard let workoutExercise = program.workoutExercise(at: row) else { return false }
+            // Answered on the iPhone first, or sets logged there: that stands.
+            workoutExercise.confirmLiftMax(pounds: confirmedMax.pounds)
+            return true
+        }
         if let hold {
             guard let workoutSet = program.workoutSet(at: row) else { return false }
             switch hold {

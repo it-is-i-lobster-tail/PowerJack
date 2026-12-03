@@ -48,6 +48,19 @@ struct WatchActions {
         replica.record(.rateExercise(feedback.syncState, topSetRepsInReserve: topSet?.rawValue), at: RowPath(workoutExercise), together: together)
     }
 
+    /// How long the lifter has been lifting, asked before a strength exercise's first max when nothing says.
+    func chooseLevel(_ level: LiftingLevel, before workoutExercise: WorkoutExercise, defaults: UserDefaults = .standard) {
+        let since = LiftingLevel.choose(level, defaults: defaults)
+        replica.record(.enterSet(weightTenthsPounds: nil, reps: nil), at: RowPath(workoutExercise), together: together, liftingSince: since)
+    }
+
+    /// Confirms a strength exercise's max, or works up by feel (nil), which plans its sets again.
+    func confirmMax(of workoutExercise: WorkoutExercise, pounds: Double?) {
+        guard workoutExercise.needsLiftMaxConfirmation else { return }
+        workoutExercise.confirmLiftMax(pounds: pounds)
+        replica.record(.enterSet(weightTenthsPounds: nil, reps: nil), at: RowPath(workoutExercise), together: together, confirmedMax: .init(pounds: pounds))
+    }
+
     func resolveCheckIn(of workoutExercise: WorkoutExercise, with decision: ManualCheckInDecision) {
         guard workoutExercise.checkInPending else { return }
         workoutExercise.resolveCheckIn(decision)

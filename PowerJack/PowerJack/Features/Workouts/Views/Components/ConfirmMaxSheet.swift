@@ -21,6 +21,8 @@ struct ConfirmMaxSheet: View {
     @State private var showsHowTo = false
     /// Asked once, before the max, when nothing says how long they've been lifting.
     @State private var asksLevel: Bool
+    /// Set once they answer, here or on the watch.
+    @AppStorage(AppSettings.Key.liftingSince) private var liftingSince: Double?
 
     private let scale: MaxWheel.Scale
 
@@ -34,7 +36,7 @@ struct ConfirmMaxSheet: View {
     }
 
     var body: some View {
-        if asksLevel {
+        if asksLevel && liftingSince == nil {
             levelQuestion
         } else {
             maxQuestion
