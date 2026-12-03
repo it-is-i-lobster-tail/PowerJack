@@ -164,11 +164,15 @@ private final class ScreenUnderTest {
     @discardableResult
     func showKeyboard(_ bringUp: () -> Void) async throws -> CGFloat {
         var keyboardTop: CGFloat?
+        let screenBottom = window.bounds.maxY
         let token = NotificationCenter.default.addObserver(
             forName: UIResponder.keyboardDidChangeFrameNotification, object: nil, queue: .main
         ) { note in
-            let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
-            MainActor.assumeIsolated { keyboardTop = frame?.minY }
+            // The previous test's keyboard can finish closing after this one starts listening.
+            // A keyboard resting at or below the screen's bottom edge is closed, so skip it.
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                  frame.minY < screenBottom else { return }
+            MainActor.assumeIsolated { keyboardTop = frame.minY }
         }
         defer { NotificationCenter.default.removeObserver(token) }
 
