@@ -451,12 +451,18 @@ struct LiftPlannerTests {
         #expect(program.rulesVersion == ProgressionRulesVersion.current)
     }
 
-    /// Writes week 1 again with the planner Strength and PowerJack programs used before lift rules.
+    /// Writes week 1 again as the planners Strength and PowerJack programs used before lift rules left it.
+    /// The old PowerJack engine is gone, so its week is written by hand: its reason code ("blockStart") and
+    /// 2 × 8 at 100 lb on every row.
     private func writeOldFirstWeek(of program: Program) {
         let week = program.programWeeks[0]
         for workoutExercise in week.workouts.flatMap(\.liftExercises) { workoutExercise.clearPlannedProgression() }
         switch program.templateType {
-        case .powerJack: PowerJackPlanner.setUpFirstWeek(week, in: program)
+        case .powerJack:
+            for workoutExercise in week.workouts.flatMap(\.liftExercises) {
+                workoutExercise.replacePlannedWorkingSets([(8, 1000), (8, 1000)])
+                workoutExercise.setProgression(rirTarget: 2, code: "blockStart", note: nil)
+            }
         case .strength, .hypertrophy: StrengthPlanner.setUpFirstWeek(week, in: program)
         }
     }
