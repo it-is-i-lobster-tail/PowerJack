@@ -6,6 +6,8 @@ struct RepRangeMusclePage: View {
     let muscle: Muscle
     /// The chart's history, already set to its dates and lifts.
     let history: StudyHistory
+    /// The range picked in the legend, highlighted in every bar on the page.
+    @State private var focus: Int?
 
     var body: some View {
         let split = history.repRangeLifts(for: muscle)
@@ -14,16 +16,18 @@ struct RepRangeMusclePage: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text(span).font(.subheadline).foregroundStyle(.secondary)
                 if let overall = split.overall {
-                    RepRangeBars(rows: [overall], drawKey: "repRanges.\(muscle.rawValue).overall", opensLinks: false)
+                    RepRangeBars(rows: [overall], drawKey: "repRanges.\(muscle.rawValue).overall", opensLinks: false, focus: $focus)
                 }
                 if !split.lifts.isEmpty {
                     section("By lift") {
-                        RepRangeBars(rows: split.lifts, drawKey: "repRanges.\(muscle.rawValue).lifts", showsLegend: false)
+                        RepRangeBars(rows: split.lifts, drawKey: "repRanges.\(muscle.rawValue).lifts", showsLegend: false,
+                                     focus: $focus)
                     }
                 }
                 if !split.few.isEmpty {
                     section("A few sets") {
-                        RepRangeBars(rows: split.few, drawKey: "repRanges.\(muscle.rawValue).few", showsLegend: false)
+                        RepRangeBars(rows: split.few, drawKey: "repRanges.\(muscle.rawValue).few", showsLegend: false,
+                                     focus: $focus)
                     }
                     .opacity(0.85)
                 }
