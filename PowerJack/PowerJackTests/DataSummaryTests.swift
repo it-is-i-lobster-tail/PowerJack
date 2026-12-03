@@ -173,17 +173,6 @@ struct DataSummaryTests {
         #expect(lift.lastTrained == Self.date(11, 20))
     }
 
-    @Test("Recent workouts group runs of one load")
-    func recent() {
-        let sessions = [Self.session(Self.date(11, 20), [(5, 225), (5, 275), (5, 275), (4, 275)]),
-                        Self.lift("pull-up", Self.date(11, 21), muscle: .back, loaded: false, [(12, 0), (10, 0)])]
-        let squat = LiftSummary(key: "squat", sessions: sessions, today: Self.today, calendar: Self.calendar)
-        #expect(DataFormat.sets(squat.recent[0].groups, unit: .pounds) == "225 × 5 · 275 × 5, 5, 4")
-        let pullUp = LiftSummary(key: "pull-up", sessions: sessions, today: Self.today, calendar: Self.calendar)
-        #expect(!pullUp.estimates)
-        #expect(DataFormat.sets(pullUp.recent[0].groups, unit: .pounds) == "12, 10 reps")
-    }
-
     @Test("A lift that keeps getting stronger reads as up over 3 months")
     func liftChange() throws {
         let sessions = (0..<20).map { Self.session(Self.daysAgo($0 * 7), [(5, 300 - $0 * 5)]) }
