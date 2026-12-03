@@ -159,7 +159,7 @@ extension PowerJackSimLifter {
             let entry = Double(min(planned, WorkoutSet.maxWeightPounds * 10)) / 10
             switch profile.loads {
             case .asPlanned:
-                return Int((entry * 10).rounded())
+                return WeightUnit.tenthsPounds(fromPounds: entry)
             case .microplates, .equipmentSteps, .kilograms:
                 pounds = entry
             case .ownChoice:

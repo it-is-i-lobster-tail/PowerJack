@@ -97,7 +97,7 @@ struct PowerJackSimChecker {
                 let sets = workoutExercise.workingSets
                 let planned = entry.sets.prefix(WorkoutExercise.maxSets)
                 let reps = planned.map { $0.reps.flatMap { WorkoutSet.isValidReps($0) ? $0 : nil } }
-                let loads = planned.map { $0.load.map { Int(($0 * 10).rounded()) } }
+                let loads = planned.map { $0.load.map(WeightUnit.tenthsPounds(fromPounds:)) }
                 expect(sets.map(\.repsPlanned) == reps && sets.map(\.weightTenthsPlannedPounds) == loads, "ENG-04", name,
                        "stored \(PowerJackSimText.describe(sets)), the engine planned \(PowerJackSimText.describe(entry))")
                 let target = plan.header.type == .deload ? PowerJackRules.deloadRIR : entry.target
@@ -423,7 +423,7 @@ enum PowerJackSimText {
     /// "225", "47.5", or "bw" for no load.
     static func pounds(_ pounds: Double?) -> String {
         guard let pounds else { return "bw" }
-        let tenths = Int((pounds * 10).rounded())
+        let tenths = WeightUnit.tenthsPounds(fromPounds: pounds)
         return tenths % 10 == 0 ? "\(tenths / 10)" : String(format: "%.1f", Double(tenths) / 10)
     }
 
