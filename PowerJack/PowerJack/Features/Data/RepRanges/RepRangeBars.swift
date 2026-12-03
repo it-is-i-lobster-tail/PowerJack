@@ -39,6 +39,8 @@ struct RepRangeBars: View {
     var showsLegend = true
     /// The picked range, shared when several charts on one page follow one legend. Nil keeps it to this chart.
     var focus: Binding<Int?>?
+    /// The row picked elsewhere, such as in a pie. Other rows fade.
+    var pickedRow: String?
 
     static let rowDelay = 0.06
     static let growDuration = 0.6
@@ -50,7 +52,8 @@ struct RepRangeBars: View {
     @State private var ownFocus: Int?
 
     init(rows: [RepRangeRow], compact: Bool = false, drawKey: String? = nil, opensLinks: Bool = true,
-         showsLegend: Bool = true, focus: Binding<Int?>? = nil) {
+         showsLegend: Bool = true, focus: Binding<Int?>? = nil, pickedRow: String? = nil) {
+        self.pickedRow = pickedRow
         self.rows = rows
         self.compact = compact
         self.drawKey = drawKey
@@ -75,8 +78,10 @@ struct RepRangeBars: View {
                 VStack(spacing: 6) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         rowView(row, index: index)
+                            .opacity(pickedRow == nil || pickedRow == row.name ? 1 : 0.35)
                     }
                 }
+                .animation(.snappy(duration: 0.25), value: pickedRow)
                 .environment(\.repRangeFocus, focus.wrappedValue)
             }
             .onAppear(perform: drawIn)
@@ -89,7 +94,7 @@ struct RepRangeBars: View {
             Group {
                 switch link {
                 // A muscle opens its rep-range page. A lift opens its own lift page.
-                case .muscle: NavigationLink(value: link) { content }
+                case .muscle, .group: NavigationLink(value: link) { content }
                 case .lift(let key): NavigationLink(value: DataRoute.lift(key)) { content }
                 }
             }
@@ -121,16 +126,28 @@ private struct RepRangeRowView: View {
     let showsChevron: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
 
     private var delay: Double { reduceMotion ? 0 : Double(index) * RepRangeBars.rowDelay }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let dot = row.dot {
+                    // The row's slice color in the pie above.
+                    Circle().fill(ChartPalette.color(at: dot, scheme: scheme)).frame(width: 10, height: 10)
+                }
                 Text(row.name).font(.headline).foregroundStyle(.primary).lineLimit(2)
+                if let share = row.share {
+                    Text(StudyPie.percent(share)).font(.headline).foregroundStyle(.secondary).monospacedDigit()
+                }
                 Spacer(minLength: 8)
-                Text(row.split.total == 1 ? "1 set" : "\(row.split.total) sets")
-                    .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                if let change = row.change {
+                    RepChangeText(change: change)
+                } else if row.share == nil {
+                    Text(row.split.total == 1 ? "1 set" : "\(row.split.total) sets")
+                        .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                }
                 if showsChevron {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -150,7 +167,25 @@ private struct RepRangeRowView: View {
 
     private var accessibilityValue: String {
         let parts = zip(RepRangeSplit.ranges, row.split.percents).filter { $1 > 0 }.map { "\($1)% \($0.name) reps" }
-        return (["\(row.split.total) sets"] + parts).joined(separator: ", ")
+        let share = row.share.map { "\(StudyPie.percent($0)) of reps" }
+        let change = row.change.map { RepChangeText.spoken($0) }
+        return ([share, change].compactMap { $0 } + ["\(row.split.total) sets"] + parts).joined(separator: ", ")
+    }
+}
+
+/// Reps gained or lost against the span before, such as "+120": green for a gain, muted for a drop.
+struct RepChangeText: View {
+    let change: Int
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Text(change > 0 ? "+\(change.formatted())" : change.formatted())
+            .font(.subheadline.weight(change > 0 ? .semibold : .regular)).monospacedDigit()
+            .foregroundStyle(change > 0 ? AnyShapeStyle(ChartPalette.primary(scheme)) : AnyShapeStyle(.secondary))
+    }
+
+    static func spoken(_ change: Int) -> String {
+        change == 0 ? "no change in reps" : "\(abs(change).formatted()) reps \(change > 0 ? "more" : "fewer") than before"
     }
 }
 
