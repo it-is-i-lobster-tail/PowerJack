@@ -91,7 +91,7 @@ enum ChartSearch {
     /// opens on a lift or muscle that has data.
     static func gallery(history: StudyHistory, saved: SavedStudyViews, interest: ChartInterest = ChartInterest(),
                         cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
-        ChartSearchResults(cards: TrainingStudy.allCases.map { study in
+        ChartSearchResults(cards: TrainingStudy.galleryTiles.map { study in
             let options = saved.has(study) ? saved[study]
                 : cache.defaultOptions(for: study, in: history, interest: interest)
             return GalleryCard(id: GalleryCardID(study: study, exerciseKeys: []), options: options,
