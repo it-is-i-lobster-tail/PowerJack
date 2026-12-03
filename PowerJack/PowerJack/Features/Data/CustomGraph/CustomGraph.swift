@@ -1,5 +1,11 @@
 import Foundation
 
+/// The one-line notes under the Custom Graph stay this short so they never wrap on the narrowest iPhone.
+enum GraphMeaning {
+    static let limit = 46
+    static let oneSide = "Single-arm and single-leg reps count one side."
+}
+
 /// What the Custom Graph measures. Saved by its raw value.
 enum GraphMetric: String, Codable, CaseIterable, Identifiable {
     case sets, reps, weightMoved, heaviest, estimatedMax
@@ -8,11 +14,22 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .sets: "Sets"
-        case .reps: "Reps"
+        case .sets: "Total Sets"
+        case .reps: "Total Reps"
         case .weightMoved: "Weight Moved"
         case .heaviest: "Heaviest Set"
         case .estimatedMax: "Est. Max"
+        }
+    }
+
+    /// What the metric means, in one short line under the graph. Kept to `GraphMeaning.limit` so it never wraps.
+    var meaning: String {
+        switch self {
+        case .sets: "Total Sets: each completed set counts once."
+        case .reps: "Total Reps: every rep of every completed set."
+        case .weightMoved: "Weight Moved: weight × reps, added up."
+        case .heaviest: "Heaviest Set: the most weight in one set."
+        case .estimatedMax: "Est. Max: best one-rep max from your sets."
         }
     }
 
@@ -67,6 +84,18 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         case .reps: "Reps per Set"
         case .weight: "Set Weight"
         default: "Workout " + (metric?.label ?? "")
+        }
+    }
+
+    /// What the axis means, in one short line under the graph, or nil when its name says it all.
+    var meaning: String? {
+        switch self {
+        case .date, .lift: nil
+        case .weekday: "Weekday: totals for each day of the week."
+        case .muscle: "Muscle: each exercise counts for its main one."
+        case .reps: "Reps per Set: sets grouped by their reps."
+        case .weight: "Set Weight: sets grouped by the weight lifted."
+        default: "\(label): one dot per workout."
         }
     }
 
@@ -342,8 +371,8 @@ struct CustomGraph: Equatable {
     let names: [String]
     /// The bucket a date axis counts by.
     let bucket: Calendar.Component
-    /// Sets left out, such as "Top 6 exercises colored."
-    let note: String?
+    /// Sets left out, one line each, such as "Top 6 exercises colored."
+    let notes: [String]
     let unit: WeightUnit
 
     var isEmpty: Bool { points.isEmpty }
@@ -420,7 +449,7 @@ struct CustomGraph: Equatable {
             }
         }
         self.names = names
-        self.note = notes.isEmpty ? nil : notes.joined(separator: " ")
+        self.notes = notes
 
         let keptGroups = Set(groups)
         let keptNames = Set(names)

@@ -49,11 +49,14 @@ struct CustomGraphPage: View {
             if config.span == .dates { fixedDates(config) }
             CustomGraphFigure(graph: graph)
                 .animation(.snappy(duration: 0.3), value: graph)
-            Group {
-                if let note = graph.note { Text(note) }
-                Text("Single-arm and single-leg exercises count reps for one side.")
+            VStack(alignment: .leading, spacing: 4) {
+                Text(config.settings.metric.meaning)
+                if let meaning = config.settings.axis.meaning { Text(meaning) }
+                ForEach(graph.notes, id: \.self) { Text($0) }
+                Text(GraphMeaning.oneSide)
             }
             .font(.footnote).foregroundStyle(.secondary)
+            .lineLimit(1).minimumScaleFactor(0.7)
             controls(config.settings)
         } actions: {
             saveActions(graph)
