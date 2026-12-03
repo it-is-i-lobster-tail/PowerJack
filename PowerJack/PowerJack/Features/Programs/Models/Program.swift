@@ -449,17 +449,17 @@ extension Program {
 
     /// Makes this row match the iPhone's copy of it. Weeks are matched by the caller.
     func apply(_ state: ProgramState) {
-        syncIDValue = state.syncID
-        programLengthWeeksValue = state.programLengthWeeks
-        statusValue = state.status
-        lockedValue = state.locked
-        workoutsPerWeekValue = state.workoutsPerWeek
-        templateNameValue = state.templateName
-        templateMuscleFocusValue = state.templateMuscleFocus
-        focusMuscleNamesValue = state.focusMuscleNames
-        templateTypeValue = state.templateType
-        travelPausedUntilValue = state.pausedUntil
-        isTravelValue = state.isTravel ?? false
+        set(\.syncIDValue, state.syncID)
+        set(\.programLengthWeeksValue, state.programLengthWeeks)
+        set(\.statusValue, state.status)
+        set(\.lockedValue, state.locked)
+        set(\.workoutsPerWeekValue, state.workoutsPerWeek)
+        set(\.templateNameValue, state.templateName)
+        set(\.templateMuscleFocusValue, state.templateMuscleFocus)
+        set(\.focusMuscleNamesValue, state.focusMuscleNames)
+        set(\.templateTypeValue, state.templateType)
+        set(\.travelPausedUntilValue, state.pausedUntil)
+        set(\.isTravelValue, state.isTravel ?? false)
     }
 
     func attach(_ programWeek: ProgramWeek) {

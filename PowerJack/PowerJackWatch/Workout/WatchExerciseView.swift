@@ -42,8 +42,9 @@ struct WatchExerciseView: View {
             GeometryReader { viewport in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        if let bpm = WorkoutHeartRate.shared.bpm {
-                            WorkoutHeartRateLabel(bpm: bpm, font: .system(size: heartRateSize, weight: .medium))
+                        // Only the label reads each new beat, so a reading redraws it alone, not the page.
+                        if WorkoutHeartRate.shared.hasReading {
+                            WatchHeartRate(size: heartRateSize)
                                 .frame(maxWidth: .infinity, alignment: .center)
                         }
                         exerciseHeading
@@ -67,7 +68,7 @@ struct WatchExerciseView: View {
                 }
                 .scrollEdgeEffectHidden(true, for: .top)
             }
-            .padding(.top, WorkoutHeartRate.shared.bpm == nil ? 20 : 2)
+            .padding(.top, WorkoutHeartRate.shared.hasReading ? 2 : 20)
             if !workoutExercise.checkInPending, let workoutSet, let entry {
                 primaryAction(entry, on: workoutSet)
                     .controlSize(.small)
@@ -327,6 +328,15 @@ struct WatchExerciseView: View {
             entry.wrappedValue = newValue
             sync.performSoon { $0.enter(newValue, on: set, of: workoutExercise) }
         }
+    }
+}
+
+/// The live heart rate. A short dropout keeps its place, with a faint heart.
+private struct WatchHeartRate: View {
+    let size: CGFloat
+
+    var body: some View {
+        WorkoutHeartRateLabel(bpm: WorkoutHeartRate.shared.bpm, font: .system(size: size, weight: .medium))
     }
 }
 

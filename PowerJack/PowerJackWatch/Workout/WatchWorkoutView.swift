@@ -50,7 +50,8 @@ struct WatchWorkoutView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     @Environment(\.scenePhase) private var scenePhase
-    @State private var scrollPosition: CGFloat?
+    /// Where the pages are while swiping, read only by the equipment pill, so swiping redraws the pill alone.
+    @State private var pager = PagerPosition()
     @State private var page: Int
     @State private var sheet: WorkoutSheet?
     /// The sheet actually on screen, to notice one watchOS dropped (see `StuckSheet`).
@@ -100,12 +101,12 @@ struct WatchWorkoutView: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .coordinateSpace(name: "workoutPages")
-        .onPreferenceChange(WatchPagePosition.self) { scrollPosition = $0 }
+        .onPreferenceChange(WatchPagePosition.self) { pager.position = $0 }
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarVisibility(.hidden, for: .navigationBar)
         .overlay {
-            GeometryReader { geometry in
+            Observing { GeometryReader { geometry in
                 HStack(spacing: 1) {
                     navigationButton("Back", symbol: "chevron.backward") { dismiss() }
                         .foregroundStyle(.tint)
@@ -116,7 +117,7 @@ struct WatchWorkoutView: View {
                 .padding(.leading, 2)
                 .padding(.trailing, 49)
                 .frame(width: geometry.size.width, alignment: .leading)
-            }
+            } }
             .ignoresSafeArea(.container, edges: .top)
         }
         .fullScreenCover(item: $menuExercise, onDismiss: menuDismissed) { exercise in
@@ -208,12 +209,12 @@ struct WatchWorkoutView: View {
     @ViewBuilder private var equipmentPill: some View {
         let exercises = exercises
         if !exercises.isEmpty {
-            let position = min(max(0, reduceMotion ? CGFloat(page) : scrollPosition ?? CGFloat(page)), CGFloat(exercises.count - 1))
+            let position = min(max(0, reduceMotion ? CGFloat(page) : pager.position ?? CGFloat(page)), CGFloat(exercises.count - 1))
             let from = Int(position)
             let progress = position - CGFloat(from)
             let sliding = progress > 0.001 && from + 1 < exercises.count
             let rest = exerciseOnScreen.flatMap { workout.rest(shownOn: $0) }
-            TimelineView(.periodic(from: rest?.startedAt ?? .now, by: 1)) { context in
+            TimelineView(RestTicks(rest: rest)) { context in
                 let resting = rest?.isResting(at: context.date) == true
                 let seconds = resting ? Int((rest?.remaining(at: context.date) ?? 0).rounded(.up)) : 0
                 let remaining = Duration.seconds(seconds)
@@ -425,6 +426,18 @@ struct WatchWorkoutView: View {
     private func save() {
         modelContext.saveTraced("watch workout")
     }
+}
+
+@Observable
+private final class PagerPosition {
+    var position: CGFloat?
+}
+
+/// Runs `content` as its own view, so what it reads redraws it alone, not the view that holds it.
+private struct Observing<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
 }
 
 private struct WatchPagePosition: PreferenceKey {

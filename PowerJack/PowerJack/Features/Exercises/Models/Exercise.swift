@@ -225,26 +225,26 @@ extension Exercise {
     }
 
     func apply(_ state: ExerciseState) {
-        catalogID = state.catalogID
-        syncIDValue = state.syncID
-        exerciseName = state.name
-        customEquipmentName = state.customEquipmentName
-        exerciseEquipment = state.equipment.stored
-        addsToBodyweightValue = state.addsToBodyweight == true || state.equipment == .loadableBodyweight
-        usesBandsValue = state.usesBands == true || state.equipment == .bands
-        primaryMuscleFocus = state.primaryMuscle
-        primaryIsAdductorsValue = state.primaryIsAdductors == true ||
-            state.catalogID.flatMap { ExerciseCatalog.entriesByID[$0]?.primaryMuscle } == .adductors
-        secondaryMusclesValue = state.secondaryMuscles
-        secondaryMuscleNamesValue = state.secondaryMuscleNames
-        userCreatedValue = state.userCreated
-        if state.keepsCustomIdentity == true { keepsCustomIdentity = true }
-        createdAtValue = state.createdAt.addingTimeInterval(1)
-        minRepsValue = state.minReps
-        maxRepsValue = state.maxReps
-        fatigueLevelValue = state.fatigueLevel
-        customRestTimeValue = state.customRestTime
-        timedValue = state.timed == true
+        set(\.catalogID, state.catalogID)
+        set(\.syncIDValue, state.syncID)
+        set(\.exerciseName, state.name)
+        set(\.customEquipmentName, state.customEquipmentName)
+        set(\.exerciseEquipment, state.equipment.stored)
+        set(\.addsToBodyweightValue, state.addsToBodyweight == true || state.equipment == .loadableBodyweight)
+        set(\.usesBandsValue, state.usesBands == true || state.equipment == .bands)
+        set(\.primaryMuscleFocus, state.primaryMuscle)
+        set(\.primaryIsAdductorsValue, state.primaryIsAdductors == true ||
+            state.catalogID.flatMap { ExerciseCatalog.entriesByID[$0]?.primaryMuscle } == .adductors)
+        set(\.secondaryMusclesValue, state.secondaryMuscles)
+        set(\.secondaryMuscleNamesValue, state.secondaryMuscleNames)
+        set(\.userCreatedValue, state.userCreated)
+        if state.keepsCustomIdentity == true { set(\.keepsCustomIdentity, true) }
+        set(\.createdAtValue, state.createdAt.addingTimeInterval(1))
+        set(\.minRepsValue, state.minReps)
+        set(\.maxRepsValue, state.maxReps)
+        set(\.fatigueLevelValue, state.fatigueLevel)
+        set(\.customRestTimeValue, state.customRestTime)
+        set(\.timedValue, state.timed == true)
     }
 
     /// Points every row using `duplicate` at this exercise, so `duplicate` can be deleted.
