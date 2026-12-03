@@ -145,6 +145,7 @@
 				"Features/Workouts/Models/WorkoutSet+Hold.swift",
 				Features/Workouts/Models/WorkoutSet.swift,
 				Features/Workouts/Views/Components/FeedbackDraft.swift,
+				Features/Workouts/Views/Components/MaxWheel.swift,
 				Features/Workouts/Views/Components/SwipeWidthLayout.swift,
 				"Shared/Extensions/Array+OrderedModel.swift",
 				"Shared/Extensions/Collection+Active.swift",
