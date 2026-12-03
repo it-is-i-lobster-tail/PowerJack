@@ -13,6 +13,7 @@
 import Foundation
 import HealthKit
 import OSLog
+import UIKit
 
 /// Which heart rate sources run, from what the iPhone knows right now.
 struct HeartRateSources: Equatable {
@@ -59,6 +60,9 @@ final class PhoneHeartRate: NSObject {
     private var isStartingSession = false
     /// Set when the session can't start or fails, so it isn't retried until the workout starts again.
     private var sessionIsUnavailable = false
+    /// Set when iOS refused to start the session while PowerJack was in the background, as when a
+    /// set logged on the watch resumes the workout on a locked iPhone. It starts once PowerJack comes forward.
+    private var waitsForForeground = false
     private var lastReading: Date?
     /// Set once a watch session mirrors here while the workout runs: the watch then saves it to Health.
     private var watchJoined = false
@@ -70,7 +74,13 @@ final class PhoneHeartRate: NSObject {
     func follow(_ workout: Workout?) {
         guard HealthAccess.isAvailable else { return }
         let isRunning = workout?.measuresHeartRate == true
-        guard isRunning != sources.workoutIsRunning else { return }
+        guard isRunning != sources.workoutIsRunning else {
+            if isRunning, waitsForForeground, Self.isForeground {
+                waitsForForeground = false
+                apply()
+            }
+            return
+        }
         if isRunning {
             watchJoined = sources.watchIsMirroring
             let waitsForWatch = DeviceLink.shared.hasWatchApp && !sources.watchIsMirroring
@@ -117,6 +127,7 @@ final class PhoneHeartRate: NSObject {
     func stop() {
         watchWait?.cancel()
         sessionIsUnavailable = false
+        waitsForForeground = false
         let watchIsMirroring = sources.watchIsMirroring
         sources = HeartRateSources(watchIsMirroring: watchIsMirroring)
         if !watchIsMirroring { WorkoutHeartRate.shared.clear() }
@@ -148,8 +159,23 @@ final class PhoneHeartRate: NSObject {
 
     // MARK: The iPhone's workout session
 
+    /// iOS only lets an app start a workout session while it's in front.
+    private static var isForeground: Bool {
+        UIApplication.shared.applicationState != .background
+    }
+
+    /// Whether `error` means iOS refused the session only because PowerJack was in the background.
+    nonisolated static func isBackgroundRefusal(_ error: Error) -> Bool {
+        (error as? HKError)?.code == .errorBackgroundWorkoutSessionNotAllowed
+    }
+
     private func startSession() {
-        guard session == nil, !isStartingSession, !sessionIsUnavailable else { return }
+        guard session == nil, !isStartingSession, !sessionIsUnavailable, !waitsForForeground else { return }
+        guard Self.isForeground else {
+            waitsForForeground = true
+            TraceLog.record(.watch, "The iPhone's workout session waits until PowerJack comes forward")
+            return
+        }
         guard healthStore.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else {
             sessionIsUnavailable = true
             return
@@ -168,11 +194,13 @@ final class PhoneHeartRate: NSObject {
                 self.builder = builder
                 session.startActivity(with: .now)
                 try await builder.beginCollection(at: .now)
+                // The session already failed while collection started.
+                guard self.session === session else { return }
                 TraceLog.record(.watch, "Started the iPhone's workout session for heart rate")
                 // The workout stopped, or a watch mirrored in, while the session started.
                 if !sources.runsPhoneSession { endSession() }
             } catch {
-                sessionIsUnavailable = true
+                markUnavailable(refusedInBackground: Self.isBackgroundRefusal(error))
                 endSession()
                 sources.phoneHasFreshReading = false
                 Logger.sync.info("iPhone workout session not started: \(error.localizedDescription)")
@@ -206,9 +234,18 @@ final class PhoneHeartRate: NSObject {
         }
     }
 
-    private func sessionEnded(_ ended: HKWorkoutSession, failed: Bool) {
+    /// A refusal in the background is tried again in front; any other failure waits for the next workout.
+    private func markUnavailable(refusedInBackground: Bool) {
+        if refusedInBackground {
+            waitsForForeground = true
+        } else {
+            sessionIsUnavailable = true
+        }
+    }
+
+    private func sessionEnded(_ ended: HKWorkoutSession, failed: Bool = false, refusedInBackground: Bool = false) {
         guard ended === session else { return }
-        if failed { sessionIsUnavailable = true }
+        if failed { markUnavailable(refusedInBackground: refusedInBackground) }
         endSession()
         // Samples in Health fill in while the workout carries on.
         sources.phoneHasFreshReading = false
@@ -248,14 +285,15 @@ extension PhoneHeartRate: HKWorkoutSessionDelegate {
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
                                     from fromState: HKWorkoutSessionState, date: Date) {
         guard toState == .ended else { return }
-        Task { @MainActor in self.sessionEnded(workoutSession, failed: false) }
+        Task { @MainActor in self.sessionEnded(workoutSession) }
     }
 
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         let traced = TraceLog.describe(error)
+        let refusedInBackground = Self.isBackgroundRefusal(error)
         Task { @MainActor in
             TraceLog.record(.watch, "iPhone workout session failed: \(traced)")
-            self.sessionEnded(workoutSession, failed: true)
+            self.sessionEnded(workoutSession, failed: true, refusedInBackground: refusedInBackground)
         }
     }
 }
