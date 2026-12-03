@@ -123,7 +123,7 @@ struct TotalLiftedTests {
         #expect(saved[.records].range == .all)
         #expect(TrainingStudy.allCases.filter { saved.has($0) } == [.records])
         let gallery = ChartSearch.gallery(history: ChartSearchFixture.history(), saved: saved)
-        #expect(gallery.cards.map(\.id.study) == TrainingStudy.allCases)
+        #expect(gallery.cards.map(\.id.study) == TrainingStudy.galleryTiles)
     }
 
     @Test("Every retired chart's number no longer names a chart")

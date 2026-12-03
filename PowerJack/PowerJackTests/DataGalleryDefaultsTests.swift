@@ -63,6 +63,16 @@ struct DataGalleryDefaultsTests {
         #expect(listed.allSatisfy { $0.result.figure == nil && !$0.result.emptyReason.isEmpty })
     }
 
+    @Test("All charts leaves out Records. A search can still show it")
+    func recordsLeftOutOfAllCharts() {
+        let history = importedHistory()
+        let gallery = ChartSearch.gallery(history: history, saved: SavedStudyViews(data: Data()), interest: ChartInterest())
+        #expect(!gallery.cards.contains { $0.id.study == .records })
+        let searched = ChartSearch.results(for: ChartQuery("heaviest squat for 5 reps", history: history), history: history,
+                                           saved: SavedStudyViews(data: Data()))
+        #expect(searched.cards.contains { $0.id.study == .records })
+    }
+
     @Test("A starred chart shows only in Favorites. Unstarring puts it back. A search still lists it")
     func favoritesNotRepeated() throws {
         let history = importedHistory()
@@ -106,9 +116,9 @@ struct DataGalleryDefaultsTests {
     func savedViewWins() throws {
         let history = importedHistory()
         let saved = StudyOptions(range: .week)
-        let data = try SavedStudyViews(data: Data()).saving(saved, for: .records)
+        let data = try SavedStudyViews(data: Data()).saving(saved, for: .strength)
         let gallery = ChartSearch.gallery(history: history, saved: SavedStudyViews(data: data), interest: ChartInterest())
-        #expect(gallery.cards.first { $0.id.study == .records }?.options == saved)
+        #expect(gallery.cards.first { $0.id.study == .strength }?.options == saved)
         #expect(gallery.cards.first { $0.id.study == .repRanges }?.options == StudyOptions())
     }
 
