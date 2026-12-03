@@ -125,6 +125,26 @@ struct WatchSyncCostTests {
 
         #expect(workoutSet.reps == planned)
     }
+
+    @Test("Changes kept in memory are the ones saved, so a relaunched watch still sends them all")
+    func pendingSurvivesRelaunch() throws {
+        let (devices, watchWorkout) = try started()
+        let exercise = try #require(watchWorkout.workoutExercises.first)
+        let workoutSet = try #require(exercise.nextSet)
+        var entry = SetEntry(for: workoutSet, unit: .pounds)
+        devices.onWatch(together: false) { actions in
+            for reps in 1...12 {
+                entry.reps = reps
+                actions.enter(entry, on: workoutSet, of: exercise)
+            }
+            actions.skipWarmups(of: exercise)
+        }
+
+        let relaunched = WatchReplica(defaults: devices.replicaDefaults)
+        #expect(relaunched.pending == devices.replica.pending)
+        // The dialing became one change, then Skip Warmups.
+        #expect(relaunched.pending.count == 2)
+    }
 }
 
 struct RestTicksTests {
