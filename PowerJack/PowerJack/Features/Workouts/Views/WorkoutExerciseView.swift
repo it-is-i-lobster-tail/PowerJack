@@ -24,6 +24,8 @@ struct WorkoutExerciseView: View {
     /// Grows with the text size, so large text still fits a set row.
     @ScaledMetric private var setRowHeight = 55.0
     @State private var showsWarmupHint = false
+    @State private var isEditingNote = false
+    @Environment(\.workoutIsReadOnly) private var isReadOnly
 
     // Finished warmups fold away, then the heading gets a check.
     @State private var warmupsCollapsed: Bool
@@ -67,6 +69,13 @@ struct WorkoutExerciseView: View {
                 }
 
                 groupHeader(.working, isDone: workoutExercise.allSetsDone())
+                if let nextSet = workoutExercise.liftNextSetText {
+                    Text(nextSet)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, LayoutMetrics.compactSpacing * 2)
+                        .frame(width: screenWidth * 0.84, alignment: .leading)
+                }
                 setRows(workoutExercise.workingSets)
                     .padding(.top, LayoutMetrics.compactSpacing)
             }
@@ -105,6 +114,34 @@ struct WorkoutExerciseView: View {
                     .foregroundStyle(.orange)
             }
             ProgressionCue(workoutExercise: workoutExercise)
+            if let note = workoutExercise.note {
+                noteView(note)
+            }
+        }
+    }
+
+    /// The lifter's own note for this exercise on this day. Tapping it in a live workout edits it.
+    @ViewBuilder
+    private func noteView(_ note: String) -> some View {
+        let label = Label(note, systemImage: "note.text")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .frame(width: screenWidth * 0.84, alignment: .leading)
+            .padding(.bottom, LayoutMetrics.compactSpacing)
+        if isReadOnly || !workoutExercise.canEditNote {
+            label
+        } else {
+            Button {
+                isEditingNote = true
+            } label: {
+                label
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Edits the note")
+            .sheet(isPresented: $isEditingNote) {
+                ExerciseNoteSheet(workoutExercise: workoutExercise)
+            }
         }
     }
 

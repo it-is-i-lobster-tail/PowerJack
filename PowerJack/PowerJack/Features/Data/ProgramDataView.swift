@@ -5,12 +5,15 @@ struct ProgramDataView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(AppSettings.Key.weightUnit) private var unit = WeightUnit.current
 
+    @Query private var programs: [Program]
+
     @State private var onScreen = false
 
     var body: some View {
         // Off screen, keep showing the last history, so logging sets elsewhere doesn't rebuild it.
         let history = onScreen ? nil : StudyHistory.latest
-        StudyGallery(history: history ?? StudyHistory.current(in: context, unit: unit))
+        StudyGallery(history: history ?? StudyHistory.current(in: context, unit: unit),
+                     plannedPerWeek: programs.active?.workoutsPerWeek)
             .onAppear { onScreen = true }
             .onDisappear { onScreen = false }
     }
@@ -18,9 +21,12 @@ struct ProgramDataView: View {
 
 private struct StudyGallery: View {
     let history: StudyHistory
+    /// The active program's workouts per week, for the home's week card.
+    let plannedPerWeek: Int?
     @AppStorage(SavedStudyViews.storageKey) private var storedOptions = Data()
     @AppStorage(FavoriteCharts.storageKey) private var storedFavorites = Data()
     @AppStorage(ChartInterest.storageKey) private var storedInterest = Data()
+    @AppStorage(CustomGraphStore.savedKey) private var storedGraphs = Data()
 
     private let journal = GallerySearchJournal.shared
     private let model = ChartSearchModel.shared
@@ -36,8 +42,11 @@ private struct StudyGallery: View {
     /// The spelling fix the results are for, when the search as typed found nothing.
     @State private var correction: String?
     @State private var cache = ChartResultCache()
-    @State private var path: [GalleryCardID] = []
+    @State private var path = NavigationPath()
     @State private var searchEdits: [GalleryCardID: StudyOptions] = [:]
+    /// The lifts' interest as of the last time the gallery showed. Pages of lift graphs put the most looked at
+    /// first, and the order only changes back on the gallery, so graphs never move while the lifter reads them.
+    @State private var liftRank: [String: Double] = [:]
 
     private func save(_ options: StudyOptions, for id: TrainingStudy) {
         if let data = try? SavedStudyViews(data: storedOptions).saving(options, for: id) {
@@ -53,7 +62,12 @@ private struct StudyGallery: View {
         if updated != interest { storedInterest = updated.encoded }
     }
     @Namespace private var zoom
-    private let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .top), count: 2)
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Two tiles a row, or one at large text sizes so names never break mid-word.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .top),
+              count: typeSize.isAccessibilitySize ? 1 : 2)
+    }
 
     /// Everything the results depend on. Search runs when one of these changes, not on every redraw.
     private struct SearchInput: Equatable {
@@ -61,11 +75,12 @@ private struct StudyGallery: View {
         let plan: ChartSearchPlan?
         let saved: Data
         let interest: Data
+        let rank: [String: Double]
         let revision: Int
     }
 
     private var searchInput: SearchInput {
-        SearchInput(text: appliedQuery, plan: plan, saved: storedOptions, interest: storedInterest,
+        SearchInput(text: appliedQuery, plan: plan, saved: storedOptions, interest: storedInterest, rank: liftRank,
                     revision: history.revision)
     }
 
@@ -74,16 +89,18 @@ private struct StudyGallery: View {
     @State private var showsAllCharts = false
 
     private var favorites: [GalleryCard] {
-        FavoriteCharts(data: storedFavorites).cards { cache.result(for: $0, options: $1, in: history) }
+        FavoriteCharts(data: storedFavorites).cards { cache.result(for: $0, options: $1, in: history, rank: liftRank) }
     }
 
     var body: some View {
         let searching = !appliedQuery.isEmpty
         let starting = query.isEmpty && searchPresented
         let favorites = searching ? [] : favorites
-        let layout = GalleryLayout(results: results, searching: searching, showsAll: showsAllCharts, limit: Self.shownCharts)
+        let layout = GalleryLayout(results: results, searching: searching, showsAll: showsAllCharts,
+                                   limit: Self.shownCharts, favorites: Set(favorites.map(\.id.study)))
         let shown = layout.shown
-        let empty = layout.empty
+        let summary = DataSummary.current(for: history, plannedPerWeek: plannedPerWeek)
+        let home = !searching && !summary.isEmpty
         return NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -98,46 +115,23 @@ private struct StudyGallery: View {
                             recent = []
                             lastRecorded = ""
                         }
+                    } else if home {
+                        DataHome(summary: summary, unit: history.unit)
+                        charts(layout, favorites: favorites, searching: false, belowHome: true)
                     } else {
-                        if searching { reading }
-                        if !favorites.isEmpty {
-                            Text("Favorites").font(.title3.bold())
-                            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                                ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
-                            }
-                            Text("All charts").font(.title3.bold()).padding(.top, 8)
-                        }
-                        if let answer = results.answer {
-                            tile(answer, expanded: true, fixedName: false)
-                        }
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
-                        }
-                        if shown.count < layout.filledCount {
-                            Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .accessibilityIdentifier("data.search.all")
-                        }
-                        if !empty.isEmpty {
-                            DisclosureGroup("\(empty.count) \(empty.count == 1 ? "chart has" : "charts have") no data for this search") {
-                                LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                                    ForEach(empty) { tile($0, expanded: false, fixedName: false) }
-                                }
-                                .padding(.top, 12)
-                            }
-                            .font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("data.search.empty")
-                        }
+                        charts(layout, favorites: favorites, searching: searching)
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
             }
             .scrollDismissesKeyboard(.interactively)
+            // The soft edge stops above the search field, so cards showed through it. A hard edge reaches
+            // below the field, keeping it pinned under the title with the cards passing beneath.
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .overlay {
                 if !starting, searching, results.isEmpty, results.note == nil, results.suggestion == nil, results.scope.isEmpty {
                     ContentUnavailableView.search(text: appliedQuery)
-                } else if !starting, !searching, shown.isEmpty, favorites.isEmpty {
+                } else if !starting, !searching, !home, shown.isEmpty, favorites.isEmpty {
                     ContentUnavailableView("No Charts Yet", systemImage: "chart.xyaxis.line",
                                            description: Text("Log a workout or import your history to see charts here."))
                 }
@@ -172,8 +166,11 @@ private struct StudyGallery: View {
                 ) { text in
                     ChartSearch.results(for: ChartQuery(text, history: history), plan: plan,
                                         history: history, saved: saved,
-                                        interest: ChartInterest(data: storedInterest), cache: cache)
+                                        interest: ChartInterest(data: storedInterest), liftRank: liftRank, cache: cache)
                 }
+            }
+            .onChange(of: path.isEmpty, initial: true) { _, onGallery in
+                if onGallery { liftRank = ChartInterest(data: storedInterest).liftScores() }
             }
             .task {
                 // Load the embedding model off the main thread, so the first search doesn't wait for it.
@@ -182,14 +179,29 @@ private struct StudyGallery: View {
             }
             .task(id: appliedQuery) { await askModel(appliedQuery) }
             .navigationTitle("Data")
+            .navigationDestination(for: DataRoute.self) { route in
+                switch route {
+                case .lift(let key):
+                    LiftPage(lift: LiftSummary(key: key, sessions: history.sessions, today: history.today,
+                                               calendar: history.calendar), unit: history.unit)
+                        .onAppear { noteInterest(StudyOptions(exerciseKeys: [key])) }
+                case .muscle(let muscle):
+                    MusclePage(muscle: muscle, sessions: history.sessions, today: history.today, calendar: history.calendar)
+                case .records:
+                    RecordsPage(records: summary.records, unit: history.unit, today: history.today, calendar: history.calendar)
+                case .customGraph(let id):
+                    CustomGraphPage(history: history, savedID: id)
+                }
+            }
             .navigationDestination(for: GalleryCardID.self) { id in
                 if let card = ([results.answer].compactMap { $0 } + favorites + results.cards).first(where: { $0.id == id }) {
                     let options = searchEdits[id] ?? card.options
-                    let source = searchEdits[id] == nil ? card.result : history.result(for: id.study, options: options)
+                    let source = searchEdits[id] == nil ? card.result
+                        : cache.result(for: id.study, options: options, in: history, rank: liftRank)
                     let study = source.presented(as: options.presentation, transpose: options.transpose)
                     let keepsEdits = searching || id.favorite != nil
                     let saved = FavoriteCharts(data: storedFavorites)
-                    StudyDetail(study: study, source: source, history: history, options: options,
+                    StudyDetail(study: study, history: history, options: options,
                                 saveSearchView: searching && study.question == nil ? { save(options, for: id.study) } : nil,
                                 isFavorite: saved.favorite(id.study, options: options) != nil,
                                 toggleFavorite: { toggleFavorite(id.study, options: options, name: study.displayTitle) },
@@ -197,7 +209,8 @@ private struct StudyGallery: View {
                                     starred: saved.starredGraphs(id.study, options: options, keys: study.graphKeys),
                                     toggle: { key, title in
                                         toggleFavorite(id.study, options: options.narrowed(to: key), name: title)
-                                    })) { updated in
+                                    }),
+                                lookedAt: { noteInterest(StudyOptions(exerciseKeys: [$0])) }) { updated in
                         if keepsEdits { searchEdits[id] = updated } else { save(updated, for: id.study) }
                     }
                     .navigationTransition(.zoom(sourceID: id, in: zoom))
@@ -257,6 +270,58 @@ private struct StudyGallery: View {
         plan = resolved
     }
 
+    /// The chart gallery: favorites, then every chart, or a search's charts.
+    /// Below the home cards, a heading sets the tiles apart from the cards above.
+    @ViewBuilder private func charts(_ layout: GalleryLayout, favorites: [GalleryCard], searching: Bool,
+                                     belowHome: Bool = false) -> some View {
+        let shown = layout.shown
+        let empty = layout.empty
+        if searching { reading }
+        if belowHome, favorites.isEmpty, !shown.isEmpty {
+            Text("Charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
+        }
+        if !favorites.isEmpty {
+            Text("Favorites").font(.title3.bold()).padding(.top, belowHome ? 8 : 0).accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
+            }
+            if !layout.shown.isEmpty {
+                Text("All charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
+            }
+        }
+        if let answer = results.answer {
+            tile(answer, expanded: true, fixedName: false)
+        }
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
+            // Saved graphs, then the Custom Graph tile, always last.
+            if !searching {
+                ForEach(CustomGraphStore.saved(storedGraphs)) { saved in
+                    SavedGraphTile(saved: saved, history: history) {
+                        storedGraphs = CustomGraphStore.encode(CustomGraphStore.saved(storedGraphs).filter { $0.id != saved.id })
+                    }
+                }
+            }
+            if !shown.isEmpty { CustomGraphTile() }
+        }
+        if shown.count < layout.filledCount {
+            Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .accessibilityIdentifier("data.search.all")
+        }
+        if !empty.isEmpty {
+            DisclosureGroup("\(empty.count) \(empty.count == 1 ? "chart has" : "charts have") no data for this search") {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                    ForEach(empty) { tile($0, expanded: false, fixedName: false) }
+                }
+                .padding(.top, 12)
+            }
+            .font(.subheadline).foregroundStyle(.secondary)
+            .accessibilityIdentifier("data.search.empty")
+        }
+    }
+
     private var scopeName: String {
         results.scope.isEmpty ? "this search" : results.scope.map(\.label).joined(separator: " · ")
     }
@@ -312,36 +377,53 @@ private struct StudyGallery: View {
     /// A tile in the gallery shows the chart's fixed name. Searches and favorites name what they show.
     private func tile(_ card: GalleryCard, expanded: Bool, fixedName: Bool) -> some View {
         let options = searchEdits[card.id] ?? card.options
-        let study = searchEdits[card.id] == nil ? card.result : history.result(for: card.id.study, options: options)
+        let study = searchEdits[card.id] == nil ? card.result
+            : cache.result(for: card.id.study, options: options, in: history, rank: liftRank)
         let display = study.presented(as: options.presentation, transpose: options.transpose)
         return NavigationLink(value: card.id) {
-            VStack(alignment: .leading, spacing: 7) {
-                if study.figure != nil {
-                    StudyThumbnail(study: display)
-                        .aspectRatio(expanded ? 2.2 : 1.65, contentMode: .fit)
-                        .powerJackGlassCard()
-                        .matchedTransitionSource(id: card.id, in: zoom)
-                }
+          Group {
+            if card.id.study == .workouts, !expanded, study.figure != nil {
+                WorkoutTimeTile(calendar: TrainingCalendar(history: history))
+            } else {
+            // Title, what it's about, one big number, then a clean mini chart.
+            VStack(alignment: .leading, spacing: 4) {
                 Text(study.galleryName(fixed: fixedName))
                     .font(expanded ? .headline : .subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 3)
-                if study.figure == nil && !expanded {
+                if let subject = study.subject, study.figure != nil {
+                    Text(subject).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if let headline = study.headline, study.figure != nil {
+                    Text(headline)
+                        .font(.system(.title3, design: .rounded).weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                if study.figure != nil {
+                    StudyThumbnail(study: display.miniChart)
+                        .aspectRatio(expanded ? 2.4 : 1.7, contentMode: .fit)
+                        .padding(.top, 4)
+                } else {
                     Text(study.emptyReason).font(.footnote).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 3)
                 }
                 if expanded {
                     Text(study.summary).font(.subheadline).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 3)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            }
+          }
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .powerJackGroupedCard()
+            .matchedTransitionSource(id: card.id, in: zoom)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -516,13 +598,13 @@ private struct StudyThumbnail: View {
         GeometryReader { proxy in
             let size = proxy.size
             Group {
-                if let image { image.resizable() } else { StudyFigureView(study: study, compact: true).padding(10) }
+                if let image { image.resizable() } else { StudyFigureView(study: study, compact: true) }
             }
             .frame(width: size.width, height: size.height)
             .onChange(of: ThumbnailInput(size: size, scheme: scheme, scale: scale, study: study), initial: true) {
                 guard size.width > 0, size.height > 0 else { return }
                 let content = StudyFigureView(study: study, compact: true)
-                    .padding(10).frame(width: size.width, height: size.height)
+                    .frame(width: size.width, height: size.height)
                     .environment(\.colorScheme, scheme)
                 let renderer = ImageRenderer(content: content)
                 renderer.scale = scale
@@ -542,59 +624,90 @@ private struct StudyThumbnail: View {
 
 private struct StudyDetail: View {
     let study: StudyResult
-    let source: StudyResult
     let history: StudyHistory
     let options: StudyOptions
     let saveSearchView: (() -> Void)?
     let isFavorite: Bool
     let toggleFavorite: () -> Void
     let graphFavorites: GraphFavorites
+    /// One lift's graph was opened on its own, which moves it up the page next time.
+    let lookedAt: (String) -> Void
     let apply: (StudyOptions) -> Void
     @State private var customizing = false
+    @State private var choosingExercises = false
     @State private var expanded: ExpandedGraph?
-    @State private var editingReps = false
-    @State private var editingDates = false
+    /// Workouts shows time spent training rather than its generic bars, unless it answers a search question.
+    private var showsTime: Bool { study.id == .workouts && study.question == nil && study.figure != nil }
     @Environment(\.colorScheme) private var scheme
     /// Charts grow with the reader's text size so axis labels never crowd.
     @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 290
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+        ChartPage(range: study.question == nil ? range : nil, ranges: study.id.ranges) {
+            if showsTime {
+                Text(study.id.caption).font(.largeTitle.bold())
+                TimeHeader(calendar: TrainingCalendar(history: history), range: range.wrappedValue)
+            } else {
                 Text(study.displayTitle).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
                 Text(study.scope).font(.subheadline).foregroundStyle(.secondary)
-                if !study.summary.isEmpty { Text(study.summary).font(.body) }
-                if study.question == nil { quickControls }
-                if study.question == nil || study.figure != nil { chart }
-                if let data = underlyingValues {
-                    DisclosureGroup("Values (\(data.rows.count))") {
-                        StudyTableView(table: data).padding(.top, 8)
-                    }
-                }
-                StudyReadingGuide(study: study)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            if showsTime {
+                // The time header says it all.
+            } else if study.question == nil {
+                Text(study.explanation).font(.body)
+            } else if !study.summary.isEmpty {
+                Text(study.summary).font(.body)
+            }
+            if let lifted { TotalLiftedHeader(totals: lifted.totals, unit: history.unit) }
+        } content: {
+            // Weight Moved leads with its muscle pie, then titles the weekly bars to match.
+            if let byMuscle = lifted?.byMuscle {
+                StudyPiesView(pies: [byMuscle], note: nil, compact: false)
+                Text("Weight over time").font(.title3.bold()).accessibilityAddTraits(.isHeader).padding(.top, 10)
+            }
+            if showsTime {
+                TimePageContent(calendar: TrainingCalendar(history: history),
+                                history: history.configured(for: options, study: study.id), range: range.wrappedValue)
+            } else if study.question == nil && study.figure == nil && !waitingGraphs.isEmpty {
+                // Only picked exercises without sets: their notes stand in for the empty chart.
+            } else if study.question == nil || study.figure != nil {
+                chart
+            }
+            if picksExercises {
+                ForEach(waitingGraphs, id: \.self, content: waitingGraph)
+                exercisesButton
+            }
+        } actions: {
+            Button(isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                   systemImage: isFavorite ? "star.fill" : "star", action: toggleFavorite)
+                .accessibilityIdentifier("data.detail.favorite")
+            if let saveSearchView {
+                Button("Save as Default View", systemImage: "pin", action: saveSearchView)
+            }
+            if study.question == nil {
+                ChartCustomizeButton { customizing = true }
+            }
         }
+        // The tab bar stays: hiding it here could leave it hidden after going back to the gallery.
         .navigationTitle("Chart").navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.hidden, for: .tabBar)
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button(isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                       systemImage: isFavorite ? "star.fill" : "star", action: toggleFavorite)
-                    .accessibilityIdentifier("data.detail.favorite")
-                if let saveSearchView {
-                    Menu {
-                        Button("Save as default chart view", action: saveSearchView)
-                    } label: { Label("Chart actions", systemImage: "ellipsis.circle") }
-                }
-                if study.question == nil {
-                    Button("Customize chart", systemImage: "slider.horizontal.3") { customizing = true }
-                }
-            }
-        }
         .sheet(isPresented: $customizing) {
             StudyCustomizationView(id: study.id, history: history, apply: apply, draft: options)
+        }
+        .sheet(isPresented: $choosingExercises) {
+            GraphExercisesSheet(charted: history.strengthChoices(), shown: shownExercises,
+                                emptyInRange: Set(shownExercises).subtracting(study.graphKeys)) { keys in
+                var updated = options
+                updated.exerciseKeys = keys
+                // The picked exercises replace a muscle focus, so the page shows exactly what's ticked.
+                updated.muscles = []
+                apply(updated)
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .navigationDestination(for: RepRangeRow.Link.self) { link in
+            if case .muscle(let muscle) = link {
+                RepRangeMusclePage(muscle: muscle, history: history.configured(for: options, study: study.id))
+            }
         }
         .fullScreenCover(item: $expanded) { graph in
             // A lift opened from a page of several graphs keeps its own star in the header.
@@ -604,67 +717,16 @@ private struct StudyDetail: View {
         .accessibilityIdentifier("data.detail.\(study.id.rawValue)")
     }
 
-    private var quickControls: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack { controlItems }
-            VStack(alignment: .leading) { controlItems }
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .sheet(isPresented: $editingReps) {
-            NavigationStack {
-                StudyRepsEditor(title: StudyParameter.reps.label(for: study.id), defaultValue: defaultReps,
-                                value: Binding(
-                                    get: { options.parameters[.reps] },
-                                    set: { var updated = options; updated.parameters[.reps] = $0; apply(updated) }))
-            }
-            .presentationDetents([.medium])
-        }
-        .popover(isPresented: $editingDates) {
-            VStack(alignment: .leading) {
-                StudyPeriodPicker(period: Binding(
-                    get: { options.period },
-                    set: { var updated = options; updated.period = $0; apply(updated) }),
-                    defaultLabel: study.id.defaultRangeLabel, calendar: history.calendar,
-                    today: history.today, earliest: history.firstDate)
-            }
-            .padding()
-            .presentationCompactAdaptation(.popover)
-        }
-    }
-
-    private var defaultReps: Int? {
-        study.id.parameters.first(where: { $0.0 == .reps })?.1
-    }
-
-    @ViewBuilder private var controlItems: some View {
-        Button(options.period == .original ? "Dates" : options.period.label, systemImage: "calendar") {
-            editingDates = true
-        }
-        if study.id.parameters.contains(where: { $0.0 == .reps }) {
-            let target = options.parameters[.reps] ?? defaultReps
-            Button(target.map { "\($0) reps" } ?? "Rep target") { editingReps = true }
-        }
-        if source.availablePresentations.count > 1 {
-            Menu {
-                Picker("Chart view", selection: Binding(
-                    get: { study.presentation },
-                    set: { var updated = options; updated.presentation = $0; apply(updated) })
-                ) {
-                    ForEach(source.availablePresentations, id: \.self) { type in
-                        Text(type.label).tag(type)
-                    }
-                }
-            } label: {
-                Label(study.presentation == .original ? "View" : study.presentation.label, systemImage: "chart.xyaxis.line")
-            }
-            .accessibilityLabel("Chart view")
-        }
+    /// This chart's own saved range, apart from the range the muscle and lift pages share.
+    private var range: Binding<ChartRange> {
+        Binding(get: { options.range(for: study.id) },
+                set: { var updated = options; updated.setRange($0, for: study.id); apply(updated) })
     }
 
     @ViewBuilder private var chart: some View {
         let view = StudyFigureView(study: study, compact: false) { panel, title in
             expanded = ExpandedGraph(study: panel, title: title)
+            if let key = panel.graphKeys.first { lookedAt(key) }
         }
         .environment(\.graphFavorites, graphFavorites)
         if hasSingleFigure {
@@ -674,15 +736,15 @@ private struct StudyDetail: View {
                     expanded = ExpandedGraph(study: study, title: study.displayTitle)
                 }
             }
-            .padding(.bottom, -18)
+            .padding(.bottom, -16)
         }
         switch study.figure {
         case .traces(let series, _):
             view.frame(height: chartHeight)
             legend(series.map(\.name))
-        case .bandSets(let chart):
-            // Each band gets a row, so a long list still reads.
-            view.frame(height: max(chartHeight, CGFloat(chart.bands.count) * 34))
+        case .bars where study.usesRepRangeBars:
+            // Carries its own legend and row heights.
+            view
         case .bars(let bars):
             if study.horizontalCategories {
                 // Every row keeps its height. Past twelve the chart scrolls inside the card.
@@ -706,7 +768,7 @@ private struct StudyDetail: View {
             legend(points.map(\.series).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } })
         case .matrix:
             view
-        case .liftPanels, .attempts, .table, nil: view
+        case .liftPanels, .attempts, .table, .pies, nil: view
         }
     }
 
@@ -714,11 +776,60 @@ private struct StudyDetail: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), alignment: .leading)], alignment: .leading, spacing: 6) {
             ForEach(Array(labels.enumerated()), id: \.offset) { i, label in
                 HStack(spacing: 6) {
-                    Circle().fill(WorkoutChartPalette.color(at: i, scheme: scheme)).frame(width: 8, height: 8)
+                    Circle().fill(ChartPalette.color(at: i, scheme: scheme)).frame(width: 8, height: 8)
                     Text(label).font(.caption)
                 }
             }
         }
+    }
+
+    @Query private var exercises: [Exercise]
+
+    /// Picked exercises with no graph yet: nothing logged, or nothing in the chosen range.
+    private var waitingGraphs: [String] {
+        guard picksExercises else { return [] }
+        return options.exerciseKeys.filter { !study.graphKeys.contains($0) }
+    }
+
+    /// Where a picked exercise's graph will go, with why it's empty.
+    private func waitingGraph(_ key: String) -> some View {
+        let logged = history.sessions.contains { $0.key == key && !$0.done.isEmpty }
+        let name = exercises.first { $0.searchKey == key }?.exerciseName ?? history.exerciseName(for: key)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.headline)
+            Text(logged ? "No sets in this range. Pick a longer range to see its graph."
+                        : "Your graph appears here after you log this exercise.")
+                .font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .powerJackGroupedCard()
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Estimated 1RM shows a graph per exercise, and the lifter picks which.
+    private var picksExercises: Bool { study.id == .strength && study.question == nil }
+
+    /// The exercises on the page: the picked ones, even those with nothing in the range, or the graphs shown.
+    private var shownExercises: [String] {
+        study.graphKeys + options.exerciseKeys.filter { !study.graphKeys.contains($0) }
+    }
+
+    private var exercisesButton: some View {
+        VStack(spacing: 6) {
+            Button { choosingExercises = true } label: {
+                Label("Add or Remove Exercises", systemImage: "plus")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 36)
+            }
+            .buttonStyle(.glass)
+            .accessibilityIdentifier("data.graphs.edit")
+            Text("Exercises you open most come first.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
     }
 
     /// Each graph opens on its own: one lift panel, or the study's single figure.
@@ -731,14 +842,17 @@ private struct StudyDetail: View {
     /// Lift panels carry an expand control per lift. Every other figure has one for the whole graph.
     private var hasSingleFigure: Bool {
         switch study.figure {
-        case .liftPanels, nil: false
+        case .liftPanels, .pies, nil: false
         default: true
         }
     }
 
-    private var underlyingValues: StudyTable? {
-        if case .table = study.figure { return nil }
-        return study.detail ?? study.plottedValues
+    /// Weight Moved's totals and their split by muscle.
+    private var lifted: (totals: StudyHistory.LiftedTotals, byMuscle: StudyPie?)? {
+        guard study.id == .totalLifted, study.question == nil else { return nil }
+        let history = history.configured(for: options, study: .totalLifted)
+        let totals = history.liftedTotals()
+        return (totals, history.liftedByMuscle(totals.sessions))
     }
 }
 
@@ -761,3 +875,61 @@ private struct StudyDetail: View {
     }
 }
 #endif
+
+extension StudyResult {
+    /// The gallery tile's chart: one lift's panel rather than a stack of them.
+    var miniChart: StudyResult {
+        var mini = self
+        if case .liftPanels(let series) = figure, let first = series.first { mini.figure = .liftPanels([first]) }
+        return mini
+    }
+}
+
+/// Weight Moved's exact total for the chosen dates, its change, and the lifts behind it.
+private struct TotalLiftedHeader: View {
+    let totals: StudyHistory.LiftedTotals
+    let unit: WeightUnit
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                BigNumber(value: unit.value(fromTenthsPounds: totals.total).formatted(.number.precision(.fractionLength(0))),
+                          unit: unit.symbol)
+                if let change = totals.change {
+                    Group {
+                        if change == 0 {
+                            Text("— flat vs the span before").foregroundStyle(.secondary)
+                        } else if change > 0 {
+                            Text("▲ \(change)% vs the span before").foregroundStyle(.green)
+                        } else {
+                            Text("▼ \(-change)% vs the span before").foregroundStyle(.secondary)
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                }
+            }
+            .accessibilityElement(children: .combine)
+            let top = totals.topLifts
+            if !top.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("TOP LIFTS").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .padding(.bottom, 6)
+                    ForEach(Array(top.enumerated()), id: \.offset) { index, lift in
+                        if index > 0 { Divider() }
+                        HStack {
+                            Text(lift.name).lineLimit(2)
+                            Spacer()
+                            Text(lift.share.formatted(.percent.precision(.fractionLength(0))))
+                                .foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        .font(.subheadline)
+                        .frame(minHeight: 36)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(16)
+                .powerJackGroupedCard()
+            }
+        }
+    }
+}

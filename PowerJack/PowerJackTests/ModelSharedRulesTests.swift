@@ -141,7 +141,8 @@ struct ModelSharedRulesTests {
         workoutExercise.changeExercise(newExercise: replacement)
 
         #expect(workoutExercise.exercise === replacement)
-        expectNoPlan(on: workoutExercise)
+        // With no history for the new exercise, only how to pick its weights.
+        expectNoPlan(on: workoutExercise, startingNote: StartingWeights.feelNote)
         #expect(workoutExercise.checkIn == .none)
         #expect(workoutExercise.checkInSourcePain == nil)
         #expect(workoutExercise.warmupSets.count == WorkoutExercise.initialWarmupSets)
@@ -236,10 +237,11 @@ struct ModelSharedRulesTests {
 
     // MARK: Helpers
 
-    private func expectNoPlan(on workoutExercise: WorkoutExercise, sourceLocation: SourceLocation = #_sourceLocation) {
+    /// A changed exercise keeps only the starting weights line (see `StartingWeights`).
+    private func expectNoPlan(on workoutExercise: WorkoutExercise, startingNote: String? = nil, sourceLocation: SourceLocation = #_sourceLocation) {
         #expect(workoutExercise.rirTarget == nil, sourceLocation: sourceLocation)
         #expect(workoutExercise.progressionCode == nil, sourceLocation: sourceLocation)
-        #expect(workoutExercise.progressionNote == nil, sourceLocation: sourceLocation)
+        #expect(workoutExercise.progressionNote == startingNote, sourceLocation: sourceLocation)
         #expect(workoutExercise.strengthRole == nil, sourceLocation: sourceLocation)
         #expect(workoutExercise.targetReps == nil, sourceLocation: sourceLocation)
         #expect(workoutExercise.repOffset == nil, sourceLocation: sourceLocation)

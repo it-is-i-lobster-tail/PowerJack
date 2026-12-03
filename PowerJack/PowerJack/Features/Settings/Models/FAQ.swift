@@ -30,6 +30,7 @@ struct FAQ {
 
     /// The diagrams that explain how training progresses, drawn by `FAQFigure`.
     enum Figure: Hashable, CaseIterable {
+        case repSteps
         case weeklyLoop
         case block
         case programLengths
@@ -47,6 +48,12 @@ struct FAQ {
 }
 
 extension FAQ {
+    /// The entries asking these questions, in the same order.
+    static func entries(for questions: [String]) -> [Entry] {
+        let entries = Dictionary(topics.flatMap(\.entries).map { ($0.question, $0) }) { first, _ in first }
+        return questions.compactMap { entries[$0] }
+    }
+
     static let topics: [Topic] = [
         Topic(title: "About PowerJack", entries: [
             Entry(
@@ -174,6 +181,7 @@ extension FAQ {
                     "Every set is filled in with its target weight and reps, and each exercise shows its aim: how many reps to leave in the tank.",
                     "Warmup sets come first and don't count toward your progress. For each working set, tap the circle when you're done. If you lifted a different weight or did different reps, change the numbers first, so next week is planned from what really happened.",
                     "A rest timer counts down between sets. It can show in the Dynamic Island and on your Lock Screen too.",
+                    "To keep your iPhone lit during a workout, turn on Keep Screen On in Settings, Appearance. It stays on until you pause, finish, or leave PowerJack. Apple Watch can't stay lit: it dims when you lower your wrist and shows your workout again when you raise it.",
                     "After an exercise's last set, rate it: how many more good reps you could have done, and whether anything hurt. It takes a few seconds, and it's what your next week is planned from.",
                     "After the last exercise, you'll see the whole workout. Tap any exercise to go back to it, or tap Finish Workout to see your summary.",
                 ]
@@ -264,7 +272,7 @@ extension FAQ {
             Entry(
                 question: "What does the Data tab show?",
                 answer: [
-                    "Charts of your training: strength trends, records, sets by muscle, how often you train and more. Tap a chart to open it. Use Dates to pick a range, like Last 4 weeks, Last 3 months, a year or all history, and Chart view to see it another way.",
+                    "Charts of your training: strength trends, records, sets by muscle, how often you train and more. Tap a chart to open it. Use Dates to pick Last week, Last month, Last 3 months, YTD or All history, and the chart's menu to see it another way or learn how to read it.",
                     "Each graph has its own expand button to see it full screen and share it. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
                 ]
             ),
@@ -302,7 +310,7 @@ extension FAQ {
                 ]
             ),
         ]),
-        Topic(title: "How Progress Works", entries: [
+        Topic(title: "How Progression Works", entries: [
             Entry(
                 question: "How does PowerJack plan my next week?",
                 answer: [
@@ -322,16 +330,16 @@ extension FAQ {
             Entry(
                 question: "Why do some weeks feel harder than others?",
                 answer: [
-                    "Your weeks are grouped into blocks. Each block has a few hard weeks that ask a little more of you each time, then a lighter week to recover. Here's a block from a 10-week program:",
+                    "Strength and PowerJack programs group weeks into blocks. Each block has a few hard weeks that ask a little more of you each time, then a lighter week to recover. Here's a block from a 10-week program:",
                     .figure(.block),
-                    "The lighter week has about half the sets, at about 90% of the weight, with at least 3 reps left on every set. It's when your body catches up on the work, so it's worth doing.",
-                    "If training feels harder than planned two weeks running, the lighter week can come early. The next block starts a little easier again, from the weights you finished on.",
+                    "In the lighter week, your strength lifts drop to 3 sets of 5 at 70% of your max, and everything else does 2 fewer sets (never fewer than 2), with at least 3 reps left on every set. It's when your body catches up on the work, so it's worth doing.",
+                    "The lighter week never changes your max. The next block picks up from the weights you finished on.",
                 ]
             ),
             Entry(
                 question: "How long is a block?",
                 answer: [
-                    "It depends on how long your program is. PowerJack fits the blocks to it, so every program of 4 weeks or more ends on a lighter week.",
+                    "It depends on how long your program is. PowerJack fits the blocks to it, so every Strength or PowerJack program of 4 weeks or more ends on a lighter week.",
                     .figure(.programLengths),
                 ]
             ),
@@ -340,7 +348,7 @@ extension FAQ {
                 answer: [
                     "If you've done an exercise in PowerJack in the last few months, even in another program, it starts from those sets.",
                     "If the exercise is new to you, week 1 finds your level. Pick a weight you think leaves about as many reps in the tank as the exercise's aim, and log what you actually did. Your weights for week 2 come from there.",
-                    "In Hypertrophy and PowerJack programs, week 1 has fewer sets on purpose, and they build up over the weeks that follow. In Strength programs, week 1's top sets find your level for your main lifts.",
+                    "Week 1 has fewer sets on purpose, and they build up over the weeks that follow. For your strength lifts, PowerJack works out your max from every program you've logged, and asks you to confirm it the first time a new program reaches the lift. If you don't know it, you work up to a hard set of 5 and it starts from there.",
                 ]
             ),
             Entry(
@@ -355,19 +363,41 @@ extension FAQ {
             Entry(
                 question: "How do Strength programs progress?",
                 answer: [
-                    "Heavier through each block. Your main lifts, up to four, like the squat, bench press, deadlift and the first big lift of each day, start with one heavy top set, then lighter back-off sets.",
+                    "Your strength lifts, up to four, like the squat, bench press, deadlift and the first big lift of each day, run 3 warmups, then sets of 5 at 85% of your max.",
+                    "The sets build through each block. In odd blocks you add a set of 5 each week, from 3 up to 5. In even blocks you keep 3 sets of 5 and add a heavier set of 3 at 90% each week, up to 2.",
                     .figure(.strength),
-                    "The top set builds from triples to a heavy single close to your max. After a lighter week, the next block starts again from triples, a little heavier.",
-                    "Weights round to what each piece of equipment can load, set in Settings > My Gym > Equipment. Close variants of your main lifts, like a front squat, keep their reps and move their weight. Your other exercises add reps first, then weight, like in Hypertrophy programs.",
-                    "If one lift keeps feeling harder than planned, it gets a short lighter week of its own. If a lift stalls for a couple of months, PowerJack changes things up to get it moving again.",
+                    "Weights round to what each piece of equipment can load, set in Settings > My Gym > Equipment. Close variants of your main lifts, like a front squat, build muscle and add sets faster. Your other exercises add reps first, then weight, like in Hypertrophy programs.",
+                ]
+            ),
+            Entry(
+                question: "How fast does my max go up?",
+                answer: [
+                    "After each strength lift, your new max is the average of your working sets, with the reps you had left counted on every set, up to 3. Doing every set as planned never lowers it. Missing reps does.",
+                    "How much it can rise in one session depends on your lifting level: up to 3% for beginners, 2% for intermediate lifters and 1% for advanced lifters. Strength comes more slowly the longer you've lifted, so this keeps your weights realistic. For example, an advanced lifter's 400 lb deadlift can reach about 412 lb in 3 weeks.",
+                    "PowerJack works out your level from your lifting history in PowerJack, imported data and strength workouts in Apple Health. When none of it goes back a year, it asks you once. Change it any time in Settings > Personalization > Lifting Level.",
                 ]
             ),
             Entry(
                 question: "How do PowerJack programs progress?",
                 answer: [
-                    "Heavy top set, then volume. Your main lifts are trained for strength, and everything else builds muscle.",
+                    "Strength and muscle together. Your main lifts run sets of 5 from your max, building through each block like in Strength programs, and everything else builds muscle.",
                     .figure(.powerJack),
-                    "Focus muscles start with a couple of extra sets and have more room to grow.",
+                ]
+            ),
+            Entry(
+                question: "When will my Hypertrophy lift gain weight instead of reps?",
+                answer: [
+                    "Suppose your range is 8–12, you have two working sets at 100 lb, and you finish each workout with one good rep left and no pain. Here is one possible sequence if your equipment goes up in 5 lb steps.",
+                    .figure(.repSteps),
+                    "At 8 and 9 reps, both sets are below 10, the middle of the range. Each gains one rep. A week later, 9 and 10 becomes 10 and 11. If you complete those targets, both sets have reached the middle, so next time you get 105 lb with the same reps.",
+                    "Below 200 lb, even one set reaching 85% of the top of the range can trigger the weight increase. At 200 lb or above, all sets must reach the middle. Until then, only the set with the fewest reps gains one. If the next available weight would take you below the range, you build reps until every set reaches the top.",
+                ]
+            ),
+            Entry(
+                question: "What changes in a lighter week?",
+                answer: [
+                    "Strength lifts go back to 3 sets of 5, at 70% of your max instead of 85%. Everything else keeps last week's weights and reps on 2 fewer sets, never fewer than 2.",
+                    "For example, a 300 lb deadlift max means 3 sets of 5 at 210 lb, and four sets of eight curls at 30 lb become two sets of eight at 30 lb.",
                 ]
             ),
             Entry(

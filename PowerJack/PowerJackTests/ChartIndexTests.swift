@@ -21,27 +21,17 @@ struct ChartIndexTests {
     }
 
     @Test("Lifters' questions find the chart that answers them in the top three", arguments: [
-        ("Is my bench going up?", TrainingStudy.legMax), ("squat progress", .legMax),
-        ("Am I getting stronger at deadlifts?", .legMax), ("weekly volume for chest", .legWork),
-        ("How many sets am I doing for back each week?", .legWork), ("total reps last month", .armReps),
-        ("Which exercises hit my glutes the most?", .gluteSources), ("Where does my quad work come from?", .gluteSources),
-        ("What days do I usually lift?", .frequency), ("Do I mostly do sets of five or sets of ten?", .repRanges),
-        ("Did my rep counts change this month?", .repChanges), ("heaviest squat for 5 reps", .records),
-        ("What's my bench PR?", .records), ("best deadlift ever", .records),
-        ("Can I do more reps at 185 now?", .fixedSquat), ("When did I first squat 225?", .milestones),
-        ("Did I hit all my prescribed sets on bench?", .repeatBench), ("records this year versus all time", .yearlyRecords),
-        ("How many sets did I skip?", .skipped), ("Were my sets too easy?", .effort),
-        ("How close to failure am I training?", .effort), ("Compare this curl session with the previous one", .lastCurl),
-        ("Do my reps fall off on later sets?", .benchSets), ("What did I swap squats for?", .substitutions),
-        ("Does doing curls first help?", .exerciseOrder), ("How fast did I recover strength after vacation?", .returnToSquat),
-        ("Which program block worked best?", .blocks), ("How long do my workouts take?", .duration),
-        ("average session length", .duration), ("Am I close to my 1000 rep goal?", .goal),
-        ("What muscles have I been neglecting?", .recency), ("Am I lifting heavier for the same reps?", .repMix),
-        ("Does my bench improve when my squat does?", .relationship), ("Was today's bench unusually good?", .typicalBench),
-        ("Predict my next bench max", .forecast), ("How often do I make my reps at 225?", .squatSuccess),
-        ("Why is my strength chart missing weeks?", .missingEstimates), ("Are my push ups improving?", .pushups),
-        ("total tonnage per session", .tonnage), ("How much weight did I move?", .tonnage),
-        ("Show me the sets from my last workout", .sessionLedger),
+        ("Is my bench going up?", TrainingStudy.strength), ("squat progress", .strength),
+        ("Am I getting stronger at deadlifts?", .strength), ("Are my push ups improving?", .strength),
+        ("weekly volume for chest", .weeklySets), ("How many sets am I doing for back each week?", .weeklySets),
+        ("What muscles have I been neglecting?", .weeklySets), ("total reps last month", .muscleVolume),
+        ("Do I mostly do sets of five or sets of ten?", .repRanges), ("Did my rep counts change this month?", .changes),
+        ("heaviest squat for 5 reps", .records), ("What's my bench PR?", .records), ("best deadlift ever", .records),
+        ("How often do I go to the gym?", .workouts), ("How many workouts did I do this month?", .workouts),
+        ("total tonnage", .totalLifted), ("How much weight did I move?", .totalLifted),
+        ("muscle volume", .muscleVolume), ("total reps", .muscleVolume),
+        ("pie chart of sets by muscle", .muscleVolume), ("tonnage by muscle", .muscleVolume),
+        ("split by muscle", .muscleVolume),
     ])
     func ranksTheAnsweringChart(question: String, chart: TrainingStudy) throws {
         let ranked = try top(question)
@@ -50,9 +40,9 @@ struct ChartIndexTests {
 
     @Test("Unambiguous questions rank their chart first")
     func clearWinners() throws {
-        for (question, chart) in [("How long do my workouts take?", TrainingStudy.duration),
-                                  ("How many sets did I skip?", .skipped), ("total tonnage per session", .tonnage),
-                                  ("What muscles have I been neglecting?", .recency), ("Predict my next bench max", .forecast)] {
+        for (question, chart) in [("total tonnage", TrainingStudy.totalLifted), ("workouts per week", .workouts),
+                                  ("What rep ranges do I train in?", .repRanges), ("What's my bench PR?", .records),
+                                  ("muscle volume", .muscleVolume)] {
             #expect(try top(question, 1) == [chart], "\(question)")
         }
     }
@@ -70,8 +60,8 @@ struct ChartIndexTests {
     @Test("Without the embedding model, shared words still rank charts")
     func lexicalFallback() {
         let index = ChartIndex(encoder: nil)
-        #expect(index.relevant(for: "skipped sets")?.first == .skipped)
-        #expect(index.relevant(for: "workout duration")?.first == .duration)
+        #expect(index.relevant(for: "rep ranges")?.first == .repRanges)
+        #expect(index.relevant(for: "total weight lifted")?.first == .totalLifted)
     }
 
     @Test("Ranking a search takes a few milliseconds")

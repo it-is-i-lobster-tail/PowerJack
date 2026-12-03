@@ -5,6 +5,8 @@ struct ProgramExerciseHistory: Identifiable {
     let id: PersistentIdentifier
     let name: String
     let supportsLoadEstimate: Bool
+    /// A hold: its reps show as time, 5 seconds a rep.
+    var timed = false
     var sets: [LoggedSet] = []
 
     var sessions: [Session] = []
@@ -67,14 +69,15 @@ struct ProgramExerciseHistory: Identifiable {
         for entry in workouts {
             for slot in entry.workout.workoutExercises {
                 guard let exercise = slot.shownExercise else { continue }
-                guard primaryMuscles.isEmpty || primaryMuscles.contains(exercise.primaryMuscleFocus) else { continue }
+                guard primaryMuscles.isEmpty || primaryMuscles.contains(exercise.primaryMuscle) else { continue }
                 let completed = slot.workingSets.filter { $0.status == .complete }
                 if completed.isEmpty && !isCurrentProgram { continue }
                 let feedback = slot.feedback
                 let ratedSet = feedback?.completedSets ?? completed.count
                 histories[exercise.persistentModelID, default: Self(
                     id: exercise.persistentModelID, name: exercise.exerciseName,
-                    supportsLoadEstimate: !exercise.repsOnly && !exercise.addsToBodyweight
+                    supportsLoadEstimate: !exercise.repsOnly && !exercise.addsToBodyweight && !exercise.isTimed,
+                    timed: exercise.isTimed
                 )]
                     .append(completed, rating: feedback?.repsInReserve, ratedSet: ratedSet, from: entry.workout,
                             week: entry.week, programName: entry.programName, date: entry.date)

@@ -5,7 +5,8 @@
 //  The active workout in the Dynamic Island and on the Lock Screen: the current set, its weight and reps,
 //  and a check to log it as entered. Between sets of an exercise the rest counts down on its own;
 //  once the activity goes stale (the end of the rest) it shows "Start set" instead.
-//  Tapping anywhere else opens PowerJack on the current exercise. On Apple Watch it has its own
+//  Once every set is done it asks for Review until the workout is finished.
+//  Tapping anywhere else opens PowerJack on the current exercise, or Review. On Apple Watch it has its own
 //  smaller layout, and tapping it opens the watch app.
 //
 
@@ -36,7 +37,7 @@ struct RestTimerLiveActivity: Widget {
                     RestStatus(phase: phase)
                         .font(phase == .ready ? .headline : .system(size: 30, weight: .semibold, design: .rounded))
                         // Room for "9:59" next to a long exercise name.
-                        .frame(width: phase == .none ? 0 : 84, alignment: .trailing)
+                        .frame(width: phase == .none || phase == .done ? 0 : 84, alignment: .trailing)
                         .padding(.trailing, 4)
                         .frame(maxHeight: .infinity)
                 }
@@ -44,24 +45,17 @@ struct RestTimerLiveActivity: Widget {
                     SetHeading(state: state)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    SetTargets(state: state)
-                        .padding(.horizontal, 4)
+                    if phase != .done {
+                        SetTargets(state: state)
+                            .padding(.horizontal, 4)
+                    }
                 }
             } compactLeading: {
                 VStack(alignment: .leading, spacing: 0) {
                     CompactRestStatus(phase: phase)
                     if let bpm = state.heartRateBPM {
-                        HStack(spacing: 3) {
-                            Image(systemName: "heart")
-                                .foregroundStyle(.pink)
-                                .frame(width: 14)
-                            Text("\(bpm) BPM")
-                                .monospacedDigit()
-                        }
-                        .font(.system(size: 10, weight: .medium))
-                        .lineLimit(1)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Heart rate, \(bpm) beats per minute")
+                        HeartRate(bpm: bpm)
+                            .font(.system(size: 10, weight: .medium))
                     }
                 }
                 .padding(.leading, 7)
@@ -76,7 +70,8 @@ struct RestTimerLiveActivity: Widget {
                 }
                 .padding(.trailing, 7)
             } minimal: {
-                ActivityBadge(phase: phase)
+                // With another Live Activity running, such as Apple's workout, iOS shows only this.
+                ActivityBadge(phase: phase, bpm: state.heartRateBPM)
             }
             .widgetURL(RestActivityAttributes.currentExerciseURL)
             .keylineTint(RestPalette.tint(for: phase))
@@ -93,9 +88,13 @@ private enum RestPhase: Equatable {
     case resting(ClosedRange<Date>)
     /// The rest ran out and the set is waiting.
     case ready
+    /// Every set is done; the workout waits on Review.
+    case done
 
     init(_ context: ActivityViewContext<RestActivityAttributes>) {
-        if let rest = context.state.rest {
+        if context.state.allSetsDone == true {
+            self = .done
+        } else if let rest = context.state.rest {
             self = context.isStale || rest.upperBound <= .now ? .ready : .resting(rest)
         } else {
             self = .none
@@ -108,7 +107,7 @@ private enum RestPalette {
         switch phase {
         case .none: .white
         case .resting: .orange
-        case .ready: .green
+        case .ready, .done: .green
         }
     }
 }
@@ -181,7 +180,7 @@ private struct WorkoutLockScreenView: View {
                 ActivityBadge(phase: phase)
                     .frame(width: 44, height: 44)
 
-                SetHeading(state: state)
+                SetHeading(state: state, showsHeartRate: true)
 
                 Spacer(minLength: 8)
 
@@ -192,7 +191,9 @@ private struct WorkoutLockScreenView: View {
                     .frame(maxWidth: 120, alignment: .trailing)
             }
 
-            SetTargets(state: state)
+            if phase != .done {
+                SetTargets(state: state)
+            }
         }
         .padding(16)
         .foregroundStyle(.white)
@@ -231,6 +232,11 @@ private struct CompactRestStatus: View {
             ready
         case .none:
             PowerJackMark().frame(height: 16)
+        case .done:
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.green)
+                .accessibilityHidden(true)
         }
     }
 
@@ -287,20 +293,54 @@ private struct CompactExerciseName: View {
     }
 }
 
+/// The exercise, then the set ("Warmup 1 of 2") and, on the Lock Screen, the live heart rate.
 private struct SetHeading: View {
     let state: WorkoutActivityState
+    var showsHeartRate = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(state.exerciseName)
                 .font(.headline)
                 .lineLimit(1)
-            Text(state.setText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            HStack(spacing: 8) {
+                Text(state.setText)
+                    .foregroundStyle(.secondary)
+                if showsHeartRate, let bpm = state.heartRateBPM {
+                    // Just the number, so it fits beside a running rest countdown.
+                    HeartRate(bpm: bpm, showsUnit: false)
+                        .fixedSize()
+                }
+            }
+            .font(.caption)
+            .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A pink heart and the live beats per minute, read as one label. Always sized for three digits,
+/// so a new reading never shifts what sits beside it.
+private struct HeartRate: View {
+    let bpm: Int
+    var showsUnit = true
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "heart")
+                .foregroundStyle(.pink)
+                .frame(width: 14)
+            Text(showsUnit ? "888 BPM" : "888")
+                .hidden()
+                .overlay(alignment: .leading) {
+                    Text(showsUnit ? "\(bpm) BPM" : "\(bpm)")
+                        .foregroundStyle(.secondary)
+                }
+                .monospacedDigit()
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Heart rate, \(bpm) beats per minute")
     }
 }
 
@@ -415,7 +455,7 @@ private struct RestStatus: View {
     var body: some View {
         Group {
             switch phase {
-            case .none:
+            case .none, .done:
                 EmptyView()
             case .resting(let rest):
                 Text(timerInterval: rest, countsDown: true, showsHours: false)
@@ -439,8 +479,10 @@ private struct PowerJackMark: View {
 }
 
 /// The PJ mark, ringed by the rest's progress while resting and on a green disc once it is over.
+/// Given a heart rate (the minimal Dynamic Island), the live beats per minute take the mark's place.
 private struct ActivityBadge: View {
     let phase: RestPhase
+    var bpm: Int?
 
     var body: some View {
         Group {
@@ -456,14 +498,37 @@ private struct ActivityBadge: View {
                 }
                 .progressViewStyle(.circular)
                 .tint(RestPalette.tint(for: phase))
-            case .ready:
+            case .ready, .done:
                 Circle()
                     .fill(RestPalette.tint(for: phase).opacity(0.25))
             }
         }
         .overlay {
-            PowerJackMark()
-                .scaleEffect(0.5)
+            if let bpm {
+                VStack(spacing: 0) {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 7, weight: .bold))
+                        .foregroundStyle(.pink)
+                    // Sized for three digits, so the number never moves as it changes.
+                    Text("888")
+                        .hidden()
+                        .overlay { Text("\(bpm)") }
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .minimumScaleFactor(0.6)
+                }
+                .foregroundStyle(.white)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Heart rate, \(bpm) beats per minute")
+            } else if phase == .done {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(RestPalette.tint(for: phase))
+                    .accessibilityHidden(true)
+            } else {
+                PowerJackMark()
+                    .scaleEffect(0.5)
+            }
         }
     }
 }
@@ -490,6 +555,12 @@ private extension WorkoutActivityState {
         rest: .now ... .now.addingTimeInterval(180)
     )
 
+    static let restingWithHeartRate: WorkoutActivityState = {
+        var state = resting
+        state.heartRateBPM = 128
+        return state
+    }()
+
     static let firstWeek = WorkoutActivityState(
         exerciseName: "Barbell Back Squat",
         setText: "Set 1 of 2",
@@ -503,32 +574,42 @@ private extension WorkoutActivityState {
         canCompleteAtTarget: false,
         rest: nil
     )
+
+    static let allSetsDone = WorkoutActivityState.allSetsDone(workoutID: nil)
 }
 
 #Preview("Lock Screen", as: .content, using: RestActivityAttributes.preview) {
     RestTimerLiveActivity()
 } contentStates: {
     WorkoutActivityState.resting
+    WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
+    WorkoutActivityState.allSetsDone
 }
 
 #Preview("Island Compact", as: .dynamicIsland(.compact), using: RestActivityAttributes.preview) {
     RestTimerLiveActivity()
 } contentStates: {
     WorkoutActivityState.resting
+    WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
+    WorkoutActivityState.allSetsDone
 }
 
 #Preview("Island Expanded", as: .dynamicIsland(.expanded), using: RestActivityAttributes.preview) {
     RestTimerLiveActivity()
 } contentStates: {
     WorkoutActivityState.resting
+    WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
+    WorkoutActivityState.allSetsDone
 }
 
 #Preview("Island Minimal", as: .dynamicIsland(.minimal), using: RestActivityAttributes.preview) {
     RestTimerLiveActivity()
 } contentStates: {
     WorkoutActivityState.resting
+    WorkoutActivityState.restingWithHeartRate
     WorkoutActivityState.firstWeek
+    WorkoutActivityState.allSetsDone
 }

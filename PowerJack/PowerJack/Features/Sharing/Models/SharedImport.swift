@@ -180,7 +180,7 @@ extension SharedImport {
         let scored = library.compactMap { exercise -> (exercise: Exercise, share: Double)? in
             guard exercise.equipment.rawValue == shared.equipment,
                   exercise.customEquipmentName == shared.customEquipmentName,
-                  exercise.primaryMuscleFocus.rawValue == shared.primaryMuscle
+                  exercise.primaryMuscle.rawValue == shared.primaryMuscle
             else { return nil }
             let theirs = lookAlikeWords(exercise.exerciseName)
             let forward = ExerciseSearch.share(of: words, in: theirs)
@@ -217,6 +217,7 @@ extension SharedImport {
             mine.maxReps == shared.maxReps &&
             mine.fatigueLevel == shared.fatigueLevel &&
             mine.customRestTime == shared.customRestTime &&
+            (mine.timed == true) == (shared.timed == true) &&
             mine.movesLikeKeys == shared.movesLikeKeys
     }
 
@@ -251,6 +252,7 @@ extension SharedImport {
         draft.customEquipmentName = shared.customEquipmentName
         draft.primaryMuscle = primary
         draft.fatigueLevel = fatigue
+        draft.isTimed = shared.timed == true
         // Before the muscles, since a pick fills secondaries that are still empty.
         let keys = shared.movesLikeKeys.filter { MovesLike.entry($0) != nil }
         if !keys.isEmpty {

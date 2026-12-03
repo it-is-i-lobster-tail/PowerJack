@@ -14,14 +14,18 @@ struct ChartSearchResults {
 }
 
 /// Which tiles the Data tab shows. The gallery shows only charts with data. A search shows its best
-/// charts first, and lists the ones with no data for it apart.
+/// charts first, and lists the ones with no data for it apart. A chart the lifter starred moves to
+/// Favorites, so the gallery leaves it out of All charts until it is unstarred. A search still lists it.
 struct GalleryLayout {
     let shown: [GalleryCard]
     let filledCount: Int
     let empty: [GalleryCard]
 
-    init(results: ChartSearchResults, searching: Bool, showsAll: Bool, limit: Int) {
-        let filled = results.cards.filter { $0.result.figure != nil }
+    init(results: ChartSearchResults, searching: Bool, showsAll: Bool, limit: Int,
+         favorites: Set<TrainingStudy> = []) {
+        let filled = results.cards.filter { card in
+            card.result.figure != nil && (searching || !favorites.contains(card.id.study))
+        }
         filledCount = filled.count
         shown = searching && !showsAll ? Array(filled.prefix(limit)) : filled
         empty = searching ? results.cards.filter { $0.result.figure == nil } : []
@@ -58,7 +62,7 @@ extension ChartQuery {
             ScopeChip(label: period.label, isLift: false, removed: text(replacing: positions, with: nil))
         }
         var seen: [[Int]] = []
-        for parameter in [StudyParameter.load, .sets, .reps, .sessions, .weeks, .minutes, .comparisonDays] {
+        for parameter in [StudyParameter.load, .sets, .reps, .sessions, .minutes] {
             guard let value = parameters[parameter], let positions = parameterPositions[parameter],
                   !seen.contains(positions) else { continue }
             seen.append(positions)
@@ -68,9 +72,7 @@ extension ChartQuery {
             case .sets: label = parameters[.reps].map { "\(value)×\($0)" } ?? "\(value) sets"
             case .reps: label = "\(value) reps"
             case .sessions: label = "\(value) workouts"
-            case .weeks: label = "\(value) weeks"
             case .minutes: label = "\(value) min"
-            default: label = "\(value) days"
             }
             chips.append(ScopeChip(label: label, isLift: false, removed: text(replacing: positions, with: nil)))
         }
@@ -88,19 +90,21 @@ enum ChartSearch {
     /// Every chart with its saved controls, for an empty search. A chart the lifter never set up
     /// opens on a lift or muscle that has data.
     static func gallery(history: StudyHistory, saved: SavedStudyViews, interest: ChartInterest = ChartInterest(),
-                        cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
-        ChartSearchResults(cards: TrainingStudy.allCases.map { study in
+                        rank: [String: Double] = [:], cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
+        ChartSearchResults(cards: TrainingStudy.galleryTiles.map { study in
             let options = saved.has(study) ? saved[study]
                 : cache.defaultOptions(for: study, in: history, interest: interest)
             return GalleryCard(id: GalleryCardID(study: study, exerciseKeys: []), options: options,
-                               result: cache.result(for: study, options: options, in: history))
+                               result: cache.result(for: study, options: options, in: history, rank: rank))
         })
     }
 
     static func results(for query: ChartQuery, plan: ChartSearchPlan? = nil, history: StudyHistory,
-                        saved: SavedStudyViews, interest: ChartInterest = ChartInterest(), index: ChartIndex = .shared,
-                        cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
-        guard !query.isEmpty else { return gallery(history: history, saved: saved, interest: interest, cache: cache) }
+                        saved: SavedStudyViews, interest: ChartInterest = ChartInterest(), liftRank: [String: Double] = [:],
+                        index: ChartIndex = .shared, cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
+        guard !query.isEmpty else {
+            return gallery(history: history, saved: saved, interest: interest, rank: liftRank, cache: cache)
+        }
         let answer = answer(for: query, plan: plan, history: history)
         let note = note(for: query, history: history)
         // "Did I sleep enough?" has no chart. "Did sleep help my bench?" still shows the bench's charts.
@@ -116,8 +120,7 @@ enum ChartSearch {
             // A search made only of scope, such as "arms October", narrows every chart. A single day
             // with nothing else to rank by, as in "what did I do yesterday", leads with its workout log.
             guard let relevant = index.relevant(for: intent, where: { configurations[$0]?.isEmpty == false }) else {
-                guard case .day = query.period else { return TrainingStudy.allCases }
-                return ([.sessionLedger] + TrainingStudy.allCases).uniqued()
+                return TrainingStudy.allCases
             }
             return relevant
         }
@@ -128,13 +131,11 @@ enum ChartSearch {
             let rest = query.intent.dropLast(last.count).trimmingCharacters(in: .whitespaces)
             if !rest.isEmpty || query.hasScope || last.count < 4 { ranked = rank(rest) }
         }
-        // "squat vs deadlift" asks how two lifts relate.
-        let compared: [TrainingStudy] = query.comparesLifts ? [.relationship] : []
-        let studies = (compared + (plan?.studies ?? []) + ranked).uniqued()
+        let studies = ((plan?.studies ?? []) + ranked).uniqued()
         let cards = studies.flatMap { study in
             (configurations[study] ?? []).map { options in
                 GalleryCard(id: GalleryCardID(study: study, exerciseKeys: options.exerciseKeys), options: options,
-                            result: cache.result(for: study, options: options, in: history))
+                            result: cache.result(for: study, options: options, in: history, rank: liftRank))
             }
         }
         // Charts with matching history come first, in ranked order.
@@ -181,7 +182,7 @@ enum ChartSearch {
 /// plan then computes only the charts it hasn't shown yet.
 final class ChartResultCache {
     private var revision: Int?
-    private var entries: [TrainingStudy: [(options: StudyOptions, result: StudyResult)]] = [:]
+    private var entries: [TrainingStudy: [(options: StudyOptions, rank: [String: Double], result: StudyResult)]] = [:]
     private var count = 0
     /// Each chart's automatic choices, worked out once per history and kept while the lifter's
     /// interest ranks the same lifts and muscles first.
@@ -189,7 +190,10 @@ final class ChartResultCache {
     private var picker: ChartDefaults?
     private var interest: ChartInterest?
 
-    func result(for study: TrainingStudy, options: StudyOptions, in history: StudyHistory) -> StudyResult {
+    /// `rank` orders a page of lift graphs, most looked at first. Other charts ignore it.
+    func result(for study: TrainingStudy, options: StudyOptions, in history: StudyHistory,
+                rank: [String: Double] = [:]) -> StudyResult {
+        let rank = study == .strength ? rank : [:]
         // New sets, a new day or another unit change every chart. A long session of searches starts over too.
         if revision != history.revision {
             defaults = [:]
@@ -202,9 +206,11 @@ final class ChartResultCache {
             entries = [:]
             count = 0
         }
-        if let saved = entries[study]?.first(where: { $0.options == options }) { return saved.result }
-        let result = history.result(for: study, options: options)
-        entries[study, default: []].append((options, result))
+        if let saved = entries[study]?.first(where: { $0.options == options && $0.rank == rank }) { return saved.result }
+        var ranked = history
+        ranked.liftRank = rank
+        let result = ranked.result(for: study, options: options)
+        entries[study, default: []].append((options, rank, result))
         count += 1
         return result
     }

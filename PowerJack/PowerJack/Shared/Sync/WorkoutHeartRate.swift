@@ -17,6 +17,7 @@ final class WorkoutHeartRate {
 
     private(set) var bpm: Int? {
         didSet {
+            if bpm != nil && !hasReading { hasReading = true }
             #if os(iOS)
             if bpm != oldValue {
                 Task { await RestLiveActivityController.refreshHeartRate() }
@@ -24,6 +25,9 @@ final class WorkoutHeartRate {
             #endif
         }
     }
+    /// True from the first reading until `clear()`, so a short gap between samples keeps the
+    /// heart rate's place on screen. It changes far less often than `bpm`.
+    private(set) var hasReading = false
     @ObservationIgnored private var samples: [UUID: HeartRateSample] = [:]
     @ObservationIgnored private var refresh: Task<Void, Never>?
 
@@ -56,11 +60,13 @@ final class WorkoutHeartRate {
         refresh = nil
         samples.removeAll()
         bpm = nil
+        hasReading = false
     }
 }
 
 struct WorkoutHeartRateLabel: View {
-    let bpm: Int
+    /// Nil while the reading has dropped out: the label keeps its size and shows a faint heart.
+    let bpm: Int?
     var font: Font = .caption.weight(.medium)
     var showsUnit = true
     var usesZoneStyle = false
@@ -69,7 +75,8 @@ struct WorkoutHeartRateLabel: View {
 
     // Generic display bands use a reference maximum of 190 BPM.
     private var zoneStyle: (numberWeight: Font.Weight, heartScale: CGFloat, heartOpacity: Double) {
-        switch bpm {
+        guard let bpm else { return (.regular, 0.88, 0.25) }
+        return switch bpm {
         case ..<114: (.regular, 0.88, 0.5)
         case ..<133: (.medium, 0.94, 0.625)
         case ..<152: (.semibold, 1, 0.75)
@@ -96,13 +103,14 @@ struct WorkoutHeartRateLabel: View {
             }
             Group {
                 if showsUnit {
-                    Text("\(bpm) BPM")
+                    Text("\(number) BPM")
                 } else {
+                    // Room for three digits, with the number right after the heart and any spare room after it.
                     Text("888")
                         .fontWeight(usesZoneStyle ? .heavy : nil)
                         .hidden()
-                        .overlay(alignment: .trailing) {
-                            Text("\(bpm)")
+                        .overlay(alignment: .leading) {
+                            Text(number)
                                 .fontWeight(usesZoneStyle ? zoneStyle.numberWeight : nil)
                         }
                 }
@@ -111,7 +119,11 @@ struct WorkoutHeartRateLabel: View {
         }
         .font(font)
         .fixedSize()
+        // A new reading swaps the digits in place: nothing slides, fades or resizes.
+        .transaction { $0.animation = nil }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Heart rate, \(bpm) beats per minute")
+        .accessibilityLabel(bpm.map { "Heart rate, \($0) beats per minute" } ?? "Heart rate unavailable")
     }
+
+    private var number: String { bpm.map(String.init) ?? "" }
 }

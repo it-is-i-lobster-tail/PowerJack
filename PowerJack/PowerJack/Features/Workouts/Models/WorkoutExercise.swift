@@ -82,6 +82,9 @@ final class WorkoutExercise {
     var cardioRunIDValue: UUID?
     var cardioSecondsValue: Int?
     var cardioDistanceMetersValue: Double?
+    // True once the user changes this exercise's sets by hand before its workout starts (see `noteHandChange`).
+    // A rules update leaves it as it is. False on every row saved before it existed.
+    private var changedByHandValue: Bool = false
 
     /// Working sets only. Warmups don't count toward this.
     static let maxSets = 5
@@ -131,6 +134,8 @@ extension WorkoutExercise {
     var checkInSourcePain: LevelOfPain? { checkInSourcePainValue }
     // Warmups
     var warmupsDisabled: Bool { warmupsDisabledValue }
+    /// The exercise done today counts time, 5 seconds a rep. See `HoldTime`.
+    var isTimed: Bool { shownExercise?.isTimed == true }
     // Superset. Only exercises next to each other with the same ID count as one (see `Workout.exerciseGroups`).
     var supersetID: UUID? { supersetIDValue }
     // Progression
@@ -222,7 +227,7 @@ extension WorkoutExercise {
     }
     /// Disabled warmups stay out of sight, even ones logged before they were turned off.
     var showsWarmups: Bool {
-        !warmupsDisabledValue && !warmupSets.isEmpty
+        !warmupsDisabledValue && !warmupSets.isEmpty && !isTimed
     }
     /// Every warmup is complete or skipped.
     var warmupsDone: Bool {
@@ -318,10 +323,10 @@ extension WorkoutExercise {
             workoutSet.skip()
         }
     }
-    /// Undoes Skip Workout. Skip Workout locks the exercises it skips, so one skipped earlier with Skip Exercise
-    /// (still open) stays skipped. Warmups passed over by a logged working set stay skipped too.
-    func unskipWorkout() {
-        guard statusValue == .skipped, lockedValue else { return }
+    /// Undoes Skip Workout or a program's stop. Both lock the exercises they end, so one skipped earlier with
+    /// Skip Exercise (still open) stays skipped. Warmups passed over by a logged working set stay skipped too.
+    func reopenWithWorkout() {
+        guard statusValue == .skipped || statusValue == .stopped, lockedValue else { return }
         statusValue = Status.active
         lockedValue = false
         unskipSets()
@@ -466,15 +471,15 @@ extension WorkoutExercise {
     }
     /// Adds the warmup sets every exercise starts with. Call before adding working sets.
     func addWarmupSets() {
-        for _ in 0..<Self.initialWarmupSets {
+        for _ in 0..<Self.initialWarmupSets where canAddSet(type: .warmup) {
             _ = addSet(type: .warmup)
         }
     }
-    /// Warmups are capped at `maxWarmupSets` and left out while they're disabled.
+    /// Warmups are capped at `maxWarmupSets` and left out while they're disabled. A timed hold has none.
     /// Working sets are capped at `maxSets`.
     func canAddSet(type: SetType) -> Bool {
         switch type {
-        case .warmup: warmupSets.count < Self.maxWarmupSets && !warmupsDisabledValue
+        case .warmup: warmupSets.count < Self.maxWarmupSets && !warmupsDisabledValue && !isTimed
         case .working: workingSets.count < Self.maxSets
         }
     }
@@ -578,6 +583,24 @@ extension WorkoutExercise {
         progressionNoteValue = note
         TraceLog.record(.workout, "Progression for \(traceDescription): \(code ?? "no code"), reps left target \(rirTarget.map(String.init) ?? "none")")
     }
+    /// Records a strength lift's one-rep max and plan lines once the lifter confirms the max, which can be
+    /// during the workout, before any set is logged (see `WorkoutExercise+Lift`).
+    func setConfirmedLiftPlan(maxPounds: Double?, code: String, note: String?) {
+        guard !hasLoggedSets, !isFinished else {
+            Logger.workoutExercise.warning("Can only confirm the max of a lift with nothing logged.")
+            return
+        }
+        progressionCodeValue = code
+        progressionNoteValue = note
+        powerJackLoadTargetValue = maxPounds
+        TraceLog.record(.workout, "Confirmed max for \(traceDescription): \(maxPounds.map { "\(Int($0)) lb" } ?? "by feel")")
+    }
+    /// The line that says where a new lift's suggested weights came from (see `StartingWeights`). It can be
+    /// written during the workout, for an exercise added or changed before anything is logged.
+    func setStartingNote(_ note: String?) {
+        guard !hasLoggedSets, !isFinished else { return }
+        progressionNoteValue = note
+    }
     /// Records Strengthen's slot targets on a planned exercise. A priority lift's first working set is its top set,
     /// rated on its own like a PowerJack TOP set, so it shares those fields.
     func setStrengthTargets(role: StrengthRole, reps: Int?, repOffset: Int?, intendedLoadKg: Double?, topSets: Int = 0) {
@@ -600,12 +623,24 @@ extension WorkoutExercise {
             return
         }
         clearPlan()
+        changedByHandValue = false
         if checkInValue == .pending {
             checkInValue = .none
             checkInSourcePainValue = nil
             lockedValue = false
         }
     }
+    /// Records a change the user made by hand to an exercise whose workout hasn't started: sets added or
+    /// removed, warmups turned off or on, the exercise changed or subbed.
+    func noteHandChange() {
+        guard status == .planned else { return }
+        changedByHandValue = true
+    }
+    /// True during a rules update (see `Program.updateToCurrentRules`): planners then skip exercises the
+    /// user changed by hand. Reset Progression runs without it and replans them too.
+    @TaskLocal static var keepingHandChanges = false
+    /// Whether a planner replanning this exercise's week should leave it as it is.
+    var keepsHandChanges: Bool { changedByHandValue && Self.keepingHandChanges }
     /// Forgets what a planner wrote for this slot: its effort target, reason line, and Strengthen and PowerJack targets.
     private func clearPlan() {
         rirTargetValue = nil
@@ -626,8 +661,8 @@ extension WorkoutExercise {
         for warmup in warmupSets {
             deleteSet(warmup)
         }
-        // Disabled warmups stay off (see `canAddSet`).
-        for set in sets {
+        // Disabled warmups stay off, and a timed hold has none (see `canAddSet`).
+        for set in sets where canAddSet(type: .warmup) {
             addPlannedSet(type: .warmup, plannedReps: set.reps, plannedWeightTenthsPounds: set.weightTenthsPounds)
         }
     }
@@ -731,6 +766,7 @@ extension WorkoutExercise {
         clearPlan()
         deleteAllSets()
         addInitialSets()
+        suggestStartingWeights()
     }
     /// Adds the warmups and working sets every exercise starts with.
     func addInitialSets() {
@@ -851,12 +887,12 @@ extension WorkoutExercise {
 
     /// Makes this row match the iPhone's copy of it. Sets are matched by the caller.
     func apply(_ state: WorkoutExerciseState, exercise: Exercise?, substitute: Exercise?) {
-        syncIDValue = state.syncID
-        if let exercise { exerciseValue = exercise }
-        substituteValue = substitute
-        orderValue = state.order
-        statusValue = state.status
-        lockedValue = state.locked
+        set(\.syncIDValue, state.syncID)
+        if let exercise, exerciseValue !== exercise { exerciseValue = exercise }
+        if substituteValue !== substitute { substituteValue = substitute }
+        set(\.orderValue, state.order)
+        set(\.statusValue, state.status)
+        set(\.lockedValue, state.locked)
         if let feedback = state.feedback {
             if let feedbackValue {
                 feedbackValue.apply(feedback)
@@ -867,25 +903,25 @@ extension WorkoutExercise {
             self.feedbackValue = nil
             modelContext?.delete(feedbackValue)
         }
-        checkInValue = state.checkIn
-        checkInSourcePainValue = state.checkInSourcePain
-        warmupsDisabledValue = state.warmupsDisabled
-        warmupRestoreCountValue = state.warmupRestoreCount
-        supersetIDValue = state.supersetID
-        rirTargetValue = state.rirTarget
-        progressionCodeValue = state.progressionCode
-        progressionNoteValue = state.progressionNote
-        strengthRoleValue = state.strengthRole
-        targetRepsValue = state.targetReps
-        repOffsetValue = state.repOffset
-        intendedLoadKgValue = state.intendedLoadKg
-        powerJackRoleValue = state.powerJackRole
-        powerJackTagValue = state.powerJackTag
-        powerJackTopSetsValue = state.powerJackTopSets
-        powerJackTopRIRValue = state.powerJackTopRIR
-        powerJackLoadTargetValue = state.powerJackLoadTarget
-        powerJackTopLoadTargetValue = state.powerJackTopLoadTarget
-        powerJackCalibratingValue = state.powerJackCalibrating
+        set(\.checkInValue, state.checkIn)
+        set(\.checkInSourcePainValue, state.checkInSourcePain)
+        set(\.warmupsDisabledValue, state.warmupsDisabled)
+        set(\.warmupRestoreCountValue, state.warmupRestoreCount)
+        set(\.supersetIDValue, state.supersetID)
+        set(\.rirTargetValue, state.rirTarget)
+        set(\.progressionCodeValue, state.progressionCode)
+        set(\.progressionNoteValue, state.progressionNote)
+        set(\.strengthRoleValue, state.strengthRole)
+        set(\.targetRepsValue, state.targetReps)
+        set(\.repOffsetValue, state.repOffset)
+        set(\.intendedLoadKgValue, state.intendedLoadKg)
+        set(\.powerJackRoleValue, state.powerJackRole)
+        set(\.powerJackTagValue, state.powerJackTag)
+        set(\.powerJackTopSetsValue, state.powerJackTopSets)
+        set(\.powerJackTopRIRValue, state.powerJackTopRIR)
+        set(\.powerJackLoadTargetValue, state.powerJackLoadTarget)
+        set(\.powerJackTopLoadTargetValue, state.powerJackTopLoadTarget)
+        set(\.powerJackCalibratingValue, state.powerJackCalibrating)
     }
 
     func attach(_ workoutSet: WorkoutSet) {

@@ -29,8 +29,11 @@ extension Workout {
     /// The rest after the most recently completed set, while its exercise or superset still has a set waiting.
     /// Finishing the last set starts no rest, so the next exercise begins without a timer.
     /// A superset rests once each round is done, for the longest rest of the exercises in that round.
+    /// A paused workout has no rest, so the timer, its buzzes, the voice and the watch alerts all stop.
+    /// Resuming brings back only the time left on the clock, so a rest that ran out while paused stays gone.
     var currentRest: RestPeriod? {
         guard
+            !isPaused,
             let latest = latestCompletedSet,
             let current = currentSet,
             let exercise = current.workoutExercise.shownExercise
@@ -72,7 +75,8 @@ extension Workout {
             repsLeft: nextSet.isWarmup ? nil : current.workoutExercise.rirTarget,
             weightTenthsPounds: exercise.repsOnly ? nil : weight,
             usesKilograms: WeightUnit.current == .kilograms,
-            bandName: exercise.usesBands ? nextSet.upcomingBand?.name : nil
+            bandName: exercise.usesBands ? nextSet.upcomingBand?.name : nil,
+            timed: exercise.isTimed ? true : nil
         )
     }
 
@@ -98,5 +102,13 @@ extension Workout {
             }
         }
         return latest
+    }
+}
+
+extension WorkoutExercise {
+    /// The rest after this exercise's sets: its own custom rest, or the rest its fatigue level gives.
+    /// Every program uses this one rule, so the timer always matches the exercise's Rest Between Sets.
+    var restDuration: Duration {
+        shownExercise?.restDuration ?? .zero
     }
 }

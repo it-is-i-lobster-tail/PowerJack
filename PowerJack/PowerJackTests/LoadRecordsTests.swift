@@ -28,21 +28,20 @@ struct LoadRecordsTests {
         return StudyHistory(programs: [], archive: records.map(\.archived), logs: [], unit: .pounds, today: now)
     }
 
-    @Test("The chart has no target reps setting")
-    func noRepsSetting() {
-        #expect(TrainingStudy.records.parameters.isEmpty)
-    }
-
     @Test("A view saved with target reps still opens, showing every rep count with no reps in the title")
     func oldSavedTargetReps() throws {
         // Earlier versions saved the records chart's target reps with its other choices.
         let saved = Data(#"{"8":{"period":{"all":{}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"bar","parameters":["reps",8]}}"#.utf8)
         let options = SavedStudyViews(data: saved)[.records]
-        #expect(options.period == .all && options.presentation == .bar)
+        #expect(options.range == .all && options.presentation == .bar)
 
         let result = history().result(for: .records, options: options)
-        #expect(result.alternateBars.map(\.label) == ["5", "8", "10"])
-        #expect(result.displayTitle == "Load Records by Rep Count for Back Squat · All History")
+        guard case .bars(let bars) = result.figure else {
+            Issue.record("Expected a bar for each rep count")
+            return
+        }
+        #expect(bars.map(\.label) == ["5", "8", "10"])
+        #expect(result.displayTitle == "Records", "all history is the chart's default")
         #expect(!result.galleryCaption.contains("8"))
     }
 
@@ -54,8 +53,11 @@ struct LoadRecordsTests {
         let options = query.options(for: .records, saved: StudyOptions(), history: history)
         #expect(!options.isEmpty)
         for option in options {
-            #expect(option.parameters[.reps] == nil)
-            #expect(history.result(for: .records, options: option).alternateBars.count == 3)
+            guard case .bars(let bars) = history.result(for: .records, options: option).figure else {
+                Issue.record("Expected records")
+                return
+            }
+            #expect(bars.count == 3)
         }
     }
 }

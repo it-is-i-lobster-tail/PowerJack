@@ -29,7 +29,7 @@ enum WorkoutPreviewCopy {
             lines = ["A lighter lift still counts. The plates can take a breather.", "Even dumbbells get a slow day."]
         } else {
             switch preview.mainMuscle {
-            case .quads, .glutes, .hamstrings, .calves:
+            case .quads, .glutes, .hamstrings, .calves, .adductors:
                 lines = ["Stairs will be hard after this leg day.", "Your legs have plans."]
             case .back:
                 lines = ["Big back day coming up!", "The rows are calling."]

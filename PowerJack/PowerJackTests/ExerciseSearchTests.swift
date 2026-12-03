@@ -45,12 +45,12 @@ struct ExerciseSearchTests {
         func shown(_ query: String) -> [String] { ranked(query, in: index, all) }
 
         let squats = entries { $0.profile.family == .squat || $0.profile.family == .splitSquatLunge }
-        #expect(squats.count == 20)
+        #expect(squats.count == 22)
         #expect(Set(shown("squats")).isSuperset(of: squats))
 
         let primary = entries { $0.primaryMuscle == .hamstrings }
         let hamstrings = entries { $0.primaryMuscle == .hamstrings || $0.secondaryMuscles.contains(.hamstrings) }
-        #expect(hamstrings.count == 37)
+        #expect(hamstrings.count == 42)
         let hamstring = shown("hamstring")
         #expect(Set(hamstring).isSuperset(of: hamstrings))
         #expect(Set(hamstring.prefix(primary.count)) == primary)
@@ -66,6 +66,60 @@ struct ExerciseSearchTests {
         #expect(shown("hex bar shrug").first == "trap-bar-shrug")
         #expect(shown("knee extension").prefix(3).contains("leg-extension"))
         #expect(shown("peanut butter").isEmpty)
+    }
+
+    @Test("Every catalog alias finds its exercise")
+    func catalogAliases() {
+        let index = ExerciseSearch.Index(ExerciseCatalog.entries.map { ExerciseSearch.Document($0) }, encoder: nil)
+        for entry in ExerciseCatalog.entries {
+            let name = ExerciseCatalog.matchingName(entry.name)
+            #expect(entry.aliases.contains { !ExerciseQuery.words($0).isEmpty && ExerciseCatalog.matchingName($0) != name }, "\(entry.id)")
+            for alias in entry.aliases {
+                let hits = index.rank(ExerciseQuery(alias))
+                #expect(hits.contains { $0.key == "catalog:\(entry.id)" }, "\(alias) → \(entry.name)")
+            }
+        }
+    }
+
+    @Test("Aliases distinguish grips and equipment and survive a rename")
+    func specificAliases() throws {
+        let all = try exercises()
+        let press = try #require(all.first { $0.catalogID == "barbell-overhead-press" })
+        press.exerciseName = "My standing press"
+        let index = index(all)
+        for (query, id) in [("DB RDL", "dumbbell-romanian-deadlift"), ("supinated pullup", "chin-up"),
+                            ("pronated grip pull-up", "pull-up"), ("OHP", "barbell-overhead-press"),
+                            ("pull ups reverse grip", "chin-up"), ("pull ups forward grip", "pull-up"),
+                            ("rope triceps pressdown", "rope-pushdown"), ("low pulley crossover", "low-to-high-cable-fly"),
+                            ("reverse grip lat pulldown", "underhand-lat-pulldown"), ("banded side steps", "lateral-band-walk"),
+                            ("My standing press", "barbell-overhead-press")] {
+            let matches = ranked(query, in: index, all)
+            #expect(matches.first == id, "\(query)")
+            #expect(matches.filter { $0 == id }.count == 1)
+        }
+        for (query, ids) in [
+            ("RFESS", ["dumbbell-bulgarian-split-squat", "smith-machine-bulgarian-split-squat"]),
+            ("back fly", ["dumbbell-reverse-fly", "cable-reverse-fly", "reverse-pec-deck"]),
+            ("Scott curl", ["ez-bar-preacher-curl", "dumbbell-preacher-curl", "machine-preacher-curl", "cable-preacher-curl"]),
+        ] {
+            #expect(Set(ranked(query, in: index, all).prefix(ids.count)) == Set(ids), "\(query)")
+        }
+        let variants = entries { $0.id.contains("romanian-deadlift") }
+        #expect(variants.isSubset(of: Set(ranked("RDL", in: index, all))))
+    }
+
+    @Test("Common gym words for leg and glute machines find them first")
+    func legAndGluteGymWords() throws {
+        let all = try exercises()
+        let index = index(all)
+        for (query, id) in [("abductor machine", "machine-hip-abduction"), ("hip abductor", "machine-hip-abduction"),
+                            ("adductor machine", "machine-hip-adduction"), ("hip adductor", "machine-hip-adduction"),
+                            ("45 degree back extension", "back-extension"), ("glute hyperextension", "back-extension"),
+                            ("monster walk", "lateral-band-walk"), ("crab walk", "lateral-band-walk"),
+                            ("stiff leg deadlift", "barbell-romanian-deadlift"), ("SLDL", "barbell-romanian-deadlift"),
+                            ("DB SLDL", "dumbbell-romanian-deadlift"), ("glute pull through", "cable-pull-through")] {
+            #expect(ranked(query, in: index, all).first == id, "\(query)")
+        }
     }
 
     // MARK: - Familiarity
@@ -144,7 +198,7 @@ struct ExerciseSearchTests {
         try context.save()
         let all = try exercises()
         let index = index(all)
-        let legs: Set<Muscle> = [.quads, .glutes, .hamstrings, .calves]
+        let legs: Set<Muscle> = [.quads, .glutes, .hamstrings, .calves, .adductors]
         func primaries(_ ids: [String]) -> [Muscle] {
             ids.map { id in ExerciseCatalog.entries.first { $0.id == id }?.primaryMuscle ?? .quads }
         }
@@ -156,12 +210,15 @@ struct ExerciseSearchTests {
             #expect(primaries(Array(ids.prefix(5))).allSatisfy(legs.contains), "\(query)")
         }
         #expect(primaries(Array(ranked("pecs", in: index, all).prefix(5))).allSatisfy { $0 == .chest })
+        for query in ["adductors", "inner thighs"] {
+            #expect(Set(ranked(query, in: index, all).prefix(2)) == ["machine-hip-adduction", "cable-hip-adduction"])
+        }
         #expect(primaries(Array(ranked("core training", in: index, all).prefix(5))).allSatisfy { [.abs, .obliques].contains($0) })
         #expect(primaries(Array(ranked("arm day", in: index, all).prefix(5))).allSatisfy { [.biceps, .triceps].contains($0) })
         #expect(ranked("peanut butter", in: index, all).isEmpty)
         // Leg Press Calf Raise holds both words, after the leg press itself.
         #expect(ranked("leg press", in: index, all) == ["leg-press", "leg-press-calf-raise"])
-        #expect(Set(ranked("leg curls", in: index, all)) == ["seated-leg-curl", "lying-leg-curl", "sliding-leg-curl", "nordic-hamstring-curl"])
+        #expect(Set(ranked("leg curls", in: index, all)) == ["seated-leg-curl", "lying-leg-curl", "sliding-leg-curl", "nordic-hamstring-curl", "standing-cable-leg-curl"])
         // Equipment ranks first but no longer hides the rest.
         let presses = ranked("dumbbell bench press", in: index, all)
         let dumbbellBench = entries { $0.equipment == .dumbbell && $0.name.contains("Bench Press") }
@@ -179,7 +236,7 @@ struct ExerciseSearchTests {
         try context.save()
         let all = try exercises()
         let index = index(all)
-        let direct = all.filter { [.biceps, .triceps].contains($0.primaryMuscleFocus) }.map { $0.catalogID ?? $0.exerciseName }
+        let direct = all.filter { [.biceps, .triceps].contains($0.primaryMuscle) }.map { $0.catalogID ?? $0.exerciseName }
         for query in ["arms", "ARM", "arm day", "pulling with my arms"] {
             let result = ranked(query, in: index, all)
             let directRanks = try direct.map { id in try #require(result.firstIndex(of: id), "\(query) \(id)") }
@@ -195,6 +252,38 @@ struct ExerciseSearchTests {
         let dumbbells = ranked("dumbbell arms", in: index, all)
         #expect(dumbbells.contains("one-arm-dumbbell-row"))
         #expect(dumbbells.first.map { catalog($0).equipment } == .dumbbell)
+    }
+
+    @Test("Every grip, cable and band variation can be picked by name, and gym aliases point to one history")
+    func gripCableAndBandSearch() throws {
+        let all = try exercises()
+        let index = index(all)
+        for entry in ExerciseCatalog.gripCableAndBandEntries {
+            #expect(ranked(entry.name, in: index, all).first == entry.id, "\(entry.name)")
+        }
+        for (name, id) in [("V-bar row", "close-grip-cable-row"), ("underhand pullups", "chin-up"),
+                           ("pushdown", "cable-triceps-pushdown"), ("band Pallof press", "band-pallof-press")] {
+            #expect(ranked(name, in: index, all).first == id, "\(name)")
+        }
+        let bandIDs = entries { $0.equipment == .bands }
+        #expect(bandIDs.count == 8)
+        #expect(Set(ranked("bands", in: index, all).prefix(8)) == bandIDs)
+    }
+
+    @Test("Glute moves are found by the names lifters use online")
+    func gluteSlangSearch() throws {
+        let all = try exercises()
+        let index = index(all)
+        for entry in ExerciseCatalog.gluteEntries + ExerciseCatalog.lowerBodyEntries {
+            #expect(ranked(entry.name, in: index, all).first == entry.id, "\(entry.name)")
+        }
+        for (name, id) in [("donkey kick", "cable-donkey-kick"), ("mule kick", "cable-donkey-kick"),
+                           ("fire hydrant", "cable-hip-abduction"), ("curtsy lunge", "dumbbell-curtsy-lunge"),
+                           ("45 degree kickback", "cable-glute-kickback"), ("hip thrust machine", "machine-hip-thrust"),
+                           ("B-stance hip thrust", "single-leg-hip-thrust"), ("sumo squat", "dumbbell-sumo-squat"),
+                           ("plie squat", "dumbbell-sumo-squat"), ("kickback machine", "machine-glute-kickback")] {
+            #expect(ranked(name, in: index, all).first == id, "\(name)")
+        }
     }
 
     @Test("Warm searches complete within an interactive latency budget")
@@ -227,9 +316,9 @@ struct ExerciseSearchTests {
 struct ExerciseQueryTests {
     @Test("Names and queries read joined, hyphenated, plural and shorthand forms alike", arguments: [
         ("Pull-Ups", ["pull", "up"]), ("pullups", ["pullup"]), ("pull ups", ["pull", "up"]),
-        ("DB press", ["dumbbell", "press"]), ("ohp", ["overhead", "press"]), ("military press", ["overhead", "press"]),
-        ("RDLs", ["romanian", "deadlift"]), ("hex bar", ["trap", "bar"]), ("pec deck", ["chest", "fly"]),
-        ("skullcrushers", ["skull", "crusher"]), ("chins", ["chin", "up"]), ("EZ-Bar curls", ["ez", "bar", "curl"]),
+        ("DB press", ["dumbbell", "press"]), ("ohp", ["ohp"]), ("military press", ["military", "press"]),
+        ("RDLs", ["rdl"]), ("hex bar", ["trap", "bar"]), ("pec deck", ["pec", "deck"]),
+        ("skullcrushers", ["skullcrusher"]), ("chins", ["chin"]), ("EZ-Bar curls", ["ez", "bar", "curl"]),
         ("ez curl", ["ez", "bar", "curl"]), ("Crème squats", ["creme", "squat"]), ("LegPress", ["leg", "press"]),
         ("calves for my legs", ["calf", "leg"]),
     ])

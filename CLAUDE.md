@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 PowerJack is a native iOS strength-training app: SwiftUI + SwiftData, Swift Testing, no third-party dependencies.
 
 - Xcode project: `PowerJack/PowerJack.xcodeproj`, single scheme `PowerJack`, targets `PowerJack` and `PowerJackTests` (bundle IDs `com.stanleycloud.*`).
-- iPhone only, deployment target iOS 26.2.
+- iPhone only, deployment target iOS 27.0.
 - Build settings: `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` and approachable concurrency, so code is main-actor isolated unless marked otherwise. Tests are `@MainActor` too.
 - The target uses file-system-synchronized groups, so new `.swift` files under `PowerJack/PowerJack/` are picked up automatically. There's no need to edit `project.pbxproj` to add files.
 

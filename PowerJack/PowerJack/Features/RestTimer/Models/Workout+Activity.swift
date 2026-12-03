@@ -12,15 +12,13 @@ extension Workout {
     /// A rest that has already run out is left off: iOS drops an activity that starts out stale.
     /// A paused workout has none, so pausing ends the Live Activity and resuming brings it back. Nor does a
     /// cardio step: the run is in Wind Run, and the next lift's sets come back once it's done.
+    /// Once every set is done it stays up and asks for Review, until the workout is finished or discarded.
     func activityState(at now: Date = .now) -> WorkoutActivityState? {
-        guard
-            !isPaused,
-            !isOnCardioStep,
-            let current = currentSet,
-            let exercise = current.workoutExercise.shownExercise
-        else {
-            return nil
+        guard status == .active, !isPaused, !isOnCardioStep else { return nil }
+        guard let current = currentSet else {
+            return workoutExercises.isEmpty ? nil : .allSetsDone(workoutID: syncID?.uuidString)
         }
+        guard let exercise = current.workoutExercise.shownExercise else { return nil }
 
         let workoutExercise = current.workoutExercise
         let workoutSet = current.workoutSet
@@ -84,7 +82,8 @@ extension WorkoutSet {
             reps: upcomingReps,
             weightTenthsPounds: repsOnly ? nil : upcomingWeightTenthsPounds,
             usesKilograms: WeightUnit.current == .kilograms,
-            band: upcomingBand?.name
+            band: upcomingBand?.name,
+            timed: workoutExerciseValue?.isTimed == true ? true : nil
         )
     }
 
@@ -110,8 +109,9 @@ extension WorkoutSet {
 }
 
 extension Program {
-    /// e.g. "Day 2 · Week 1".
+    /// e.g. "Day 2 · Week 1", or "Travel Week 1 · Day 2" on a trip.
     func activityTitle(for workout: Workout) -> String {
+        if let travel = travelTitle(for: workout) { return travel }
         let day = "Day \(workout.order + 1)"
         guard let week = weekNumber(containing: workout) else { return day }
         return "\(day) · Week \(week)"

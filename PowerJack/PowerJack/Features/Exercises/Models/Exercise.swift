@@ -26,8 +26,11 @@ final class Exercise {
     // them can't read: those exercises store `.bodyweight` with `addsToBodyweightValue` or `usesBandsValue`,
     // so older ones see bodyweight.
     private var exerciseEquipment: Equipment = Equipment.barbell
-    var primaryMuscleFocus: Muscle = Muscle.chest
-    var secondaryMusclesValue: [Muscle] = []
+    // Keep these original fields readable by earlier versions. See `primaryMuscle`.
+    private var primaryMuscleFocus: Muscle = Muscle.chest
+    private var primaryIsAdductorsValue: Bool = false
+    private var secondaryMusclesValue: [Muscle] = []
+    private var secondaryMuscleNamesValue: [String]? = nil
     var userCreatedValue: Bool = false
     // Older stores can contain user-created versions of the two lifts the catalog adopted.
     // A custom lift created today keeps its own identity even if its name matches either one.
@@ -61,6 +64,13 @@ final class Exercise {
     // When the lifter archived their own exercise: search and pickers hide it, its history stays.
     // Nil for every row saved before this field existed, so old stores load as not archived.
     var archivedAtValue: Date? = nil
+    // True for timed sets, such as planks: each set's reps are 5 seconds held. See `HoldTime`.
+    // Defaults to false, so older stores and older versions read every exercise as counting reps.
+    private var timedValue: Bool = false
+    // The one-rep max (pounds) the lifter entered, and when. It's the lift's max until a strength session
+    // started after it (see `LiftMax`). Nil for every row saved before these fields existed.
+    var enteredMaxPoundsValue: Double? = nil
+    var enteredMaxAtValue: Date? = nil
 
     static let defaultMinReps = 5
     // No exercise can set a minimum rep target below this.
@@ -84,8 +94,10 @@ final class Exercise {
         self.exerciseEquipment = exerciseEquipment.stored
         self.addsToBodyweightValue = exerciseEquipment == .loadableBodyweight
         self.usesBandsValue = exerciseEquipment == .bands
-        self.primaryMuscleFocus = primaryMuscleFocus
-        self.secondaryMusclesValue = secondaryMuscles
+        self.primaryMuscleFocus = primaryMuscleFocus.legacyGroup
+        self.primaryIsAdductorsValue = primaryMuscleFocus == .adductors
+        self.secondaryMusclesValue = secondaryMuscles.legacyGroups
+        self.secondaryMuscleNamesValue = secondaryMuscles.detailedGroupNames
         self.userCreatedValue = userCreated
         self.keepsCustomIdentity = userCreated
         self.minRepsValue = minReps
@@ -110,10 +122,19 @@ extension Exercise {
             usesBandsValue = newValue == .bands
         }
     }
-    var secondaryMuscles: [Muscle] {
-        get { secondaryMusclesValue.sorted { $0.rawValue < $1.rawValue } }
+    var primaryMuscle: Muscle {
+        get { primaryIsAdductorsValue && primaryMuscleFocus == .quads ? .adductors : primaryMuscleFocus }
         set {
-            secondaryMusclesValue = newValue
+            primaryMuscleFocus = newValue.legacyGroup
+            primaryIsAdductorsValue = newValue == .adductors
+        }
+    }
+    var secondaryMusclesInOrder: [Muscle] { secondaryMusclesValue.resolvingGroups(secondaryMuscleNamesValue) }
+    var secondaryMuscles: [Muscle] {
+        get { secondaryMusclesInOrder.sorted { $0.rawValue < $1.rawValue } }
+        set {
+            secondaryMusclesValue = newValue.legacyGroups
+            secondaryMuscleNamesValue = newValue.detailedGroupNames
         }
     }
     var userCreated: Bool { userCreatedValue }
@@ -135,6 +156,11 @@ extension Exercise {
     var usesBands: Bool { equipment == .bands }
     /// The band list this exercise's sets pick from: the lifter's own band equipment, or the built-in one.
     var bandCategory: String { usesBands ? (customEquipmentName ?? "") : "" }
+    /// Counts time instead of reps: a set of 9 reps is a 0:45 hold. See `HoldTime`.
+    var isTimed: Bool {
+        get { timedValue }
+        set { timedValue = newValue }
+    }
     // Weighted pull-ups and dips: the weight is what's added to the body, and 0 is bodyweight alone.
     var addsToBodyweight: Bool { equipment == .loadableBodyweight }
     // Fatigue level
@@ -183,7 +209,10 @@ extension Exercise {
             maxReps: maxRepsValue,
             fatigueLevel: fatigueLevelValue,
             customRestTime: customRestTimeValue,
-            keepsCustomIdentity: keepsCustomIdentity ? true : nil
+            keepsCustomIdentity: keepsCustomIdentity ? true : nil,
+            primaryIsAdductors: primaryMuscle == .adductors ? true : nil,
+            secondaryMuscleNames: secondaryMusclesInOrder.detailedGroupNames,
+            timed: timedValue ? true : nil
         )
     }
 
@@ -196,26 +225,34 @@ extension Exercise {
     }
 
     func apply(_ state: ExerciseState) {
-        catalogID = state.catalogID
-        syncIDValue = state.syncID
-        exerciseName = state.name
-        customEquipmentName = state.customEquipmentName
-        exerciseEquipment = state.equipment.stored
-        addsToBodyweightValue = state.addsToBodyweight == true || state.equipment == .loadableBodyweight
-        usesBandsValue = state.usesBands == true || state.equipment == .bands
-        primaryMuscleFocus = state.primaryMuscle
-        secondaryMusclesValue = state.secondaryMuscles
-        userCreatedValue = state.userCreated
-        if state.keepsCustomIdentity == true { keepsCustomIdentity = true }
-        createdAtValue = state.createdAt.addingTimeInterval(1)
-        minRepsValue = state.minReps
-        maxRepsValue = state.maxReps
-        fatigueLevelValue = state.fatigueLevel
-        customRestTimeValue = state.customRestTime
+        set(\.catalogID, state.catalogID)
+        set(\.syncIDValue, state.syncID)
+        set(\.exerciseName, state.name)
+        set(\.customEquipmentName, state.customEquipmentName)
+        set(\.exerciseEquipment, state.equipment.stored)
+        set(\.addsToBodyweightValue, state.addsToBodyweight == true || state.equipment == .loadableBodyweight)
+        set(\.usesBandsValue, state.usesBands == true || state.equipment == .bands)
+        set(\.primaryMuscleFocus, state.primaryMuscle)
+        set(\.primaryIsAdductorsValue, state.primaryIsAdductors == true ||
+            state.catalogID.flatMap { ExerciseCatalog.entriesByID[$0]?.primaryMuscle } == .adductors)
+        set(\.secondaryMusclesValue, state.secondaryMuscles)
+        set(\.secondaryMuscleNamesValue, state.secondaryMuscleNames)
+        set(\.userCreatedValue, state.userCreated)
+        if state.keepsCustomIdentity == true { set(\.keepsCustomIdentity, true) }
+        set(\.createdAtValue, state.createdAt.addingTimeInterval(1))
+        set(\.minRepsValue, state.minReps)
+        set(\.maxRepsValue, state.maxReps)
+        set(\.fatigueLevelValue, state.fatigueLevel)
+        set(\.customRestTimeValue, state.customRestTime)
+        set(\.timedValue, state.timed == true)
     }
 
     /// Points every row using `duplicate` at this exercise, so `duplicate` can be deleted.
     func takeOverRows(of duplicate: Exercise) {
+        if let date = duplicate.enteredMaxAtValue, date > enteredMaxAtValue ?? .distantPast {
+            enteredMaxPoundsValue = duplicate.enteredMaxPoundsValue
+            enteredMaxAtValue = date
+        }
         for action in duplicate.jointActions ?? [] {
             action.exercise = self
         }

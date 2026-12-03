@@ -242,47 +242,38 @@ struct BandsTests {
 
     // MARK: History
 
-    @Test("The export leaves the weight blank on band sets and adds Target Band and Band at the end")
+    @Test("The export leaves the weight blank on band sets and adds Target Band and Band near the end")
     func exportColumns() throws {
         let columns = HistoryExport.columns(unit: .pounds)
-        #expect(columns.suffix(2) == ["Target Band", "Band"])
+        #expect(columns.suffix(4) == ["Target Band", "Band", "Target Seconds", "Seconds"])
+        let band = try #require(columns.firstIndex(of: "Band"))
 
         let program = try makeBandProgram()
         let bands = BandList.all(in: "", context: context)
         try finishWeek(of: program, band: bands[0], reps: 12)
         let csv = HistoryExport.csv(for: [program], unit: .pounds)
         let rows = csv.split(separator: "\r\n").map { $0.split(separator: ",", omittingEmptySubsequences: false).map(String.init) }
-        let logged = try #require(rows.first { $0.count == columns.count && $0.last == "Yellow" })
+        let logged = try #require(rows.first { $0.count == columns.count && $0[band] == "Yellow" })
         #expect(logged[columns.firstIndex(of: "Weight (lb)")!].isEmpty)
         #expect(logged[columns.firstIndex(of: "Target Weight (lb)")!].isEmpty)
         // Week 2 was planned on Red, a band up.
-        #expect(rows.contains { $0.count == columns.count && $0[columns.count - 2] == "Red" && $0.last == "" })
+        #expect(rows.contains { $0.count == columns.count && $0[band - 1] == "Red" && $0[band] == "" })
     }
 
-    @Test("A hidden band still shows on the sets that used it, in the Data tab and the band chart")
-    func hiddenBandsStillShow() throws {
+    @Test("Band sets show in the Data tab as reps only")
+    func bandSetsRepsOnly() throws {
         let program = try makeBandProgram()
         let bands = BandList.all(in: "", context: context)
         try finishWeek(of: program, band: bands[1], reps: 10)
-        bands[1].hidden = true
-        try context.save()
 
         let history = StudyHistory(context: context, unit: .pounds)
         let session = try #require(history.sessions.first { $0.usesBands })
         #expect(!session.loaded)
-        #expect(session.done.compactMap { history.band(of: $0)?.name } == ["Red", "Red"])
-
-        let result = history.result(for: .bands)
-        guard case .bandSets(let chart) = result.figure else {
-            Issue.record("No band chart: \(String(describing: result.figure))")
-            return
-        }
-        #expect(chart.bands.map(\.name) == ["Yellow", "Red", "Blue", "Black"])
-        #expect(chart.points.map(\.rank) == [1, 1])
-        #expect(result.summary.contains("● Red × 10"))
+        #expect(session.done.map(\.reps) == [10, 10])
+        #expect(session.done.allSatisfy { $0.load == nil })
     }
 
-    @Test("FitNotes rows on a band exercise import reps only, with the band a comment names")
+    @Test("FitNotes rows on a band exercise import reps only")
     func importMatchesBandComments() throws {
         BandList.seed(in: context, oncePerDevice: nil)
         let exercise = Exercise(exerciseName: "Band Row", exerciseEquipment: .bands, primaryMuscleFocus: .back, userCreated: true)
@@ -305,7 +296,7 @@ struct BandsTests {
         let session = try #require(history.sessions.first { $0.key == exercise.syncKey })
         #expect(session.usesBands && session.repsOnly && !session.loaded)
         #expect(session.sets.map(\.load) == [nil, nil, nil])
-        #expect(session.sets.map { history.band(of: $0)?.name } == ["Red", "Blue", nil])
+        #expect(session.sets.map(\.reps) == [15, 15, 15])
     }
 
     @Test("An older store upgrades with the default bands, and its sets and exercises stay as they were")
@@ -315,7 +306,10 @@ struct BandsTests {
         let context = container.mainContext
         #expect(BandList.all(in: "", context: context).map(\.name) == ["Yellow", "Red", "Blue", "Black"])
         let exercises = try context.fetch(FetchDescriptor<Exercise>())
-        #expect(!exercises.isEmpty && exercises.allSatisfy { !$0.usesBands })
+        let bandIDs = Set(ExerciseCatalog.entries.filter { $0.equipment == .bands }.map(\.id))
+        #expect(Set(exercises.filter(\.usesBands).compactMap(\.catalogID)) == bandIDs)
+        #expect(exercises.contains { !$0.usesBands })
+        #expect(exercises.allSatisfy { $0.usesBands == ($0.catalogID.map(bandIDs.contains) ?? false) })
         let sets = try context.fetch(FetchDescriptor<WorkoutSet>())
         #expect(sets.allSatisfy { $0.bandID == nil && $0.bandPlannedID == nil })
     }

@@ -14,6 +14,7 @@ struct ProgramStartWorkout: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(ProgramsRouter.self) private var router
+    @State private var isOpening = false
 
     var body: some View {
         Button(action: startWorkout) {
@@ -25,13 +26,24 @@ struct ProgramStartWorkout: View {
     }
 
     private func startWorkout() {
-        if workout.status == .planned && workout.locked {
+        guard !isOpening else { return }
+        let isStarting = workout.status == .planned && workout.locked
+        if isStarting {
             HintOccasion.workoutStarted(weekNumber: program.weekNumber(containing: workout), workout: workout)
             program.prepareToStart(workout)
             workout.startAndCascade()
             modelContext.saveTraced("workout started")
         }
-        WorkoutMirroring.shared.openOnWatch()
-        router.showSession(program)
+        isOpening = true
+        Task {
+            // Health asks here, the first time, rather than in the middle of a set.
+            if isStarting, HealthAccess.isAvailable {
+                try? await HealthAccess.request()
+                await LiftingLevel.refreshFromHealth()
+            }
+            WorkoutMirroring.shared.openOnWatch()
+            router.showSession(program)
+            isOpening = false
+        }
     }
 }

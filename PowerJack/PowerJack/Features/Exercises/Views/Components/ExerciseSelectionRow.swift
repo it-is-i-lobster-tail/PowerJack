@@ -27,7 +27,7 @@ struct ExerciseSelectionRow: View {
                         Text("|")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(exercise.primaryMuscleFocus.rawValue.localizedCapitalized)
+                        Text(exercise.primaryMuscle.rawValue.localizedCapitalized)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if let note {

@@ -2,9 +2,10 @@
 //  YourDataSettingsView.swift
 //  PowerJack
 //
-//  Where your training is kept: iCloud Backup, exporting and importing your history, and the Data tab's local cache.
+//  Where your training is kept: iCloud Backup, Apple Health, exporting and importing your history, and the Data tab's local cache.
 //
 
+import HealthKit
 import SwiftData
 import SwiftUI
 
@@ -21,6 +22,8 @@ struct YourDataSettingsView: View {
     @State private var isSharingHistory = false
     @State private var showsExportError = false
     @State private var clearedCache = false
+    @AppStorage(AppSettings.Key.saveToHealth) private var saveToHealth = AppSettings.Default.saveToHealth
+    @State private var healthTurnedOff = false
 
     var body: some View {
         content.traceScreen("Your Data")
@@ -31,11 +34,7 @@ struct YourDataSettingsView: View {
         Form {
             Section {
                 Toggle(isOn: iCloudBackup) {
-                    SettingsRowLabel(
-                        systemImage: "icloud",
-                        title: "iCloud Backup",
-                        detail: "Keeps your programs, templates and workout history in your private iCloud, so a new iPhone or a reinstall picks up where you left off. Only you can see it."
-                    )
+                    SettingsRowLabel(.iCloudBackup)
                 }
                 .disabled(isDeletingICloudCopy)
             } footer: {
@@ -46,37 +45,35 @@ struct YourDataSettingsView: View {
                 }
             }
 
+            Section {
+                Toggle(isOn: $saveToHealth) {
+                    SettingsRowLabel(.saveToHealth)
+                }
+            } footer: {
+                if saveToHealth, healthTurnedOff {
+                    Text("Health doesn't let PowerJack save workouts. Turn it on in the Health app's settings for PowerJack.")
+                }
+            }
+
             // Its own card, so the iCloud note above stays with iCloud Backup.
             Section {
                 Button {
                     isConfirmingExport = true
                 } label: {
-                    SettingsRowLabel(
-                        systemImage: "square.and.arrow.up",
-                        title: "Export Workout History",
-                        detail: "Every set you've logged, as a spreadsheet file (CSV)."
-                    )
+                    SettingsRowLabel(.exportHistory)
                 }
                 .foregroundStyle(.primary)
 
                 NavigationLink {
                     ImportDataView()
                 } label: {
-                    SettingsRowLabel(
-                        systemImage: "square.and.arrow.down",
-                        title: "Import Data",
-                        detail: "Bring in your past sets from another app."
-                    )
+                    SettingsRowLabel(.importData)
                 }
 
                 NavigationLink {
                     ImportedDataView()
                 } label: {
-                    SettingsRowLabel(
-                        systemImage: "tray.full",
-                        title: "View Imported Data",
-                        detail: "Sets you've brought in from another app. Search them, or delete the ones you don't want."
-                    )
+                    SettingsRowLabel(.importedData)
                 }
             }
 
@@ -84,11 +81,8 @@ struct YourDataSettingsView: View {
             Section {
                 Button(action: clearLocalCache) {
                     SettingsRowLabel(
-                        systemImage: "arrow.clockwise",
-                        title: "Clear Local Cache",
-                        detail: clearedCache
-                            ? "Cleared. Data builds its charts again the next time you open it."
-                            : "Data keeps its charts on this iPhone so they open fast. Your workouts aren't touched."
+                        .clearLocalCache,
+                        detail: clearedCache ? "Cleared. Data builds its charts again the next time you open it." : nil
                     )
                 }
                 .foregroundStyle(.primary)
@@ -128,6 +122,18 @@ struct YourDataSettingsView: View {
         }
         .task {
             iCloudAvailable = await store.iCloudAccountAvailable()
+        }
+        .task(id: saveToHealth) {
+            guard HealthAccess.isAvailable else { return }
+            healthTurnedOff = HKHealthStore().authorizationStatus(for: .workoutType()) == .sharingDenied
+        }
+        // Turning it on asks Health for what saving needs, if it hasn't been asked yet.
+        .onChange(of: saveToHealth) { _, isOn in
+            guard isOn, HealthAccess.isAvailable else { return }
+            Task {
+                try? await HealthAccess.request()
+                healthTurnedOff = HKHealthStore().authorizationStatus(for: .workoutType()) == .sharingDenied
+            }
         }
     }
 

@@ -320,15 +320,6 @@ struct PowerJackEngineTests {
         let steady = try plan([.noticeable, .noticeable])
         #expect(!steady.reasons.contains(.painHold))
     }
-
-    // MARK: R9.2 rest
-
-    @Test("The rest table rests longest after heavy main-lift sets")
-    func restTable() {
-        #expect(PowerJackRules.heavyRest == 240)
-        #expect(PowerJackRules.volumeRest == 180)
-        #expect(PowerJackRules.accessoryRest(.low) == 90)
-    }
 }
 
 // MARK: - Fixtures

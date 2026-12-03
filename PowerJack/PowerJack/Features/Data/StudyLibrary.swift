@@ -2,22 +2,21 @@ import Foundation
 
 extension StudyHistory {
     func result(for id: TrainingStudy, options: StudyOptions = StudyOptions()) -> StudyResult {
-        let history = configured(for: options)
+        let history = configured(for: options, study: id)
         var result = history.makeResult(for: id)
         result.title = history.chartTitle(for: id)
         result.xRange = history.chartRange
-        if let timeline = result.timeline, timeline.unit == .month || timeline.unit == .quarter,
-           [.legWork, .frequency, .missingEstimates].contains(id) {
+        if let timeline = result.timeline, timeline.unit != .weekOfYear,
+           [.weeklySets, .workouts].contains(id) {
             result.title = Self.grouped(result.title ?? StudyTitle(full: id.genericName, caption: id.genericName), timeline)
         }
-        if result.figure == nil, let reason = id.appOnlyEmptyReason { result.emptyReason = reason }
-        if !history.originalPeriod && !result.scope.contains(history.rangeLabel) {
+        if history.range != id.defaultRange && !result.scope.contains(history.rangeLabel) {
             result.scope += " · " + history.rangeLabel
         }
         return result
     }
 
-    /// Long ranges group by month or quarter, and the title says so.
+    /// A week groups by day and long ranges by month or quarter, and the title says so.
     private static func grouped(_ title: StudyTitle, _ timeline: StudyTimeline) -> StudyTitle {
         let word = timeline.adjective.capitalized
         func rename(_ text: String) -> String {
@@ -28,16 +27,12 @@ extension StudyHistory {
 
     private func makeResult(for id: TrainingStudy) -> StudyResult {
         switch id {
-        case .legWork, .armReps, .gluteSources, .frequency, .repRanges, .repChanges, .recency, .sessionLedger:
-            workload(id)
-        case .legMax, .records, .fixedSquat, .milestones, .repeatBench, .yearlyRecords, .goal, .pushups, .tonnage:
-            strength(id)
-        case .skipped, .effort, .lastCurl, .benchSets, .substitutions, .exerciseOrder, .returnToSquat, .blocks, .duration:
-            programming(id)
-        case .repMix, .relationship, .typicalBench, .forecast, .squatSuccess, .missingEstimates:
-            statistics(id)
-        case .bands:
-            bandProgress(id)
+        case .weeklySets: weeklySets(id)
+        case .repRanges: repRanges(id)
+        case .workouts: workoutsPerWeek(id)
+        case .changes: repChanges(id)
+        case .muscleVolume: muscleVolume(id)
+        case .strength, .records, .totalLifted: strength(id)
         }
     }
 
@@ -67,16 +62,6 @@ extension StudyHistory {
             xLabel: x, yLabel: y, summary: summary, detail: detail)
     }
 
-    func matrix(
-        _ id: TrainingStudy, _ scope: String, _ cols: [String], _ rows: [String], _ values: [[Double?]],
-        _ summary: String
-    ) -> StudyResult {
-        let hasData = values.joined().contains { $0 != nil }
-        return StudyResult(
-            id: id, scope: scope, figure: hasData ? .matrix(columns: cols, rows: rows, values: values) : nil,
-            summary: summary)
-    }
-
     func estimatePoints(_ slots: [StudySession]) -> [StudyPoint] {
         Dictionary(grouping: slots, by: \.workout).values.compactMap { appearances in
             guard let date = appearances.first?.date,
@@ -86,198 +71,213 @@ extension StudyHistory {
         }.sorted { $0.x < $1.x }
     }
 
+    /// The muscles chosen, or every muscle; how the chart names them; and whether each gets its own color.
+    var chosenMuscles: (muscles: [Muscle], name: String, each: Bool) {
+        let muscles = self.muscles(Muscle.allCases)
+        let chosen = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty
+        return (muscles, chosen ? muscleLabel(Muscle.allCases, "") : "All muscles", chosen && muscles.count > 1)
+    }
 }
 
 extension StudyHistory {
-    fileprivate func workload(_ id: TrainingStudy) -> StudyResult {
-        let legMuscles = muscles(Self.legs)
-        let armMuscles = muscles(Self.arms)
-        let legName = muscleLabel(Self.legs, "Leg")
-        let armName = muscleLabel(Self.arms, "Arms")
-        let legSessions = sessions.filter { includes($0.date) && isLeg($0) }
-        let labels = legMuscles.map { $0.rawValue.capitalized }
-        switch id {
-        case .legWork:
-            let timeline = weeklyTimeline(series: legMuscles.count)
-            let byBucket = Dictionary(grouping: credits.filter { includes($0.date) }) {
-                timeline.bucket(containing: $0.date)?.label
-            }
-            let values = legMuscles.map { muscle in
-                timeline.buckets.map { bucket in
-                    byBucket[bucket.label].map { $0.filter { $0.muscle == muscle }.reduce(0) { $0 + $1.sets } }
-                }
-            }
-            var result = matrix(
-                id, "\(legName) muscles · \(weeksLabel)", timeline.buckets.map(\.label), labels,
-                values,
-                "Completed working sets earn one credit for the primary muscle and half for each assisting muscle. A dash means no workout log."
-            )
-            result.timeline = timeline
-            return result
-        case .armReps:
-            let matches = sessions.filter { inYear($0.date) && exerciseMatches($0) && !$0.done.isEmpty }
-            let grain: Calendar.Component = options.period.usesDailyBuckets ? .day : .month
-            let timeline = StudyTimeline(
-                range: DateInterval(start: yearStart, end: max(yearStart, min(yearEnd, endOfToday))), unit: grain,
-                calendar: calendar)
-            let counts = Dictionary(grouping: matches) { timeline.bucket(containing: $0.date)?.label }
-            let grainLabel = grain == .day ? "Day" : "Month"
-            var data: [StudyBar] = []
-            var rows: [[String]] = []
-            var allDirect = 0
-            var allAssisting = 0
-            var partial = false
-            for bucket in timeline.buckets {
-                let label = bucket.label
-                let month = counts[label] ?? []
-                for muscle in armMuscles {
-                    let total = month.filter { $0.primary == muscle }.flatMap(\.done).compactMap(\.reps).reduce(0, +)
-                    allDirect += total
-                    data.append(StudyBar(label: label, value: Double(total), group: muscle.rawValue.capitalized))
-                }
-                for (name, slots) in Dictionary(grouping: month, by: \.name).sorted(by: { $0.key < $1.key }) {
-                    let direct = slots.filter { $0.primary.map(armMuscles.contains) == true }
-                    let assisting = slots.filter {
-                        $0.primary.map(armMuscles.contains) != true
-                            && ($0.assisting ?? []).contains(where: armMuscles.contains)
-                    }
-                    partial =
-                        partial || slots.contains { $0.primary.map(armMuscles.contains) != true && $0.assisting == nil }
-                    for (role, group) in [("Direct", direct), ("Assisting", assisting)] where !group.isEmpty {
-                        let reps = group.flatMap(\.done).compactMap(\.reps).reduce(0, +)
-                        if role == "Assisting" { allAssisting += reps }
-                        rows.append([label, name, role, String(reps)])
-                    }
-                }
-            }
-            var result = bars(
-                id, "\(armName) · \(originalPeriod ? "January–December 2026" : rangeLabel)", grainLabel, "Direct reps",
-                matches.isEmpty ? [] : data,
-                summary: "\(allDirect) direct reps and \(allAssisting) known assisting reps. Each set is counted once."
-                    + (partial ? " Some archived sessions lack assisting-muscle tags." : ""),
-                detail: StudyTable(columns: [grainLabel, "Exercise", "Role", "Reps"], rows: rows))
-            result.timeline = timeline
-            return result
-        case .gluteSources:
-            let groups = muscles([.glutes])
-            let slots = sessions.filter {
-                recent($0.date) && exerciseMatches($0) && !$0.done.isEmpty
-                    && ($0.primary.map(groups.contains) == true || $0.assisting?.contains(where: groups.contains) == true)
-            }
-            var rows: [(name: String, direct: Int, assisted: Int, credits: Double)] = []
-            for (name, group) in Dictionary(grouping: slots, by: \.name) {
-                let direct = group.filter { $0.primary.map(groups.contains) == true }.flatMap(\.done).count
-                let assisted = group.flatMap(\.done).count - direct
-                rows.append((name, direct, assisted, Double(direct) + Double(assisted) / 2))
-            }
-            rows.sort { $0.credits == $1.credits ? $0.name < $1.name : $0.credits > $1.credits }
-            var result = table(
-                id, "\(muscleLabel([.glutes], "Glutes")) · \(recentLabel)", ["Exercise", "Primary", "Assisting", "Credits"],
-                rows.map { [$0.name, String($0.direct), String($0.assisted), $0.credits.studyNumber] },
-                "Working sets from identifiable exercises. Assisting sets contribute half a credit when their muscle tags are available."
-            )
-            result.alternateBars = rows.map { StudyBar(label: $0.name, value: $0.credits) }
-            result.xLabel = "Exercise"
-            result.yLabel = "Set credits"
-            return result
-        case .frequency:
-            let timeline = weeklyTimeline(series: 7)
-            let byBucket = Dictionary(grouping: sessions.filter { includes($0.date) && !$0.done.isEmpty }) {
-                timeline.bucket(containing: $0.date)?.label
-            }
-            let weekdays = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
-            let cols = weekdays.map { calendar.shortWeekdaySymbols[$0 - 1] }
-            let values = timeline.buckets.map { bucket in
-                let byDay = Dictionary(grouping: byBucket[bucket.label] ?? []) { calendar.component(.weekday, from: $0.date) }
-                return weekdays.map { day in
-                    byDay[day].map { Double($0.filter(isLeg).flatMap(\.done).count) }
-                }
-            }
-            var result = matrix(
-                id, "\(legName) working sets · \(weeksLabel)", cols,
-                timeline.buckets.map(\.label), values,
-                "A zero means other work was logged that day. A dash means no logged workout.")
-            result.timeline = timeline
-            return result
-        case .repRanges:
-            let grouped = Dictionary(grouping: legSessions.filter { recent($0.date) && !$0.done.isEmpty }, by: \.name)
-            let names = grouped.keys.sorted()
-            let ranges = [1..<4, 4..<7, 7..<12, 12..<16, 16..<Int.max]
-            let values = names.map { name in
-                ranges.map { band in
-                    Double((grouped[name] ?? []).flatMap(\.done).compactMap(\.reps).filter(band.contains).count) as Double?
-                }
-            }
-            let bands = ["1–3", "4–6", "7–11", "12–15", "16+"]
-            let totals = bands.indices.map { col in Int(values.compactMap { $0[col] }.reduce(0, +)) }
-            let breakdown = zip(bands, totals).map { "\($0) reps: \($1)" }.joined(separator: " · ")
-            return matrix(
-                id, "\(legName) exercises · \(recentLabel)", bands, names, values,
-                names.isEmpty ? "" : "Completed working sets by rep range. \(breakdown).")
-        case .repChanges:
-            let windows = comparisonWindows
-            guard windows.current.duration > 0 else { return StudyResult(id: id, scope: rangeLabel) }
-            let grouped = Dictionary(
-                grouping: sessions.filter {
-                    $0.date >= windows.previous.start && $0.date < windows.current.end && exerciseMatches($0)
-                        && $0.primary.map(armMuscles.contains) == true && !$0.done.isEmpty
-                }, by: \.name)
-            var data: [StudyBar] = []
-            for (name, group) in grouped {
-                var delta = 0
-                for session in group {
-                    let reps = session.done.compactMap(\.reps).reduce(0, +)
-                    delta += session.date >= windows.current.start ? reps : -reps
-                }
-                data.append(StudyBar(label: name, value: Double(delta)))
-            }
-            data.sort { $0.value == $1.value ? $0.label < $1.label : $0.value > $1.value }
-            return bars(
-                id, "\(armName) · two \(days(windows.current.start, windows.current.end))-day periods", "Exercise",
-                "Change in reps", data,
-                summary:
-                    "Each value subtracts reps in the preceding period from reps in the selected period. New and removed exercises count."
-            )
-        case .recency:
-            if let range = selectedRange, range.start > today {
-                return StudyResult(
-                    id: id, scope: rangeLabel, emptyReason: "Choose a date up to today to measure days since training.")
-            }
-            let data = legMuscles.compactMap { muscle -> StudyBar? in
-                guard
-                    let s = sessions.last(where: {
-                        throughRangeEnd($0.date) && exerciseMatches($0) && $0.primary == muscle && !$0.done.isEmpty
-                    })
-                else { return nil }
-                return StudyBar(label: muscle.rawValue.capitalized, value: Double(days(s.date, asOf)))
-            }.sorted { $0.value > $1.value }
-            return bars(
-                id, "\(legName) · primary working sets through \(day(asOf))", "Muscle", "Days since training", data,
-                summary:
-                    "Measured from the latest logged direct work. Muscles without a recorded exposure have no numerical age."
-            )
-        default:
-            guard let first = legSessions.first(where: { !$0.done.isEmpty }) else {
-                return StudyResult(id: id, scope: "First logged workout · \(legName)")
-            }
-            let slots = legSessions.filter { $0.workout == first.workout && !$0.done.isEmpty }
-            let count = slots.map { $0.sets.count }.max() ?? 0
-            let columns = ["Exercise"] + (0..<count).map { "Set \($0 + 1)" }
-            let rows = slots.map { slot in
-                [slot.name]
-                    + (0..<count).map { index in
-                        guard slot.sets.indices.contains(index) else { return "—" }
-                        let set = slot.sets[index]
-                        guard set.status == .complete, let reps = set.reps else { return "—" }
-                        if let band = band(of: set) { return "● \(band.name) × \(reps)" }
-                        return set.load.map { "\(loadText($0)) × \(reps)" } ?? "\(reps) reps"
-                    }
-            }
-            let total = slots.flatMap(\.done)
-            let observedReps = total.compactMap(\.reps)
-            return table(
-                id, "\(legName) workout · \(day(first.date))", columns, rows,
-                "\(total.count) completed working sets and \(observedReps.reduce(0, +)) recorded reps.")
+    /// Each muscle's working sets per week, averaged over the chosen dates, and the sets' split between
+    /// muscle groups. Each set counts once, for its lift's main muscle.
+    fileprivate func weeklySets(_ id: TrainingStudy) -> StudyResult {
+        let parts = muscleParts
+        let matches = sessions.filter {
+            includes($0.date) && $0.date <= today && exerciseMatches($0) && !$0.done.isEmpty
+                && $0.primary.map { muscle in parts.contains { $0.muscles.contains(muscle) } } == true
         }
+        let pie = musclePie("Total sets", .count, parts: parts, matches) { $0.done.count }
+        // A history shorter than a week still counts as one week, so a first workout isn't multiplied up.
+        let weeks = max(1, Double(days(span.start, span.end)) / 7)
+        let rows = DataSummary.setsByMuscle(matches).compactMap { muscle, sets -> SetVolumeRow? in
+            guard let group = parts.first(where: { $0.muscles.contains(muscle) })?.name else { return nil }
+            return SetVolumeRow(muscle: muscle, perWeek: Double(sets) / weeks, group: group)
+        }
+        .sorted { ($0.perWeek, $1.muscle.rawValue) > ($1.perWeek, $0.muscle.rawValue) }
+
+        let name = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty ? muscleLabel(Muscle.allCases, "") : "All muscles"
+        var result = StudyResult(id: id, scope: "\(name) · \(rangeLabel)", figure: rows.isEmpty ? nil : .pies([pie], note: nil))
+        result.setVolumeRows = rows
+        result.setVolumeWeeks = weeks
+        result.setVolumeLifts = Dictionary(uniqueKeysWithValues: parts.map { part in
+            (part.name, liftPie(matches.filter { $0.primary.map(part.muscles.contains) == true }) { $0.done.count })
+        })
+        result.summary = "\(pie.totalText) working sets, \((pie.total / weeks).studyNumber) a week."
+        if let top = rows.first {
+            result.headline = "\(top.muscle.rawValue.capitalized) \(top.perWeek.studyNumber) a week"
+        }
+        result.subject = "Most sets · \(rangeLabel)"
+        return result
+    }
+
+    /// Each muscle's working sets split by rep range, as shares.
+    fileprivate func repRanges(_ id: TrainingStudy) -> StudyResult {
+        let chosen = chosenMuscles
+        let ranges = RepRangeSplit.ranges
+        let ranked = repRangeMuscleRows(muscles: chosen.muscles)
+        // Without a choice, the six muscles with the most sets.
+        let shown = options.muscles.isEmpty && options.exerciseKeys.isEmpty ? Array(ranked.prefix(6)) : ranked
+        var data: [StudyBar] = []
+        var totals = Array(repeating: 0, count: ranges.count)
+        for row in shown {
+            for (index, count) in row.split.counts.enumerated() {
+                totals[index] += count
+                data.append(StudyBar(label: row.name, value: 100 * row.split.fractions[index],
+                                     group: ranges[index].name + " reps"))
+            }
+        }
+        let rows = shown.map { [$0.name] + $0.split.counts.map(String.init) }
+        let all = max(1, totals.reduce(0, +))
+        let top = totals.indices.max { totals[$0] < totals[$1] } ?? 0
+        var result = bars(id, "\(chosen.name) · \(rangeLabel)", "Share of sets (%)", "Muscle", data,
+                          summary: zip(ranges, totals).map { "\($0.name) reps: \($1) sets" }.joined(separator: " · "),
+                          detail: StudyTable(columns: ["Muscle"] + ranges.map(\.name), rows: rows))
+        result.horizontalCategories = true
+        result.headline = "\(100 * totals[top] / all)% \(ranges[top].name) reps"
+        result.subject = "\(chosen.name) · \(rangeLabel)"
+        result.repRangeRows = shown
+        return result
+    }
+
+    /// Workouts finished in each bucket.
+    fileprivate func workoutsPerWeek(_ id: TrainingStudy) -> StudyResult {
+        let timeline = weeklyTimeline()
+        let trained = sessions.filter { includes($0.date) && $0.date <= today && !$0.done.isEmpty }
+        let byBucket = Dictionary(grouping: trained) { timeline.bucket(containing: $0.date)?.label }
+        let counts = timeline.buckets.map { Set((byBucket[$0.label] ?? []).map(\.workout)).count }
+        let data = zip(timeline.buckets, counts).map { StudyBar(label: $0.label, value: Double($1)) }
+        let total = counts.reduce(0, +)
+        let average = Double(total) / Double(max(1, counts.count))
+        let noun = timeline.noun.lowercased()
+        var result = bars(id, "All workouts · \(rangeLabel)", timeline.noun, "Workouts", trained.isEmpty ? [] : data,
+                          summary: "\(total) workouts, \(average.studyNumber) a \(noun) on average.",
+                          detail: StudyTable(columns: [timeline.noun, "Workouts"],
+                                             rows: zip(timeline.buckets, counts).map { [$0.label, String($1)] }.reversed()))
+        result.timeline = timeline
+        result.headline = "\(average.studyNumber) a \(noun)"
+        result.subject = "All workouts · \(rangeLabel)"
+        return result
+    }
+
+    /// Reps per lift in the chosen range against the equally long span before it.
+    fileprivate func repChanges(_ id: TrainingStudy) -> StudyResult {
+        guard let windows = comparisonWindows else { return StudyResult(id: id, scope: rangeLabel) }
+        let chosen = chosenMuscles
+        let grouped = Dictionary(
+            // A hold's reps are seconds, so holds stay out of rep counts.
+            grouping: sessions.filter {
+                !$0.timed && $0.date >= windows.previous.start && $0.date < windows.current.end && exerciseMatches($0)
+                    && $0.primary.map(chosen.muscles.contains) == true && !$0.done.isEmpty
+            }, by: \.name)
+        var data: [StudyBar] = []
+        for (name, group) in grouped {
+            var delta = 0
+            for session in group {
+                let reps = session.done.compactMap(\.reps).reduce(0, +)
+                delta += session.date >= windows.current.start ? reps : -reps
+            }
+            data.append(StudyBar(label: name, value: Double(delta)))
+        }
+        // The lifts that moved most, largest gain first.
+        let limit = options.exerciseKeys.isEmpty ? 10 : data.count
+        let shown = data.sorted { (abs($0.value), $1.label) > (abs($1.value), $0.label) }.prefix(limit)
+            .sorted { $0.value == $1.value ? $0.label < $1.label : $0.value > $1.value }
+        let net = Int(data.reduce(0) { $0 + $1.value })
+        var result = bars(
+            id, "\(chosen.name) · \(rangeLabel) vs \(range.before)", "Change in reps", "Lift", Array(shown),
+            summary: "Reps in \(range.phrase) minus reps in \(range.before). New and dropped lifts count.")
+        result.horizontalCategories = true
+        result.headline = "\(net >= 0 ? "+" : "")\(net.formatted()) reps"
+        result.subject = "\(chosen.name) · \(rangeLabel)"
+        return result
+    }
+
+    /// The muscle groups the chart splits into when no muscle or lift is chosen.
+    static let muscleGroups: [(name: String, muscles: [Muscle])] = [
+        ("Chest", [.chest]), ("Back", [.back]), ("Shoulders", [.shoulders]),
+        ("Arms", [.biceps, .triceps, .forearms]), ("Core", [.abs, .obliques]), ("Legs", legs),
+    ]
+
+    /// What a muscle donut splits into: each chosen muscle, or the muscle groups when nothing is chosen.
+    var muscleParts: [(name: String, muscles: [Muscle])] {
+        guard !options.muscles.isEmpty || !options.exerciseKeys.isEmpty else { return Self.muscleGroups }
+        return Muscle.displayOrder.filter(muscles(Muscle.allCases).contains).map { ($0.rawValue.capitalized, [$0]) }
+    }
+
+    /// Weight × reps in `sessions`, split between muscles each set's lift works most. Nil when nothing had weight.
+    func liftedByMuscle(_ sessions: [StudySession]) -> StudyPie? {
+        let pie = musclePie("By muscle", .weight(unit), parts: muscleParts, sessions) { TotalLifted.tenths($0) }
+        return pie.total > 0 ? pie : nil
+    }
+
+    /// Reps in the chosen dates, split between muscle groups, or between the chosen muscles.
+    /// Each set counts once, for its lift's main muscle. Set Volume splits the sets.
+    fileprivate func muscleVolume(_ id: TrainingStudy) -> StudyResult {
+        let chosen = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty
+        let parts = muscleParts
+        let matches = sessions.filter {
+            includes($0.date) && $0.date <= today && exerciseMatches($0) && !$0.done.isEmpty
+                && $0.primary.map { muscle in parts.contains { $0.muscles.contains(muscle) } } == true
+        }
+        // A hold's reps are seconds, so holds count as sets but not as reps.
+        let reps = musclePie("Reps", .count, parts: parts, matches) { $0.timed ? 0 : $0.done.compactMap(\.reps).reduce(0, +) }
+
+        let name = chosen ? muscleLabel(Muscle.allCases, "") : "All muscles"
+        var result = StudyResult(id: id, scope: "\(name) · \(rangeLabel)", figure: reps.slices.isEmpty ? nil : .pies([reps], note: nil))
+        result.summary = "\(reps.totalText) reps in \(matches.reduce(0) { $0 + $1.done.count }.formatted()) working sets."
+        if let slice = reps.slices.first {
+            result.headline = "\(slice.name) \(StudyPie.percent(reps.share(slice)))"
+        }
+        result.subject = "Most reps · \(rangeLabel)"
+        return result
+    }
+
+    /// One total split between lifts, largest first, each lift with its own color, titled by the group it splits.
+    func liftPie(_ sessions: [StudySession], value: (StudySession) -> Int) -> StudyPie {
+        let lifts = Dictionary(grouping: sessions, by: \.key).values.compactMap { lift -> StudyPie.Slice? in
+            let total = Double(lift.reduce(0) { $0 + value($1) })
+            return total > 0 ? StudyPie.Slice(name: lift[0].name, value: total, text: StudyPie.Measure.count.exact(total)) : nil
+        }
+        let sorted = lifts.sorted { ($0.value, $1.name) > ($1.value, $0.name) }
+        return StudyPie(title: "Total sets", slices: sorted.enumerated().map { index, lift in
+            var lift = lift
+            lift.color = index
+            return lift
+        })
+    }
+
+    /// One total split between `parts`, each part split into its muscles and then its lifts, largest first.
+    /// A part keeps its color in every donut.
+    func musclePie(_ title: String, _ measure: StudyPie.Measure, parts: [(name: String, muscles: [Muscle])],
+                   _ sessions: [StudySession], value: (StudySession) -> Int) -> StudyPie {
+        func slice(_ name: String, _ sessions: [StudySession], color: Int?, parts: [StudyPie.Slice]) -> StudyPie.Slice? {
+            let total = Double(sessions.reduce(0) { $0 + value($1) })
+            guard total > 0 else { return nil }
+            // A split into one slice says nothing, so skip to the level under it: Chest goes straight to its lifts.
+            return StudyPie.Slice(name: name, value: total, text: measure.exact(total), color: color,
+                                  parts: parts.count == 1 ? parts[0].parts : parts)
+        }
+        func largestFirst(_ slices: [StudyPie.Slice]) -> [StudyPie.Slice] {
+            slices.sorted { ($0.value, $1.name) > ($1.value, $0.name) }
+        }
+        func lifts(_ sessions: [StudySession]) -> [StudyPie.Slice] {
+            let lifts = Dictionary(grouping: sessions, by: \.key).values.compactMap { slice($0[0].name, $0, color: nil, parts: []) }
+            return largestFirst(lifts).enumerated().map { index, lift in
+                var lift = lift
+                lift.color = index
+                return lift
+            }
+        }
+        let slices = parts.enumerated().compactMap { index, part in
+            let own = sessions.filter { $0.primary.map(part.muscles.contains) == true }
+            let split = part.muscles.count == 1 ? lifts(own) : part.muscles.enumerated().compactMap { index, muscle in
+                let mine = own.filter { $0.primary == muscle }
+                return slice(muscle.rawValue.capitalized, mine, color: index, parts: lifts(mine))
+            }
+            return slice(part.name, own, color: index, parts: largestFirst(split))
+        }
+        return StudyPie(title: title, slices: largestFirst(slices), measure: measure)
     }
 }

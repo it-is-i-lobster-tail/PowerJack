@@ -14,7 +14,7 @@ struct StudyFigureView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.graphFavorites) private var graphFavorites
     @ScaledMetric(relativeTo: .caption) private var panelHeight: CGFloat = 145
-    private func ink(_ index: Int) -> Color { WorkoutChartPalette.color(at: index, scheme: scheme) }
+    private func ink(_ index: Int) -> Color { ChartPalette.color(at: index, scheme: scheme) }
 
     @ViewBuilder var body: some View {
         switch study.figure {
@@ -28,10 +28,9 @@ struct StudyFigureView: View {
                     Chart { traceMarks(series) { .value(study.xLabel, $0.x) } }
                 }
             }
-            .modifier(StudyAxes(compact: compact, x: study.xLabel, y: study.yLabel, values: values))
+            .modifier(StudyAxes(compact: compact, x: study.xLabel, y: study.yLabel, values: values,
+                                seconds: !series.isEmpty && series.allSatisfy(\.seconds)))
             .modifier(StudyXAxis(series: series, study: study, compact: compact, dates: dates))
-        case .bandSets(let chart):
-            StudyBandChartView(chart: chart, compact: compact)
         case .liftPanels(let all):
             VStack(alignment: .leading, spacing: compact ? 3 : 18) {
                 ForEach(Array(all.prefix(compact ? 3 : all.count).enumerated()), id: \.offset) { index, whole in
@@ -47,10 +46,13 @@ struct StudyFigureView: View {
                         } else if trace.style == .dots || trace.points.count == 1 {
                             PointMark(x: .value("Date", date), y: .value(study.yLabel, point.y)).foregroundStyle(ink(index))
                         } else {
-                            LineMark(x: .value("Date", date), y: .value(study.yLabel, point.y)).foregroundStyle(ink(index))
+                            LineMark(x: .value("Date", date), y: .value(study.yLabel, point.y))
+                                .interpolationMethod(.monotone)
+                                .lineStyle(StrokeStyle(lineWidth: compact ? 1.8 : 2.5, lineCap: .round))
+                                .foregroundStyle(ink(index))
                         }
                     }
-                    .modifier(StudyValueAxis(compact: compact, values: values))
+                    .modifier(StudyValueAxis(compact: compact, values: values, seconds: trace.seconds))
                     .frame(height: compact || fillsScreen ? nil : panelHeight)
                     .frame(maxHeight: fillsScreen ? .infinity : nil)
                     .modifier(StudyXAxis(series: [trace], study: study, compact: compact, dates: true))
@@ -127,12 +129,21 @@ struct StudyFigureView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: compact ? .infinity : nil, alignment: .leading)
+        case .bars where study.usesRepRangeBars:
+            // Draws in once per launch on the chart page. Full screen shows it finished and without links.
+            RepRangeBars(rows: study.repRangeRows, compact: compact, drawKey: fillsScreen ? nil : "repRanges",
+                         opensLinks: !fillsScreen)
         case .bars(let bars):
             StudyCategoryPlot(study: study, bars: bars, compact: compact)
         case .matrix(let cols, let rows, let values):
             StudyMatrix(study: study, columns: cols, rows: rows, values: values, compact: compact)
         case .table(let table):
             StudyTableView(table: table, compact: compact)
+        case .pies(let pies, _) where study.usesSetVolume:
+            if let pie = pies.first { SetVolumeView(rows: study.setVolumeRows, pie: pie, lifts: study.setVolumeLifts, weeks: study.setVolumeWeeks,
+                              compact: compact) }
+        case .pies(let pies, let note):
+            StudyPiesView(pies: pies, note: note, compact: compact)
         case nil:
             if compact {
                 Image(systemName: "chart.xyaxis.line").font(.title2).foregroundStyle(.tertiary)
@@ -162,18 +173,10 @@ struct StudyFigureView: View {
                         .position(by: .value("Series", trace.name))
                         .foregroundStyle(ink(i))
                 } else if trace.style == .dots || trace.points.count == 1 {
-                    if study.id == .effort, trace.name == "Target" {
-                        PointMark(x: x(point), y: y)
-                            .symbol {
-                                Circle().strokeBorder(ink(i), lineWidth: compact ? 1 : 2)
-                                    .frame(width: compact ? 7 : 13, height: compact ? 7 : 13)
-                            }
-                    } else {
-                        PointMark(x: x(point), y: y)
-                            .symbol(i.isMultiple(of: 2) ? BasicChartSymbolShape.circle : .diamond)
-                            .symbolSize(compact ? 14 : 36)
-                            .foregroundStyle(ink(i))
-                    }
+                    PointMark(x: x(point), y: y)
+                        .symbol(i.isMultiple(of: 2) ? BasicChartSymbolShape.circle : .diamond)
+                        .symbolSize(compact ? 14 : 36)
+                        .foregroundStyle(ink(i))
                 } else {
                     LineMark(x: x(point), y: y, series: .value("Series", trace.name))
                         .interpolationMethod(trace.style == .step ? .stepEnd : .linear)
@@ -193,17 +196,28 @@ extension StudyFigureView {
     /// One lift's title, its star on a page of several graphs, and its expand control.
     private func panelTitle(_ trace: StudySeries, whole: StudySeries, onlyGraph: Bool) -> some View {
         let title = "\(trace.name) · \(study.yLabel)"
-        return HStack(spacing: 0) {
-            Text(title).font(.headline)
-            Spacer(minLength: 8)
-            if !onlyGraph, let graphFavorites, let key = trace.exerciseKey {
-                GraphFavoriteButton(title: title, key: key, favorites: graphFavorites)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 0) {
+                Text(trace.best?.lift ?? title).font(.headline)
+                Spacer(minLength: 8)
+                if !onlyGraph, let graphFavorites, let key = trace.exerciseKey {
+                    GraphFavoriteButton(title: title, key: key, favorites: graphFavorites)
+                }
+                if let expandPanel {
+                    ExpandChartButton(title: title) {
+                        var panel = study
+                        panel.figure = .liftPanels([whole])
+                        expandPanel(panel, title)
+                    }
+                }
             }
-            if let expandPanel {
-                ExpandChartButton(title: title) {
-                    var panel = study
-                    panel.figure = .liftPanels([whole])
-                    expandPanel(panel, title)
+            if let best = trace.best {
+                Text(best.value).font(.title.weight(.semibold)).monospacedDigit()
+                Text(best.label).font(.subheadline).foregroundStyle(.secondary)
+                if let change = best.change {
+                    Text(change.text).font(.subheadline.weight(.medium))
+                        .foregroundStyle(change.delta == 0 ? AnyShapeStyle(.secondary)
+                                         : AnyShapeStyle(ChartPalette.change(change.delta, largest: abs(change.delta), scheme: scheme)))
                 }
             }
         }
@@ -343,11 +357,11 @@ private struct StudyDateInspection: ViewModifier {
         let date = Date(timeIntervalSince1970: x).formatted(date: .abbreviated, time: .omitted)
         let values = series.map { trace in
             let observations = trace.points.filter { $0.x == x }.map { point in
-                study.id == .effort && trace.name == "Reported" && point.y == 5 ? "5+" : point.y.studyNumber
+                point.y.studyNumber
             }
             let value =
                 observations.isEmpty
-                ? (study.id == .effort && trace.name == "Reported" ? "Unrated" : "—")
+                ? "—"
                 : observations.joined(separator: ", ")
             return "\(trace.name) \(value)"
         }
@@ -382,6 +396,8 @@ struct StudyCategoryPlot: View {
     let compact: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The date under the finger on a calendar chart.
+    @State private var selectedDate: Date?
 
     var body: some View {
         if !study.horizontalCategories, let timeline = study.timeline,
@@ -397,7 +413,7 @@ struct StudyCategoryPlot: View {
     private var groups: [String] { bars.map(\.group).studyUnique }
     private var categories: [String] { bars.map(\.label).studyUnique }
     private func color(_ group: String) -> Color {
-        WorkoutChartPalette.color(at: groups.firstIndex(of: group) ?? 0, scheme: scheme)
+        ChartPalette.color(at: groups.firstIndex(of: group) ?? 0, scheme: scheme)
     }
 
     /// Stacked totals when bars stack, otherwise the values themselves.
@@ -435,10 +451,51 @@ struct StudyCategoryPlot: View {
             if compact {
                 plot.chartXAxis(.hidden).chartYScale(domain: values.domain).chartYAxis(.hidden).chartLegend(.hidden)
             } else {
-                plot.chartXAxis { StudyXAxisMarks.time(ticks.map(\.date), ticks: ticks, tickMarks: true) }
-                .modifier(StudyAxes(compact: false, x: timeline.noun, y: study.yLabel, values: values))
+                VStack(alignment: .leading, spacing: 5) {
+                    plot.chartXAxis { StudyXAxisMarks.time(ticks.map(\.date), ticks: ticks, tickMarks: true) }
+                        .modifier(StudyAxes(compact: false, x: timeline.noun, y: study.yLabel, values: values))
+                        .chartXSelection(value: $selectedDate)
+                        .chartOverlay { proxy in
+                            GeometryReader { geometry in
+                                if let bucket = selectedBucket(timeline), let plot = proxy.plotFrame,
+                                   let x = proxy.position(forX: bucket.interval.start.addingTimeInterval(bucket.interval.duration / 2)) {
+                                    let frame = geometry[plot]
+                                    Rectangle().fill(.secondary.opacity(0.5))
+                                        .frame(width: 1, height: frame.height)
+                                        .offset(x: frame.minX + x, y: frame.minY)
+                                }
+                            }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
+                    Text(readout(timeline)).font(.caption).monospacedDigit()
+                        .accessibilityLabel("Selected \(timeline.noun.lowercased())")
+                        .accessibilityValue(readout(timeline))
+                        .accessibilityAdjustableAction { direction in
+                            let buckets = timeline.buckets
+                            let index = selectedBucket(timeline).flatMap { buckets.firstIndex(of: $0) } ?? buckets.count - 1
+                            let next = direction == .increment ? min(buckets.count - 1, index + 1) : max(0, index - 1)
+                            selectedDate = buckets[next].interval.start
+                        }
+                }
             }
         }
+    }
+
+    /// The bucket under the finger, or the latest one.
+    private func selectedBucket(_ timeline: StudyTimeline) -> StudyTimeline.Bucket? {
+        guard let selectedDate else { return nil }
+        return timeline.bucket(containing: selectedDate)
+    }
+
+    /// "Nov 16 · Working sets 14", or the latest bucket when nothing is selected.
+    private func readout(_ timeline: StudyTimeline) -> String {
+        guard let bucket = selectedBucket(timeline) ?? timeline.buckets.last else { return "" }
+        let inBucket = bars.filter { $0.label == bucket.label }
+        let total = inBucket.reduce(0) { $0 + $1.value }
+        let parts = inBucket.count > 1
+            ? inBucket.filter { $0.value != 0 }.map { "\($0.group) \($0.value.studyNumber)" } : []
+        return ([bucket.label, "\(study.yLabel) \(total.studyNumber)"] + parts).joined(separator: " · ")
     }
 
     @ChartContentBuilder
@@ -520,9 +577,10 @@ struct StudyCategoryPlot: View {
         let values = valueAxis
         let row = Self.rowHeight(labels: categories)
         let nameHeight = row - Self.barBand
+        let largest = bars.map { abs($0.value) }.max() ?? 0
         let plot = Chart(Array(bars.enumerated()), id: \.offset) { _, bar in
             mark(x: .value(study.xLabel, bar.value), y: .value(study.yLabel, bar.label), group: bar.group)
-                .foregroundStyle(color(bar.group))
+                .foregroundStyle(study.id == .changes ? ChartPalette.change(bar.value, largest: largest, scheme: scheme) : color(bar.group))
                 .offset(y: compact ? 0 : nameHeight / 2)
         }
         .chartXScale(domain: values.domain)
@@ -563,7 +621,7 @@ struct StudyCategoryPlot: View {
 
     private func categoryCaption(_ label: String) -> String {
         let dimension = study.horizontalCategories ? study.yLabel : study.xLabel
-        return study.id == .armReps && dimension == "Day" ? label.filter(\.isNumber) : label
+        return study.id == .muscleVolume && dimension == "Day" ? label.filter(\.isNumber) : label
     }
 
     @ChartContentBuilder
@@ -656,11 +714,12 @@ private struct StudyAxes: ViewModifier {
     let x: String
     let y: String
     let values: StudyAxisPlan.ValueAxis
+    var seconds = false
     func body(content: Content) -> some View {
         if compact {
             content.chartYScale(domain: values.domain).chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
         } else {
-            content.modifier(StudyValueAxis(compact: false, values: values))
+            content.modifier(StudyValueAxis(compact: false, values: values, seconds: seconds))
                 .chartXAxisLabel(x)
                 .chartYAxisLabel(y)
                 .chartLegend(.hidden)
@@ -671,6 +730,8 @@ private struct StudyAxes: ViewModifier {
 private struct StudyValueAxis: ViewModifier {
     let compact: Bool
     let values: StudyAxisPlan.ValueAxis
+    /// Ticks read as time, such as 0:45.
+    var seconds = false
     func body(content: Content) -> some View {
         content
             .chartYScale(domain: values.domain)
@@ -678,7 +739,11 @@ private struct StudyValueAxis: ViewModifier {
                 if !compact {
                     AxisMarks(position: .leading, values: values.ticks) { tick in
                         AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        AxisValueLabel { if let value = tick.as(Double.self) { Text(value.studyNumber) } }
+                        AxisValueLabel {
+                            if let value = tick.as(Double.self) {
+                                Text(seconds ? HoldTime.text(seconds: Int(value.rounded())) : value.studyNumber)
+                            }
+                        }
                     }
                 }
             }
@@ -771,7 +836,7 @@ struct StudyMatrix: View {
                 GridRow {
                     ForEach(columns.indices, id: \.self) { c in
                         let value = values[r][c]
-                        let units = study.id == .legWork ? "credited sets" : "working sets"
+                        let units = study.id == .weeklySets ? "credited sets" : "working sets"
                         let amount = value.map { "\($0.studyNumber) \(units)" } ?? "No log"
                         let label = "\(study.yLabel) \(rows[r]) · \(study.xLabel) \(columns[c]) · \(amount)"
                         Button {
@@ -799,7 +864,7 @@ struct StudyMatrix: View {
         let value = values[r][c]
         let strength = value.map { Self.opacity($0 / maximum, dark: scheme == .dark) }
         return RoundedRectangle(cornerRadius: compact ? 2 : 4)
-            .fill(strength.map { WorkoutChartPalette.color(at: 0, scheme: scheme).opacity($0) } ?? Color.secondary.opacity(0.1))
+            .fill(strength.map { ChartPalette.color(at: 0, scheme: scheme).opacity($0) } ?? Color.secondary.opacity(0.1))
             .frame(minWidth: compact ? 2 : 32, minHeight: compact ? 5 : 32)
             .overlay {
                 if !compact {
@@ -880,7 +945,7 @@ struct StudyTableView: View {
         HStack(spacing: 3) {
             ForEach(cells.indices, id: \.self) { i in
                 Text(cells[i]).font(.system(size: 8, weight: header ? .bold : .medium))
-                    .foregroundStyle(header ? WorkoutChartPalette.color(at: 0, scheme: scheme) : .primary)
+                    .foregroundStyle(header ? ChartPalette.color(at: 0, scheme: scheme) : .primary)
                     .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             }
         }.padding(.vertical, 3)

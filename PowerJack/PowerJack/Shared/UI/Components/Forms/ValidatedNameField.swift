@@ -10,18 +10,14 @@ import SwiftUI
 struct ValidatedNameField: View {
     let title: LocalizedStringKey
     let prompt: LocalizedStringKey
-    let maximumLength: Int
+    let maximumLength: Int?
     let height: CGFloat
 
     @Binding var text: String
     @FocusState.Binding var isFocused: Bool
 
     private var isOverLimit: Bool {
-        text.count > maximumLength
-    }
-
-    private var showsCharacterCount: Bool {
-        text.count >= Int((Double(maximumLength) * 0.8).rounded())
+        maximumLength.map { text.count > $0 } ?? false
     }
 
     private var fieldTint: Color {
@@ -45,7 +41,7 @@ struct ValidatedNameField: View {
             VStack(alignment: .leading) {
                 HStack {
                     Text(title)
-                    if showsCharacterCount {
+                    if let maximumLength, text.count >= Int((Double(maximumLength) * 0.8).rounded()) {
                         Text("\(text.count)/\(maximumLength)")
                             .foregroundStyle(isOverLimit ? .red : .primary)
                     }

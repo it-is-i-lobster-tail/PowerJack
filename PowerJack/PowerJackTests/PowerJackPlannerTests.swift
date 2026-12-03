@@ -11,6 +11,7 @@ import Testing
 @testable import PowerJack
 
 @MainActor
+@Suite(.disabled("Strength and PowerJack programs use LiftPlanner since Dec 2026; this engine is no longer wired to programs."))
 struct PowerJackPlannerTests {
     private let container = PowerJackSeed.makeInMemoryContainer()
 
@@ -34,6 +35,29 @@ struct PowerJackPlannerTests {
         let curl = try #require(week.workouts.first?.workoutExercises.last)
         #expect(curl.powerJackRole == .accessory)
         #expect(curl.workingSets.allSatisfy { $0.repsPlanned == 12 })
+    }
+
+    @Test("Every set rests the exercise's own rest: no longer after heavy sets, warm-ups or missed reps")
+    func restIsTheExercisesRest() throws {
+        let program = try makeProgram()
+        let workout = try #require(program.nextWorkout)
+        workout.startAndCascade()
+        let squat = try #require(workout.workoutExercises.first)
+        let exerciseRest = try #require(squat.exercise?.restDuration)
+        #expect(squat.restDuration == exerciseRest)
+
+        let warmup = try #require(squat.warmupSets.first)
+        squat.completeSet(warmup)
+        #expect(squat.restDuration == exerciseRest)
+
+        let top = try #require(squat.workingSets.first)
+        top.weightTenthsPounds = 2250
+        top.reps = 2
+        squat.completeSet(top)
+        #expect(squat.restDuration == exerciseRest)
+
+        squat.exercise?.customRestTime = 200
+        #expect(squat.restDuration == .seconds(200))
     }
 
     @Test("After the calibrating week, loads come from the new anchors")

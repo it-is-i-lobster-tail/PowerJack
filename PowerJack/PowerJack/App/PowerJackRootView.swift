@@ -75,6 +75,13 @@ private struct PowerJackScreens: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(AppSettings.Key.keepScreenOn) private var keepScreenOn = AppSettings.Default.keepScreenOn
+
+    /// Keep Screen On holds the iPhone awake only while a workout runs with PowerJack in front.
+    private var keepsScreenOn: Bool {
+        guard keepScreenOn, scenePhase == .active, let workout = activeProgram?.nextWorkout else { return false }
+        return workout.status == .active && !workout.isPaused
+    }
 
     private var showsWorkoutHeader: Bool {
         guard selection == .programs, case .session(let program) = router.path.last else { return false }
@@ -135,15 +142,32 @@ private struct PowerJackScreens: View {
         .onChange(of: WorkoutReminders.shared.previewRequest, initial: true) { _, _ in
             openRequestedPreview()
         }
+        .onChange(of: WorkoutReminders.shared.opensProgramPage, initial: true) { _, opens in
+            guard opens else { return }
+            WorkoutReminders.shared.opensProgramPage = false
+            didRestore = true
+            selection = .programs
+            if let activeProgram { router.showDetailOnly(activeProgram) }
+        }
         .onChange(of: router.path) { _, path in
             TraceLog.record(.screen, "Programs: \(path.isEmpty ? "My Programs" : path.map(\.traceName).joined(separator: " > "))")
         }
         .onOpenURL(perform: handleOpenURL)
+        .onChange(of: keepsScreenOn, initial: true) { _, keepsOn in
+            UIApplication.shared.isIdleTimerDisabled = keepsOn
+        }
         // Back from Wind Run, or any time PowerJack comes to the front: a cardio step's run comes in.
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
+            // Reopened into a workout already underway: heart rate picks up again.
+            PhoneHeartRate.shared.follow(activeProgram?.nextWorkout)
             PowerJackRunBridge.pickUp(in: modelContext, program: activeProgram)
             PowerJackRunBridge.shareWithICloud()
+            // A trip whose end day came picks the program up again.
+            activeProgram?.endFinishedTrips()
+            if modelContext.hasChanges { modelContext.saveTraced("trip ended") }
+            // After an app update with new progression rules, workouts not started yet take them.
+            Program.updateAllToCurrentRules(in: modelContext)
         }
         // A workout started, a cardio step added, skipped or left undone at the finish: Wind Run hears at once.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave, object: modelContext)) { _ in

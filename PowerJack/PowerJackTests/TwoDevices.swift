@@ -20,6 +20,8 @@ final class TwoDevices {
     let replica: WatchReplica
     /// Where the watch keeps what's pending, as its settings would.
     let replicaDefaults: UserDefaults
+    /// The iPhone's own settings, where it keeps what the watch's changes set.
+    let phoneDefaults: UserDefaults
 
     var phoneContext: ModelContext { phone.mainContext }
     var watchContext: ModelContext { watch.mainContext }
@@ -27,7 +29,8 @@ final class TwoDevices {
     /// An iPhone running a program from the first built-in template of `type`, and a watch that has never synced.
     init(type: TemplateType = .hypertrophy, weeks: Int = 4) throws {
         let suite = "TwoDevices.\(UUID().uuidString)"
-        referee = PhoneReferee(defaults: try #require(UserDefaults(suiteName: "\(suite).phone")))
+        phoneDefaults = try #require(UserDefaults(suiteName: "\(suite).phone"))
+        referee = PhoneReferee(defaults: phoneDefaults)
         replicaDefaults = try #require(UserDefaults(suiteName: "\(suite).watch"))
         replica = WatchReplica(defaults: replicaDefaults)
 

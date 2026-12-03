@@ -12,13 +12,14 @@ import SwiftUI
 private enum WorkoutSheet: Identifiable, Hashable {
     case feedback(WorkoutExercise)
     case checkIn(WorkoutExercise)
+    case confirmMax(WorkoutExercise)
 
     // Models hash by their persistent ID, so each exercise gets its own sheet identity.
     var id: Self { self }
 
     var workoutExercise: WorkoutExercise {
         switch self {
-        case .feedback(let workoutExercise), .checkIn(let workoutExercise): workoutExercise
+        case .feedback(let workoutExercise), .checkIn(let workoutExercise), .confirmMax(let workoutExercise): workoutExercise
         }
     }
 
@@ -27,6 +28,7 @@ private enum WorkoutSheet: Identifiable, Hashable {
         switch self {
         case .feedback(let workoutExercise): !workoutExercise.needsFeedback
         case .checkIn(let workoutExercise): !workoutExercise.checkInPending
+        case .confirmMax(let workoutExercise): !workoutExercise.needsLiftMaxConfirmation
         }
     }
 }
@@ -56,6 +58,9 @@ struct WorkoutDetailView: View {
     @Environment(\.workoutUnlocks) private var unlocks
     @Environment(IdleControls.self) private var idleControls: IdleControls?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.safetyDisclaimer) private var safetyDisclaimer
+    @AppStorage(AppSettings.Key.fadeIdleControls)
+    private var fadesWhenIdle = AppSettings.Default.fadeIdleControls
 
     @Bindable var workout: Workout
     let onWorkoutFinished: () -> Void
@@ -66,6 +71,7 @@ struct WorkoutDetailView: View {
     @FocusState private var focusedSetField: FocusedSetField?
     @State private var selectedExerciseIndex: Int?
     @State private var isShowingWorkoutExerciseSheet = false
+    @State private var repMaxExercise: Exercise?
     @State private var presentedSheet: WorkoutSheet?
     @State private var exerciseToEdit: Exercise?
     @State private var supersetSheet: SupersetSheet?
@@ -74,6 +80,8 @@ struct WorkoutDetailView: View {
     @State private var finishesAfterFeedback = false
     /// Where the pages are scrolled to. The strip and the header follow it.
     @State private var pageScroll = ExercisePageScroll()
+    /// "Before You Lift", asked once over the first live workout. Other sheets wait until it's acknowledged.
+    @State private var isShowingSafetyDisclaimer = false
 
     /// Lets a set's check draw in before scrolling to the next superset member.
     private static let supersetSlideDelay = 0.35
@@ -109,11 +117,21 @@ struct WorkoutDetailView: View {
 
     /// The bars fade while a live workout sits idle. VoiceOver needs them in place.
     private var fadesIdleControls: Bool {
-        !isReadOnly && !voiceOverEnabled
+        fadesWhenIdle && !isReadOnly && !voiceOverEnabled
     }
 
     private var controlsHidden: Bool {
         idleControls?.isHidden == true
+    }
+
+    /// Tapping the header pill opens the page exercise's rep maxes, for exercises that log a weight.
+    private var repMaxTap: (() -> Void)? {
+        guard let exercise = selectedWorkoutExercise?.shownExercise, RepMaxes.applies(to: exercise) else { return nil }
+        return { repMaxExercise = exercise }
+    }
+
+    private var isShowingRepMaxes: Binding<Bool> {
+        Binding(get: { repMaxExercise != nil }, set: { if !$0 { repMaxExercise = nil } })
     }
 
     private var selectedWorkoutExercise: WorkoutExercise? {
@@ -172,6 +190,15 @@ struct WorkoutDetailView: View {
                             Button("Back", systemImage: "chevron.backward") { dismiss() }
                                 .labelStyle(.iconOnly)
                         }
+                    } else if controlsHidden {
+                        // While idle the back button is gone but the faded menu keeps its place.
+                        // An empty slot the menu's size keeps the header pill centered on screen.
+                        ToolbarItem(placement: .topBarLeading) {
+                            Color.clear
+                                .frame(width: 36, height: 36)
+                                .accessibilityHidden(true)
+                        }
+                        .sharedBackgroundVisibility(.hidden)
                     }
 
                     ToolbarItem(placement: .principal) {
@@ -179,7 +206,8 @@ struct WorkoutDetailView: View {
                             pages: exercises.map { .exercise($0.shownExercise, superset: WorkoutPageSuperset($0)) }
                                 + (isReadOnly ? [] : [.review]),
                             pageScroll: pageScroll,
-                            showsHeartRate: !isReadOnly
+                            showsHeartRate: !isReadOnly,
+                            onTap: repMaxTap
                         )
                     }
 
@@ -211,11 +239,21 @@ struct WorkoutDetailView: View {
                             mode: .change(selectedWorkoutExercise.exercise),
                             onSelect: { exercise in
                                 selectedWorkoutExercise.changeExercise(newExercise: exercise)
+                                selectedWorkoutExercise.noteHandChange()
                                 save()
                             }
                         )
                         .presentationDetents([.large])
                         .presentationDragIndicator(.visible)
+                    }
+                }
+                .sheet(isPresented: isShowingRepMaxes) {
+                    if let repMaxExercise {
+                        RepMaxSheet(exercise: repMaxExercise, plannedMax: selectedWorkoutExercise.flatMap {
+                            $0.substitute == nil && $0.exercise === repMaxExercise ? $0.liftMaxPounds : nil
+                        })
+                            .presentationDetents([.large])
+                            .presentationDragIndicator(.visible)
                     }
                 }
                 .sheet(item: $supersetSheet) { sheet in
@@ -252,6 +290,12 @@ struct WorkoutDetailView: View {
                     .padding(.horizontal, LayoutMetrics.sectionSpacing)
                     .interactiveDismissDisabled()
                     .presentationDragIndicator(.hidden)
+                case .confirmMax(let workoutExercise):
+                    ConfirmMaxSheet(workoutExercise: workoutExercise, onConfirmed: save)
+                        .padding(.horizontal, LayoutMetrics.sectionSpacing)
+                        .interactiveDismissDisabled()
+                        .presentationDetents([.medium])
+                        .presentationDragIndicator(.hidden)
                 case .checkIn(let workoutExercise):
                     ManualCheckInSheet(
                         workoutExercise: workoutExercise,
@@ -262,9 +306,19 @@ struct WorkoutDetailView: View {
                     .presentationDragIndicator(.hidden)
                 }
             }
+            .sheet(isPresented: $isShowingSafetyDisclaimer, onDismiss: presentSheetIfNeeded) {
+                SafetyDisclaimerSheet {
+                    safetyDisclaimer.acknowledge()
+                    isShowingSafetyDisclaimer = false
+                }
+            }
             .onAppear {
                 showRequestedExercise()
+                showSafetyDisclaimerIfNeeded()
                 presentSheetIfNeeded()
+            }
+            .onChange(of: workout.status) {
+                showSafetyDisclaimerIfNeeded()
             }
             .onChange(of: selectedExerciseIndex) {
                 presentSheetIfNeeded()
@@ -438,7 +492,7 @@ struct WorkoutDetailView: View {
     /// Shows feedback or a manual check-in when the selected exercise is waiting on one.
     /// Runs on appear too, so a relaunch mid-feedback resumes where the user left off.
     private func presentSheetIfNeeded() {
-        guard !isReadOnly, presentedSheet == nil, let selectedWorkoutExercise else { return }
+        guard !isReadOnly, !isShowingSafetyDisclaimer, presentedSheet == nil, let selectedWorkoutExercise else { return }
 
         if selectedWorkoutExercise.needsFeedback {
             focusedSetField = nil
@@ -446,7 +500,17 @@ struct WorkoutDetailView: View {
         } else if selectedWorkoutExercise.checkInPending {
             focusedSetField = nil
             presentedSheet = .checkIn(selectedWorkoutExercise)
+        } else if selectedWorkoutExercise.needsLiftMaxConfirmation, workout.status == .active {
+            focusedSetField = nil
+            presentedSheet = .confirmMax(selectedWorkoutExercise)
         }
+    }
+
+    /// Covers the workout until the lifter acknowledges it. The workout keeps running underneath.
+    private func showSafetyDisclaimerIfNeeded() {
+        guard presentedSheet == nil, safetyDisclaimer.shouldShow(for: workout, isReadOnly: isReadOnly) else { return }
+        focusedSetField = nil
+        isShowingSafetyDisclaimer = true
     }
 
     private func handleSetsDone(_ workoutExercise: WorkoutExercise) {

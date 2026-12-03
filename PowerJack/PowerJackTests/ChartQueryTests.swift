@@ -55,19 +55,37 @@ struct ChartQueryTests {
 
     @Test("Dates read anywhere in the text, relative to today")
     func dates() {
-        #expect(query("upper body volume Oct").period == .month(year: 2026, month: 10))
-        #expect(query("How many October sessions did I finish?").period == .month(year: 2026, month: 10))
-        #expect(query("bench on Oct 12").period == .day(year: 2026, month: 10, day: 12))
-        #expect(query("squat March 2025").period == .month(year: 2025, month: 3))
-        #expect(query("records in 2025").period == .year(2025))
-        #expect(query("this month").period == .month(year: 2026, month: 11))
-        #expect(query("last month").period == .month(year: 2026, month: 10))
-        #expect(query("last year").period == .year(2025))
-        #expect(query("yesterday").period == .day(year: 2026, month: 11, day: 24))
-        #expect(query("volume in December").period == .month(year: 2025, month: 12), "the most recent December")
-        #expect(query("may I see my squats").period == nil, "may as a verb is not a month")
-        #expect(query("squats in May").period == .month(year: 2026, month: 5))
-        #expect(query("sets in October versus November").periods == [.month(year: 2026, month: 10), .month(year: 2026, month: 11)])
+        func asked(_ text: String) -> [String] { query(text).periods.map(\.label) }
+        #expect(asked("upper body volume Oct") == ["October 2026"])
+        #expect(asked("How many October sessions did I finish?") == ["October 2026"])
+        #expect(asked("bench on Oct 12") == ["October 12, 2026"])
+        #expect(asked("squat March 2025") == ["March 2025"])
+        #expect(asked("records in 2025") == ["2025"])
+        #expect(asked("this month") == ["November 2026"])
+        #expect(asked("last year") == ["2025"])
+        #expect(asked("yesterday") == ["November 24, 2026"])
+        #expect(asked("volume in December") == ["December 2025"], "the most recent December")
+        #expect(asked("may I see my squats").isEmpty, "may as a verb is not a month")
+        #expect(asked("squats in May") == ["May 2026"])
+        #expect(asked("sets in October versus November") == ["October 2026", "November 2026"])
+        #expect(query("records in 2025").periods.first?.interval?.start == F.calendar.date(from: DateComponents(year: 2025)))
+    }
+
+    @Test("Charts get one of the five ranges: one named outright, else the smallest that reaches back to the dates")
+    func ranges() {
+        let cases: [(String, ChartRange?)] = [
+            ("squat last week", .week), ("past week", .week), ("last 7 days", .week), ("yesterday", .week),
+            ("bench past month", .month), ("last month", .month), ("this month", .month), ("last 2 weeks", .month),
+            ("last 3 months", .threeMonths), ("past 3 months", .threeMonths), ("since September", .threeMonths),
+            ("sets in October versus November", .threeMonths),
+            ("this year", .yearToDate), ("ytd", .yearToDate), ("year to date", .yearToDate), ("in March", .yearToDate),
+            ("all time", .all), ("squat all history", .all), ("2024", .all), ("last year", .all),
+            ("squat", nil),
+        ]
+        for (text, range) in cases {
+            #expect(query(text).range == range, "\(text)")
+        }
+        #expect(query("past month").periods.first?.label == "Last month", "a named range keeps its name")
     }
 
     @Test("Numbers with units become chart controls")
@@ -161,10 +179,10 @@ struct ChartQueryTests {
     @Test("A query read from typed words knows which words each lift word came from")
     func querySources() {
         let query = ExerciseQuery(tokens: ["hex", "bar", "volume", "rdl"])
-        #expect(query.words == ["trap", "bar", "volume", "romanian", "deadlift"])
+        #expect(query.words == ["trap", "bar", "volume", "rdl"])
         #expect(query.source(of: 0..<2) == 0..<2)
-        #expect(query.source(of: 3..<5) == 3..<4)
-        #expect(ExerciseQuery.words("Hex-Bar RDLs") == ["trap", "bar", "romanian", "deadlift"])
+        #expect(query.source(of: 3..<4) == 3..<4)
+        #expect(ExerciseQuery.words("Hex-Bar RDLs") == ["trap", "bar", "rdl"])
     }
 
     @Test("Questions ask the model. Short filters don't.")

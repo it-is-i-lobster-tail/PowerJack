@@ -34,6 +34,12 @@ struct ProgramState: Codable, Equatable {
     var templateMuscleFocus: [Muscle]
     var templateType: TemplateType
     var weeks: [WeekState]
+    /// The end day of the program's current trip, so the watch doesn't offer the paused workout.
+    /// Optional, so either side on an older version still reads the rest.
+    var pausedUntil: Date? = nil
+    /// True for a trip's travel plan, which runs beside its paused program. Nil reads as false.
+    var isTravel: Bool? = nil
+    var focusMuscleNames: [String]? = nil
 }
 
 struct WeekState: Codable, Equatable {
@@ -128,6 +134,8 @@ struct SetState: Codable, Equatable {
     var locked: Bool
     var completedAt: Date?
     var startedAt: Date?
+    /// When a hold was started on a timed set. Optional for older versions, which have no hold timer.
+    var holdStartedAt: Date? = nil
 }
 
 struct ExerciseState: Codable, Equatable {
@@ -151,6 +159,10 @@ struct ExerciseState: Codable, Equatable {
     var fatigueLevel: FatigueLevel
     var customRestTime: Int?
     var keepsCustomIdentity: Bool? = nil
+    var primaryIsAdductors: Bool? = nil
+    var secondaryMuscleNames: [String]? = nil
+    /// `nil` from older versions, which had no timed sets.
+    var timed: Bool? = nil
 }
 
 struct StrengthLogState: Codable, Equatable {

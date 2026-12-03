@@ -6,6 +6,7 @@
 //  on its current set, and has the voice say the next set when the rest ends.
 //
 
+import AudioToolbox
 import SwiftData
 import SwiftUI
 import TipKit
@@ -17,6 +18,8 @@ struct WorkoutHeaderRest {
 
 extension EnvironmentValues {
     @Entry var workoutHeaderRest: WorkoutHeaderRest? = nil
+    /// The timed set's hold running in the workout, shown in the header pill.
+    @Entry var workoutHeaderHold: HoldClock? = nil
     @Entry var restIslandHeight: CGFloat = 0
 }
 
@@ -29,6 +32,7 @@ extension View {
 
 private struct RestTimerHost: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.modelContext) private var modelContext
     @Query(filter: Program.ownRows) private var programs: [Program]
 
     @AppStorage(AppSettings.Key.inAppRestTimer)
@@ -52,6 +56,7 @@ private struct RestTimerHost: ViewModifier {
         var islandRest: RestPeriod?
         var callout: RestCallout?
         var liveActivity: LiveActivityInput
+        var hold: HoldClock?
     }
 
     private func now() -> Now {
@@ -74,7 +79,8 @@ private struct RestTimerHost: ViewModifier {
                 workoutTitle: workout.flatMap { activeProgram?.activityTitle(for: $0) },
                 isEnabled: showsLiveActivity,
                 isAppActive: scenePhase == .active
-            )
+            ),
+            hold: workout?.runningHold?.holdClock
         )
     }
 
@@ -92,6 +98,7 @@ private struct RestTimerHost: ViewModifier {
                     }
                 }
             } : nil)
+            .environment(\.workoutHeaderHold, inWorkoutHeader ? now.hold : nil)
             .environment(\.restIslandHeight, floatingRest == nil ? 0 : RestIsland.reservedHeight)
             .overlay {
                 if isExpanded {
@@ -136,6 +143,8 @@ private struct RestTimerHost: ViewModifier {
             // Restarts when the app comes back, so cues missed in the background are skipped.
             .task(id: scenePhase == .active ? rest?.interval : nil) { await playCues(for: rest) }
             .task(id: now.liveActivity) { await syncLiveActivity(now.liveActivity) }
+            // Also when the app comes back after the time ran out, so the set still logs at its end.
+            .task(id: scenePhase == .active ? now.hold : nil) { await runHold(now.hold) }
             .onChange(of: now.callout, initial: true) { _, callout in RestVoice.shared.sync(callout) }
     }
 
@@ -167,6 +176,31 @@ private struct RestTimerHost: ViewModifier {
         guard scenePhase == .active, let rest else { return }
         await rest.playCues { RestHaptics.shared.play($0) }
     }
+
+    /// Taps each count and GO, then logs the set when the time is up, with a success tap and a chime.
+    /// Rest then starts from the moment the hold ended.
+    private func runHold(_ clock: HoldClock?) async {
+        guard scenePhase == .active, let clock else { return }
+        for (cue, date) in clock.cues where cue == .done || date > .now.addingTimeInterval(-0.1) {
+            let wait = date.timeIntervalSinceNow
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard !Task.isCancelled else { return }
+            switch cue {
+            case .count: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            case .go: UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+            case .warning: break
+            case .done:
+                guard let workoutSet = programs.active?.nextWorkout?.runningHold,
+                      workoutSet.holdClock == clock, workoutSet.finishHold() else { return }
+                modelContext.saveTraced("hold finished")
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                AudioServicesPlaySystemSound(Self.chime)
+            }
+        }
+    }
+
+    /// The short chime that ends a hold.
+    private static let chime: SystemSoundID = 1025
 
     private func syncLiveActivity(_ input: LiveActivityInput) async {
         await RestLiveActivityController.sync(

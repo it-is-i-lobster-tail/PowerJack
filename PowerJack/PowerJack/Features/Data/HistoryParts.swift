@@ -53,8 +53,8 @@ struct HistoryParts: Codable {
     var ownLifts: [String: ExerciseSearch.Document] = [:]
     /// The calendar and time zone the imported days were dated in.
     var calendar = ""
-    /// Every band, so sets can show and chart theirs by ID, and renaming a band rebuilds nothing else.
-    var bands: [StudyBand] = []
+    /// The session keys of timed lifts, whose reps are 5 seconds each.
+    var timedKeys: [String] = []
 
     /// The picker's familiarity: finished workouts and imported days, oldest first.
     var familiarity: ExerciseFamiliarity {
@@ -90,8 +90,7 @@ extension HistoryParts {
 
     /// Every piece, from models already fetched.
     init(programs: [Program], archive: [ArchivedRow], logs: [WorkoutLog], imported: [ImportedSet],
-         exercises: [Exercise], bands: [Band] = [], calendar: Calendar) {
-        self.bands = Self.bands(bands)
+         exercises: [Exercise], calendar: Calendar) {
         for program in programs {
             programPrints[Self.rowID(program.persistentModelID)] = Self.print(of: program)
             for week in program.programWeeks {
@@ -115,19 +114,11 @@ extension HistoryParts {
 
     static func print(of exercise: Exercise) -> String {
         let assisting = exercise.secondaryMuscles.map(\.rawValue).joined(separator: ",")
-        return [exercise.syncKey ?? "", exercise.searchKey, exercise.exerciseName, exercise.primaryMuscleFocus.rawValue,
-                assisting, "\(exercise.repsOnly)", "\(exercise.addsToBodyweight)", "\(exercise.usesBands)"].joined(separator: "|")
+        return [exercise.syncKey ?? "", exercise.searchKey, exercise.exerciseName, exercise.primaryMuscle.rawValue,
+                assisting, "\(exercise.repsOnly)", "\(exercise.addsToBodyweight)", "\(exercise.usesBands)",
+                "\(exercise.isTimed)"].joined(separator: "|")
     }
 
-    /// Each band with its place on its own list.
-    static func bands(_ bands: [Band]) -> [StudyBand] {
-        Dictionary(grouping: bands, by: \.category).values.flatMap { list in
-            list.sorted(by: BandList.lighter).enumerated().compactMap { rank, band in
-                band.storedID.map { StudyBand(id: $0, name: band.name, color: band.color.rawValue, rank: rank, category: band.category) }
-            }
-        }
-        .sorted { ($0.category, $0.rank) < ($1.category, $1.rank) }
-    }
 
     /// Where `exercise` sits in `exercises`, adding it when it's new.
     mutating func lift(_ exercise: Exercise) -> Int {
@@ -141,8 +132,10 @@ extension HistoryParts {
     mutating func part(of workout: PowerJack.Workout, in week: ProgramWeek, of program: Program) -> Workout {
         let pid = program.syncID?.uuidString ?? String(describing: program.persistentModelID)
         let key = "\(pid)/\(week.order)/\(workout.order)"
+        let dated = workout.status == .planned ? nil : Self.date(of: workout)
         let summary = StudyWorkout(key: key, status: workout.status, began: workout.startedAt,
-            ended: workout.endedAt, seconds: workout.endedAt == nil ? nil : workout.duration())
+            ended: workout.endedAt ?? (workout.isFinished ? dated : nil),
+            seconds: workout.endedAt == nil ? nil : workout.duration())
         var lifts: [Int] = []
         var sessions: [StudySession] = []
         var familiarKeys: [String] = []
@@ -154,8 +147,7 @@ extension HistoryParts {
             if working.contains(where: { $0.status == .complete }), let searchKey = slot.shownExercise?.searchKey {
                 familiarKeys.append(searchKey)
             }
-            guard workout.status != .planned, let date = workout.endedAt ?? workout.startedAt,
-                  let exercise = slot.shownExercise else { continue }
+            guard let date = dated, let exercise = slot.shownExercise else { continue }
             let feedback = slot.feedback
             let rated = feedback?.completedSets ?? working.filter { $0.status == .complete }.count
             var completed = 0
@@ -165,7 +157,7 @@ extension HistoryParts {
                     reps: set.reps, load: exercise.usesBands ? nil : set.weightTenthsPounds, target: set.repsPlanned,
                     targetLoad: exercise.usesBands ? nil : set.weightTenthsPlannedPounds, status: set.status, logged: set.completedAt,
                     rating: set.status == .complete && completed == rated ? feedback?.repsInReserve : nil,
-                    band: exercise.usesBands ? set.bandID : nil)
+                    seconds: set.duration)
             }
             sessions.append(
                 StudySession(
@@ -178,19 +170,28 @@ extension HistoryParts {
                     slot: slot.order, superset: slot.supersetID != nil,
                     key: exercise.syncKey ?? exercise.exerciseName,
                     name: exercise.exerciseName, planned: slot.exercise.map { $0.syncKey ?? $0.exerciseName },
-                    primary: exercise.primaryMuscleFocus, assisting: exercise.secondaryMuscles,
+                    primary: exercise.primaryMuscle, assisting: exercise.secondaryMuscles,
                     loaded: !exercise.repsOnly && !exercise.addsToBodyweight,
-                    repsOnly: exercise.repsOnly, usesBands: exercise.usesBands, targetRIR: slot.rirTarget,
+                    repsOnly: exercise.repsOnly, usesBands: exercise.usesBands,
+                    twoDumbbells: TotalLifted.countsTwoDumbbells(exercise.equipment, key: exercise.syncKey ?? exercise.exerciseName),
+                    targetRIR: slot.rirTarget,
                     sets: sets, warmups: slot.warmupSets.map { set in
                         StudySet(reps: set.reps, load: set.weightTenthsPounds, target: set.repsPlanned,
                             targetLoad: set.weightTenthsPlannedPounds, status: set.status, logged: set.completedAt)
                     }))
         }
         var familiar: Familiar?
-        if workout.status == .complete, let date = workout.endedAt ?? workout.startedAt, !familiarKeys.isEmpty {
+        if workout.status == .complete, let date = dated, !familiarKeys.isEmpty {
             familiar = Familiar(date: date, keys: Array(Set(familiarKeys)).sorted())
         }
         return Workout(workout: summary, sessions: sessions, familiar: familiar, lifts: lifts)
+    }
+
+    /// When a workout happened: when it ended, else when it started. Workouts logged before
+    /// workouts were timed have neither, so their last logged set dates them instead.
+    static func date(of workout: PowerJack.Workout) -> Date? {
+        workout.endedAt ?? workout.startedAt
+            ?? workout.workoutExercises.flatMap(\.workoutSets).compactMap(\.completedAt).max()
     }
 
     /// Saved rows of programs that no longer exist, one piece per exercise. A live program's rows
@@ -200,26 +201,31 @@ extension HistoryParts {
             archive.filter { record in
                 !(record.programID.map(live.contains) ?? false)
             })
-        let slots = Dictionary(grouping: saved) { record in
+        func workoutKey(_ record: ArchivedRow) -> String {
             let pid = (record.programID ?? record.batchID)?.uuidString ?? record.row.programName
-            return "\(pid)/\(record.row.week)/\(record.row.day)/\(record.row.exerciseNumber)"
+            return "\(pid)/\(record.row.week)/\(record.row.day)"
         }
+        let slots = Dictionary(grouping: saved) { "\(workoutKey($0))/\($0.row.exerciseNumber)" }
+        // Dates workouts from before workouts were timed, as `date(of:)` does for live ones.
+        let lastLogged = Dictionary(grouping: saved, by: workoutKey).compactMapValues { $0.compactMap(\.row.setLogged).max() }
         return slots.keys.sorted().compactMap { slot in
             let entry = slots[slot]!
             let rows = entry.sorted { $0.order < $1.order }.map(\.row)
-            guard let first = rows.first else { return nil }
-            let pid = (entry.first?.programID ?? entry.first?.batchID)?.uuidString ?? first.programName
-            let key = "\(pid)/\(first.week)/\(first.day)"
-            let workout = StudyWorkout(key: key, status: Status(rawValue: first.workoutStatus.lowercased()) ?? .planned,
-                began: first.workoutStarted, ended: first.workoutEnded, seconds: first.workoutSeconds)
-            guard let date = first.workoutEnded ?? first.workoutStarted else { return Archived(workout: workout) }
+            guard let first = rows.first, let record = entry.first else { return nil }
+            let key = workoutKey(record)
+            let status = Status(rawValue: first.workoutStatus.lowercased()) ?? .planned
+            let dated = first.workoutEnded ?? first.workoutStarted ?? (status == .planned ? nil : lastLogged[key])
+            let workout = StudyWorkout(key: key, status: status, began: first.workoutStarted,
+                ended: first.workoutEnded ?? (status.isFinished ? dated : nil), seconds: first.workoutSeconds)
+            guard let date = dated else { return Archived(workout: workout) }
             let working = rows.filter { $0.setType != "Warmup" }
             var sets = working.map { row in
                 StudySet(
                     reps: row.reps, load: row.weightTenthsPounds, target: row.targetReps,
                     targetLoad: row.targetWeightTenthsPounds,
                     status: Status(rawValue: row.setStatus.lowercased()) ?? .planned,
-                    logged: row.setLogged, bandName: row.band.isEmpty ? nil : row.band)
+                    logged: row.setLogged,
+                    seconds: row.setStarted.flatMap { start in row.setLogged.map { max(0, $0.timeIntervalSince(start)) } })
             }
             if let last = sets.lastIndex(where: { $0.status == .complete }) {
                 sets[last].rating = RepsInReserve.allCases.first { $0.label == first.effort }
@@ -230,11 +236,13 @@ extension HistoryParts {
                 seconds: first.workoutSeconds, finished: first.workoutStatus == "Complete",
                 slot: first.exerciseNumber - 1, superset: !first.superset.isEmpty,
                 key: first.exerciseKey.isEmpty ? first.exerciseName : first.exerciseKey, name: first.exerciseName,
-                primary: Muscle(rawValue: first.primaryMuscle.lowercased()),
+                primary: Muscle(rawValue: first.trackedPrimaryMuscle.lowercased()),
                 loaded: ![Equipment.bodyweight.displayName, Equipment.loadableBodyweight.displayName, Equipment.bands.displayName, ""]
                     .contains(first.equipment),
                 repsOnly: [Equipment.bodyweight.displayName, Equipment.bands.displayName].contains(first.equipment),
                 usesBands: first.equipment == Equipment.bands.displayName,
+                twoDumbbells: first.equipment == Equipment.dumbbell.displayName
+                    && !TotalLifted.singleDumbbell.contains(first.exerciseKey),
                 targetRIR: Int(first.rirTarget), sets: sets,
                 warmups: rows.filter { $0.setType == "Warmup" }.map { row in
                     StudySet(reps: row.reps, load: row.weightTenthsPounds, target: row.targetReps,
@@ -248,11 +256,12 @@ extension HistoryParts {
     /// Imported sets and the lifts' own-exercise links, which read the exercise list.
     mutating func setImported(_ imported: [ImportedSet], exercises: [Exercise], calendar: Calendar) {
         self.calendar = Self.calendarStamp(calendar)
+        timedKeys = exercises.filter(\.isTimed).map { $0.syncKey ?? $0.exerciseName }.sorted()
         ownLifts = Dictionary(exercises.compactMap { exercise in
             guard exercise.catalogID == nil, let key = exercise.syncKey else { return nil }
             return (key, ExerciseSearch.Document(exercise))
         }, uniquingKeysWith: { first, _ in first })
-        self.imported = Self.sessions(from: imported, exercises: exercises, bands: bands, calendar: calendar)
+        self.imported = Self.sessions(from: imported, exercises: exercises, calendar: calendar)
         importedFamiliar = Dictionary(grouping: imported, by: \.trainingDay).compactMap { day, rows in
             guard let date = Self.noon(of: day, in: calendar) else { return nil }
             return Familiar(date: date, keys: Set(rows.map(\.exerciseKey).filter { !$0.isEmpty }).sorted())
@@ -271,7 +280,7 @@ extension HistoryParts {
 
     /// Imported sets grouped into one session per exercise per training day, dated at local noon.
     /// Rows without reps (cardio, timed holds) aren't strength sets, so they are left out.
-    private static func sessions(from imported: [ImportedSet], exercises: [Exercise], bands: [StudyBand], calendar: Calendar) -> [StudySession] {
+    private static func sessions(from imported: [ImportedSet], exercises: [Exercise], calendar: Calendar) -> [StudySession] {
         let byKey = Dictionary(exercises.compactMap { e in e.syncKey.map { ($0, e) } }, uniquingKeysWith: { a, _ in a })
         let days = Dictionary(grouping: imported.filter { $0.reps != nil }, by: \.trainingDay)
         return days.keys.sorted().flatMap { day -> [StudySession] in
@@ -288,29 +297,17 @@ extension HistoryParts {
                     date: date, workout: "imported/\(day)", routine: "Imported", seconds: nil, finished: true,
                     slot: slot, superset: false, key: first.exerciseKey.isEmpty ? first.exerciseName : first.exerciseKey,
                     name: exercise?.exerciseName ?? first.exerciseName,
-                    primary: exercise?.primaryMuscleFocus ?? Muscle(rawValue: first.muscle),
+                    primary: exercise?.primaryMuscle ?? Muscle(rawValue: first.muscle),
                     assisting: exercise?.secondaryMuscles, loaded: loaded, repsOnly: exercise?.repsOnly ?? !loaded,
                     usesBands: exercise?.usesBands ?? false,
+                    twoDumbbells: exercise.map { TotalLifted.countsTwoDumbbells($0.equipment, key: first.exerciseKey) } ?? false,
                     sets: rows.map { row in
-                        // A band exercise imports reps only. A comment naming one of its bands fills the band in.
-                        guard let exercise, exercise.usesBands else {
-                            return StudySet(reps: row.reps, load: row.weightTenthsPounds, status: .complete)
-                        }
-                        let band = Self.band(named: row.comment, in: exercise.bandCategory, among: bands)
-                        return StudySet(reps: row.reps, load: nil, status: .complete, band: band?.id)
+                        // A band exercise imports reps only.
+                        StudySet(reps: row.reps, load: exercise?.usesBands == true ? nil : row.weightTenthsPounds, status: .complete)
                     },
                     importedNames: rows.map(\.sourceExercise).filter { !$0.isEmpty }.uniqued())
             }
         }
-    }
-}
-
-extension HistoryParts {
-    /// The band on `category`'s list whose name is exactly `comment`, ignoring case and spaces around it.
-    static func band(named comment: String, in category: String, among bands: [StudyBand]) -> StudyBand? {
-        let name = comment.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return nil }
-        return bands.first { $0.category == category && $0.name.caseInsensitiveCompare(name) == .orderedSame }
     }
 }
 

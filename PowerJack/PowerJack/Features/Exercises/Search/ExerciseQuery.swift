@@ -99,12 +99,9 @@ nonisolated struct ExerciseQuery: Hashable, Sendable {
 
     /// Shorthand lifters type, longest phrase first so "ez bar" isn't read as "ez".
     private static let shorthand: [(from: [String], to: [String])] = [
-        (["hex", "bar"], ["trap", "bar"]), (["pec", "deck"], ["chest", "fly"]), (["ez", "bar"], ["ez", "bar"]),
+        (["hex", "bar"], ["trap", "bar"]), (["ez", "bar"], ["ez", "bar"]),
         (["db"], ["dumbbell"]), (["bb"], ["barbell"]), (["kb"], ["kettlebell"]), (["ez"], ["ez", "bar"]),
-        (["rdl"], ["romanian", "deadlift"]), (["rdls"], ["romanian", "deadlift"]),
-        (["sldl"], ["stiff", "leg", "deadlift"]), (["ohp"], ["overhead", "press"]), (["military"], ["overhead"]),
-        (["skullcrusher"], ["skull", "crusher"]), (["skullcrushers"], ["skull", "crusher"]), (["chins"], ["chin", "up"]),
-        (["ssb"], ["safety", "squat", "bar"]), (["tbar"], ["t", "bar"]), (["ghr"], ["glute", "ham", "raise"]),
+        (["ssb"], ["safety", "squat", "bar"]), (["tbar"], ["t", "bar"]),
     ]
 
     private static let fillerWords: Set<String> = [
@@ -114,14 +111,14 @@ nonisolated struct ExerciseQuery: Hashable, Sendable {
 
     static let equipmentWords: [String: Equipment] = [
         "barbell": .barbell, "dumbbell": .dumbbell, "kettlebell": .kettlebell,
-        "cable": .cable, "machine": .machine, "bodyweight": .bodyweight,
+        "cable": .cable, "machine": .machine, "bodyweight": .bodyweight, "band": .bands,
     ]
 
     static let muscleWords: [String: Muscle] = [
         "chest": .chest, "pec": .chest, "shoulder": .shoulders, "delt": .shoulders, "back": .back, "lat": .back,
         "biceps": .biceps, "bicep": .biceps, "triceps": .triceps, "tricep": .triceps, "ab": .abs,
         "oblique": .obliques, "forearm": .forearms, "quad": .quads, "glute": .glutes, "calf": .calves,
-        "hamstring": .hamstrings, "ham": .hamstrings,
+        "hamstring": .hamstrings, "ham": .hamstrings, "adductor": .adductors,
     ]
 
     /// Lifter phrases of up to 3 words that name joint movements (`JointAnatomy.movements(forTerm:)`).

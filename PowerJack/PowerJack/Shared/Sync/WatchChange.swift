@@ -69,6 +69,25 @@ struct WatchChange: Codable, Equatable, Identifiable {
     /// The band dialed in with an `enterSet`. Optional, so older iPhones read the rest and leave the band.
     var enteredBand: UUID? = nil
     var exerciseEdit: ExerciseEdit? = nil
+    /// A hold started or cancelled on a timed set. Sent with an empty `enterSet`, so older iPhones skip it.
+    var hold: HoldChange? = nil
+
+    enum HoldChange: Codable, Equatable {
+        case start
+        case cancel
+    }
+
+    /// How long the lifter has been lifting, as the date it started, answered before a strength exercise's
+    /// first max. Sent with an empty `enterSet` on the exercise, so older iPhones skip it.
+    var liftingSince: Date? = nil
+    /// A strength exercise's max, confirmed before its first set. Sent with an empty `enterSet` on the exercise,
+    /// so older iPhones skip it.
+    var confirmedMax: ConfirmedMax? = nil
+
+    struct ConfirmedMax: Codable, Equatable {
+        /// The max in pounds, or nil for "I Don't Know": the lifter works up by feel.
+        var pounds: Double?
+    }
 
     /// Counts up on each watch install, so the iPhone applies each change once and in order.
     var id: Int

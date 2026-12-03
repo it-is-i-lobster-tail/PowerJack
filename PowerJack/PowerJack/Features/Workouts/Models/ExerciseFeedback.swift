@@ -131,9 +131,9 @@ extension ExerciseFeedback {
     }
 
     func apply(_ state: FeedbackState) {
-        levelOfEffortValue = state.levelOfEffort
-        levelOfPainValue = state.levelOfPain
-        effortScaleVersionValue = state.effortScaleVersion
-        completedSetsValue = state.completedSets
+        set(\.levelOfEffortValue, state.levelOfEffort)
+        set(\.levelOfPainValue, state.levelOfPain)
+        set(\.effortScaleVersionValue, state.effortScaleVersion)
+        set(\.completedSetsValue, state.completedSets)
     }
 }

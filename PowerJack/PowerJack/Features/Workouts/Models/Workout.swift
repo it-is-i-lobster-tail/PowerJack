@@ -272,12 +272,36 @@ extension Workout {
             Logger.workout.warning("Can only unskip a skipped Workout.")
             return
         }
+        reopen()
+        Logger.workout.debug("Unskipped workout")
+        TraceLog.record(.workout, "Unskipped \(traceDescription)")
+    }
+    /// Undoes a program's stop (see `Program.resume`), as Restore Workout undoes a skip. A workout left partway
+    /// is paused since the stop, so the time away stays out of its time.
+    func unstopAndCascade() {
+        switch status {
+        case .stopped:
+            let stoppedAt = endedAtValue
+            reopen()
+            if status == .active { pausedAtValue = stoppedAt }
+            TraceLog.record(.workout, "Reopened stopped \(traceDescription)")
+        case .planned:
+            // A planned workout is locked, so a stop passes it by, but its exercises stop all the same.
+            for workoutExercise in workoutExercises where workoutExercise.status == .stopped {
+                workoutExercise.resetToPlanned()
+            }
+        default:
+            return
+        }
+        Logger.workout.debug("Unstopped workout")
+    }
+    private func reopen() {
         endedAtValue = nil
         if hasLoggedSets {
             statusValue = Status.active
             lockedValue = false
             for workoutExercise in workoutExercises {
-                workoutExercise.unskipWorkout()
+                workoutExercise.reopenWithWorkout()
             }
         } else {
             statusValue = Status.planned
@@ -290,8 +314,6 @@ extension Workout {
                 workoutExercise.resetToPlanned()
             }
         }
-        Logger.workout.debug("Unskipped workout")
-        TraceLog.record(.workout, "Unskipped \(traceDescription)")
     }
     func startAndCascade(at date: Date = .now, on device: String = SyncDevice.current) {
         start(at: date, on: device)
@@ -371,6 +393,7 @@ extension Workout {
         if status == .active {
             added.startAndCascade()
         }
+        added.suggestStartingWeights()
         return added
     }
     /// The day's exercises from next week on, when it was edited after it started. Nil when no edit is waiting.
@@ -429,6 +452,18 @@ extension Workout {
     var createdAt: Date? { createdAtValue }
     var createdOn: String? { createdOnValue }
 
+    /// Whether syncing deleted this row, as when the watch's copy of a day folds into the iPhone's own.
+    /// A screen still holding it must read nothing else from it.
+    var isGone: Bool { isDeleted || modelContext == nil }
+
+    /// The row a screen opened on `workout` shows now. Syncing can fold the watch's copy of a day into
+    /// the iPhone's own row and delete the copy, so the day is found again by its sync ID.
+    static func current(_ workout: Workout, syncID: UUID?, in program: Program) -> Workout? {
+        guard workout.isGone else { return workout }
+        guard let syncID, !program.isDeleted, program.modelContext != nil else { return nil }
+        return program.programWeeks.flatMap(\.workouts).first { $0.syncID == syncID && !$0.isGone }
+    }
+
     /// Gives this row and everything under it sync IDs, for rows saved before they existed. Only the iPhone does this.
     func assignSyncIDs() {
         if syncIDValue == nil { syncIDValue = UUID() }
@@ -470,21 +505,21 @@ extension Workout {
 
     /// Makes this row match the iPhone's copy of it. Exercises are matched by the caller.
     func apply(_ state: WorkoutState, exercises: [String: Exercise]) {
-        syncIDValue = state.syncID
-        orderValue = state.order
-        statusValue = state.status
-        lockedValue = state.locked
-        startedAtValue = state.startedAt
-        endedAtValue = state.endedAt
+        set(\.syncIDValue, state.syncID)
+        set(\.orderValue, state.order)
+        set(\.statusValue, state.status)
+        set(\.lockedValue, state.locked)
+        set(\.startedAtValue, state.startedAt)
+        set(\.endedAtValue, state.endedAt)
         // Older phones omit the pause clock. Keep any clock already synced through iCloud.
         if let seconds = state.pausedSeconds {
-            pausedAtValue = state.pausedAt
-            pausedSecondsValue = seconds
-            setPausedSecondsValue = state.setPausedSeconds ?? 0
+            set(\.pausedAtValue, state.pausedAt)
+            set(\.pausedSecondsValue, seconds)
+            set(\.setPausedSecondsValue, state.setPausedSeconds ?? 0)
         }
-        createdAtValue = state.createdAt
-        createdOnValue = state.createdOn
-        startedOnValue = state.startedOn
+        set(\.createdAtValue, state.createdAt)
+        set(\.createdOnValue, state.createdOn)
+        set(\.startedOnValue, state.startedOn)
         // Rewritten only when it changed, since rewriting deletes and inserts its rows.
         let wanted = state.nextWeekLayout?.map { "\($0.exerciseKey)|\($0.supersetID?.uuidString ?? "")" }
         let current = nextWeekLayout?.map { "\($0.exercise?.syncKey ?? "")|\($0.supersetID?.uuidString ?? "")" }

@@ -11,15 +11,12 @@ enum AnswerMetric: String, Codable, CaseIterable {
     /// The chart a reader opens to see where the number comes from.
     var study: TrainingStudy {
         switch self {
-        case .workingSets: .legWork
-        case .totalReps: .armReps
-        case .volumeLoad: .tonnage
+        case .workingSets, .lastTrained: .weeklySets
+        case .totalReps: .muscleVolume
+        case .volumeLoad: .totalLifted
         case .maximumLoad, .maximumReps: .records
-        case .peakEstimate, .latestEstimate: .legMax
-        case .workoutCount, .sessionsPerWeek: .frequency
-        case .workoutMinutes, .averageMinutes: .duration
-        case .averageRIR: .effort
-        case .lastTrained: .recency
+        case .peakEstimate, .latestEstimate, .averageRIR: .strength
+        case .workoutCount, .sessionsPerWeek, .workoutMinutes, .averageMinutes: .workouts
         }
     }
 
@@ -27,7 +24,7 @@ enum AnswerMetric: String, Codable, CaseIterable {
         switch self {
         case .workingSets: "Working sets"
         case .totalReps: "Total reps"
-        case .volumeLoad: "Volume load (\(unit)·reps)"
+        case .volumeLoad: "Weight moved (\(unit))"
         case .maximumLoad: "Heaviest load (\(unit))"
         case .maximumReps: "Most reps in one set"
         case .peakEstimate: "Best estimated max (\(unit))"
@@ -110,7 +107,7 @@ enum ChartAnswer {
         }
         let periods: [(label: String, range: DateInterval?)] = query.periods.isEmpty
             ? [("All history", nil)]
-            : query.periods.map { ($0.label, $0.interval(in: h.calendar)) }
+            : query.periods.map { ($0.label, $0.interval) }
 
         var rows: [(subject: String, period: String, value: Double?, count: Int, text: String?)] = []
         for period in periods {
@@ -161,7 +158,7 @@ enum ChartAnswer {
     /// A question about something the workout log doesn't record, answered honestly.
     static func unrecorded(_ query: ChartQuery) -> StudyResult? {
         guard let reason = UnrecordedMeasure.reason(for: query) else { return nil }
-        var result = StudyResult(id: .sessionLedger, scope: "Recorded history")
+        var result = StudyResult(id: .workouts, scope: "Recorded history")
         result.summary = "Not enough data. " + reason
         result.emptyReason = reason
         result.title = StudyTitle(full: "Not enough data", caption: "Not enough data")
@@ -212,8 +209,8 @@ enum ChartAnswer {
             let loads = sets.filter { ($0.reps ?? 0) > 0 }.compactMap(\.load).filter { $0 > 0 }
             return (loads.max().map(h.weight), loads.count)
         case .volumeLoad:
-            let volumes = sessions.filter { !$0.repsOnly }.flatMap(completed).compactMap { set -> Double? in
-                guard let load = set.load, let reps = set.reps else { return nil }
+            let volumes = sessions.filter { EstimatedMax.estimates($0) }.flatMap(completed).compactMap { set -> Double? in
+                guard let load = set.load, load > 0, let reps = set.reps else { return nil }
                 return h.weight(load) * Double(reps)
             }
             return (volumes.reduce(0, +), volumes.count)
@@ -257,23 +254,4 @@ enum UnrecordedMeasure {
         (["cardio", "running", "mile", "cycling", "steps"], "Your workout log has no cardio records."),
         (["rest between sets", "rest time", "rest periods"], "Your workout log doesn't record rest between sets."),
     ]
-}
-
-extension StudyPeriod {
-    /// The calendar span this period covers, or nil for a chart's default or all history.
-    func interval(in calendar: Calendar, today: Date = .now) -> DateInterval? {
-        switch self {
-        case .original, .all: nil
-        case .year(let year):
-            calendar.date(from: DateComponents(year: year, month: 1, day: 1)).flatMap { calendar.dateInterval(of: .year, for: $0) }
-        case .month(let year, let month):
-            calendar.date(from: DateComponents(year: year, month: month, day: 1)).flatMap { calendar.dateInterval(of: .month, for: $0) }
-        case let .day(year, month, day):
-            calendar.date(from: DateComponents(year: year, month: month, day: day)).flatMap { calendar.dateInterval(of: .day, for: $0) }
-        case let .range(start, end):
-            DateInterval(start: start, end: max(start, end))
-        case .recent(let span):
-            span.interval(today: today, calendar: calendar)
-        }
-    }
 }

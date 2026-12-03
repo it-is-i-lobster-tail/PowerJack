@@ -58,6 +58,8 @@ nonisolated struct SharedExercise: Codable, Equatable, Sendable {
     var movesLike: String?
     /// Every built-in it moves like, in order. Nil in files from versions that knew one.
     var movesLikeAll: [String]?
+    /// Counts time, 5 seconds a rep. Nil in files from versions without timed sets, and for reps.
+    var timed: Bool?
 
     /// The picks, read from either field.
     var movesLikeKeys: [String] { movesLikeAll ?? movesLike.map { [$0] } ?? [] }
@@ -144,7 +146,7 @@ extension SharedExercise {
         name = exercise.exerciseName
         equipment = exercise.equipment.rawValue
         customEquipmentName = exercise.customEquipmentName
-        primaryMuscle = exercise.primaryMuscleFocus.rawValue
+        primaryMuscle = exercise.primaryMuscle.rawValue
         secondaryMuscles = exercise.secondaryMuscles.map(\.rawValue)
         minReps = exercise.minReps
         maxReps = exercise.maxReps
@@ -153,6 +155,7 @@ extension SharedExercise {
         let keys = exercise.catalogID == nil ? MovesLike.keys(of: exercise) : []
         movesLike = keys.first
         movesLikeAll = keys.count > 1 ? keys : nil
+        timed = exercise.isTimed ? true : nil
     }
 }
 
