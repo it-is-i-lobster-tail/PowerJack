@@ -1,58 +1,48 @@
 import SwiftUI
 
+/// How to read one chart, opened from the chart's menu.
 struct StudyReadingGuide: View {
     let study: StudyResult
-
-    @State private var isExpanded = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ControlGroup {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(study.question ?? study.id.readingCopy.question)
-                    .fontWeight(.semibold)
-                    .accessibilityAddTraits(.isHeader)
-                Text(study.scope)
-                    .foregroundStyle(.secondary)
-                if study.figure == nil {
-                    Text(study.emptyReason)
-                } else {
-                    if let example = study.readingExample {
-                        Text(example)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(study.question ?? study.id.readingCopy.question)
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(study.scope)
+                        .foregroundStyle(.secondary)
+                    if study.figure == nil {
+                        Text(study.emptyReason)
+                    } else {
+                        if let example = study.readingExample {
+                            Text(example)
+                        }
+                        if study.question == nil { Text(study.id.readingCopy.practice) }
                     }
-                    if study.question == nil { Text(study.id.readingCopy.practice) }
-                }
-                if study.question == nil {
-                    DisclosureGroup("How it’s calculated") {
+                    if study.question == nil {
+                        Text("How it’s calculated")
+                            .font(.headline)
+                            .padding(.top, 8)
+                            .accessibilityAddTraits(.isHeader)
                         Text(study.readingMethod)
                             .foregroundStyle(.secondary)
-                            .padding(.top, 4)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
             }
-            .font(.subheadline)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 6)
-        } label: {
-            Text("How to Read")
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(.rect)
+            .navigationTitle("How to Read")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", systemImage: "checkmark") { dismiss() }
+                }
+            }
         }
-        .controlGroupStyle(ReadingGuideStyle(isExpanded: $isExpanded))
-        .padding(.vertical, 4)
-        .overlay(alignment: .top) { Divider() }
-    }
-}
-
-private struct ReadingGuideStyle: ControlGroupStyle {
-    @Binding var isExpanded: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        DisclosureGroup(isExpanded: $isExpanded) {
-            configuration.content
-        } label: {
-            configuration.label
-        }
+        .presentationDetents([.medium, .large])
         .accessibilityIdentifier("data.readingGuide")
     }
 }
