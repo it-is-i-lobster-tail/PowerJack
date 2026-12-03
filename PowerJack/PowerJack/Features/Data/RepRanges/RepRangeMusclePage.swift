@@ -21,12 +21,6 @@ struct RepRangeMusclePage: View {
                         RepRangeBars(rows: split.lifts, drawKey: "repRanges.\(muscle.rawValue).lifts", showsLegend: false)
                     }
                 }
-                if !split.few.isEmpty {
-                    section("A few sets") {
-                        RepRangeBars(rows: split.few, drawKey: "repRanges.\(muscle.rawValue).few", showsLegend: false)
-                    }
-                    .opacity(0.85)
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
