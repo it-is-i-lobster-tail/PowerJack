@@ -20,8 +20,14 @@ enum RepRangePalette {
     }
 }
 
+extension EnvironmentValues {
+    /// The rep range picked in the legend. Bars keep its pieces bright and fade the rest.
+    @Entry var repRangeFocus: Int?
+}
+
 /// Each row's sets split across the rep ranges, as one full-width bar.
 /// Draws in once per launch: rows fade in top to bottom while each bar grows from the left.
+/// Tapping a legend chip highlights that range in every bar.
 struct RepRangeBars: View {
     let rows: [RepRangeRow]
     /// The gallery tile: bars only, no names, labels or motion.
@@ -31,6 +37,8 @@ struct RepRangeBars: View {
     /// Rows open their link when tapped.
     var opensLinks = true
     var showsLegend = true
+    /// The picked range, shared when several charts on one page follow one legend. Nil keeps it to this chart.
+    var focus: Binding<Int?>?
 
     static let rowDelay = 0.06
     static let growDuration = 0.6
@@ -39,14 +47,16 @@ struct RepRangeBars: View {
     @Environment(\.colorScheme) private var scheme
     /// False until the draw-in starts, when each row animates to its full length.
     @State private var drawn: Bool
+    @State private var ownFocus: Int?
 
     init(rows: [RepRangeRow], compact: Bool = false, drawKey: String? = nil, opensLinks: Bool = true,
-         showsLegend: Bool = true) {
+         showsLegend: Bool = true, focus: Binding<Int?>? = nil) {
         self.rows = rows
         self.compact = compact
         self.drawKey = drawKey
         self.opensLinks = opensLinks
         self.showsLegend = showsLegend
+        self.focus = focus
         _drawn = State(initialValue: compact || drawKey.map(ChartDrawMemory.hasDrawn) ?? true)
     }
 
@@ -59,13 +69,15 @@ struct RepRangeBars: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            let focus = focus ?? $ownFocus
             VStack(alignment: .leading, spacing: 16) {
-                if showsLegend { RepRangeLegend() }
+                if showsLegend { RepRangeLegend(focus: focus) }
                 VStack(spacing: 6) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         rowView(row, index: index)
                     }
                 }
+                .environment(\.repRangeFocus, focus.wrappedValue)
             }
             .onAppear(perform: drawIn)
         }
@@ -152,7 +164,10 @@ struct RepRangeBar: View {
     var delay: Double = 0
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.repRangeFocus) private var focus
     private static let gap: CGFloat = 2
+    /// How much of a piece shows while another range is picked.
+    static let fadedOpacity = 0.25
     /// Shares below this have no room for their label.
     private static let labelShare = 12
 
@@ -180,8 +195,10 @@ struct RepRangeBar: View {
                                                value: progress)
                             }
                         }
+                        .opacity(focus == nil || focus == index ? 1 : Self.fadedOpacity)
                 }
             }
+            .animation(.snappy(duration: 0.3), value: focus)
             .frame(width: proxy.size.width, alignment: .leading)
             .mask(alignment: .leading) {
                 Capsule().frame(width: max(0, proxy.size.width * progress))
@@ -194,7 +211,9 @@ struct RepRangeBar: View {
 }
 
 /// The ranges' colors with their names, as small chips.
+/// Tapping a chip picks its range, tapping it again clears the pick.
 struct RepRangeLegend: View {
+    @Binding var focus: Int?
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -202,19 +221,33 @@ struct RepRangeLegend: View {
             chips
             ScrollView(.horizontal) { chips }.scrollIndicators(.hidden)
         }
-        .accessibilityElement(children: .combine)
+        .sensoryFeedback(.selection, trigger: focus)
     }
 
     private var chips: some View {
         HStack(spacing: 6) {
             ForEach(RepRangeSplit.ranges.indices, id: \.self) { index in
-                HStack(spacing: 5) {
-                    Circle().fill(RepRangePalette.color(index, scheme: scheme)).frame(width: 8, height: 8)
-                    Text(RepRangeSplit.ranges[index].name + " reps").font(.caption).lineLimit(1)
+                let on = focus == index
+                let color = RepRangePalette.color(index, scheme: scheme)
+                Button {
+                    withAnimation(.snappy(duration: 0.3)) { focus = on ? nil : index }
+                } label: {
+                    HStack(spacing: 5) {
+                        Circle().fill(color).frame(width: 8, height: 8)
+                        Text(RepRangeSplit.ranges[index].name + " reps").font(.caption).lineLimit(1)
+                            .fontWeight(on ? .semibold : nil)
+                    }
+                    .padding(.horizontal, 9).padding(.vertical, 5)
+                    .background(on ? AnyShapeStyle(color.opacity(0.22)) : AnyShapeStyle(.quaternary.opacity(0.6)),
+                                in: .capsule)
+                    .overlay { Capsule().strokeBorder(color, lineWidth: 1).opacity(on ? 1 : 0) }
+                    .opacity(focus == nil || on ? 1 : 0.45)
+                    .contentShape(.capsule)
                 }
-                .padding(.horizontal, 9).padding(.vertical, 5)
-                .background(.quaternary.opacity(0.6), in: .capsule)
+                .buttonStyle(.plain)
                 .fixedSize()
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityHint(on ? "Shows every range" : "Highlights this range in every bar")
             }
         }
     }
