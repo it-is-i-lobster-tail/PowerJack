@@ -44,9 +44,13 @@
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "strength focus|hypertrophy focus|2nd, 4th"
       }
     ],
-    "fingerprint": "71b5372870d58a65"
+    "fingerprint": "2ec48249ddb8e59c"
   },
   "What's the difference between a template and a program?": {
     "code": [
@@ -61,9 +65,18 @@
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Templates/Views/Components/TemplateBuilder.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/TemplateWorkoutBuilder.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/TemplateExerciseBuilder.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/SupersetBuilder.swift"
       }
     ],
-    "fingerprint": "ed62f65b2070a89a"
+    "fingerprint": "b6d0f570845e82cd"
   },
   "What happens during a workout?": {
     "code": [
@@ -310,7 +323,7 @@
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift"
       }
     ],
-    "fingerprint": "72e8a65cc8fecae0"
+    "fingerprint": "1a50988e05b6a328"
   },
   "How do Strength programs progress?": {
     "code": [
@@ -337,10 +350,18 @@
   "How do PowerJack programs progress?": {
     "code": [
       {
-        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/PowerJack/PowerJackRules.swift"
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "strength|hypertrophy|[Hh]ypertrophy focus"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/PowerJack/PowerJackRoles.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
+        "lines": "struct PowerJackChart|Flow"
       }
     ],
-    "fingerprint": "d6415597b423c344"
+    "fingerprint": "9471a8a1e4611b36"
   },
   "When will my Hypertrophy lift gain weight instead of reps?": {
     "code": [
@@ -348,7 +369,7 @@
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionRules.swift"
       }
     ],
-    "fingerprint": "71b5372870d58a65"
+    "fingerprint": "f1642adae16e0b5b"
   },
   "What changes in a lighter week?": {
     "code": [
@@ -361,13 +382,14 @@
   "What happens if something hurts?": {
     "code": [
       {
-        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/PowerJack/PowerJackPain.swift"
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Strength/StrengthPain.swift"
       },
       {
-        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Strength/StrengthPain.swift"
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "[Pp]ain"
       }
     ],
-    "fingerprint": "dbd22d51acc39864"
+    "fingerprint": "51b90ed5a78b9997"
   },
   "What if I miss workouts or take a break?": {
     "code": [
@@ -446,7 +468,7 @@
         "lines": "Turn On Warmups"
       }
     ],
-    "fingerprint": "af070378623cc1f0"
+    "fingerprint": "cd30e719ee96390a"
   },
   "Can I leave a note on an exercise?": {
     "code": [
@@ -535,7 +557,7 @@
         "lines": "isTimed|Count"
       }
     ],
-    "fingerprint": "4e4b87eeb77d982d"
+    "fingerprint": "d8a59b0e3a389298"
   },
   "What's a run step in a workout?": {
     "code": [
@@ -668,11 +690,11 @@
   "What do the charts show?": {
     "code": [
       {
-        "file": "PowerJack/PowerJack/Features/Data/StudyTitles.swift",
-        "lines": "case \\."
+        "file": "PowerJack/PowerJack/Features/Data/TrainingStudy.swift",
+        "lines": "case \\.|galleryTiles"
       }
     ],
-    "fingerprint": "364055286752e570"
+    "fingerprint": "20fbd3174f925edf"
   },
   "Can I remove a recent search?": {
     "code": [

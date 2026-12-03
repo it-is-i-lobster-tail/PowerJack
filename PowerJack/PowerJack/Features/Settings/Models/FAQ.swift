@@ -165,7 +165,7 @@ extension FAQ {
                 answer: [
                     "Hypertrophy, if building muscle is your main goal. Most sets use moderate weights for more reps, taken close to your limit.",
                     "Strength, if you want to lift as much as you can on big lifts like the squat, bench press and deadlift. Those lifts stay heavy, for fewer reps.",
-                    "PowerJack, if you want both. Your main lifts start with one heavy set, then lighter sets for more reps, and the rest of the workout builds muscle.",
+                    "PowerJack, if you want both. Your main lifts take turns through the week: a heavy day of sets of 5, then a day of lighter sets for more reps. The rest of the workout builds muscle.",
                     "Each one builds some muscle and some strength. You can choose a different kind for your next program.",
                 ]
             ),
@@ -390,7 +390,8 @@ extension FAQ {
             Entry(
                 question: "How do PowerJack programs progress?",
                 answer: [
-                    "Strength and muscle together. Your main lifts run sets of 5 from your max, building through each block like in Strength programs, and everything else builds muscle.",
+                    "Strength and muscle together. Each main lift takes turns through the week. The first time you train it is a strength day: sets of 5 from your max, building through each block like in Strength programs. The next time is a muscle day, with lighter weights for more reps. Everything else builds muscle.",
+                    "Your max only moves after a strength day, so it never climbs faster than your lifting level allows.",
                     .figure(.powerJack),
                 ]
             ),
@@ -507,7 +508,7 @@ extension FAQ {
             Entry(
                 question: "Can I skip my warmups?",
                 answer: [
-                    "Yes. Tap the +/− button beside Warmup. Skip Warmups skips them for today. Turn Off Warmups on This Day stops them on this day every week.",
+                    "Yes. Tap the +/− button beside Warmup. Skip Warmups skips them for today. Turn Off Warmups stops them for this exercise on this day every week.",
                     .screenshot(.init(image: "FAQ/skip-warmups", description: "The +/− menu beside Warmup, with Skip Warmups circled.")),
                     "Want them back? Open the ••• menu and tap Turn On Warmups.",
                 ]
@@ -690,7 +691,7 @@ extension FAQ {
             Entry(
                 question: "What do the charts show?",
                 answer: [
-                    "Estimated 1RM: how your strength is trending on each exercise. Records: your best sets. Set Volume and Muscle Volume: how many hard sets each muscle gets. Rep Ranges: how many reps your sets use. Workouts: how often and how long you train. Weight Moved: the total weight you've lifted.",
+                    "Estimated 1RM: whether each exercise is getting stronger. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved: all the weight you've moved. Your records are on the Records card at the top of the Data tab.",
                     .screenshot(.init(image: "FAQ/chart-gallery", description: "The Data tab's chart tiles, circled.")),
                     "Open any chart to see it bigger, change its dates, or star it to keep it in Favorites.",
                 ]
