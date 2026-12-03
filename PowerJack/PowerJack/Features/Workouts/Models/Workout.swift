@@ -505,21 +505,21 @@ extension Workout {
 
     /// Makes this row match the iPhone's copy of it. Exercises are matched by the caller.
     func apply(_ state: WorkoutState, exercises: [String: Exercise]) {
-        syncIDValue = state.syncID
-        orderValue = state.order
-        statusValue = state.status
-        lockedValue = state.locked
-        startedAtValue = state.startedAt
-        endedAtValue = state.endedAt
+        set(\.syncIDValue, state.syncID)
+        set(\.orderValue, state.order)
+        set(\.statusValue, state.status)
+        set(\.lockedValue, state.locked)
+        set(\.startedAtValue, state.startedAt)
+        set(\.endedAtValue, state.endedAt)
         // Older phones omit the pause clock. Keep any clock already synced through iCloud.
         if let seconds = state.pausedSeconds {
-            pausedAtValue = state.pausedAt
-            pausedSecondsValue = seconds
-            setPausedSecondsValue = state.setPausedSeconds ?? 0
+            set(\.pausedAtValue, state.pausedAt)
+            set(\.pausedSecondsValue, seconds)
+            set(\.setPausedSecondsValue, state.setPausedSeconds ?? 0)
         }
-        createdAtValue = state.createdAt
-        createdOnValue = state.createdOn
-        startedOnValue = state.startedOn
+        set(\.createdAtValue, state.createdAt)
+        set(\.createdOnValue, state.createdOn)
+        set(\.startedOnValue, state.startedOn)
         // Rewritten only when it changed, since rewriting deletes and inserts its rows.
         let wanted = state.nextWeekLayout?.map { "\($0.exerciseKey)|\($0.supersetID?.uuidString ?? "")" }
         let current = nextWeekLayout?.map { "\($0.exercise?.syncKey ?? "")|\($0.supersetID?.uuidString ?? "")" }
