@@ -145,6 +145,34 @@ struct LiftSummary {
         return work
     }
 
+    /// Weeks in each stretch the frequency trend compares.
+    static let stretchWeeks = 4
+
+    /// How the gain in estimated max moved with how often the exercise was trained: for every 4-week stretch
+    /// in the range, the percent change in estimated max against the average times trained a week.
+    /// The slope is the extra percent gained a stretch for each extra time a week. Nil when the
+    /// stretches are too few or all trained equally often.
+    func frequencyTrend(_ range: ChartRange) -> Double? {
+        let weeks = workWeeks(range)
+        let maxes = Dictionary(EstimatedMax.weekly(sessions, from: .distantPast, weeks: TrainingWeeks(calendar: calendar))
+            .map { ($0.date, $0.tenths) }, uniquingKeysWith: max)
+        // Each week's latest estimate, carried through weeks it wasn't trained.
+        var latest = maxes.filter { $0.key < (weeks.first?.start ?? today) }.max { $0.key < $1.key }?.value
+        var carried: [Int?] = []
+        for week in weeks {
+            latest = maxes[week.start] ?? latest
+            carried.append(latest)
+        }
+        let n = Self.stretchWeeks
+        guard weeks.count > n else { return nil }
+        let points = (n..<weeks.count).compactMap { end -> (x: Double, y: Double)? in
+            guard let then = carried[end - n], then > 0, let now = carried[end] else { return nil }
+            let times = weeks[(end - n + 1)...end].reduce(0) { $0 + $1.work.times }
+            return (Double(times) / Double(n), Double(now - then) / Double(then) * 100)
+        }
+        return LeastSquares.fit(points, minimum: 4)?.slope
+    }
+
     var lastTrained: Date? { sessions.last?.date }
     /// A hold: its reps show as time.
     var timed: Bool { sessions.contains(where: \.timed) }
@@ -198,6 +226,21 @@ struct LiftSummary {
             }
             return RecentWorkout(date: session.date, groups: groups)
         }
+    }
+}
+
+/// A straight line through points, fitted by least squares.
+enum LeastSquares {
+    /// Nil with fewer than `minimum` points or when every point sits at one x.
+    static func fit(_ points: [(x: Double, y: Double)], minimum: Int = 3) -> (slope: Double, intercept: Double)? {
+        guard points.count >= minimum else { return nil }
+        let n = Double(points.count)
+        let meanX = points.reduce(0) { $0 + $1.x } / n
+        let meanY = points.reduce(0) { $0 + $1.y } / n
+        let spread = points.reduce(0) { $0 + ($1.x - meanX) * ($1.x - meanX) }
+        guard spread > 0 else { return nil }
+        let slope = points.reduce(0) { $0 + ($1.x - meanX) * ($1.y - meanY) } / spread
+        return (slope, meanY - slope * meanX)
     }
 }
 

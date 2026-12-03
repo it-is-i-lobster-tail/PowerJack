@@ -6,9 +6,10 @@ struct DataSummary {
     struct Lift: Identifiable {
         let key: String
         let name: String
+        /// The same change the lift's page shows for `range`.
         let change: MaxChange?
         let now: Int
-        /// Each week's best estimate over the last 12 weeks, for the sparkline.
+        /// Each week's best estimate over `range`, for the sparkline.
         let trend: [MaxPoint]
         var id: String { key }
     }
@@ -49,6 +50,8 @@ struct DataSummary {
     let lifted: Lifted?
 
     static let trendWeeks = 12
+    /// The span the Strength card's change and sparkline cover: the lift page's default range, so they match.
+    static let range = ChartRange.pageDefault
     static let maxMuscles = 6
     static let recordDays = 30
 
@@ -59,7 +62,7 @@ struct DataSummary {
         let thisWeek = weeks.start(of: today)
         let trained = sessions.filter { !$0.done.isEmpty && $0.date <= today }
 
-        lifts = Self.lifts(trained, today: today, calendar: calendar, weeks: weeks)
+        lifts = Self.lifts(trained, today: today, calendar: calendar)
 
         // The usual week looks back over earlier weeks that had a workout.
         let earlier = trained.filter { $0.date < thisWeek && $0.date >= weeks.start(weeksBefore: 52, today) }
@@ -102,26 +105,21 @@ struct DataSummary {
                       lastMonth: TotalLifted.tenths(trained, from: lastMonth, to: lastMonthEnd), months: months)
     }
 
-    /// Loaded lifts by sessions in the last 12 weeks, each with this month's best estimate against
-    /// the best of the 4 weeks that ended 8 weeks ago.
-    private static func lifts(_ trained: [StudySession], today: Date, calendar: Calendar,
-                              weeks: TrainingWeeks) -> [Lift] {
-        func daysAgo(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: today) ?? today }
-        let trendStart = weeks.start(weeksBefore: trendWeeks - 1, today)
-        let nowStart = daysAgo(28)
-        let thenEnd = daysAgo(56)
-        let thenStart = daysAgo(84)
-        let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: today)) ?? today
+    /// Loaded lifts by sessions in the last 12 weeks, each with its change the way the lift's page
+    /// counts it over `range`.
+    private static func lifts(_ trained: [StudySession], today: Date, calendar: Calendar) -> [Lift] {
+        let recentStart = calendar.date(byAdding: .day, value: -84, to: today) ?? today
         let byLift = Dictionary(grouping: trained.filter { EstimatedMax.estimates($0) }, by: \.key)
-        let ranked = byLift.compactMap { key, sessions -> (lift: Lift, count: Int)? in
-            let recent = sessions.filter { $0.date >= daysAgo(84) }
-            guard !recent.isEmpty, let now = EstimatedMax.best(in: sessions, from: nowStart, to: end) else { return nil }
-            let then = EstimatedMax.best(in: sessions, from: thenStart, to: thenEnd)
-            let lift = Lift(key: key, name: sessions.last?.name ?? key, change: then.map { MaxChange(now: now, then: $0) },
-                            now: now, trend: EstimatedMax.weekly(sessions, from: trendStart, weeks: weeks))
-            return (lift, recent.count)
+        let ranked = byLift.compactMap { key, sessions -> (key: String, name: String, count: Int)? in
+            let recent = sessions.filter { $0.date >= recentStart }.count
+            return recent > 0 ? (key, sessions.last?.name ?? key, recent) : nil
         }
-        return ranked.sorted { ($0.count, $1.lift.name) > ($1.count, $0.lift.name) }.prefix(3).map(\.lift)
+        return ranked.sorted { ($0.count, $1.name) > ($1.count, $0.name) }.prefix(3).compactMap { item in
+            let lift = LiftSummary(key: item.key, sessions: byLift[item.key] ?? [], today: today, calendar: calendar)
+            let trend = lift.trend(range)
+            guard let now = trend.last?.tenths else { return nil }
+            return Lift(key: item.key, name: item.name, change: lift.change(range), now: now, trend: trend)
+        }
     }
 
     private static func muscles(window: [StudySession], thisWeek: [StudySession], activeWeeks: [Date],
