@@ -7,19 +7,27 @@ struct LiftPage: View {
     let unit: WeightUnit
     @AppStorage(ChartRange.pageStorageKey) private var range = ChartRange.pageDefault
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// How fast the estimated max is changing, fitted off the main thread when the page opens.
+    @State private var strengthTrend: StrengthTrend?
 
     var body: some View {
         ChartPage(range: $range) {
             if lift.estimates {
                 let times = Dictionary(lift.workWeeks(range).map { ($0.start, $0.work.times) }, uniquingKeysWith: max)
                 EstimatedMaxCard(points: lift.trend(range), times: times, change: lift.change(range),
-                                 rate: lift.rateOfChange, range: range, unit: unit)
+                                 trend: strengthTrend, range: range, unit: unit)
             }
             WorkCard(lift: lift, range: range)
             let loaded = lift.loadedSets(range)
             if !loaded.isEmpty { RepsWeightCard(sets: loaded, unit: unit) }
             if lift.estimates && !lift.bestSets.isEmpty { bestSets }
             if !lift.recent.isEmpty { recentWorkouts }
+        }
+        .task(id: lift.key) {
+            guard let inputs = lift.trendInputs() else { return }
+            strengthTrend = await Task.detached(priority: .userInitiated) {
+                StrengthTrend(inputs.observations, timesPerWeek: inputs.timesPerWeek, now: inputs.now, nowWeek: inputs.nowWeek)
+            }.value
         }
         .navigationTitle(lift.name)
         .navigationSubtitle(lift.lastTrained.map {
@@ -256,11 +264,12 @@ private struct EstimatedMaxCard: View {
     /// Times the exercise was trained each week, by week start. Colors the line.
     let times: [Date: Int]
     let change: MaxChange?
-    /// How fast the estimated max is changing, from all history.
-    let rate: LiftSummary.RateOfChange?
+    /// How fast the estimated max is changing and how often training moves it, from all history.
+    let trend: StrengthTrend?
     let range: ChartRange
     let unit: WeightUnit
     @State private var selected: Date?
+    @State private var showsTrendInfo = false
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 220
 
     /// The line's color for a week trained once, twice, or three times or more.
@@ -296,26 +305,23 @@ private struct EstimatedMaxCard: View {
         .accessibilityLabel("Line color shows how many times the exercise was trained that week: blue once, green twice, orange three or more")
     }
 
-    /// Weeks a month, to show weekly rates a month at a time.
-    private static let weeksPerMonth = 52.0 / 12
-
-    /// "+1.2% a month (± 0.8)".
-    private static func monthly(_ weekly: Double, margin: Double) -> String {
-        let value = (weekly * weeksPerMonth).formatted(.number.precision(.fractionLength(1)).sign(strategy: .always()))
-        let range = (margin * weeksPerMonth).formatted(.number.precision(.fractionLength(1)))
-        return "\(value)% a month (± \(range))"
-    }
-
-    /// The rate of change and how often training moves it, from a distributed lag regression on all history.
-    private func rateText(_ rate: LiftSummary.RateOfChange) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Rate of change: \(Self.monthly(rate.rate, margin: rate.rateMargin))")
-            Text(rate.perSessionIsClear
-                 ? "Each extra time a week: \(Self.monthly(rate.perSession, margin: rate.perSessionMargin))"
-                 : "Each extra time a week: no clear effect yet")
-            Text("From \(rate.weeks) weeks of history · ± is a 95% range")
+    /// What the model found about training more often, with an info button that explains it.
+    private func trendText(_ trend: StrengthTrend) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if trend.effectIsClear {
+                Text("Each extra time a week: \(TrendInfo.monthly(trend.effect)) a month (95% range \(TrendInfo.range(trend.effectRange)))")
+                if trend.rateIsClear { Text("Changing now: \(TrendInfo.monthly(trend.rate)) a month") }
+            } else {
+                Text("Each extra time a week: no clear effect yet")
+            }
+            Button("How this is worked out", systemImage: "info.circle") { showsTrendInfo = true }
+                .labelStyle(.iconOnly)
+                .imageScale(.large)
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
         }
         .font(.caption).foregroundStyle(.secondary)
+        .sheet(isPresented: $showsTrendInfo) { TrendInfo(trend: trend) }
     }
 
     /// The week under the finger, while dragging.
@@ -333,7 +339,7 @@ private struct EstimatedMaxCard: View {
                 } else {
                     chart.frame(height: height)
                     legend
-                    if let rate { rateText(rate) }
+                    if let trend { trendText(trend) }
                 }
             }
         }
