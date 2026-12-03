@@ -63,6 +63,8 @@ struct StudyWorkout: Codable, Equatable {
 
 struct StudyHistory {
     var options = StudyOptions()
+    /// How much the lifter looks at each lift, by key. A page of lift graphs shows the highest first.
+    var liftRank: [String: Double] = [:]
     private(set) var range = ChartRange.all
     /// The range's days, or nil for all history.
     private(set) var selectedRange: DateInterval?
