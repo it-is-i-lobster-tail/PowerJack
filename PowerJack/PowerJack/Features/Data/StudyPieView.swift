@@ -48,7 +48,7 @@ struct StudyPiesView: View {
 
 /// A donut and its table, sharing one pick. Tapping a slice or its row picks it and shows its share in the middle.
 /// Tapping the picked one again opens it split one level down, or goes back to the whole when it can't split.
-private struct StudyPieSection: View {
+struct StudyPieSection: View {
     let pie: StudyPie
     @Binding var selected: String?
     let open: (StudyPie.Slice) -> Void

@@ -57,13 +57,13 @@ struct MuscleVolumeTests {
     }
 
     @Test("Two pies of reps and sets, each adding up to 100%")
-    func twoPies() throws {
+    func repsPie() throws {
         let result = mixed.result(for: .muscleVolume)
         guard case .pies(let pies, let note) = result.figure else {
             Issue.record("Expected pies")
             return
         }
-        #expect(pies.map(\.title) == ["Reps", "Sets"])
+        #expect(pies.map(\.title) == ["Reps"])
         #expect(note == nil)
         for pie in pies {
             let percents = pie.slices.map { (100 * pie.share($0)).rounded() }
@@ -72,7 +72,24 @@ struct MuscleVolumeTests {
         }
         let reps = try #require(result.pie("Reps"))
         #expect(reps.total == 5 + 5 + 8 + 5 + 10 + 12 + 15 + 30)
-        #expect(try #require(result.pie("Sets")).total == 8)
+        // Set Volume splits the sets.
+        #expect(try #require(mixed.result(for: .weeklySets, options: StudyOptions(range: .yearToDate)).pie("Total sets")).total == 8)
+    }
+
+    @Test("Set Volume averages each muscle's sets per week and splits each group into its lifts")
+    func setVolume() throws {
+        let result = mixed.result(for: .weeklySets, options: StudyOptions(range: .yearToDate))
+        #expect(result.usesSetVolume)
+        // From the first log on March 1 through June 1: 93 days.
+        #expect(result.setVolumeWeeks == 93.0 / 7)
+        let quads = try #require(result.setVolumeRows.first)
+        #expect(quads.muscle == .quads && quads.group == "Legs")
+        #expect(quads.perWeek == 2 / result.setVolumeWeeks)
+        #expect(result.setVolumeRows.count == 7)
+        #expect(result.headline == "Quads \(quads.perWeek.studyNumber) a week")
+        // A group's page lists its lifts across every muscle in it, largest first.
+        #expect(result.setVolumeLifts["Legs"]?.slices.map(\.name) == ["squat", "rdl"])
+        #expect(result.setVolumeLifts["Arms"]?.slices.map(\.name) == ["curl", "pushdown"])
     }
 
     @Test("Weight Moved splits its total by muscle group, leaving out lifts without weight")
@@ -102,7 +119,7 @@ struct MuscleVolumeTests {
         #expect(result.subject == "Most reps · YTD")
         #expect(result.scope.hasPrefix("All muscles"))
         // A muscle keeps its color in every pie.
-        let sets = try #require(result.pie("Sets"))
+        let sets = try #require(mixed.result(for: .weeklySets, options: StudyOptions(range: .yearToDate)).pie("Total sets"))
         for slice in sets.slices {
             #expect(reps.slices.first { $0.name == slice.name }?.color == slice.color)
         }
@@ -183,7 +200,7 @@ struct MuscleVolumeTests {
             Issue.record("Expected a table")
             return
         }
-        #expect(values.columns == ["Muscle", "Reps", "Sets"])
+        #expect(values.columns == ["Muscle", "Reps"])
         #expect(values.rows.map(\.first) == ["Triceps", "Biceps"])
     }
 

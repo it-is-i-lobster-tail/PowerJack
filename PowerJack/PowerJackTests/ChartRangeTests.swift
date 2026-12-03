@@ -218,12 +218,13 @@ struct ChartRangeTests {
         let units: [ChartRange: Calendar.Component] = [.week: .day, .month: .weekOfYear, .threeMonths: .weekOfYear]
         for (range, unit) in units {
             let chosen = try #require(range.interval(today: history.today, calendar: history.calendar))
-            let weekly = history.result(for: .weeklySets, options: StudyOptions(range: range))
+            let weekly = history.result(for: .workouts, options: StudyOptions(range: range))
             #expect(weekly.xRange == chosen)
             #expect(weekly.timeline?.unit == unit, "\(range)")
             #expect(weekly.timeline?.buckets.first?.interval.start == chosen.start)
+            let sets = history.result(for: .weeklySets, options: StudyOptions(range: range))
             if range != TrainingStudy.weeklySets.defaultRange {
-                #expect(weekly.displayTitle.hasSuffix(range.label.chartTitleCased), "\(weekly.displayTitle)")
+                #expect(sets.displayTitle.hasSuffix(range.label.chartTitleCased), "\(sets.displayTitle)")
             }
             let goal = history.result(for: .strength, options: StudyOptions(range: range))
             if case .traces(let series, true) = goal.figure {
@@ -271,10 +272,10 @@ struct ChartRangeTests {
     @Test("Weekly charts over a week count and say each day")
     func dailyBuckets() throws {
         let history = try ChartAxisFixture.history()
-        let weekly = history.result(for: .weeklySets, options: StudyOptions(range: .week))
-        #expect(weekly.explanation.hasPrefix("Completed working sets each day"))
-        #expect(weekly.displayTitle.hasPrefix("Daily Sets"))
-        #expect(history.result(for: .weeklySets).explanation.hasPrefix("Completed working sets each week"))
+        let weekly = history.result(for: .workouts, options: StudyOptions(range: .week))
+        #expect(weekly.explanation.hasPrefix("How many workouts you finished each day"))
+        #expect(weekly.displayTitle.contains("Daily"), "\(weekly.displayTitle)")
+        #expect(history.result(for: .workouts).explanation.hasPrefix("How many workouts you finished each week"))
     }
 }
 
