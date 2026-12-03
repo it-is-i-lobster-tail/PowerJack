@@ -128,21 +128,3 @@ struct TimedSetTests {
         #expect(untimed.allSatisfy { $0.hasSuffix(",,") })
     }
 }
-
-// MARK: Engine
-
-extension PowerJackEngineTests {
-    var plank: PowerJackExercise { exercise("plank", nil, multiJoint: false, repsOnly: true, fatigue: .low, primary: .abs) }
-
-    @Test("A hold steps +5 seconds after a good week and +10 after an easy one")
-    func holdSteps() throws {
-        // 1:00 a set, inside a low-fatigue accessory's 1:00–1:40, aiming for 2 reps (0:10) left.
-        let good = weekLog([[entry(plank, sets: [(12, 0), (12, 0)], target: 2, tap: 2)]], column: 1)
-        let afterGood = try #require(PowerJackEngine.nextWeek(after: [good], context: context()))
-        #expect(afterGood.workouts[0][0].sets.map { HoldTime.text(reps: $0.reps ?? 0) } == ["1:05", "1:05"])
-
-        let easy = weekLog([[entry(plank, sets: [(12, 0), (12, 0)], target: 2, tap: 5)]], column: 1)
-        let afterEasy = try #require(PowerJackEngine.nextWeek(after: [easy], context: context()))
-        #expect(afterEasy.workouts[0][0].sets.map { HoldTime.text(reps: $0.reps ?? 0) } == ["1:10", "1:10"])
-    }
-}

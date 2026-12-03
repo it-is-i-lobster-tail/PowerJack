@@ -59,8 +59,9 @@ final class WorkoutExercise {
     private var targetRepsValue: Int?
     private var repOffsetValue: Int?
     private var intendedLoadKgValue: Double?
-    // PowerJack's plan for this slot (see `PowerJackPlanner`): its role and tag, its TOP sets and their
-    // reps-left tap, the unrounded loads it ramps from, and whether it calibrates a new anchor.
+    // The old PowerJack engine's plan for this slot: its role and tag, its TOP sets and their reps-left tap,
+    // the unrounded loads it ramps from, and whether it calibrates a new anchor. Kept so older stores and synced
+    // copies still load. `LiftPlanner` keeps a strength lift's max in `powerJackLoadTargetValue`.
     var powerJackRoleValue: String?
     var powerJackTagValue: String?
     var powerJackTopSetsValue: Int = 0

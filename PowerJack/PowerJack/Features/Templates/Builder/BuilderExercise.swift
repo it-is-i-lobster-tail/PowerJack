@@ -81,7 +81,7 @@ struct BuilderExercise: Identifiable, Hashable, Sendable {
             multiJoint: traits.1,
             repsOnly: equipment == .bodyweight,
             addsToBodyweight: equipment == .loadableBodyweight,
-            // Bands plan like loads but are never a main lift, as in `PowerJackPlanner`.
+            // Bands plan like loads but are never a main lift, as in `PowerJackExercise.init(_:)`.
             usesBands: equipment == .bands,
             isBarbell: equipment == .barbell,
             fatigue: fatigue,

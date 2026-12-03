@@ -188,7 +188,7 @@ struct LoadableBodyweightTests {
     @Test("PowerJack keeps loadable bodyweight off main lifts")
     func powerJackRoles() throws {
         let dip = try #require(ExerciseCatalog.entries.first { $0.id == "weighted-dip" }).makeExercise()
-        let exercise = PowerJackPlanner.exercise(dip)
+        let exercise = PowerJackExercise(dip)
         #expect(exercise.addsToBodyweight && exercise.pattern == .verticalPush)
         #expect(!exercise.isMainLiftEligible)
     }
