@@ -18,10 +18,11 @@ struct FAQ {
         var sources: [Source] = []
     }
 
-    /// A paragraph of an answer, or one of its diagrams. Paragraphs can be written as plain strings.
+    /// A paragraph of an answer, one of its diagrams, or a screenshot. Paragraphs can be written as plain strings.
     enum Part: Hashable, ExpressibleByStringLiteral {
         case text(String)
         case figure(Figure)
+        case screenshot(Screenshot)
 
         init(stringLiteral text: String) {
             self = .text(text)
@@ -39,6 +40,15 @@ struct FAQ {
         case powerJack
         case pain
         case breaks
+    }
+
+    /// A screen with the control to use circled. Its image set has light and dark versions,
+    /// so it matches the appearance the person is using.
+    struct Screenshot: Hashable {
+        /// The image set's name in Assets, like "FAQ/fade-controls".
+        let image: String
+        /// What the screenshot shows, read by VoiceOver.
+        let description: String
     }
 
     struct Source: Hashable {
@@ -463,6 +473,40 @@ extension FAQ {
                         title: "Morton 2018: protein and muscle gains",
                         url: URL(string: "https://doi.org/10.1136/bjsports-2017-097608")!
                     ),
+                ]
+            ),
+        ]),
+        // Topics below explain each button, menu and setting, one entry each.
+        // Keep docs/faq/faq-code-map.json in step: see scripts/faq/faq_check.py.
+        Topic(title: "During a Workout", entries: [
+            Entry(
+                question: "Can I swap an exercise just for today?",
+                answer: [
+                    "Yes. If the equipment is busy, open the ••• menu and tap One-Time Substitute, then pick another exercise. It's only for this workout. Next week you're back on your usual exercise.",
+                    .screenshot(.init(image: "FAQ/one-time-substitute", description: "The workout's ••• menu, with One-Time Substitute circled.")),
+                    "Your sets keep their reps and take weights from the last time you did the new exercise. Changed your mind? Tap Undo Substitute in the same menu.",
+                    "You can swap until you finish your first working set. To swap for good, use Change Exercise instead.",
+                ]
+            ),
+        ]),
+        Topic(title: "Programs", entries: [
+            Entry(
+                question: "What if I'm traveling?",
+                answer: [
+                    "Open your program, tap the ••• menu and choose Travel Mode. Your program pauses and picks up where you left off when you're back.",
+                    .screenshot(.init(image: "FAQ/travel-mode", description: "The program's ••• menu, with Travel Mode circled.")),
+                    "Pick the day you'll train again, then whether you want to train while you're away. If you do, choose what equipment you'll have, how long you can train and how many days a week, and PowerJack builds a short plan for the trip.",
+                    "Plans changed? Choose Edit Travel in the same menu to change the dates or end it early.",
+                ]
+            ),
+        ]),
+        Topic(title: "Settings", entries: [
+            Entry(
+                question: "Why do the bars fade during a workout?",
+                answer: [
+                    "That's Fade Controls When Idle. During a workout, the top and bottom bars fade after a few seconds so your sets have the whole screen. Tap anywhere to bring them back.",
+                    "It's off to start with. Turn it on or off in Settings > Appearance.",
+                    .screenshot(.init(image: "FAQ/fade-controls", description: "Settings, Appearance, with Fade Controls When Idle circled.")),
                 ]
             ),
         ]),
