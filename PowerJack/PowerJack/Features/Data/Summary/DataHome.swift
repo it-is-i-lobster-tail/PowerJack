@@ -2,8 +2,8 @@ import Charts
 import SwiftData
 import SwiftUI
 
-/// The Data tab's first screen: a few cards that answer "am I getting stronger, and am I training enough?",
-/// with every other chart one row away.
+/// The top of the Data tab: a few cards that answer "am I getting stronger, and am I training enough?".
+/// The chart tiles follow right below them.
 struct DataHome: View {
     let summary: DataSummary
     let unit: WeightUnit
@@ -25,19 +25,6 @@ struct DataHome: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("data.home.totalLifted")
             }
-            NavigationLink(value: DataRoute.charts) {
-                HStack {
-                    Label("More charts", systemImage: "chart.xyaxis.line")
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-                .padding(.horizontal, 16)
-                .frame(minHeight: 50)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .powerJackGroupedCard()
-            .accessibilityIdentifier("data.home.moreCharts")
         }
     }
 
@@ -249,7 +236,7 @@ private struct MuscleWeekCard: View {
 }
 
 /// One line of tier dots with their weekly set ranges. It wraps at large text sizes.
-private struct TierLegend: View {
+struct TierLegend: View {
     var body: some View {
         VolumeTier.allCases.reduce(Text(verbatim: "")) { line, tier in
             let dot = Text(Image(systemName: "circle.fill")).font(.caption2).foregroundStyle(tier.color)
