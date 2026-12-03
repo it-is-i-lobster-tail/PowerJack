@@ -1,7 +1,25 @@
 {
-  "images" : [
-    { "filename" : "travel-mode-light.png", "idiom" : "universal" },
-    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "travel-mode-dark.png", "idiom" : "universal" }
+  "images": [
+    {
+      "filename": "travel-mode-light.png",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "travel-mode-dark.png",
+      "idiom": "universal"
+    }
   ],
-  "info" : { "author" : "xcode", "version" : 1 }
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "compression-type": "lossy"
+  }
 }

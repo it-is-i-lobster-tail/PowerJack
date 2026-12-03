@@ -1,7 +1,25 @@
 {
-  "images" : [
-    { "filename" : "fade-controls-light.png", "idiom" : "universal" },
-    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "fade-controls-dark.png", "idiom" : "universal" }
+  "images": [
+    {
+      "filename": "fade-controls-light.png",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "fade-controls-dark.png",
+      "idiom": "universal"
+    }
   ],
-  "info" : { "author" : "xcode", "version" : 1 }
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "compression-type": "lossy"
+  }
 }

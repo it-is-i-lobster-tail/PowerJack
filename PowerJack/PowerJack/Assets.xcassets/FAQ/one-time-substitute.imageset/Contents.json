@@ -1,7 +1,25 @@
 {
-  "images" : [
-    { "filename" : "one-time-substitute-light.png", "idiom" : "universal" },
-    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "one-time-substitute-dark.png", "idiom" : "universal" }
+  "images": [
+    {
+      "filename": "one-time-substitute-light.png",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "one-time-substitute-dark.png",
+      "idiom": "universal"
+    }
   ],
-  "info" : { "author" : "xcode", "version" : 1 }
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "compression-type": "lossy"
+  }
 }
