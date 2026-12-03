@@ -28,6 +28,19 @@ struct ProgramSnapshot: Codable, Equatable {
     /// The travel plan the lifter trains on while `program` is paused for a trip. A watch on an older
     /// version leaves it out and shows the break.
     var travel: ProgramState? = nil
+    /// When the iPhone made it. Copies can arrive out of order (an answer, a message, the watch's
+    /// context, the workout session), so the watch skips one older than what it already applied.
+    /// Optional, so a program from an older iPhone still reads.
+    var madeAt: Date? = nil
+}
+
+extension ProgramSnapshot {
+    /// The same program, whenever each was made.
+    func matches(_ other: ProgramSnapshot?) -> Bool {
+        guard var other else { return false }
+        other.madeAt = madeAt
+        return self == other
+    }
 }
 
 //
@@ -60,7 +73,8 @@ extension ProgramSnapshot {
             strengthLog: try StrengthLog.latest(in: context)?.syncState,
             applied: applied,
             bands: try context.fetch(FetchDescriptor<Band>()).map(\.syncState),
-            travel: travel?.syncState
+            travel: travel?.syncState,
+            madeAt: .now
         )
     }
 }

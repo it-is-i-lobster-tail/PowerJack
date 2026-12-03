@@ -887,12 +887,12 @@ extension WorkoutExercise {
 
     /// Makes this row match the iPhone's copy of it. Sets are matched by the caller.
     func apply(_ state: WorkoutExerciseState, exercise: Exercise?, substitute: Exercise?) {
-        syncIDValue = state.syncID
-        if let exercise { exerciseValue = exercise }
-        substituteValue = substitute
-        orderValue = state.order
-        statusValue = state.status
-        lockedValue = state.locked
+        set(\.syncIDValue, state.syncID)
+        if let exercise, exerciseValue !== exercise { exerciseValue = exercise }
+        if substituteValue !== substitute { substituteValue = substitute }
+        set(\.orderValue, state.order)
+        set(\.statusValue, state.status)
+        set(\.lockedValue, state.locked)
         if let feedback = state.feedback {
             if let feedbackValue {
                 feedbackValue.apply(feedback)
@@ -903,25 +903,25 @@ extension WorkoutExercise {
             self.feedbackValue = nil
             modelContext?.delete(feedbackValue)
         }
-        checkInValue = state.checkIn
-        checkInSourcePainValue = state.checkInSourcePain
-        warmupsDisabledValue = state.warmupsDisabled
-        warmupRestoreCountValue = state.warmupRestoreCount
-        supersetIDValue = state.supersetID
-        rirTargetValue = state.rirTarget
-        progressionCodeValue = state.progressionCode
-        progressionNoteValue = state.progressionNote
-        strengthRoleValue = state.strengthRole
-        targetRepsValue = state.targetReps
-        repOffsetValue = state.repOffset
-        intendedLoadKgValue = state.intendedLoadKg
-        powerJackRoleValue = state.powerJackRole
-        powerJackTagValue = state.powerJackTag
-        powerJackTopSetsValue = state.powerJackTopSets
-        powerJackTopRIRValue = state.powerJackTopRIR
-        powerJackLoadTargetValue = state.powerJackLoadTarget
-        powerJackTopLoadTargetValue = state.powerJackTopLoadTarget
-        powerJackCalibratingValue = state.powerJackCalibrating
+        set(\.checkInValue, state.checkIn)
+        set(\.checkInSourcePainValue, state.checkInSourcePain)
+        set(\.warmupsDisabledValue, state.warmupsDisabled)
+        set(\.warmupRestoreCountValue, state.warmupRestoreCount)
+        set(\.supersetIDValue, state.supersetID)
+        set(\.rirTargetValue, state.rirTarget)
+        set(\.progressionCodeValue, state.progressionCode)
+        set(\.progressionNoteValue, state.progressionNote)
+        set(\.strengthRoleValue, state.strengthRole)
+        set(\.targetRepsValue, state.targetReps)
+        set(\.repOffsetValue, state.repOffset)
+        set(\.intendedLoadKgValue, state.intendedLoadKg)
+        set(\.powerJackRoleValue, state.powerJackRole)
+        set(\.powerJackTagValue, state.powerJackTag)
+        set(\.powerJackTopSetsValue, state.powerJackTopSets)
+        set(\.powerJackTopRIRValue, state.powerJackTopRIR)
+        set(\.powerJackLoadTargetValue, state.powerJackLoadTarget)
+        set(\.powerJackTopLoadTargetValue, state.powerJackTopLoadTarget)
+        set(\.powerJackCalibratingValue, state.powerJackCalibrating)
     }
 
     func attach(_ workoutSet: WorkoutSet) {
