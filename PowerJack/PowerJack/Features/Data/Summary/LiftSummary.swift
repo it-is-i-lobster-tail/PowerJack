@@ -180,6 +180,12 @@ struct LiftSummary {
         return MaxChange(now: last.tenths, then: (before ?? first).tenths)
     }
 
+    /// Records from the last 30 days, newest first: a heavier load than ever before at that rep count.
+    var newRecords: [LiftRecord] {
+        let since = calendar.date(byAdding: .day, value: -Self.newDays, to: today) ?? today
+        return LiftRecord.all(in: sessions).filter { $0.date >= since }.reversed()
+    }
+
     /// The heaviest load at each listed rep count the lift has logged, with when it was first lifted.
     var bestSets: [BestSet] {
         guard estimates else { return [] }

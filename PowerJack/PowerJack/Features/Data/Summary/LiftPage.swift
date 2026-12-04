@@ -11,6 +11,8 @@ struct LiftPage: View {
 
     var body: some View {
         ChartPage(range: $range) {
+            let records = lift.newRecords
+            if !records.isEmpty { newRecords(records) }
             if lift.estimates {
                 let times = Dictionary(lift.workWeeks(range).map { ($0.start, $0.work.times) }, uniquingKeysWith: max)
                 EstimatedMaxCard(points: lift.trend(range), times: times, change: lift.change(range),
@@ -32,6 +34,29 @@ struct LiftPage: View {
             "Last trained \(DataFormat.relativeDay($0, today: lift.today, calendar: lift.calendar))"
         } ?? "")
         .accessibilityIdentifier("data.lift")
+    }
+
+    /// Records from the last 30 days, pinned above the charts whatever the range, so a new one is the first thing seen.
+    private func newRecords(_ records: [LiftRecord]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(records.count == 1 ? "New record" : "New records", systemImage: "trophy.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.orange)
+            ForEach(records) { record in
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(record.reps) × \(DataFormat.load(record.load, unit)) \(unit.symbol)")
+                        .font(.title3.weight(.semibold)).monospacedDigit()
+                    Spacer()
+                    Text(DataFormat.relativeDay(record.date, today: lift.today, calendar: lift.calendar).capitalizedFirst)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .powerJackGroupedCard()
+        .accessibilityIdentifier("data.lift.records")
     }
 
     private var bestSets: some View {
