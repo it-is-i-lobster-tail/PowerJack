@@ -385,6 +385,11 @@ struct SavedGraph: Equatable, Codable, Identifiable {
     var id = UUID()
     var name: String
     var config: GraphConfig
+    /// Starred charts show under Favorites instead of with the other charts. Optional, so charts saved
+    /// before favorites decode as not starred.
+    var favorite: Bool?
+
+    var isFavorite: Bool { favorite == true }
 }
 
 /// Where the Custom Graph keeps its picks and saved charts.
@@ -403,6 +408,23 @@ enum CustomGraphStore {
 
     static func encode(_ value: some Encodable) -> Data {
         (try? JSONEncoder().encode(value)) ?? Data()
+    }
+
+    /// Keeps the graph as a new saved chart and clears the unsaved one, so Custom Graph starts blank next
+    /// time. The same graph can be saved more than once. Returns the new chart's id.
+    static func save(_ config: GraphConfig, named name: String, saved: inout Data, scratch: inout Data) -> UUID {
+        let graph = SavedGraph(name: name, config: config)
+        saved = encode(Self.saved(saved) + [graph])
+        scratch = encode(GraphConfig())
+        return graph.id
+    }
+
+    /// Stars or unstars a saved chart.
+    static func toggleFavorite(_ id: UUID, in saved: inout Data) {
+        var all = Self.saved(saved)
+        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
+        all[index].favorite = all[index].isFavorite ? nil : true
+        saved = encode(all)
     }
 }
 
