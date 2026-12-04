@@ -27,6 +27,20 @@ private struct StudyGallery: View {
     @AppStorage(FavoriteCharts.storageKey) private var storedFavorites = Data()
     @AppStorage(ChartInterest.storageKey) private var storedInterest = Data()
     @AppStorage(CustomGraphStore.savedKey) private var storedGraphs = Data()
+    @AppStorage(ChartUsage.storageKey) private var storedUsage = Data()
+    @AppStorage(ChartPins.storageKey) private var storedPins = Data()
+    /// Each tile's use as of when the gallery last appeared. Tiles never move while the lifter looks at them.
+    @State private var usageScores: [String: Double] = [:]
+    /// The section being rearranged, and the tile being dragged in it.
+    @State private var rearranging: GallerySection?
+    @State private var dragged: (key: String, section: GallerySection)?
+    /// True once the drag is under way. Holding a favorite may open its menu instead, which starts nothing.
+    @State private var dragMoving = false
+    /// The pins when the drag began. Each hover places the dragged tile from these, so passing over a pinned
+    /// tile doesn't move it for good.
+    @State private var pinsBeforeDrag = ChartPins()
+    /// The chart opened from the gallery, and when its page last came on screen.
+    @State private var viewing: (key: String, since: Date?)?
 
     private let journal = GallerySearchJournal.shared
     private let model = ChartSearchModel.shared
@@ -125,7 +139,21 @@ private struct StudyGallery: View {
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
+                // While rearranging, a tap outside the tiles ends it, and a drop between tiles ends the drag.
+                .contentShape(.rect)
+                .gesture(TapGesture().onEnded(endRearranging), isEnabled: rearranging != nil)
+                .onTileDropOutside(endDrag)
             }
+            .toolbar {
+                if rearranging != nil {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", action: endRearranging)
+                            .accessibilityIdentifier("data.rearrange.done")
+                    }
+                }
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: dragMoving) { _, moving in moving }
+            .onChange(of: searchPresented) { endRearranging() }
             .scrollDismissesKeyboard(.interactively)
             // The soft edge stops above the search field, so cards showed through it. A hard edge reaches
             // below the field, keeping it pinned under the title with the cards passing beneath.
@@ -175,8 +203,11 @@ private struct StudyGallery: View {
                 if onGallery {
                     liftRank = ChartInterest(data: storedInterest).liftScores()
                     openCards.removeAll()
+                } else {
+                    endRearranging()
                 }
             }
+            .onAppear(perform: refreshOrder)
             .task {
                 // Load the embedding model off the main thread, so the first search doesn't wait for it.
                 await Task.detached(priority: .utility) { _ = ExerciseTextEncoder.bundled }.value
@@ -195,7 +226,10 @@ private struct StudyGallery: View {
                 case .records:
                     RecordsPage(records: summary.records, unit: history.unit, today: history.today, calendar: history.calendar)
                 case .customGraph(let id):
+                    let key = id.map(GalleryTileKey.savedGraph) ?? GalleryTileKey.customGraph
                     CustomGraphPage(history: history, savedID: id)
+                        .onAppear { pageAppeared(key) }
+                        .onDisappear { pageDisappeared(key) }
                 }
             }
             .navigationDestination(for: GalleryCardID.self) { id in
@@ -223,7 +257,9 @@ private struct StudyGallery: View {
                     .onAppear {
                         openCards[id] = card
                         noteInterest(options)
+                        pageAppeared(Self.tileKey(id))
                     }
+                    .onDisappear { pageDisappeared(Self.tileKey(id)) }
                 }
             }
         }
@@ -298,8 +334,15 @@ private struct StudyGallery: View {
         }
         if !favorites.isEmpty {
             Text("Favorites").font(.title3.bold()).padding(.top, belowHome ? 8 : 0).accessibilityAddTraits(.isHeader)
+            let order = arranged(favorites.map { Self.tileKey($0.id) }, in: .favorites)
+            let byKey = Dictionary(favorites.map { (Self.tileKey($0.id), $0) }, uniquingKeysWith: { first, _ in first })
             LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
+                ForEach(Array(order.enumerated()), id: \.element) { index, key in
+                    if let card = byKey[key] {
+                        tile(card, expanded: false, fixedName: false)
+                            .rearrangeable(rearrangeTile(key, at: index, in: .favorites, order: order))
+                    }
+                }
             }
             if !layout.shown.isEmpty {
                 Text("All charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
@@ -309,16 +352,21 @@ private struct StudyGallery: View {
             tile(answer, expanded: true, fixedName: false)
         }
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
-            // Saved graphs, then the Custom Graph tile, always last.
-            if !searching {
-                ForEach(CustomGraphStore.saved(storedGraphs)) { saved in
-                    SavedGraphTile(saved: saved, history: history) {
-                        storedGraphs = CustomGraphStore.encode(CustomGraphStore.saved(storedGraphs).filter { $0.id != saved.id })
+            if searching {
+                // A search keeps its own ranking, with the Custom Graph tile last.
+                ForEach(shown) { tile($0, expanded: false, fixedName: false) }
+                if !shown.isEmpty { CustomGraphTile() }
+            } else {
+                // Every chart, saved graph and the Custom Graph tile, most used first.
+                let tiles = chartTiles(shown)
+                let order = arranged(tiles.map(\.key), in: .charts)
+                let byKey = Dictionary(tiles.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+                ForEach(Array(order.enumerated()), id: \.element) { index, key in
+                    if let item = byKey[key] {
+                        chartTile(item).rearrangeable(rearrangeTile(key, at: index, in: .charts, order: order))
                     }
                 }
             }
-            if !shown.isEmpty { CustomGraphTile() }
         }
         if shown.count < layout.filledCount {
             Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
@@ -336,6 +384,121 @@ private struct StudyGallery: View {
             .font(.subheadline).foregroundStyle(.secondary)
             .accessibilityIdentifier("data.search.empty")
         }
+    }
+
+    /// One tile under All charts.
+    private enum ChartTile {
+        case card(GalleryCard)
+        case saved(SavedGraph)
+        case customGraph
+
+        var key: String {
+            switch self {
+            case .card(let card): StudyGallery.tileKey(card.id)
+            case .saved(let saved): GalleryTileKey.savedGraph(saved.id)
+            case .customGraph: GalleryTileKey.customGraph
+            }
+        }
+    }
+
+    /// The charts, then saved graphs, then the Custom Graph tile: the order before any use or pins.
+    private func chartTiles(_ shown: [GalleryCard]) -> [ChartTile] {
+        guard !shown.isEmpty else { return CustomGraphStore.saved(storedGraphs).map(ChartTile.saved) }
+        return shown.map(ChartTile.card) + CustomGraphStore.saved(storedGraphs).map(ChartTile.saved) + [.customGraph]
+    }
+
+    @ViewBuilder private func chartTile(_ item: ChartTile) -> some View {
+        switch item {
+        case .card(let card):
+            tile(card, expanded: false, fixedName: true)
+        case .saved(let saved):
+            SavedGraphTile(saved: saved, history: history, rearranging: rearranging != nil) {
+                storedGraphs = CustomGraphStore.encode(CustomGraphStore.saved(storedGraphs).filter { $0.id != saved.id })
+            }
+        case .customGraph:
+            CustomGraphTile()
+        }
+    }
+
+    static func tileKey(_ id: GalleryCardID) -> String {
+        id.favorite.map(GalleryTileKey.favorite) ?? GalleryTileKey.chart(id.study)
+    }
+
+    // MARK: Order and rearranging
+
+    private func arranged(_ keys: [String], in section: GallerySection) -> [String] {
+        ChartOrder.arranged(keys, scores: usageScores, pins: ChartPins(data: storedPins)[section])
+    }
+
+    private func rearrangeTile(_ key: String, at index: Int, in section: GallerySection, order: [String]) -> RearrangeTile {
+        RearrangeTile(
+            key: key, jiggles: rearranging == section, editing: rearranging != nil,
+            tiltsLeft: index.isMultiple(of: 2), isDragged: dragMoving && dragged?.key == key,
+            lift: {
+                pinsBeforeDrag = ChartPins(data: storedPins)
+                dragged = (key, section)
+                dragMoving = false
+            },
+            hover: {
+                guard let dragged else { return }
+                // The first hover is over the lifted tile itself: the drag is under way, so its section jiggles.
+                if !dragMoving {
+                    dragMoving = true
+                    withAnimation { rearranging = dragged.section }
+                }
+                guard dragged.key != key, dragged.section == section, let slot = order.firstIndex(of: key) else { return }
+                withAnimation(.snappy) { storedPins = pinsBeforeDrag.pinning(dragged.key, at: slot, in: section).encoded }
+            },
+            drop: endDrag,
+            tapWhileEditing: { if rearranging != section { endRearranging() } },
+            open: { opened(key) })
+    }
+
+    private func endDrag() {
+        dragged = nil
+        dragMoving = false
+    }
+
+    private func endRearranging() {
+        endDrag()
+        guard rearranging != nil else { return }
+        withAnimation { rearranging = nil }
+    }
+
+    /// Takes in the use since the gallery last appeared, and drops pins of charts that are gone.
+    private func refreshOrder() {
+        let usage = ChartUsage(data: storedUsage).pruned()
+        usageScores = usage.scores()
+        if usage.encoded != storedUsage { storedUsage = usage.encoded }
+
+        let favorites = Set(FavoriteCharts(data: storedFavorites).charts.map { GalleryTileKey.favorite($0.id) })
+        let saved = Set(CustomGraphStore.saved(storedGraphs).map { GalleryTileKey.savedGraph($0.id) })
+        let pins = ChartPins(data: storedPins)
+            .keeping(.favorites, where: favorites.contains)
+            .keeping(.charts) { !GalleryTileKey.isSavedGraph($0) || saved.contains($0) }
+        if pins != ChartPins(data: storedPins) { storedPins = pins.encoded }
+    }
+
+    // MARK: Use
+
+    /// A tap on a gallery tile. Its page's time on screen counts toward the same tile.
+    private func opened(_ key: String) {
+        storedUsage = ChartUsage(data: storedUsage).tapping(key).encoded
+        viewing = (key, nil)
+    }
+
+    private func pageAppeared(_ key: String) {
+        guard viewing?.key == key else { return }
+        viewing?.since = .now
+    }
+
+    private func pageDisappeared(_ key: String) {
+        guard let viewing, viewing.key == key else { return }
+        if let since = viewing.since {
+            storedUsage = ChartUsage(data: storedUsage).viewing(key, seconds: Date.now.timeIntervalSince(since)).encoded
+        }
+        // Back on the gallery, the look is over. Otherwise a page above it is on screen, and coming back resumes it.
+        self.viewing = path.isEmpty ? nil : (key, nil)
     }
 
     private var scopeName: String {
@@ -444,7 +607,8 @@ private struct StudyGallery: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            if let favorite = card.id.favorite {
+            // While rearranging, holding a tile picks it up instead of opening its menu.
+            if let favorite = card.id.favorite, rearranging == nil {
                 Button("Remove from Favorites", systemImage: "star.slash", role: .destructive) {
                     if let data = try? FavoriteCharts(data: storedFavorites).removing(favorite) { storedFavorites = data }
                 }
