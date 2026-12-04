@@ -92,11 +92,17 @@ enum ChartSearch {
     static func gallery(history: StudyHistory, saved: SavedStudyViews, interest: ChartInterest = ChartInterest(),
                         rank: [String: Double] = [:], cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
         ChartSearchResults(cards: TrainingStudy.galleryTiles.map { study in
-            let options = saved.has(study) ? saved[study]
-                : cache.defaultOptions(for: study, in: history, interest: interest)
-            return GalleryCard(id: GalleryCardID(study: study, exerciseKeys: []), options: options,
-                               result: cache.result(for: study, options: options, in: history, rank: rank))
+            card(for: study, history: history, saved: saved, interest: interest, rank: rank, cache: cache)
         })
+    }
+
+    /// One chart as the gallery would show it, also for a chart kept off the gallery that a Data home card opens.
+    static func card(for study: TrainingStudy, history: StudyHistory, saved: SavedStudyViews, interest: ChartInterest = ChartInterest(),
+                     rank: [String: Double] = [:], cache: ChartResultCache = ChartResultCache()) -> GalleryCard {
+        let options = saved.has(study) ? saved[study]
+            : cache.defaultOptions(for: study, in: history, interest: interest)
+        return GalleryCard(id: GalleryCardID(study: study, exerciseKeys: []), options: options,
+                           result: cache.result(for: study, options: options, in: history, rank: rank))
     }
 
     static func results(for query: ChartQuery, plan: ChartSearchPlan? = nil, history: StudyHistory,
