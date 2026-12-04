@@ -18,10 +18,11 @@ struct FAQ {
         var sources: [Source] = []
     }
 
-    /// A paragraph of an answer, or one of its diagrams. Paragraphs can be written as plain strings.
+    /// A paragraph of an answer, one of its diagrams, or a screenshot. Paragraphs can be written as plain strings.
     enum Part: Hashable, ExpressibleByStringLiteral {
         case text(String)
         case figure(Figure)
+        case screenshot(Screenshot)
 
         init(stringLiteral text: String) {
             self = .text(text)
@@ -39,6 +40,15 @@ struct FAQ {
         case powerJack
         case pain
         case breaks
+    }
+
+    /// A screen with the control to use circled. Its image set has light and dark versions,
+    /// so it matches the appearance the person is using.
+    struct Screenshot: Hashable {
+        /// The image set's name in Assets, like "FAQ/fade-controls".
+        let image: String
+        /// What the screenshot shows, read by VoiceOver.
+        let description: String
     }
 
     struct Source: Hashable {
@@ -155,7 +165,7 @@ extension FAQ {
                 answer: [
                     "Hypertrophy, if building muscle is your main goal. Most sets use moderate weights for more reps, taken close to your limit.",
                     "Strength, if you want to lift as much as you can on big lifts like the squat, bench press and deadlift. Those lifts stay heavy, for fewer reps.",
-                    "PowerJack, if you want both. Your main lifts start with one heavy set, then lighter sets for more reps, and the rest of the workout builds muscle.",
+                    "PowerJack, if you want both. Your main lifts take turns through the week: a heavy day of sets of 5, then a day of lighter sets for more reps. The rest of the workout builds muscle.",
                     "Each one builds some muscle and some strength. You can choose a different kind for your next program.",
                 ]
             ),
@@ -224,7 +234,7 @@ extension FAQ {
             Entry(
                 question: "What can I change in Settings?",
                 answer: [
-                    "Appearance picks light or dark. My Gym has lb or kg, your equipment and the exercises you've added. Personalization has the rest timer, how long you rest, workout reminders and hints. Your Data has iCloud Backup, exporting your history and importing it from another app.",
+                    "Appearance picks light or dark, and how the screen behaves during a workout. My Gym has lb or kg, your equipment and the exercises you've added. Personalization has your lifting level, the rest timer, haptics, voice, how long you rest, workout reminders and hints. Your Data has iCloud Backup, Apple Health, exporting your history and importing it from another app.",
                 ]
             ),
         ]),
@@ -272,7 +282,7 @@ extension FAQ {
             Entry(
                 question: "What does the Data tab show?",
                 answer: [
-                    "Charts of your training: strength trends, records, sets by muscle, how often you train and more. Tap a chart to open it. Use Dates to pick Last week, Last month, Last 3 months, YTD or All history, and the chart's menu to see it another way or learn how to read it.",
+                    "Charts of your training: strength trends, records, sets by muscle, how often you train and more. Tap a chart to open it. Use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
                     "Each graph has its own expand button to see it full screen and share it. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
                 ]
             ),
@@ -380,7 +390,8 @@ extension FAQ {
             Entry(
                 question: "How do PowerJack programs progress?",
                 answer: [
-                    "Strength and muscle together. Your main lifts run sets of 5 from your max, building through each block like in Strength programs, and everything else builds muscle.",
+                    "Strength and muscle together. Each main lift takes turns through the week. The first time you train it is a strength day: sets of 5 from your max, building through each block like in Strength programs. The next time is a muscle day, with lighter weights for more reps. Everything else builds muscle.",
+                    "Your max only moves after a strength day, so it never climbs faster than your lifting level allows.",
                     .figure(.powerJack),
                 ]
             ),
@@ -463,6 +474,332 @@ extension FAQ {
                         title: "Morton 2018: protein and muscle gains",
                         url: URL(string: "https://doi.org/10.1136/bjsports-2017-097608")!
                     ),
+                ]
+            ),
+        ]),
+        // Topics below explain each button, menu and setting, one entry each.
+        // Developers: keep docs/faq/faq-code-map.json in step (see scripts/faq/faq_check.py).
+        Topic(title: "During a Workout", entries: [
+            Entry(
+                question: "Can I swap an exercise just for today?",
+                answer: [
+                    "Yes. If the equipment is busy, open the ••• menu and tap One-Time Substitute, then pick another exercise. It's only for this workout. Next week you're back on your usual exercise.",
+                    .screenshot(.init(image: "FAQ/one-time-substitute", description: "The workout's ••• menu, with One-Time Substitute circled.")),
+                    "Your sets keep their reps and take weights from the last time you did the new exercise. Changed your mind? Tap Undo Substitute in the same menu.",
+                    "You can swap until you finish your first working set. To swap for good, use Change Exercise instead.",
+                ]
+            ),
+            Entry(
+                question: "Can I pause a workout?",
+                answer: [
+                    "Yes. Go back to your program, tap the ••• menu and choose Pause Workout. The rest timer stops, and paused time doesn't count toward the workout's length.",
+                    .screenshot(.init(image: "FAQ/pause-workout", description: "The program's ••• menu during a workout, with Pause Workout circled.")),
+                    "When you're ready, choose Resume Workout in the same menu.",
+                ]
+            ),
+            Entry(
+                question: "Can I add or remove a set?",
+                answer: [
+                    "Yes. Tap the +/− button beside Working Sets and choose Add Set or Remove Last Set. The button beside Warmup does the same for warmup sets.",
+                    .screenshot(.init(image: "FAQ/add-set", description: "The +/− menu beside Working Sets, with Add Set circled.")),
+                    "Extra sets count toward your progress like any other.",
+                ]
+            ),
+            Entry(
+                question: "Can I skip my warmups?",
+                answer: [
+                    "Yes. Tap the +/− button beside Warmup. Skip Warmups skips them for today. Turn Off Warmups stops them for this exercise on this day every week.",
+                    .screenshot(.init(image: "FAQ/skip-warmups", description: "The +/− menu beside Warmup, with Skip Warmups circled.")),
+                    "Want them back? Open the ••• menu and tap Turn On Warmups.",
+                ]
+            ),
+            Entry(
+                question: "Can I leave a note on an exercise?",
+                answer: [
+                    "Yes. Open the ••• menu and tap Add Note. Write anything you want to remember, like a seat height or a grip.",
+                    .screenshot(.init(image: "FAQ/add-note", description: "The workout's ••• menu, with Add Note circled.")),
+                    "The note shows on this exercise on the same day every week. Tap Edit Note in the same menu to change it or delete it.",
+                ]
+            ),
+            Entry(
+                question: "Can I change an exercise's rep range or rest?",
+                answer: [
+                    "Yes. Open the ••• menu and tap Edit Exercise. You can set its rep range, its fatigue level, how long you rest after its sets, and whether it counts reps or time.",
+                    .screenshot(.init(image: "FAQ/edit-exercise", description: "The workout's ••• menu, with Edit Exercise circled.")),
+                    "Changes apply everywhere you do that exercise. Built-in exercises keep their name, equipment and muscles.",
+                ]
+            ),
+            Entry(
+                question: "Can I superset during a workout?",
+                answer: [
+                    "Yes. Open the ••• menu on an exercise and tap Add to Superset, then pick the exercise to pair it with. You do one set of each in turn, then rest.",
+                    .screenshot(.init(image: "FAQ/add-to-superset", description: "The workout's ••• menu, with Add to Superset circled.")),
+                    "To change the order or take one out, tap Edit Superset in the same menu.",
+                ]
+            ),
+            Entry(
+                question: "Can I fix a workout I already finished?",
+                answer: [
+                    "Yes. Open the finished workout from your program, tap the ••• menu and choose Unlock completed workout. Change any weight or reps you got wrong.",
+                    .screenshot(.init(image: "FAQ/unlock-workout", description: "A finished workout's ••• menu, with Unlock completed workout circled.")),
+                    "It stays open until you choose Lock workout or close PowerJack.",
+                ]
+            ),
+            Entry(
+                question: "Where can I see my best lifts for an exercise?",
+                answer: [
+                    "During a workout, tap the exercise's name at the top of the screen. You'll see your 1 Rep Max and your best set for each number of reps from recent training.",
+                    .screenshot(.init(image: "FAQ/rep-maxes", description: "The workout's top bar, with the exercise name circled.")),
+                    "Tap Edit to set your max yourself, or Set Your Max if you haven't lifted it yet.",
+                ]
+            ),
+            Entry(
+                question: "What if I don't know my max?",
+                answer: [
+                    "The first time a Strength or PowerJack program reaches a strength exercise, it asks you to confirm your max, since your weights come from it.",
+                    "Not sure? Tap Work Up by Feel. Do sets of 5, adding weight each time, until 5 reps feels hard with about 1 rep left. Then do your working sets at that weight. Your next weights come from what you log.",
+                    .screenshot(.init(image: "FAQ/confirm-max", description: "The confirm your max sheet, with Work Up by Feel circled.")),
+                ]
+            ),
+            Entry(
+                question: "How long will my workout take?",
+                answer: [
+                    "Up Next shows an estimate, like \"About 55 min\". It counts each set, the rest after it and a minute to set up each exercise.",
+                    .screenshot(.init(image: "FAQ/workout-length", description: "The Up Next card, with About 35 min circled.")),
+                    "It learns how long your sets take from the ones you log, so it gets closer the more you train.",
+                ]
+            ),
+            Entry(
+                question: "How do timed exercises like planks work?",
+                answer: [
+                    "Timed exercises count time instead of reps. To make one, set Count to Time when you add or edit the exercise.",
+                    .screenshot(.init(image: "FAQ/timed-exercise", description: "The exercise form, with Count set to Time circled.")),
+                    "In a workout, tap the circle to start. A 3-2-1 gets you set, then the hold counts down and the set finishes at zero. Tap the square to stop early.",
+                    "Your plan moves timed exercises forward a few seconds at a time, the way it adds reps.",
+                ]
+            ),
+            Entry(
+                question: "What's a run step in a workout?",
+                answer: [
+                    "Some plans, like a travel plan with a run, include a run alongside your exercises. Tap Open Wind-Run to do the run on your iPhone or Apple Watch.",
+                    "When you save the run, PowerJack picks up its time and distance and moves on. Don't have Wind-Run? Skip the step from the ••• menu.",
+                ]
+            ),
+        ]),
+        Topic(title: "Programs", entries: [
+            Entry(
+                question: "What if I'm traveling?",
+                answer: [
+                    "Open your program, tap the ••• menu and choose Travel Mode. Your program pauses and picks up where you left off when you're back.",
+                    .screenshot(.init(image: "FAQ/travel-mode", description: "The program's ••• menu, with Travel Mode circled.")),
+                    "Pick the day you'll train again, then whether you want to train while you're away. If you do, choose what equipment you'll have, how long you can train and how many days a week, and PowerJack builds a short plan for the trip.",
+                    "Plans changed? Choose Edit Travel in the same menu to change the dates or end it early.",
+                ]
+            ),
+            Entry(
+                question: "Can I change the exercises in a program I've started?",
+                answer: [
+                    "Yes. Open your program, tap the ••• menu and choose Edit Days. Add, remove, swap or reorder exercises the same way you build a template.",
+                    .screenshot(.init(image: "FAQ/edit-days", description: "The program's ••• menu, with Edit Days circled.")),
+                    "Days you haven't done yet change right away, and anything you've logged stays. Days you've already done this week change from next week. Your template stays as it was.",
+                ]
+            ),
+        ]),
+        Topic(title: "Templates and Exercises", entries: [
+            Entry(
+                question: "Can PowerJack build a template for me?",
+                answer: [
+                    "Yes. In Templates, tap + and choose Build for Me. Pick how many days a week you'll train, your focus muscles, your equipment, how long each session is, what to lean toward and whether to use supersets. Every choice starts with a sensible default.",
+                    .screenshot(.init(image: "FAQ/build-for-me", description: "The Templates + menu, with Build for Me circled.")),
+                    "Tap an equipment chip to leave that equipment out. On iPhones with Apple Intelligence, add a note under Anything Else, like \"no overhead pressing\".",
+                    "The template opens for you to look over and change. Nothing is saved until you tap Save. Already built some days yourself? Fill the Rest builds just the empty ones.",
+                ]
+            ),
+            Entry(
+                question: "Can I use resistance bands?",
+                answer: [
+                    "Yes. Go to Settings > My Gym > Equipment and open Bands. List your bands from lightest at the top. Moving up a band counts as a heavier weight, so your plan moves you up bands as you get stronger.",
+                    .screenshot(.init(image: "FAQ/bands", description: "The Bands equipment page, with the band list circled.")),
+                    "Tap Add Band for a new one. Hide a band you don't use anymore. Sets that used it still show it.",
+                    "In a workout, a band exercise has a band menu where the weight would be.",
+                ]
+            ),
+            Entry(
+                question: "What is an exercise's fatigue level?",
+                answer: [
+                    "How tiring an exercise is. Big lifts like squats and deadlifts are high, small ones like curls are low. It sets how long you rest after the exercise's sets: Short, Standard or Long.",
+                    .screenshot(.init(image: "FAQ/fatigue-level", description: "The exercise form, with Fatigue Level circled.")),
+                    "Change it when you edit the exercise, or set its own Rest Between Sets there instead.",
+                ]
+            ),
+            Entry(
+                question: "What is Moves Like?",
+                answer: [
+                    "When you make your own exercise, Moves Like says which exercises it's most like. That puts it next to them in search, in Change Exercise and in your charts.",
+                    .screenshot(.init(image: "FAQ/moves-like", description: "Advanced Data, with Moves Like circled.")),
+                    "PowerJack fills it in from the exercise's name. To set it yourself, open Advanced Data and pick up to three exercises, or set its joints by hand.",
+                ]
+            ),
+        ]),
+        Topic(title: "Charts", entries: [
+            Entry(
+                question: "How do I change a chart's dates?",
+                answer: [
+                    "Tap a range on the bar at the top of the chart: 1W is the last week, 1M the last month, 3M the last three months, YTD this year so far, and All your whole history.",
+                    .screenshot(.init(image: "FAQ/chart-range", description: "A chart page, with the range bar circled.")),
+                ]
+            ),
+            Entry(
+                question: "Can I change how a chart looks?",
+                answer: [
+                    "Yes. Tap the sliders button at the top right of a chart. Pick a chart type, the dates and what it focuses on, then tap Apply.",
+                    .screenshot(.init(image: "FAQ/customize-chart", description: "A chart page, with the sliders button circled.")),
+                    "Tap Restore chart defaults to go back to how it started.",
+                ]
+            ),
+            Entry(
+                question: "Can I keep the view a search gives me?",
+                answer: [
+                    "Yes. When a search opens a chart, tap the pin and choose Save as Default View. That chart opens the same way from now on, even from the Data tab.",
+                    .screenshot(.init(image: "FAQ/default-view", description: "A chart opened from search, with the pin circled.")),
+                ]
+            ),
+            Entry(
+                question: "What is Custom Graph?",
+                answer: [
+                    "A graph you put together yourself. Pick what goes up the side and along the bottom, the dates, the colors and the chart type, and the graph redraws as you go.",
+                    .screenshot(.init(image: "FAQ/custom-graph", description: "The Custom Graph page, with its choices circled.")),
+                    "Save it to keep it in the Data tab. A saved graph keeps every change you make to it.",
+                ]
+            ),
+            Entry(
+                question: "Can I pick which exercises Estimated 1RM shows?",
+                answer: [
+                    "Yes. Open Estimated 1RM and tap Add or Remove Exercises. Search for one and tap it to add or remove it. Exercises with no data yet are marked No Data, and you can still pick them.",
+                    .screenshot(.init(image: "FAQ/graph-exercises", description: "The Estimated 1RM page, with Add or Remove Exercises circled.")),
+                    "The exercises you open most move to the top.",
+                ]
+            ),
+            Entry(
+                question: "How do the pie charts work?",
+                answer: [
+                    "Tap a slice, or its row in the table, to see its share in the middle. Tap it again to split it one level down, like a muscle group into its muscles. Tap empty space to clear it.",
+                    .screenshot(.init(image: "FAQ/pie", description: "A pie chart, with one slice picked and circled.")),
+                    "Drag around the pie to spin it. Tap the expand button to see it full screen.",
+                ]
+            ),
+            Entry(
+                question: "What do the charts show?",
+                answer: [
+                    "Estimated 1RM: whether each exercise is getting stronger. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved: all the weight you've moved. Your records are on the Records card at the top of the Data tab.",
+                    .screenshot(.init(image: "FAQ/chart-gallery", description: "The Data tab's chart tiles, circled.")),
+                    "Open any chart to see it bigger, change its dates, or star it to keep it in Favorites.",
+                ]
+            ),
+            Entry(
+                question: "Can I remove a recent search?",
+                answer: [
+                    "Yes. Tap the ••• beside it, or touch and hold it, and choose Remove from Recents.",
+                    .screenshot(.init(image: "FAQ/remove-recent", description: "A recent search, with its ••• button circled.")),
+                ]
+            ),
+        ]),
+        Topic(title: "Settings", entries: [
+            Entry(
+                question: "How do I find a setting?",
+                answer: [
+                    "Type in the search field at the top of Settings, like \"kg\" or \"vibrate\". Matching settings show first, then FAQ answers.",
+                    .screenshot(.init(image: "FAQ/settings-search", description: "Settings, with the search field circled.")),
+                ]
+            ),
+            Entry(
+                question: "Why do the bars fade during a workout?",
+                answer: [
+                    "That's Fade Controls When Idle. During a workout, the top and bottom bars fade after a few seconds so your sets have the whole screen. Tap anywhere to bring them back.",
+                    "It's off to start with. Turn it on or off in Settings > Appearance.",
+                    .screenshot(.init(image: "FAQ/fade-controls", description: "Settings, Appearance, with Fade Controls When Idle circled.")),
+                ]
+            ),
+            Entry(
+                question: "Can I keep my screen on during a workout?",
+                answer: [
+                    "Yes. Turn on Keep Screen On in Settings > Appearance. Your iPhone stays lit until you pause, finish or leave PowerJack.",
+                    .screenshot(.init(image: "FAQ/keep-screen-on", description: "Settings, Appearance, with Keep Screen On circled.")),
+                ]
+            ),
+            Entry(
+                question: "Can I use kg instead of lb?",
+                answer: [
+                    "Yes. Go to Settings > My Gym > Weight Unit and pick kg or lb. Weights you've already logged switch over too.",
+                    .screenshot(.init(image: "FAQ/weight-unit", description: "Settings, My Gym, with Weight Unit circled.")),
+                ]
+            ),
+            Entry(
+                question: "What is Lifting Level?",
+                answer: [
+                    "How long you've been lifting: Under 1 year, 1–3 years or 3+ years. It sets how fast your strength exercises get heavier, since strength comes faster early on.",
+                    .screenshot(.init(image: "FAQ/lifting-level", description: "Settings, Personalization, with Lifting Level circled.")),
+                    "Until you pick one, PowerJack works it out from your lifting history. Change it in Settings > Personalization.",
+                ]
+            ),
+            Entry(
+                question: "Where does the rest timer show?",
+                answer: [
+                    "In PowerJack, a countdown at the top of the screen. Turn it off with In-App Timer in Settings > Personalization.",
+                    "When you leave PowerJack, it shows in the Dynamic Island and on your Lock Screen with your next set. Tap it to go straight back to your exercise. Turn it off with Dynamic Island & Lock Screen.",
+                    .screenshot(.init(image: "FAQ/rest-timer-settings", description: "Settings, Personalization, with In-App Timer and Dynamic Island & Lock Screen circled.")),
+                ]
+            ),
+            Entry(
+                question: "Can my iPhone or Apple Watch buzz when rest ends?",
+                answer: [
+                    "Yes. Go to Settings > Personalization > Haptics. Choose whether your iPhone, your Apple Watch or both buzz.",
+                    .screenshot(.init(image: "FAQ/haptics", description: "Settings, Haptics, with Buzz On circled.")),
+                    "Heads-Up gives a buzz a little before your rest ends so you can get set. Pick how early. Time to Lift is the buzz when it's time to go. Tap a pattern to feel it.",
+                ]
+            ),
+            Entry(
+                question: "Can PowerJack say my next set out loud?",
+                answer: [
+                    "Yes. Turn on Voice in Settings > Personalization. When your rest ends, it says your next set, so you don't need to look at your phone.",
+                    .screenshot(.init(image: "FAQ/voice", description: "Settings, Personalization, with Voice circled.")),
+                ]
+            ),
+            Entry(
+                question: "How do I turn off hints?",
+                answer: [
+                    "Turn off Hints in Settings > Personalization. Hints are the short tips you see during your first workouts.",
+                    .screenshot(.init(image: "FAQ/hints", description: "Settings, Personalization, with Hints circled.")),
+                ]
+            ),
+            Entry(
+                question: "What does iCloud Backup keep?",
+                answer: [
+                    "Your programs, templates and workout history, in your private iCloud. A new iPhone or a reinstall picks up where you left off, and your Apple Watch stays in step. Only you can see it.",
+                    .screenshot(.init(image: "FAQ/icloud-backup", description: "Settings, Your Data, with iCloud Backup circled.")),
+                    "It's on to start with. If you turn it off, your workouts stay on this iPhone, but the copy in iCloud is deleted.",
+                ]
+            ),
+            Entry(
+                question: "Can my workouts go to Apple Health?",
+                answer: [
+                    "Yes. Turn on Save to Apple Health in Settings > Your Data. Each finished workout goes to Health with its time, heart rate and calories, so it shows in Fitness. Your sets and weights stay in PowerJack.",
+                    .screenshot(.init(image: "FAQ/apple-health", description: "Settings, Your Data, with Save to Apple Health circled.")),
+                ]
+            ),
+            Entry(
+                question: "Can I export my workout history?",
+                answer: [
+                    "Yes. Tap Export Workout History in Settings > Your Data. You get a spreadsheet file (CSV) with every set you've logged, to save or send.",
+                    .screenshot(.init(image: "FAQ/export-history", description: "Settings, Your Data, with Export Workout History circled.")),
+                    "Anyone you send it to can read your whole history, so only share it with people you trust.",
+                ]
+            ),
+            Entry(
+                question: "Where's the privacy policy?",
+                answer: [
+                    "Settings > Legal has the Privacy Policy and the Terms and Conditions. The version of PowerJack you have is at the bottom of Settings.",
+                    .screenshot(.init(image: "FAQ/legal", description: "Settings, with Legal circled.")),
                 ]
             ),
         ]),
