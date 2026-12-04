@@ -83,13 +83,49 @@ struct WorkoutTimeTests {
     @Test("Each set takes the time since the set before it, capped at 15 minutes, by its muscle")
     func timeByMuscle() throws {
         let pie = try #require(twoWorkouts.timePie(from: start))
-        let legs = try #require(pie.slices.first { $0.name == "Legs" })
+        let quads = try #require(pie.slices.first { $0.name == "Quads" })
         let chest = try #require(pie.slices.first { $0.name == "Chest" })
         // Squat: 2 min from the start, then 3 min. Bench: a 28 min gap capped at 15, then 10 min in the second workout.
-        #expect(legs.value == 300)
+        #expect(quads.value == 300)
         #expect(chest.value == 900 + 600)
         #expect(pie.measure == .time)
         #expect(chest.text == "25m")
+    }
+
+    @Test("Every slice is one main muscle, with abs and obliques together as Core")
+    func mainMuscleSlices() {
+        #expect(Set(StudyHistory.mainMuscles.map(\.name)) == [
+            "Chest", "Shoulders", "Back", "Biceps", "Triceps", "Core", "Forearms",
+            "Quads", "Adductors", "Glutes", "Calves", "Hamstrings",
+        ])
+        // Every muscle is in exactly one slice.
+        #expect(StudyHistory.mainMuscles.flatMap(\.muscles).sorted { $0.rawValue < $1.rawValue }
+            == Muscle.allCases.sorted { $0.rawValue < $1.rawValue })
+        #expect(StudyHistory.mainMuscles.first { $0.name == "Core" }?.muscles == [.abs, .obliques])
+        let pie = history([
+            (0, 30, [Logged(exercise: 1, key: "squat", muscle: "Quads", at: 60), Logged(exercise: 2, key: "rdl", muscle: "Hamstrings", at: 120),
+                     Logged(exercise: 3, key: "curl", muscle: "Biceps", at: 180), Logged(exercise: 4, key: "crunch", muscle: "Abs", at: 240),
+                     Logged(exercise: 5, key: "twist", muscle: "Obliques", at: 300)]),
+        ]).timePie(from: start)
+        #expect(Set(pie?.slices.map(\.name) ?? []) == ["Quads", "Hamstrings", "Biceps", "Core"])
+        // Each muscle keeps its own color, so no two slices share one.
+        #expect(Set(pie?.slices.compactMap(\.color) ?? []).count == 4)
+    }
+
+    @Test("Every slice opens straight to its exercises, even with one exercise")
+    func slicesOpenToExercises() throws {
+        let pie = try #require(history([
+            (0, 30, [Logged(exercise: 1, key: "squat", muscle: "Quads", at: 60), Logged(exercise: 2, key: "lunge", muscle: "Quads", at: 120),
+                     Logged(exercise: 3, key: "crunch", muscle: "Abs", at: 180), Logged(exercise: 4, key: "twist", muscle: "Obliques", at: 240),
+                     Logged(exercise: 5, key: "bench", muscle: "Chest", at: 300)]),
+        ]).timePie(from: start))
+        let quads = try #require(pie.slices.first { $0.name == "Quads" })
+        #expect(Set(quads.parts.map(\.name)) == ["squat", "lunge"])
+        let core = try #require(pie.slices.first { $0.name == "Core" })
+        #expect(Set(core.parts.map(\.name)) == ["crunch", "twist"])
+        #expect(core.parts.allSatisfy { $0.parts.isEmpty })
+        let chest = try #require(pie.slices.first { $0.name == "Chest" })
+        #expect(chest.parts.map(\.name) == ["bench"])
     }
 
     @Test("Nothing logged before the start date counts")

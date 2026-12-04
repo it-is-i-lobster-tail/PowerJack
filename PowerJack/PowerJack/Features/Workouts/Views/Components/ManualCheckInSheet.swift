@@ -96,22 +96,10 @@ private struct CheckInOption: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.title2)
-                .foregroundStyle(.blue)
-            VStack(alignment: .leading) {
-                Text(title)
-                    .foregroundStyle(.primary)
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding(.horizontal, LayoutMetrics.sectionSpacing)
-        .frame(maxWidth: .infinity, minHeight: 60)
-        .contentShape(.rect)
+        FormFieldLabel(systemImage: systemImage, title: title, detail: detail)
+            .padding(.horizontal, LayoutMetrics.sectionSpacing)
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .contentShape(.rect)
     }
 }
 

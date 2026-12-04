@@ -269,9 +269,9 @@ private struct PowerJackChart: View {
             FlowQuestion(title: "Is it a main lift?", detail: "Up to four big lifts, like squats, deadlifts and presses")
             FlowOutcome(tone: .info, when: "No", title: "Reps first, then weight", detail: "Like in Hypertrophy programs. Big lifts like rows add sets faster than smaller ones.")
             FlowArrow(label: "Yes")
-            FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max, building through the block, the first time you train it each week. A second time that week builds muscle instead.")
+            FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max, building through the block. Your 1st, 3rd and 5th time training it in a week are strength days. The times in between build muscle instead.")
             FlowArrow()
-            FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, with the reps you had left counted on each, rising at most 1–3% a week for your lifting level.")
+            FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, with the reps you had left counted on each, rising at most 1–3% per strength day for your lifting level.")
         }
     }
 }

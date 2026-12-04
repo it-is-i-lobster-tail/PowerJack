@@ -39,21 +39,19 @@ struct TimedSetTests {
         #expect(HoldTime.reps(typed: "48") == 10)
         #expect(HoldTime.reps(typed: "2") == 0)
         #expect(HoldTime.reps(typed: "410") == WorkoutSet.maxReps)
-        #expect(HoldTime.typedDigits(reps: 18) == "130")
-        #expect(HoldTime.typedDigits(reps: 9) == "45")
     }
 
     @Test("The time box keeps digits up to 4:10 and reads its shown time back")
     func timeBox() {
-        #expect(WorkoutSetView.timeInput("130", previous: "13") == "130")
-        #expect(WorkoutSetView.timeInput("0:45", previous: "") == "0:45")
-        #expect(WorkoutSetView.timeInput("415", previous: "41") == "41")
-        #expect(WorkoutSetView.timeInput("1300", previous: "130") == "130")
-        #expect(WorkoutSetView.timeInput("1a", previous: "1") == "1")
-        #expect(WorkoutSetView.timeInput("", previous: "1") == "")
-        #expect(WorkoutSetView.enteredReps("0:45", timed: true) == 9)
-        #expect(WorkoutSetView.enteredReps("130", timed: true) == 18)
-        #expect(WorkoutSetView.enteredReps("9", timed: false) == 9)
+        #expect(SetInput.timeInput("130", previous: "13") == "130")
+        #expect(SetInput.timeInput("0:45", previous: "") == "0:45")
+        #expect(SetInput.timeInput("415", previous: "41") == "41")
+        #expect(SetInput.timeInput("1300", previous: "130") == "130")
+        #expect(SetInput.timeInput("1a", previous: "1") == "1")
+        #expect(SetInput.timeInput("", previous: "1") == "")
+        #expect(SetInput.enteredReps("0:45", timed: true) == 9)
+        #expect(SetInput.enteredReps("130", timed: true) == 18)
+        #expect(SetInput.enteredReps("9", timed: false) == 9)
     }
 
     @Test("A hold stopped early logs what was held, rounded down")
@@ -126,23 +124,5 @@ struct TimedSetTests {
         }
         let untimed = HistoryExport.csv(for: [program], unit: .pounds).split(separator: "\r\n").dropFirst()
         #expect(untimed.allSatisfy { $0.hasSuffix(",,") })
-    }
-}
-
-// MARK: Engine
-
-extension PowerJackEngineTests {
-    var plank: PowerJackExercise { exercise("plank", nil, multiJoint: false, repsOnly: true, fatigue: .low, primary: .abs) }
-
-    @Test("A hold steps +5 seconds after a good week and +10 after an easy one")
-    func holdSteps() throws {
-        // 1:00 a set, inside a low-fatigue accessory's 1:00–1:40, aiming for 2 reps (0:10) left.
-        let good = weekLog([[entry(plank, sets: [(12, 0), (12, 0)], target: 2, tap: 2)]], column: 1)
-        let afterGood = try #require(PowerJackEngine.nextWeek(after: [good], context: context()))
-        #expect(afterGood.workouts[0][0].sets.map { HoldTime.text(reps: $0.reps ?? 0) } == ["1:05", "1:05"])
-
-        let easy = weekLog([[entry(plank, sets: [(12, 0), (12, 0)], target: 2, tap: 5)]], column: 1)
-        let afterEasy = try #require(PowerJackEngine.nextWeek(after: [easy], context: context()))
-        #expect(afterEasy.workouts[0][0].sets.map { HoldTime.text(reps: $0.reps ?? 0) } == ["1:10", "1:10"])
     }
 }

@@ -42,14 +42,6 @@ extension View {
             in: .rect(cornerRadius: LayoutMetrics.curvedCornerRaius)
         )
     }
-
-    /// Clear glass for round buttons beside the switcher, like Safari's + button.
-    func powerJackGlassCircle(interactive: Bool = false) -> some View {
-        glassEffect(
-            .regular.interactive(interactive),
-            in: .circle
-        )
-    }
 }
 
 extension Glass {

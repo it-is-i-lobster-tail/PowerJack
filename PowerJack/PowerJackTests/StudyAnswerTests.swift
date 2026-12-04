@@ -106,7 +106,7 @@ struct StudyAnswerTests {
         #expect(lifted.summary.hasPrefix("5,550 lb"))
         #expect(lifted.headline?.hasSuffix("K lb") == true)
         let ranges = source.result(for: .repRanges)
-        #expect(ranges.summary.contains("1–5 reps: 2 sets"))
-        #expect(ranges.summary.contains("6–10 reps: 2 sets"))
+        #expect(ranges.repRangeRows.first?.split.counts == [2, 2, 0, 0])
+        #expect(ranges.summary.hasPrefix("30 reps"))
     }
 }

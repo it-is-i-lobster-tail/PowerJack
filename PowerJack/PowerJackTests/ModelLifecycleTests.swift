@@ -31,7 +31,6 @@ struct ModelLifecycleTests {
         set.reps = 10
         set.repsPlanned = 9
         set.weightTenthsPounds = 500
-        set.weightInPounds = 50
         #expect(set.reps == nil)
         #expect(set.repsPlanned == 8)
         #expect(set.weightTenthsPounds == nil)
@@ -53,27 +52,15 @@ struct ModelLifecycleTests {
         #expect(set.weightTenthsPounds == nil)
     }
 
-    @Test("Weight in pounds round-trips through tenths of a pound")
-    func setWeightInPounds() {
+    @Test("Starting a set enters its target, and a finished set's weight can't change")
+    func setWeightFollowsStatus() {
         let set = WorkoutSet(order: 0, plannedReps: nil, plannedWeightTenthsPounds: 1355)
         set.start()
+        #expect(set.weightTenthsPounds == 1355)
 
-        // Starting the set enters its target.
-        #expect(set.weightInPounds == 135.5)
-        #expect(set.weightInPoundsPlanned == 135.5)
-
-        set.weightInPounds = 102.46
-        #expect(set.weightTenthsPounds == 1025)
-        #expect(set.weightInPounds == 102.5)
-
-        set.weightInPounds = 0
-        #expect(set.weightTenthsPounds == nil)
-        set.weightInPounds = 45
-        set.weightInPounds = nil
-        #expect(set.weightTenthsPounds == nil)
-
+        set.weightTenthsPounds = nil
         set.complete()
-        set.weightInPounds = 60
+        set.weightTenthsPounds = 600
         #expect(set.weightTenthsPounds == nil)
     }
 
@@ -88,25 +75,6 @@ struct ModelLifecycleTests {
         set.start()
         set.weightTenthsPlannedPounds = 1200
         #expect(set.weightTenthsPlannedPounds == nil)
-    }
-
-    @Test("Planned weight in pounds rounds to tenths and only changes while planned")
-    func setPlannedWeightInPounds() {
-        let set = WorkoutSet(order: 0, plannedReps: nil, plannedWeightTenthsPounds: nil)
-        set.weightInPoundsPlanned = 102.46
-        #expect(set.weightTenthsPlannedPounds == 1025)
-        #expect(set.weightInPoundsPlanned == 102.5)
-
-        set.weightInPoundsPlanned = 0
-        #expect(set.weightInPoundsPlanned == nil)
-        set.weightInPoundsPlanned = 100
-        set.weightInPoundsPlanned = nil
-        #expect(set.weightInPoundsPlanned == nil)
-
-        set.weightInPoundsPlanned = 100
-        set.start()
-        set.weightInPoundsPlanned = 200
-        #expect(set.weightInPoundsPlanned == 100)
     }
 
     @Test("Completing, locking, skipping and reopening follow the set's guards")
@@ -390,25 +358,6 @@ struct ModelLifecycleTests {
         container.mainContext.insert(workout)
         workout.start()
         #expect(workout.addWorkoutExercise(exercise: makeExercise(name: "Bench", primary: .chest)) == nil)
-    }
-
-    @Test("Removing and moving exercises keeps the order")
-    func workoutRemoveAndMove() throws {
-        let workout = Workout(order: 0)
-        container.mainContext.insert(workout)
-        let names = ["A", "B", "C"]
-        for name in names {
-            _ = workout.addWorkoutExercise(exercise: makeExercise(name: name, primary: .chest))
-        }
-
-        workout.moveWorkoutExercises(from: IndexSet(integer: 2), to: 0)
-        #expect(workout.workoutExercises.compactMap(\.exercise?.exerciseName) == ["C", "A", "B"])
-        #expect(workout.workoutExercises.map(\.order) == [0, 1, 2])
-
-        workout.removeWorkoutExercise(index: 9)
-        #expect(workout.workoutExercises.count == 3)
-        workout.removeWorkoutExercise(index: 1)
-        #expect(workout.workoutExercises.compactMap(\.exercise?.exerciseName) == ["C", "B"])
     }
 
     @Test("Workout transitions refuse invalid states")

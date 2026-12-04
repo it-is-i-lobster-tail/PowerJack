@@ -51,6 +51,7 @@ private struct EmptyCanvas: View {
 struct SavedGraphTile: View {
     let saved: SavedGraph
     let history: StudyHistory
+    let unfavorite: () -> Void
     let delete: () -> Void
 
     var body: some View {
@@ -78,6 +79,9 @@ struct SavedGraphTile: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            if saved.isFavorite {
+                Button("Remove from Favorites", systemImage: "star.slash", role: .destructive, action: unfavorite)
+            }
             Button("Delete Chart", systemImage: "trash", role: .destructive, action: delete)
         }
         .accessibilityElement(children: .ignore)

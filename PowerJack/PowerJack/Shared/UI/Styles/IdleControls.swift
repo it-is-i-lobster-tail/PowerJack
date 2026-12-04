@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import UIKit
 
 /// Fades the exercise strip and the top buttons while a workout sits idle.
 /// The workout turns it on while it shows. A tap anywhere or a new exercise brings the
@@ -107,60 +106,6 @@ extension View {
     /// Tells `controls` about every tap in the window, including ones on the navigation bar.
     /// Apply once at the root.
     func revealsIdleControlsOnTap(_ controls: IdleControls) -> some View {
-        background(WindowTapObserver(controls: controls))
-    }
-}
-
-/// A window-wide tap recognizer that watches taps without blocking them.
-private struct WindowTapObserver: UIViewRepresentable {
-    let controls: IdleControls
-
-    func makeUIView(context: Context) -> InstallerView { InstallerView(controls: controls) }
-    func updateUIView(_ uiView: InstallerView, context: Context) {}
-
-    final class InstallerView: UIView, UIGestureRecognizerDelegate {
-        private let controls: IdleControls
-
-        private lazy var recognizer: UITapGestureRecognizer = {
-            let recognizer = UITapGestureRecognizer(target: self, action: #selector(handleTap))
-            recognizer.cancelsTouchesInView = false
-            recognizer.delegate = self
-            return recognizer
-        }()
-
-        init(controls: IdleControls) {
-            self.controls = controls
-            super.init(frame: .zero)
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            recognizer.view?.removeGestureRecognizer(recognizer)
-            window?.addGestureRecognizer(recognizer)
-        }
-
-        @objc private func handleTap() {
-            controls.noteWindowTap()
-        }
-
-        // A tap in a text field is typing, not a call for the controls.
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            var view = touch.view
-            while let current = view {
-                if current is UITextField || current is UITextView { return false }
-                view = current.superview
-            }
-            return true
-        }
-
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            true
-        }
+        background(WindowTapObserver { _ in controls.noteWindowTap() })
     }
 }
