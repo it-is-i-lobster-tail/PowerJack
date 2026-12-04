@@ -133,15 +133,20 @@ enum SimulatorTrainingHistory {
         let deload = phase == 5
         let highRepWeek = week == 11 || week == 37
         let squatLoad = 190 + 5 * step + [0, 5, 0, 10, 5, -15][phase]
+        // How many workouts squat and bench each land in that week, so the weekly-frequency colors vary.
+        let benchTimes = [2, 3, 3, 2, 1, 1, 2, 3][week % 8]
+        let squatTimes = [2, 3, 3, 2, 1, 1, 2, 3][(week + 3) % 8]
         switch day {
         case 0:
-            return [
+            var lower = [
                 Lift(squat, 3, highRepWeek ? 15 : (deload ? 8 : 5), highRepWeek ? 155 : (deload ? 185 : squatLoad)),
                 Lift(lunge, deload ? 2 : 3, 6, 65 + 5 * (step / 2) + [0, 5, 0, 5, 10, -5][phase]),
                 Lift("seated-leg-curl", 3, 10, 60 + 5 * step),
                 Lift("standing-calf-raise", 3, 12, 90 + 5 * step),
                 Lift("barbell-hip-thrust", 2, 8, 115 + 5 * step)
             ]
+            if benchTimes == 3 { lower.insert(Lift(bench, 3, 6, 145), at: 1) }
+            return lower
         case 1:
             let curls = Lift(curl, 3, 10, 30)
             var upper = [
@@ -151,10 +156,11 @@ enum SimulatorTrainingHistory {
                 Lift("dumbbell-wrist-curl", 2, 12, 15)
             ]
             upper.insert(curls, at: week.isMultiple(of: 3) ? 0 : 2)
+            if squatTimes == 3 { upper.append(Lift(squat, 3, 6, 165)) }
             return upper
         default:
             // The fixed-load exposures complement the heavier squat and bench days.
-            return [
+            var mixed = [
                 Lift(squat, 3, highRepWeek ? 15 : (week.isMultiple(of: 4) ? 5 : 8), highRepWeek ? 155 : 185),
                 Lift(bench, 4, week.isMultiple(of: 3) ? 10 : 8, 135),
                 Lift("dumbbell-hammer-curl", deload ? 2 : 3, 10, 25 + 5 * (step / 3)),
@@ -163,6 +169,9 @@ enum SimulatorTrainingHistory {
                 // A band up roughly every three months.
                 Lift(pullApart, 3, 12 + phase % 4)
             ]
+            if benchTimes == 1 { mixed.removeAll { $0.id == bench } }
+            if squatTimes == 1 { mixed.removeAll { $0.id == squat } }
+            return mixed
         }
     }
 

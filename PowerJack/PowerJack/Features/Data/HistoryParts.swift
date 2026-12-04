@@ -293,6 +293,13 @@ extension HistoryParts {
                 let exercise = byKey[first.exerciseKey]
                 let loaded = exercise.map { !$0.repsOnly && !$0.addsToBodyweight }
                     ?? rows.contains { ($0.weightTenthsPounds ?? 0) > 0 }
+                // Other apps don't mark warm-ups, so a loaded set under half the day's top weight counts as one.
+                let sets = rows.map { row in
+                    // A band exercise imports reps only.
+                    StudySet(reps: row.reps, load: exercise?.usesBands == true ? nil : row.weightTenthsPounds, status: .complete)
+                }
+                let top = loaded ? sets.compactMap(\.load).max() ?? 0 : 0
+                let isWarmup = { (set: StudySet) in set.load.map { $0 * 2 < top } ?? false }
                 return StudySession(
                     date: date, workout: "imported/\(day)", routine: "Imported", seconds: nil, finished: true,
                     slot: slot, superset: false, key: first.exerciseKey.isEmpty ? first.exerciseName : first.exerciseKey,
@@ -301,10 +308,7 @@ extension HistoryParts {
                     assisting: exercise?.secondaryMuscles, loaded: loaded, repsOnly: exercise?.repsOnly ?? !loaded,
                     usesBands: exercise?.usesBands ?? false,
                     twoDumbbells: exercise.map { TotalLifted.countsTwoDumbbells($0.equipment, key: first.exerciseKey) } ?? false,
-                    sets: rows.map { row in
-                        // A band exercise imports reps only.
-                        StudySet(reps: row.reps, load: exercise?.usesBands == true ? nil : row.weightTenthsPounds, status: .complete)
-                    },
+                    sets: sets.filter { !isWarmup($0) }, warmups: sets.filter(isWarmup),
                     importedNames: rows.map(\.sourceExercise).filter { !$0.isEmpty }.uniqued())
             }
         }
