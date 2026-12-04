@@ -691,7 +691,7 @@ extension FAQ {
             Entry(
                 question: "What do the charts show?",
                 answer: [
-                    "Estimated 1RM: whether each exercise is getting stronger. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved: all the weight you've moved. Your records are on the Records card at the top of the Data tab.",
+                    "Estimated 1RM: whether each exercise is getting stronger. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. Your records are on the Records card at the top of the Data tab.",
                     .screenshot(.init(image: "FAQ/chart-gallery", description: "The Data tab's chart tiles, circled.")),
                     "Open any chart to see it bigger, change its dates, or star it to keep it in Favorites.",
                 ]
