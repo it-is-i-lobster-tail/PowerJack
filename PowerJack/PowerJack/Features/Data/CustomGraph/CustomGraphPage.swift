@@ -6,13 +6,19 @@ import SwiftUI
 struct CustomGraphPage: View {
     let history: StudyHistory
     /// The saved graph this page shows, or nil for the unsaved one the Custom Graph tile opens.
-    var savedID: UUID?
+    /// Saving turns the page into the saved graph's page.
+    @State private var savedID: UUID?
 
     @AppStorage(CustomGraphStore.scratchKey) private var scratchData = Data()
     @AppStorage(CustomGraphStore.savedKey) private var savedData = Data()
     @State private var naming = false
     @State private var name = ""
     @Environment(\.dismiss) private var dismiss
+
+    init(history: StudyHistory, savedID: UUID?) {
+        self.history = history
+        _savedID = State(initialValue: savedID)
+    }
 
     private var saved: [SavedGraph] { CustomGraphStore.saved(savedData) }
     private var savedGraph: SavedGraph? { savedID.flatMap { id in saved.first { $0.id == id } } }
@@ -63,6 +69,12 @@ struct CustomGraphPage: View {
         .sensoryFeedback(.selection, trigger: config.settings)
         .alert(savedID == nil ? "Save Chart" : "Rename Chart", isPresented: $naming) {
             TextField("Name", text: $name)
+                // Return saves too, once there's a name.
+                .onSubmit {
+                    guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                    commitName(fallback: graph.title)
+                    naming = false
+                }
             Button("Cancel", role: .cancel) {}
             Button(savedID == nil ? "Save" : "Rename") { commitName(fallback: graph.title) }
         } message: {
@@ -73,11 +85,13 @@ struct CustomGraphPage: View {
 
     // MARK: Saving
 
-    /// The saved graph that matches what's on screen, so the unsaved page shows it's already kept.
-    private var matchingSave: SavedGraph? { saved.first { $0.config == config } }
-
     @ViewBuilder private func saveActions(_ graph: CustomGraph) -> some View {
         if let savedGraph {
+            Button(savedGraph.isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                   systemImage: savedGraph.isFavorite ? "star.fill" : "star") {
+                CustomGraphStore.toggleFavorite(savedGraph.id, in: &savedData)
+            }
+            .accessibilityIdentifier("data.customGraph.favorite")
             Menu {
                 Button("Rename", systemImage: "pencil") {
                     name = savedGraph.name
@@ -91,11 +105,6 @@ struct CustomGraphPage: View {
                 Label("Chart actions", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("data.customGraph.actions")
-        } else if let matchingSave {
-            Button("Remove Saved Chart", systemImage: "bookmark.fill") {
-                savedData = CustomGraphStore.encode(saved.filter { $0.id != matchingSave.id })
-            }
-            .accessibilityIdentifier("data.customGraph.save")
         } else {
             Button("Save Chart", systemImage: "bookmark") {
                 name = graph.title
@@ -108,13 +117,15 @@ struct CustomGraphPage: View {
     private func commitName(fallback: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let chosen = trimmed.isEmpty ? fallback : trimmed
-        var all = saved
-        if let savedID, let index = all.firstIndex(where: { $0.id == savedID }) {
+        if let savedID {
+            var all = saved
+            guard let index = all.firstIndex(where: { $0.id == savedID }) else { return }
             all[index].name = chosen
+            savedData = CustomGraphStore.encode(all)
         } else {
-            all.append(SavedGraph(name: chosen, config: config))
+            // The page carries on as the saved chart, and Custom Graph starts blank next time.
+            savedID = CustomGraphStore.save(config, named: chosen, saved: &savedData, scratch: &scratchData)
         }
-        savedData = CustomGraphStore.encode(all)
     }
 
     // MARK: Dates
