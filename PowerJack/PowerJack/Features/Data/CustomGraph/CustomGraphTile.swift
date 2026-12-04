@@ -51,6 +51,8 @@ private struct EmptyCanvas: View {
 struct SavedGraphTile: View {
     let saved: SavedGraph
     let history: StudyHistory
+    /// While the gallery is being rearranged, holding the tile picks it up instead of opening its menu.
+    var rearranging = false
     let delete: () -> Void
 
     var body: some View {
@@ -78,7 +80,9 @@ struct SavedGraphTile: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button("Delete Chart", systemImage: "trash", role: .destructive, action: delete)
+            if !rearranging {
+                Button("Delete Chart", systemImage: "trash", role: .destructive, action: delete)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(saved.name)
