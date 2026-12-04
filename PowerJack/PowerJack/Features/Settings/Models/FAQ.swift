@@ -683,7 +683,7 @@ extension FAQ {
             Entry(
                 question: "How do the pie charts work?",
                 answer: [
-                    "Tap a slice, or its row in the table, to see its share in the middle. Tap it again to split it one level down, like a muscle group into its muscles. Tap empty space to clear it.",
+                    "Tap a slice, or its row in the table, to see its share in the middle. Tap it again to open it, like a muscle into its exercises. Tap empty space to clear it.",
                     .screenshot(.init(image: "FAQ/pie", description: "A pie chart, with one slice picked and circled.")),
                     "Drag around the pie to spin it. Tap the expand button to see it full screen.",
                 ]
