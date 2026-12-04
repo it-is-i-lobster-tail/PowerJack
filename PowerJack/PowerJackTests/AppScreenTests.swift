@@ -286,7 +286,8 @@ struct AppScreenTests {
         // The Data tab opens on its summary, with the chart tiles right below it.
         try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.label(startingWith: "Strength.") != nil },
                      "\(screen.labels)")
-        let left = TrainingStudy.strength.genericName
+        // The Exercises tile comes first, then the charts.
+        let left = "Exercises"
         let right = TrainingStudy.weeklySets.genericName
         try #require(await screen.scroll(toShow: right), "\(screen.labels)")
         try #require(await screen.waitUntil { screen.contains(left) && screen.contains(right) })

@@ -87,7 +87,7 @@ struct DataSummaryTests {
 
     // MARK: Home
 
-    @Test("Strength compares this month's best estimate with the 4 weeks that ended 8 weeks ago")
+    @Test("Strength compares the latest week's estimate with where the lift stood coming into the last 3 months")
     func strength() throws {
         var sessions: [StudySession] = []
         for week in 0..<12 {
@@ -101,12 +101,12 @@ struct DataSummaryTests {
         let now = try #require(ProgramExerciseHistory.estimate(load: 3000, reps: 5, rating: nil)).tenthsPounds
         #expect(top.now == now)
         let change = try #require(top.change)
-        // Then: weeks 8...11 ago, the best of which is week 8 at 260.
-        #expect(change.then == ProgramExerciseHistory.estimate(load: 2600, reps: 5, rating: nil)?.tenthsPounds)
+        // Nothing came before the range, so then is its first week: 11 weeks ago at 245.
+        #expect(change.then == ProgramExerciseHistory.estimate(load: 2450, reps: 5, rating: nil)?.tenthsPounds)
         #expect(change.isUp)
         #expect(summary.lifts.map(\.key) == ["squat", "bench"])
-        // Bench is newer than 8 weeks, so it has no change to show.
-        #expect(summary.lifts.last?.change == nil)
+        // Bench held at 200 the whole time.
+        #expect(summary.lifts.last?.change?.isFlat == true)
         #expect(top.trend.count == 12)
     }
 
@@ -219,6 +219,61 @@ struct DataSummaryTests {
         #expect(summary.weeks.map(\.sets).reduce(0, +) == 6)
         #expect(summary.lifts.map(\.key) == ["leg press", "squat"])
         #expect(summary.lifts.map(\.sets) == [3, 3])
+    }
+
+    // MARK: Exercises and records
+
+    @Test("The Exercises list ranks every loaded lift by recent workouts, then all workouts, and marks new records")
+    func exercisesList() throws {
+        var sessions: [StudySession] = []
+        for week in 0..<6 { sessions.append(Self.session(Self.daysAgo(week * 7 + 1), [(5, 300 - week * 5)])) }
+        for week in 0..<3 { sessions.append(Self.lift("bench", Self.daysAgo(week * 7 + 2), muscle: .chest, [(5, 200)])) }
+        // Ten old rows, none in the last 12 weeks: more workouts than bench, but none lately.
+        for week in 0..<10 { sessions.append(Self.lift("row", Self.daysAgo(200 + week * 7), muscle: .back, [(8, 100)])) }
+        let summary = DataSummary(sessions: sessions, today: Self.today, calendar: Self.calendar)
+        #expect(summary.exercises.map(\.key) == ["squat", "bench", "row"])
+        // The Strength card only shows lifts trained lately.
+        #expect(summary.lifts.map(\.key) == ["squat", "bench"])
+        let row = try #require(summary.exercises.last)
+        #expect(row.trend.isEmpty && row.change == nil && row.now > 0)
+        #expect(row.lastTrained == Self.daysAgo(200))
+        // Squat got heavier every week, so its latest week is a record. Bench never changed.
+        #expect(summary.recordKeys == ["squat"])
+    }
+
+    @Test("A lift's page pins only the records from the last 30 days, newest first")
+    func newRecords() {
+        let sessions = [
+            Self.session(Self.date(9, 1), [(5, 225), (3, 245)]),
+            Self.session(Self.date(10, 1), [(5, 230)]),
+            Self.session(Self.date(11, 20), [(5, 240), (3, 250)]),
+        ]
+        let lift = LiftSummary(key: "squat", sessions: sessions, today: Self.today, calendar: Self.calendar)
+        // Oct 1 was a record too, but more than 30 days ago.
+        #expect(lift.newRecords.map(\.date) == [Self.date(11, 20), Self.date(11, 20)])
+        #expect(Set(lift.newRecords.map(\.reps)) == [3, 5])
+        #expect(LiftSummary(key: "squat", sessions: Array(sessions.prefix(2)), today: Self.today,
+                            calendar: Self.calendar).newRecords.isEmpty)
+    }
+
+    @Test("Imported sets under half the day's top weight count as warm-ups")
+    func importedWarmups() throws {
+        let rows = [(5, 450), (5, 950), (3, 2050), (3, 2050), (3, 1100)].enumerated().map { order, set in
+            let row = ImportedSet()
+            row.sourceExercise = "Bench Press"
+            row.exerciseName = "Bench Press"
+            row.exerciseKey = "imported:bench"
+            row.trainingDay = "2026-11-10"
+            row.reps = set.0
+            row.weightTenthsPounds = set.1
+            row.sourceOrder = order
+            return row
+        }
+        let history = ChartSearchFixture.history(imported: rows)
+        let bench = try #require(history.sessions.first { $0.key == "imported:bench" })
+        // 45 and 95 are under half of 205. 110 is over half, so it's a working set.
+        #expect(bench.warmups.compactMap(\.load) == [450, 950])
+        #expect(bench.sets.compactMap(\.load) == [2050, 2050, 1100])
     }
 
     // MARK: Speed
