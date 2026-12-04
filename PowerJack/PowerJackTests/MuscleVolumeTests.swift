@@ -76,36 +76,40 @@ struct MuscleVolumeTests {
         #expect(try #require(mixed.result(for: .weeklySets, options: StudyOptions(range: .yearToDate)).pie("Total sets")).total == 8)
     }
 
-    @Test("Set Volume averages each muscle's sets per week and splits each group into its lifts")
+    @Test("Set Volume averages each muscle's sets per week and splits each muscle into its lifts")
     func setVolume() throws {
         let result = mixed.result(for: .weeklySets, options: StudyOptions(range: .yearToDate))
         #expect(result.usesSetVolume)
         // From the first log on March 1 through June 1: 93 days.
         #expect(result.setVolumeWeeks == 93.0 / 7)
         let quads = try #require(result.setVolumeRows.first)
-        #expect(quads.muscle == .quads && quads.group == "Legs")
+        #expect(quads.muscle == .quads && quads.group == "Quads")
         #expect(quads.perWeek == 2 / result.setVolumeWeeks)
         #expect(result.setVolumeRows.count == 7)
         #expect(result.headline == "Quads \(quads.perWeek.studyNumber) a week")
-        // A group's page lists its lifts across every muscle in it, largest first.
-        #expect(result.setVolumeLifts["Legs"]?.slices.map(\.name) == ["squat", "rdl"])
-        #expect(result.setVolumeLifts["Arms"]?.slices.map(\.name) == ["curl", "pushdown"])
+        // Each muscle's page lists its lifts. Abs and obliques share Core.
+        #expect(result.setVolumeLifts["Quads"]?.slices.map(\.name) == ["squat"])
+        #expect(result.setVolumeLifts["Core"]?.slices.map(\.name) == ["plank"])
+        #expect(result.setVolumeRows.first { $0.muscle == .abs }?.group == "Core")
+        let sets = try #require(result.pie("Total sets"))
+        #expect(Set(sets.slices.map(\.name)) == ["Quads", "Hamstrings", "Chest", "Back", "Biceps", "Triceps", "Core"])
     }
 
-    @Test("Weight Moved splits its total by muscle group, leaving out lifts without weight")
+    @Test("Weight Moved splits its total by main muscle, leaving out lifts without weight")
     func weightMovedByMuscle() throws {
         let history = mixed.configured(for: StudyOptions(), study: .totalLifted)
         let totals = history.liftedTotals()
         let lifted = try #require(history.liftedByMuscle(totals.sessions))
         // The plank has no weight, so Core is missing.
-        #expect(Set(lifted.slices.map(\.name)) == ["Legs", "Chest", "Back", "Arms"])
+        #expect(Set(lifted.slices.map(\.name)) == ["Quads", "Hamstrings", "Chest", "Back", "Biceps", "Triceps"])
         #expect(lifted.total == Double(totals.total))
         #expect(lifted.total == Double(2250 * 10 + 1850 * 8 + 1850 * 5 + 1350 * 10 + 300 * 12 + 400 * 15))
-        // A muscle group keeps its Muscle Volume color.
-        let reps = try #require(mixed.result(for: .muscleVolume).pie("Reps"))
+        // A muscle keeps its Set Volume color, and every muscle has its own.
+        let sets = try #require(mixed.result(for: .weeklySets, options: StudyOptions(range: .yearToDate)).pie("Total sets"))
         for slice in lifted.slices {
-            #expect(reps.slices.first { $0.name == slice.name }?.color == slice.color)
+            #expect(sets.slices.first { $0.name == slice.name }?.color == slice.color)
         }
+        #expect(Set(sets.slices.compactMap(\.color)).count == sets.slices.count)
     }
 
     @Test("By default the pies split by muscle group, with the top group's share on the tile")
@@ -118,10 +122,22 @@ struct MuscleVolumeTests {
         #expect(result.headline == "Core 33%")
         #expect(result.subject == "Most reps · YTD")
         #expect(result.scope.hasPrefix("All muscles"))
-        // A muscle keeps its color in every pie.
-        let sets = try #require(mixed.result(for: .weeklySets, options: StudyOptions(range: .yearToDate)).pie("Total sets"))
-        for slice in sets.slices {
-            #expect(reps.slices.first { $0.name == slice.name }?.color == slice.color)
+    }
+
+    @Test("Total sets and Weight Moved open every muscle straight to its lifts, even a lone lift")
+    func mainMusclesOpenToLifts() throws {
+        let entries: [(key: String, muscle: String, tenths: Int?, reps: Int)] = [
+            ("crunch", "Abs", 200, 15), ("twist", "Obliques", 200, 12), ("bench", "Chest", 1850, 5),
+        ]
+        let history = history(entries)
+        let sets = try #require(history.result(for: .weeklySets, options: StudyOptions(range: .yearToDate)).pie("Total sets"))
+        let weight = history.configured(for: StudyOptions(), study: .totalLifted)
+        let lifted = try #require(weight.liftedByMuscle(weight.liftedTotals().sessions))
+        for pie in [sets, lifted] {
+            let core = try #require(pie.slice(named: "Core"))
+            let chest = try #require(pie.slice(named: "Chest"))
+            #expect(Set(core.parts.map(\.name)) == ["crunch", "twist"])
+            #expect(chest.parts.map(\.name) == ["bench"])
         }
     }
 

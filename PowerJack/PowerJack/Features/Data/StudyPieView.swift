@@ -7,6 +7,8 @@ struct StudyPiesView: View {
     let pies: [StudyPie]
     let note: String?
     let compact: Bool
+    /// A short explanation behind an info button beside the title. Opened pages leave it out.
+    var info: String?
     @State private var opened: OpenedSlice?
     /// Each pie's picked slice, by pie title.
     @State private var picked: [String: String] = [:]
@@ -17,7 +19,7 @@ struct StudyPiesView: View {
         } else {
             VStack(alignment: .leading, spacing: 28) {
                 ForEach(pies, id: \.title) { pie in
-                    StudyPieSection(pie: pie, selected: $picked[pie.title]) {
+                    StudyPieSection(pie: pie, selected: $picked[pie.title], info: info) {
                         opened = OpenedSlice(name: $0.name, pie: pie.drilled(into: $0))
                     }
                 }
@@ -54,6 +56,8 @@ struct StudyPieSection: View {
     @Binding var selected: String?
     /// False draws the donut alone, for a page that names the slices some other way.
     var showsTable = true
+    /// A short explanation behind an info button beside the title.
+    var info: String?
     let open: (StudyPie.Slice) -> Void
     @State private var rotation = Angle.zero
     @State private var expanded = false
@@ -62,6 +66,7 @@ struct StudyPieSection: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(pie.title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                if let info { InfoButton(title: pie.title, text: info) }
                 Spacer()
                 ExpandChartButton(title: pie.title) { expanded = true }
             }

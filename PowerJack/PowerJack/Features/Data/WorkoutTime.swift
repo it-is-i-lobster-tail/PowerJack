@@ -70,7 +70,7 @@ extension StudyHistory {
     /// The longest gap one set can claim. Longer is a pause or a forgotten check-off, not training time.
     static let longestSetGap: TimeInterval = 15 * 60
 
-    /// Where workout time went, by muscle group, muscle and exercise. Each set gets the time since the
+    /// Where workout time went, by main muscle and then exercise. Each set gets the time since the
     /// set logged before it (or the workout's start), so rest before a set counts toward that set's muscle.
     func timePie(from start: Date) -> StudyPie? {
         let began = Dictionary(workouts.compactMap { w in w.began.map { (w.key, $0) } }, uniquingKeysWith: { a, _ in a })
@@ -89,7 +89,7 @@ extension StudyHistory {
                 previous = date
             }
         }
-        let pie = musclePie("Time spent", .time, parts: muscleParts, shown) { seconds[id($0)] ?? 0 }
+        let pie = mainMusclePie("Time spent", .time, shown) { seconds[id($0)] ?? 0 }
         return pie.total > 0 ? pie : nil
     }
 }
@@ -199,16 +199,14 @@ struct TimePageContent: View {
             }
             WorkoutSizeChart(sessions: sessions)
             if let pie = history.timePie(from: weeks.first?.week ?? calendar.today) {
-                VStack(alignment: .leading, spacing: 10) {
-                    StudyPiesView(pies: [pie], note: nil, compact: false)
-                    Text("Each set counts the time since the set before it, rest included, toward the muscle its exercise works most. Tap a slice, then tap it again to see its muscles and exercises.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                .padding(14)
+                StudyPiesView(pies: [pie], note: nil, compact: false, info: Self.timeInfo)
+                    .padding(14)
                 .powerJackGroupedCard()
             }
         }
     }
+
+    static let timeInfo = "Each set counts the time since the set before it, rest included, toward the muscle its exercise works most. Tap a slice twice to see its exercises."
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 10) {

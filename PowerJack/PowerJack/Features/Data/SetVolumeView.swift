@@ -5,13 +5,13 @@ struct SetVolumeRow: Equatable {
     let muscle: Muscle
     /// Working sets per week, averaged over the chosen dates.
     let perWeek: Double
-    /// The pie slice the muscle belongs to, such as Arms.
+    /// The pie slice the muscle belongs to: its own name, or Core for abs and obliques.
     let group: String
 }
 
-/// Set Volume: each muscle's sets per week as bars in its group's pie color, then the sets split by muscle
-/// group in a pie and its table. Tapping a bar, slice or row focuses that group in all three, and tapping it
-/// again opens the group's own page of lifts. The gallery tile shows the pie alone.
+/// Set Volume: each muscle's sets per week as bars in its group's pie color, then the sets split by main muscle
+/// in a pie and its table. Tapping a bar, slice or row focuses that slice in all three, and tapping it
+/// again opens its own page of lifts. The gallery tile shows the pie alone.
 struct SetVolumeView: View {
     let rows: [SetVolumeRow]
     let pie: StudyPie
