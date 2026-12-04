@@ -130,6 +130,45 @@ struct ChartOrderTests {
         #expect(kept[.charts] == [GalleryTileKey.chart(.workouts): 0])
     }
 
+    // MARK: Moving between sections
+
+    @Test("Dragging a chart into Favorites drops its All charts pin and pins the favorite at the drop slot")
+    func moveIntoFavorites() {
+        let favorite = GalleryTileKey.favorite(UUID())
+        let chart = GalleryTileKey.chart(.workouts)
+        let pins = ChartPins()
+            .pinning(chart, at: 2, in: .charts)
+            .pinning("other", at: 0, in: .charts)
+            .pinning("held", at: 1, in: .favorites)
+            .moving(chart, from: .charts, to: favorite, at: 1, in: .favorites)
+        #expect(pins[.charts] == ["other": 0])
+        #expect(pins[.favorites] == [favorite: 1, "held": 2], "the favorite already there moves one slot later")
+    }
+
+    @Test("Dragging a favorite out unpins it in Favorites and pins its chart in All charts")
+    func moveOutOfFavorites() {
+        let favorite = GalleryTileKey.favorite(UUID())
+        let chart = GalleryTileKey.chart(.workouts)
+        let pins = ChartPins()
+            .pinning(favorite, at: 0, in: .favorites)
+            .moving(favorite, from: .favorites, to: chart, at: 3, in: .charts)
+        #expect(pins[.favorites].isEmpty)
+        #expect(pins[.charts] == [chart: 3])
+        #expect(ChartOrder.arranged(["a", "b", "c", chart, "d"], scores: [chart: 0, "d": 9], pins: pins[.charts])
+                == ["d", "a", "b", chart, "c"])
+    }
+
+    @Test("A chart dragged into Favorites is added once, and its favorite's id comes back")
+    func addingFavorite() throws {
+        let options = StudyOptions()
+        let first = try FavoriteCharts(data: Data()).adding(.workouts, options: options, name: "Workout Time")
+        let again = try FavoriteCharts(data: first.data).adding(.workouts, options: options, name: "Workout Time")
+        let saved = FavoriteCharts(data: again.data)
+        #expect(saved.charts.count == 1)
+        #expect(again.id == first.id)
+        #expect(saved.charts.first?.id == first.id)
+    }
+
     @Test("Pins round-trip, and unreadable data starts empty", arguments: [
         Data(), Data("[]".utf8), Data(#"{"version": 9, "slots": {}}"#.utf8),
     ])
