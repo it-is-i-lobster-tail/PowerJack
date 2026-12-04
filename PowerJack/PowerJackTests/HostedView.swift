@@ -181,6 +181,32 @@ final class HostedView {
         return await tap(title, settleFor: duration)
     }
 
+    /// Taps a toolbar button in the front-most navigation bar. Bar buttons don't respond to
+    /// `accessibilityActivate` in-process, so this runs the bar item's own action.
+    @discardableResult
+    func tapBarButton(_ label: String, settleFor duration: Duration = .milliseconds(300)) async -> Bool {
+        func items(in controller: UIViewController) -> [UIBarButtonItem] {
+            let item = controller.navigationItem
+            let own = (item.rightBarButtonItems ?? []) + (item.leftBarButtonItems ?? [])
+                + item.trailingItemGroups.flatMap(\.barButtonItems) + item.leadingItemGroups.flatMap(\.barButtonItems)
+            return own + controller.children.flatMap(items)
+        }
+        func run(_ item: UIBarButtonItem) -> Bool {
+            if let action = item.primaryAction {
+                action.performWithSender(nil, target: nil)
+                return true
+            }
+            if let selector = item.action {
+                return UIApplication.shared.sendAction(selector, to: item.target, from: item, for: nil)
+            }
+            return false
+        }
+        let matches = items(in: host).filter { ($0.accessibilityLabel ?? $0.title) == label }
+        guard let item = matches.first, run(item) else { return false }
+        await settle(duration)
+        return true
+    }
+
     /// On some iOS versions a SwiftUI confirmation dialog is a UIKit alert, whose buttons don't respond
     /// to `accessibilityActivate` in-process. Runs the alert button's own action instead, after
     /// dismissing the alert, the order UIKit uses when it's tapped.

@@ -155,6 +155,9 @@ private struct FAQAnswer: View {
                     FAQFigure(figure: figure)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, LayoutMetrics.compactSpacing)
+                case .screenshot(let screenshot):
+                    FAQScreenshot(screenshot: screenshot)
+                        .padding(.vertical, LayoutMetrics.compactSpacing)
                 }
             }
 
@@ -175,6 +178,24 @@ private struct FAQAnswer: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A cropped screen with the control circled, at its natural size up to the answer's width.
+private struct FAQScreenshot: View {
+    let screenshot: FAQ.Screenshot
+
+    var body: some View {
+        Image(screenshot.image)
+            .resizable()
+            .scaledToFit()
+            .clipShape(.rect(cornerRadius: LayoutMetrics.cardCornerRadius))
+            .overlay {
+                RoundedRectangle(cornerRadius: LayoutMetrics.cardCornerRadius)
+                    .strokeBorder(.separator)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel(screenshot.description)
     }
 }
 
