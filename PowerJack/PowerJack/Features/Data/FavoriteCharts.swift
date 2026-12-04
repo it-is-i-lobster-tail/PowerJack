@@ -59,6 +59,15 @@ struct FavoriteCharts {
         }
     }
 
+    /// Stars the chart, or keeps the favorite it already has. Either way, the favorite's id comes back.
+    func adding(_ study: TrainingStudy, options: StudyOptions, name: String) throws -> (data: Data, id: UUID) {
+        if let existing = favorite(study, options: options) { return (try encoded(), existing.id) }
+        var updated = self
+        let favorite = FavoriteChart(study: study, name: name, options: options)
+        updated.charts.insert(favorite, at: 0)
+        return (try updated.encoded(), favorite.id)
+    }
+
     func removing(_ id: UUID) throws -> Data {
         var updated = self
         updated.charts.removeAll { $0.id == id }

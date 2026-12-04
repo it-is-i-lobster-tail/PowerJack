@@ -31,9 +31,14 @@ private struct StudyGallery: View {
     @AppStorage(ChartPins.storageKey) private var storedPins = Data()
     /// Each tile's use as of when the gallery last appeared. Tiles never move while the lifter looks at them.
     @State private var usageScores: [String: Double] = [:]
-    /// The section being rearranged, and the tile being dragged in it.
-    @State private var rearranging: GallerySection?
-    @State private var dragged: (key: String, section: GallerySection)?
+    /// The gallery is being rearranged: every tile jiggles, and any tile can move, also into or out of Favorites.
+    @State private var rearranging = false
+    /// The tile being dragged, its section, and its chart when it can change sections (saved graphs can't).
+    @State private var dragged: (key: String, section: GallerySection, card: GalleryCard?)?
+    /// The tile a drag from the other section would land on, outlined until the drag moves off it.
+    @State private var dropTarget: String?
+    /// A drag from All charts is over the empty Favorites area.
+    @State private var emptyFavoritesTargeted = false
     /// True once the drag is under way. Holding a favorite may open its menu instead, which starts nothing.
     @State private var dragMoving = false
     /// The pins when the drag began. Each hover places the dragged tile from these, so passing over a pinned
@@ -141,11 +146,11 @@ private struct StudyGallery: View {
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
                 // While rearranging, a tap outside the tiles ends it, and a drop between tiles ends the drag.
                 .contentShape(.rect)
-                .gesture(TapGesture().onEnded(endRearranging), isEnabled: rearranging != nil)
+                .gesture(TapGesture().onEnded(endRearranging), isEnabled: rearranging)
                 .onTileDropOutside(endDrag)
             }
             .toolbar {
-                if rearranging != nil {
+                if rearranging {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done", action: endRearranging)
                             .accessibilityIdentifier("data.rearrange.done")
@@ -329,20 +334,30 @@ private struct StudyGallery: View {
         let shown = layout.shown
         let empty = layout.empty
         if searching { reading }
-        if belowHome, favorites.isEmpty, !shown.isEmpty {
+        // While rearranging, an empty Favorites section stays open as a place to drop charts.
+        let showsFavorites = !favorites.isEmpty || (rearranging && !searching)
+        if belowHome, !showsFavorites, !shown.isEmpty {
             Text("Charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
         }
-        if !favorites.isEmpty {
+        if showsFavorites {
             Text("Favorites").font(.title3.bold()).padding(.top, belowHome ? 8 : 0).accessibilityAddTraits(.isHeader)
             let order = arranged(favorites.map { Self.tileKey($0.id) }, in: .favorites)
             let byKey = Dictionary(favorites.map { (Self.tileKey($0.id), $0) }, uniquingKeysWith: { first, _ in first })
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
-                ForEach(Array(order.enumerated()), id: \.element) { index, key in
-                    if let card = byKey[key] {
-                        tile(card, expanded: false, fixedName: false)
-                            .rearrangeable(rearrangeTile(key, at: index, in: .favorites, order: order))
+            if favorites.isEmpty {
+                FavoritesDropArea(targeted: emptyFavoritesTargeted)
+                    .onTileDrop(accepts: { accepts(in: .favorites) }, isTargeted: $emptyFavoritesTargeted) {
+                        drop(in: .favorites, at: 0)
+                    }
+            } else {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                    ForEach(Array(order.enumerated()), id: \.element) { index, key in
+                        if let card = byKey[key] {
+                            tile(card, expanded: false, fixedName: false)
+                                .rearrangeable(rearrangeTile(key, card: card, at: index, in: .favorites, order: order))
+                        }
                     }
                 }
+                .onTileDrop(accepts: { accepts(in: .favorites) }) { drop(in: .favorites, at: order.count) }
             }
             if !layout.shown.isEmpty {
                 Text("All charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
@@ -363,10 +378,14 @@ private struct StudyGallery: View {
                 let byKey = Dictionary(tiles.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
                 ForEach(Array(order.enumerated()), id: \.element) { index, key in
                     if let item = byKey[key] {
-                        chartTile(item).rearrangeable(rearrangeTile(key, at: index, in: .charts, order: order))
+                        chartTile(item).rearrangeable(rearrangeTile(key, card: item.card, at: index, in: .charts,
+                                                                    order: order))
                     }
                 }
             }
+        }
+        .onTileDrop(accepts: { !searching && accepts(in: .charts) }) {
+            drop(in: .charts, at: arranged(chartTiles(shown).map(\.key), in: .charts).count)
         }
         if shown.count < layout.filledCount {
             Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
@@ -399,6 +418,11 @@ private struct StudyGallery: View {
             case .customGraph: GalleryTileKey.customGraph
             }
         }
+
+        /// The chart, when the tile can become a favorite.
+        var card: GalleryCard? {
+            if case .card(let card) = self { card } else { nil }
+        }
     }
 
     /// The charts, then saved graphs, then the Custom Graph tile: the order before any use or pins.
@@ -412,7 +436,7 @@ private struct StudyGallery: View {
         case .card(let card):
             tile(card, expanded: false, fixedName: true)
         case .saved(let saved):
-            SavedGraphTile(saved: saved, history: history, rearranging: rearranging != nil) {
+            SavedGraphTile(saved: saved, history: history, rearranging: rearranging) {
                 storedGraphs = CustomGraphStore.encode(CustomGraphStore.saved(storedGraphs).filter { $0.id != saved.id })
             }
         case .customGraph:
@@ -430,39 +454,85 @@ private struct StudyGallery: View {
         ChartOrder.arranged(keys, scores: usageScores, pins: ChartPins(data: storedPins)[section])
     }
 
-    private func rearrangeTile(_ key: String, at index: Int, in section: GallerySection, order: [String]) -> RearrangeTile {
+    private func rearrangeTile(_ key: String, card: GalleryCard?, at index: Int, in section: GallerySection,
+                               order: [String]) -> RearrangeTile {
         RearrangeTile(
-            key: key, jiggles: rearranging == section, editing: rearranging != nil,
-            tiltsLeft: index.isMultiple(of: 2), isDragged: dragMoving && dragged?.key == key,
+            key: key, editing: rearranging, tiltsLeft: index.isMultiple(of: 2),
+            isDragged: dragMoving && dragged?.key == key, isDropTarget: dropTarget == key,
             lift: {
                 pinsBeforeDrag = ChartPins(data: storedPins)
-                dragged = (key, section)
+                dragged = (key, section, card)
                 dragMoving = false
             },
+            accepts: { accepts(in: section) },
             hover: {
                 guard let dragged else { return }
-                // The first hover is over the lifted tile itself: the drag is under way, so its section jiggles.
+                // The first hover is over the lifted tile itself: the drag is under way, so the gallery jiggles.
                 if !dragMoving {
                     dragMoving = true
-                    withAnimation { rearranging = dragged.section }
+                    withAnimation { rearranging = true }
                 }
-                guard dragged.key != key, dragged.section == section, let slot = order.firstIndex(of: key) else { return }
-                withAnimation(.snappy) { storedPins = pinsBeforeDrag.pinning(dragged.key, at: slot, in: section).encoded }
+                guard dragged.key != key, let slot = order.firstIndex(of: key) else { return }
+                if dragged.section == section {
+                    withAnimation(.snappy) { storedPins = pinsBeforeDrag.pinning(dragged.key, at: slot, in: section).encoded }
+                } else {
+                    // Back in its own section, the tile returns to where the drag began.
+                    withAnimation(.snappy) { storedPins = pinsBeforeDrag.encoded }
+                    dropTarget = key
+                }
             },
-            drop: endDrag,
-            tapWhileEditing: { if rearranging != section { endRearranging() } },
+            leave: { if dropTarget == key { dropTarget = nil } },
+            drop: { drop(in: section, at: order.firstIndex(of: key) ?? order.count) },
             open: { opened(key) })
+    }
+
+    /// Whether the tile being dragged may land in `section`. Only built-in charts can be favorites.
+    private func accepts(in section: GallerySection) -> Bool {
+        guard let dragged else { return false }
+        return switch (dragged.section, section) {
+        case (.charts, .favorites): dragged.card != nil
+        case (.favorites, .charts): dragged.card?.id.favorite != nil
+        default: true
+        }
+    }
+
+    /// Ends the drag. A tile from the other section moves here: into Favorites it becomes a favorite, out of
+    /// Favorites it stops being one. Either way it is pinned at `slot`.
+    private func drop(in section: GallerySection, at slot: Int) {
+        defer { endDrag() }
+        guard let dragged, dragged.section != section, let card = dragged.card else { return }
+        let favorites = FavoriteCharts(data: storedFavorites)
+        switch section {
+        case .favorites:
+            let display = card.result.presented(as: card.options.presentation, transpose: card.options.transpose)
+            guard let added = try? favorites.adding(card.id.study, options: card.options, name: display.displayTitle)
+            else { return }
+            withAnimation(.snappy) {
+                storedFavorites = added.data
+                storedPins = pinsBeforeDrag.moving(dragged.key, from: .charts, to: GalleryTileKey.favorite(added.id),
+                                                   at: slot, in: .favorites).encoded
+            }
+            noteInterest(card.options)
+        case .charts:
+            guard let favorite = card.id.favorite, let data = try? favorites.removing(favorite) else { return }
+            withAnimation(.snappy) {
+                storedFavorites = data
+                storedPins = pinsBeforeDrag.moving(dragged.key, from: .favorites, to: GalleryTileKey.chart(card.id.study),
+                                                   at: slot, in: .charts).encoded
+            }
+        }
     }
 
     private func endDrag() {
         dragged = nil
         dragMoving = false
+        dropTarget = nil
     }
 
     private func endRearranging() {
         endDrag()
-        guard rearranging != nil else { return }
-        withAnimation { rearranging = nil }
+        guard rearranging else { return }
+        withAnimation { rearranging = false }
     }
 
     /// Takes in the use since the gallery last appeared, and drops pins of charts that are gone.
@@ -610,7 +680,7 @@ private struct StudyGallery: View {
         .buttonStyle(.plain)
         .contextMenu {
             // While rearranging, holding a tile picks it up instead of opening its menu.
-            if let favorite = card.id.favorite, rearranging == nil {
+            if let favorite = card.id.favorite, !rearranging {
                 Button("Remove from Favorites", systemImage: "star.slash", role: .destructive) {
                     if let data = try? FavoriteCharts(data: storedFavorites).removing(favorite) { storedFavorites = data }
                 }

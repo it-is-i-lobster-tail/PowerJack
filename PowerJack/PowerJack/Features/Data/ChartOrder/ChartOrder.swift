@@ -57,6 +57,12 @@ struct ChartPins: Codable, Equatable {
         return updated
     }
 
+    /// A chart dragged into the other section: it leaves its old section's pins and is pinned at `slot` in
+    /// the new one, under its key there (a favorite and its plain chart have different keys).
+    func moving(_ key: String, from: GallerySection, to newKey: String, at slot: Int, in section: GallerySection) -> Self {
+        keeping(from) { $0 != key }.pinning(newKey, at: slot, in: section)
+    }
+
     /// Drops the pins of charts that are gone, such as an unstarred favorite or a deleted saved graph.
     func keeping(_ section: GallerySection, where keep: (String) -> Bool) -> Self {
         var updated = self
