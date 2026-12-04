@@ -73,13 +73,23 @@ extension StudyHistory {
     /// Where workout time went, by main muscle and then exercise. Each set gets the time since the
     /// set logged before it (or the workout's start), so rest before a set counts toward that set's muscle.
     func timePie(from start: Date) -> StudyPie? {
-        let began = Dictionary(workouts.compactMap { w in w.began.map { (w.key, $0) } }, uniquingKeysWith: { a, _ in a })
         let shown = sessions.filter { $0.date >= start && $0.date <= today && $0.primary != nil }
+        let seconds = setSeconds(shown)
+        let pie = mainMusclePie("Time spent", .time, shown) { seconds[Self.timeID($0)] ?? 0 }
+        return pie.total > 0 ? pie : nil
+    }
+
+    /// One exercise's place in one workout.
+    static func timeID(_ session: StudySession) -> String { "\(session.workout)#\(session.slot)#\(session.key)" }
+
+    /// Seconds each exercise's sets claimed, warm-ups included, keyed by `timeID`. Pass every exercise
+    /// of a workout, so each set measures from the one logged before it.
+    func setSeconds(_ shown: [StudySession]) -> [String: Int] {
+        let began = Dictionary(workouts.compactMap { w in w.began.map { (w.key, $0) } }, uniquingKeysWith: { a, _ in a })
         var seconds: [String: Int] = [:]
-        func id(_ session: StudySession) -> String { "\(session.workout)#\(session.slot)#\(session.key)" }
         for (workout, lifts) in Dictionary(grouping: shown, by: \.workout) {
             let logged = lifts.flatMap { lift in
-                (lift.warmups + lift.sets).filter { $0.status == .complete }.compactMap { set in set.logged.map { (id(lift), $0) } }
+                (lift.warmups + lift.sets).filter { $0.status == .complete }.compactMap { set in set.logged.map { (Self.timeID(lift), $0) } }
             }.sorted { $0.1 < $1.1 }
             var previous = began[workout]
             for (lift, date) in logged {
@@ -89,8 +99,13 @@ extension StudyHistory {
                 previous = date
             }
         }
-        let pie = mainMusclePie("Time spent", .time, shown) { seconds[id($0)] ?? 0 }
-        return pie.total > 0 ? pie : nil
+        return seconds
+    }
+
+    /// `setSeconds` for one exercise, measured within the whole of each workout it was in.
+    func setSeconds(forExercise key: String) -> [String: Int] {
+        let workouts = Set(sessions.filter { $0.key == key }.map(\.workout))
+        return setSeconds(sessions.filter { workouts.contains($0.workout) && $0.primary != nil })
     }
 }
 

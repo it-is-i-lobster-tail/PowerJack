@@ -116,9 +116,9 @@ struct DataGalleryDefaultsTests {
     func savedViewWins() throws {
         let history = importedHistory()
         let saved = StudyOptions(range: .week)
-        let data = try SavedStudyViews(data: Data()).saving(saved, for: .strength)
+        let data = try SavedStudyViews(data: Data()).saving(saved, for: .weeklySets)
         let gallery = ChartSearch.gallery(history: history, saved: SavedStudyViews(data: data), interest: ChartInterest())
-        #expect(gallery.cards.first { $0.id.study == .strength }?.options == saved)
+        #expect(gallery.cards.first { $0.id.study == .weeklySets }?.options == saved)
         #expect(gallery.cards.first { $0.id.study == .repRanges }?.options == StudyOptions())
     }
 
