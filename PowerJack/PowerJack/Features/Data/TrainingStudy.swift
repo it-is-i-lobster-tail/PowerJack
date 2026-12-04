@@ -17,9 +17,9 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    /// The charts listed under All charts. Records stays out: the Data home's Records card already shows
-    /// them, and searches and favorites can still bring the chart up.
-    static var galleryTiles: [TrainingStudy] { allCases.filter { $0 != .records } }
+    /// The charts listed under All charts. Records and Estimated 1RM stay out: the Strength card and the
+    /// Exercises tile lead to each lift's page instead, and searches and favorites can still bring them up.
+    static var galleryTiles: [TrainingStudy] { allCases.filter { $0 != .records && $0 != .strength } }
 
     /// The chart's plain name.
     var caption: String {

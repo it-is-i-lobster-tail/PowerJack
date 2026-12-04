@@ -7,35 +7,22 @@ import SwiftUI
 struct DataHome: View {
     let summary: DataSummary
     let unit: WeightUnit
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let top = summary.lifts.first {
-                StrengthCard(top: top, others: Array(summary.lifts.dropFirst()), unit: unit)
+                StrengthCard(top: top, others: Array(summary.lifts.dropFirst()), records: summary.records.count, unit: unit)
             }
             if !summary.muscles.isEmpty {
                 MuscleWeekCard(muscles: summary.muscles)
             }
-            halfCards
+            if let workouts = summary.workouts { WorkoutWeekCard(workouts: workouts) }
             if let lifted = summary.lifted {
                 NavigationLink(value: GalleryCardID(study: .totalLifted, exerciseKeys: [])) {
                     TotalLiftedCard(lifted: lifted, unit: unit)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("data.home.totalLifted")
-            }
-        }
-    }
-
-    /// This week and records sit side by side, or one above the other at large text sizes.
-    @ViewBuilder private var halfCards: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-        if summary.workouts != nil || !summary.records.isEmpty {
-            layout {
-                if let workouts = summary.workouts { WorkoutWeekCard(workouts: workouts) }
-                if !summary.records.isEmpty { RecordsCard(records: summary.records, unit: unit) }
             }
         }
     }
@@ -85,6 +72,8 @@ struct BigNumber: View {
 private struct StrengthCard: View {
     let top: DataSummary.Lift
     let others: [DataSummary.Lift]
+    /// Records set in the last 30 days.
+    let records: Int
     let unit: WeightUnit
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.modelContext) private var modelContext
@@ -148,6 +137,24 @@ private struct StrengthCard: View {
                                             + (lift.change.map { ". " + DataFormat.spokenChange($0, span: DataSummary.range.changeSpan, unit: unit) } ?? ""))
                     }
                 }
+            }
+            if records > 0 {
+                Divider().padding(.leading, 16)
+                NavigationLink(value: DataRoute.records) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "trophy.fill").foregroundStyle(.orange)
+                        Text("\(records) new \(records == 1 ? "record" : "records") in the last \(DataSummary.recordDays) days")
+                            .font(.subheadline)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens recent records.")
+                .accessibilityIdentifier("data.home.records")
             }
         }
         .powerJackGroupedCard()
@@ -274,37 +281,6 @@ private struct WorkoutWeekCard: View {
         .accessibilityLabel("This week, \(workouts.done)" + (workouts.goal.map { " of \($0)" } ?? "") + " workouts")
         .accessibilityValue("Last 12 weeks: " + workouts.weeks.map(String.init).joined(separator: ", "))
         .accessibilityIdentifier("data.home.week")
-    }
-}
-
-private struct RecordsCard: View {
-    let records: [LiftRecord]
-    let unit: WeightUnit
-
-    var body: some View {
-        NavigationLink(value: DataRoute.records) {
-            DataCard(caption: "Records") {
-                VStack(alignment: .leading, spacing: 8) {
-                    BigNumber(value: "\(records.count)", unit: "new")
-                    Text("Last 30 days").font(.subheadline).foregroundStyle(.secondary)
-                    ForEach(records.prefix(2)) { record in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(record.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            Text("\(record.reps) × \(DataFormat.load(record.load, unit)) \(unit.symbol)")
-                                .font(.subheadline.weight(.semibold)).monospacedDigit()
-                        }
-                    }
-                }
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Records, \(records.count) new in the last 30 days. "
-                            + records.prefix(2).map { "\($0.name) \($0.reps) reps at \(DataFormat.load($0.load, unit)) \(unit.symbol)" }
-            .joined(separator: ", "))
-        .accessibilityHint("Opens recent records.")
-        .accessibilityIdentifier("data.home.records")
     }
 }
 
