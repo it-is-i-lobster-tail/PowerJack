@@ -158,6 +158,16 @@ struct ChartOrderTests {
                 == ["d", "a", "b", chart, "c"])
     }
 
+    @Test("A saved graph keeps its key in both sections and takes the drop slot")
+    func moveSavedGraph() {
+        let graph = GalleryTileKey.savedGraph(UUID())
+        let pins = ChartPins()
+            .pinning(graph, at: 4, in: .charts)
+            .moving(graph, from: .charts, to: graph, at: 0, in: .favorites)
+        #expect(pins[.charts].isEmpty)
+        #expect(pins[.favorites] == [graph: 0])
+    }
+
     @Test("A chart dragged into Favorites is added once, and its favorite's id comes back")
     func addingFavorite() throws {
         let options = StudyOptions()
