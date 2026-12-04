@@ -51,8 +51,22 @@ struct GlassPickerField<Option: Hashable, Label: View, OptionLabel: View>: View 
 
 struct FormFieldLabel: View {
     let systemImage: String
-    let title: LocalizedStringKey
-    let detail: LocalizedStringKey
+    let title: Text
+    let detail: Text
+
+    init(systemImage: String, title: LocalizedStringKey, detail: LocalizedStringKey) {
+        self.systemImage = systemImage
+        self.title = Text(title)
+        self.detail = Text(detail)
+    }
+
+    /// For words chosen at runtime, shown exactly as written.
+    @_disfavoredOverload
+    init(systemImage: String, title: String, detail: String) {
+        self.systemImage = systemImage
+        self.title = Text(verbatim: title)
+        self.detail = Text(verbatim: detail)
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -61,9 +75,9 @@ struct FormFieldLabel: View {
                 .foregroundStyle(.blue)
 
             VStack(alignment: .leading) {
-                Text(title)
+                title
                     .foregroundStyle(.primary)
-                Text(detail)
+                detail
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -126,6 +126,20 @@ struct TotalLiftedTests {
         #expect(gallery.cards.map(\.id.study) == TrainingStudy.galleryTiles)
     }
 
+    @Test("Weight Moved leaves the gallery but still opens from its Data card, favorites and search")
+    func hiddenFromGallery() throws {
+        #expect(!TrainingStudy.galleryTiles.contains(.totalLifted))
+        let gallery = ChartSearch.gallery(history: ChartSearchFixture.history(), saved: SavedStudyViews(data: Data()))
+        #expect(!gallery.cards.map(\.id.study).contains(.totalLifted))
+        // The Data home card still gets a full chart to open.
+        let card = ChartSearch.card(for: .totalLifted, history: ChartSearchFixture.history(), saved: SavedStudyViews(data: Data()))
+        #expect(card.id == GalleryCardID(study: .totalLifted, exerciseKeys: []))
+        #expect(card.result.figure != nil)
+        let favorites = try FavoriteCharts(data: Data()).toggling(.totalLifted, options: StudyOptions(), name: "Weight Moved")
+        #expect(FavoriteCharts(data: favorites).charts.first?.study == .totalLifted)
+        #expect(ChartIndex(encoder: nil).relevant(for: "total weight lifted")?.first == .totalLifted)
+    }
+
     @Test("Every retired chart's number no longer names a chart")
     func retiredNumbers() {
         for raw in [3, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 33, 34, 35] {

@@ -15,7 +15,8 @@ extension View {
     /// the keyboard on their own, so they also need `powerJackTabPage` and `keyboardSlidesOver()`.
     func powerJackKeyboardBehavior() -> some View {
         ignoresSafeArea(.keyboard, edges: .bottom)
-            .background(TapOutsideEndsEditing())
+            // Taps on a text field move focus there instead of closing the keyboard.
+            .background(WindowTapObserver { $0.endEditing(true) })
     }
 
     /// Lays out one page of the root TabView: scrolling content runs under the floating
@@ -61,15 +62,19 @@ private struct KeepsFocusAboveKeyboard<ID: Hashable>: ViewModifier {
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
             content
+                // Scroll once the scroll view has the new bottom room, not when the keyboard reports
+                // its frame: a scroll that lands before the room is laid out can stop under the keyboard.
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.bottom } action: { _, _ in
+                    scrollToFocus(proxy)
+                }
                 .safeAreaPadding(.bottom, bottomRoom)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { bottomEdge = $0 }
                 // The frame a keyboard reports as it starts to move can be short of where it settles
                 // (the number pad has come to rest 19 points higher), so read the settled frame too.
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification), perform: readKeyboardTop)
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification), perform: readKeyboardTop)
-                // Focus changes before the keyboard reports its frame, so scroll after either one.
+                // Moving focus while the keyboard is already up doesn't change the room, so scroll then too.
                 .onChange(of: focusedID) { scrollToFocus(proxy) }
-                .onChange(of: coveredHeight) { scrollToFocus(proxy) }
         }
     }
 
@@ -121,48 +126,6 @@ private struct TabSafeArea: UIViewControllerRepresentable {
         private func apply() {
             guard let tabBarController, tabBarController.additionalSafeAreaInsets != insets else { return }
             tabBarController.additionalSafeAreaInsets = insets
-        }
-    }
-}
-
-/// Adds a window-wide tap recognizer that ends editing without blocking other taps.
-private struct TapOutsideEndsEditing: UIViewRepresentable {
-    func makeUIView(context: Context) -> InstallerView { InstallerView() }
-    func updateUIView(_ uiView: InstallerView, context: Context) {}
-
-    final class InstallerView: UIView, UIGestureRecognizerDelegate {
-        private lazy var recognizer: UITapGestureRecognizer = {
-            let recognizer = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
-            recognizer.cancelsTouchesInView = false
-            recognizer.delegate = self
-            return recognizer
-        }()
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            recognizer.view?.removeGestureRecognizer(recognizer)
-            window?.addGestureRecognizer(recognizer)
-        }
-
-        @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
-            recognizer.view?.endEditing(true)
-        }
-
-        // Taps on a text field move focus there instead of closing the keyboard.
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            var view = touch.view
-            while let current = view {
-                if current is UITextField || current is UITextView { return false }
-                view = current.superview
-            }
-            return true
-        }
-
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            true
         }
     }
 }
