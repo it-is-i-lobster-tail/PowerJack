@@ -73,6 +73,10 @@ final class RestVoice: NSObject {
         countdown?.cancel()
 
         guard let callout, callout.endsAt > .now else {
+            if let callout {
+                // Usually a set logged on the watch that reached the iPhone after its rest was over.
+                TraceLog.record(.timer, "Rest voice skipped a rest that was over \(Int(Date.now.timeIntervalSince(callout.endsAt)))s before the iPhone heard of it")
+            }
             stopKeepAlive()
             return
         }
