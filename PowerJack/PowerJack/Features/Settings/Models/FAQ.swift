@@ -282,7 +282,7 @@ extension FAQ {
             Entry(
                 question: "What does the Data tab show?",
                 answer: [
-                    "Charts of your training: strength trends, records, sets by muscle, how often you train and more. Tap a chart to open it. Use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
+                    "Charts of your training: how strong each exercise is getting, new records, sets by muscle, how often you train and more. Tap a card or chart to open it. Use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
                     "Each graph has its own expand button to see it full screen and share it. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
                 ]
             ),
@@ -691,7 +691,7 @@ extension FAQ {
             Entry(
                 question: "What do the charts show?",
                 answer: [
-                    "Estimated 1RM: whether each exercise is getting stronger. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. Your records are on the Records card at the top of the Data tab.",
+                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. New records from the last 30 days are on the Strength card at the top of the Data tab.",
                     .screenshot(.init(image: "FAQ/chart-gallery", description: "The Data tab's chart tiles, circled.")),
                     "Open any chart to see it bigger, change its dates, or star it to keep it in Favorites.",
                 ]
