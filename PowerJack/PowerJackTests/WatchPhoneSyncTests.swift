@@ -271,6 +271,22 @@ struct WatchPhoneSyncTests {
         #expect(phoneSet.reps == 9)
     }
 
+    @Test("A set the watch sends both ways starts one rest, and the second copy doesn't restart it")
+    func setSentBothWaysStartsOneRest() throws {
+        let (devices, watchSet, watchExercise) = try startedOnWatch()
+        logOnWatch(devices, watchSet, of: watchExercise, reps: 8, at: t0)
+        let changes = devices.replica.pending
+
+        // Over the workout session and over WatchConnectivity, both before the iPhone answers.
+        _ = try devices.referee.receive(changes, in: devices.phoneContext)
+        let workout = try #require(try devices.phoneProgram.nextWorkout)
+        let callout = try #require(workout.restCallout)
+        _ = try devices.referee.receive(changes, in: devices.phoneContext)
+
+        #expect(workout.restCallout == callout)
+        #expect(try devices.onPhone(watchSet).reps == 8)
+    }
+
     @Test("A change naming a program the iPhone doesn't have never lands on the running one")
     func unknownProgramIgnored() throws {
         let (devices, watchSet, watchExercise) = try startedOnWatch()
