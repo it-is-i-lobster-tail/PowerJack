@@ -34,7 +34,7 @@ private struct StudyGallery: View {
     /// The gallery is being rearranged: every tile jiggles, and any tile can move, also into or out of Favorites.
     @State private var rearranging = false
     /// The tile being dragged, its section, and its chart when it can change sections (saved graphs can't).
-    @State private var dragged: (key: String, section: GallerySection, card: GalleryCard?)?
+    @State private var dragged: (key: String, section: GallerySection, item: ChartTile)?
     /// The tile a drag from the other section would land on, outlined until the drag moves off it.
     @State private var dropTarget: String?
     /// A drag from All charts is over the empty Favorites area.
@@ -333,17 +333,22 @@ private struct StudyGallery: View {
                                      belowHome: Bool = false) -> some View {
         let shown = layout.shown
         let empty = layout.empty
+        // Saved graphs show only on the gallery. A starred one shows under Favorites instead of with the rest.
+        let graphs = searching ? [] : CustomGraphStore.saved(storedGraphs)
+        let favoriteGraphs = graphs.filter(\.isFavorite)
+        let hasFavorites = !favorites.isEmpty || !favoriteGraphs.isEmpty
         if searching { reading }
         // While rearranging, an empty Favorites section stays open as a place to drop charts.
-        let showsFavorites = !favorites.isEmpty || (rearranging && !searching)
+        let showsFavorites = hasFavorites || (rearranging && !searching)
         if belowHome, !showsFavorites, !shown.isEmpty {
             Text("Charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
         }
         if showsFavorites {
             Text("Favorites").font(.title3.bold()).padding(.top, belowHome ? 8 : 0).accessibilityAddTraits(.isHeader)
-            let order = arranged(favorites.map { Self.tileKey($0.id) }, in: .favorites)
-            let byKey = Dictionary(favorites.map { (Self.tileKey($0.id), $0) }, uniquingKeysWith: { first, _ in first })
-            if favorites.isEmpty {
+            let tiles = favorites.map(ChartTile.card) + favoriteGraphs.map(ChartTile.saved)
+            let order = arranged(tiles.map(\.key), in: .favorites)
+            let byKey = Dictionary(tiles.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+            if tiles.isEmpty {
                 FavoritesDropArea(targeted: emptyFavoritesTargeted)
                     .onTileDrop(accepts: { accepts(in: .favorites) }, isTargeted: $emptyFavoritesTargeted) {
                         drop(in: .favorites, at: 0)
@@ -351,9 +356,9 @@ private struct StudyGallery: View {
             } else {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                     ForEach(Array(order.enumerated()), id: \.element) { index, key in
-                        if let card = byKey[key] {
-                            tile(card, expanded: false, fixedName: false)
-                                .rearrangeable(rearrangeTile(key, card: card, at: index, in: .favorites, order: order))
+                        if let item = byKey[key] {
+                            chartTile(item, fixedName: false)
+                                .rearrangeable(rearrangeTile(key, item: item, at: index, in: .favorites, order: order))
                         }
                     }
                 }
@@ -373,19 +378,20 @@ private struct StudyGallery: View {
                 if !shown.isEmpty { CustomGraphTile() }
             } else {
                 // Every chart, saved graph and the Custom Graph tile, most used first.
-                let tiles = chartTiles(shown)
+                let tiles = chartTiles(shown, graphs: graphs.filter { !$0.isFavorite })
                 let order = arranged(tiles.map(\.key), in: .charts)
                 let byKey = Dictionary(tiles.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
                 ForEach(Array(order.enumerated()), id: \.element) { index, key in
                     if let item = byKey[key] {
-                        chartTile(item).rearrangeable(rearrangeTile(key, card: item.card, at: index, in: .charts,
-                                                                    order: order))
+                        chartTile(item, fixedName: true)
+                            .rearrangeable(rearrangeTile(key, item: item, at: index, in: .charts, order: order))
                     }
                 }
             }
         }
         .onTileDrop(accepts: { !searching && accepts(in: .charts) }) {
-            drop(in: .charts, at: arranged(chartTiles(shown).map(\.key), in: .charts).count)
+            drop(in: .charts, at: arranged(chartTiles(shown, graphs: graphs.filter { !$0.isFavorite }).map(\.key),
+                                           in: .charts).count)
         }
         if shown.count < layout.filledCount {
             Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
@@ -405,7 +411,7 @@ private struct StudyGallery: View {
         }
     }
 
-    /// One tile under All charts.
+    /// One gallery tile.
     private enum ChartTile {
         case card(GalleryCard)
         case saved(SavedGraph)
@@ -419,26 +425,23 @@ private struct StudyGallery: View {
             }
         }
 
-        /// The chart, when the tile can become a favorite.
-        var card: GalleryCard? {
-            if case .card(let card) = self { card } else { nil }
+        /// Whether the tile can move into Favorites: built-in charts and saved graphs, not the Custom Graph tile.
+        var canBeFavorite: Bool {
+            if case .customGraph = self { false } else { true }
         }
     }
 
     /// The charts, then saved graphs, then the Custom Graph tile: the order before any use or pins.
-    private func chartTiles(_ shown: [GalleryCard]) -> [ChartTile] {
-        guard !shown.isEmpty else { return CustomGraphStore.saved(storedGraphs).map(ChartTile.saved) }
-        return shown.map(ChartTile.card) + CustomGraphStore.saved(storedGraphs).map(ChartTile.saved) + [.customGraph]
+    private func chartTiles(_ shown: [GalleryCard], graphs: [SavedGraph]) -> [ChartTile] {
+        shown.map(ChartTile.card) + graphs.map(ChartTile.saved) + (shown.isEmpty ? [] : [.customGraph])
     }
 
-    @ViewBuilder private func chartTile(_ item: ChartTile) -> some View {
+    @ViewBuilder private func chartTile(_ item: ChartTile, fixedName: Bool) -> some View {
         switch item {
         case .card(let card):
-            tile(card, expanded: false, fixedName: true)
+            tile(card, expanded: false, fixedName: fixedName)
         case .saved(let saved):
-            SavedGraphTile(saved: saved, history: history, rearranging: rearranging) {
-                storedGraphs = CustomGraphStore.encode(CustomGraphStore.saved(storedGraphs).filter { $0.id != saved.id })
-            }
+            savedTile(saved)
         case .customGraph:
             CustomGraphTile()
         }
@@ -454,14 +457,14 @@ private struct StudyGallery: View {
         ChartOrder.arranged(keys, scores: usageScores, pins: ChartPins(data: storedPins)[section])
     }
 
-    private func rearrangeTile(_ key: String, card: GalleryCard?, at index: Int, in section: GallerySection,
+    private func rearrangeTile(_ key: String, item: ChartTile, at index: Int, in section: GallerySection,
                                order: [String]) -> RearrangeTile {
         RearrangeTile(
             key: key, editing: rearranging, tiltsLeft: index.isMultiple(of: 2),
             isDragged: dragMoving && dragged?.key == key, isDropTarget: dropTarget == key,
             lift: {
                 pinsBeforeDrag = ChartPins(data: storedPins)
-                dragged = (key, section, card)
+                dragged = (key, section, item)
                 dragMoving = false
             },
             accepts: { accepts(in: section) },
@@ -486,24 +489,27 @@ private struct StudyGallery: View {
             open: { opened(key) })
     }
 
-    /// Whether the tile being dragged may land in `section`. Only built-in charts can be favorites.
+    /// Whether the tile being dragged may land in `section`. The Custom Graph tile can't be a favorite.
     private func accepts(in section: GallerySection) -> Bool {
         guard let dragged else { return false }
-        return switch (dragged.section, section) {
-        case (.charts, .favorites): dragged.card != nil
-        case (.favorites, .charts): dragged.card?.id.favorite != nil
-        default: true
-        }
+        return dragged.section == section || dragged.item.canBeFavorite
     }
 
     /// Ends the drag. A tile from the other section moves here: into Favorites it becomes a favorite, out of
     /// Favorites it stops being one. Either way it is pinned at `slot`.
     private func drop(in section: GallerySection, at slot: Int) {
         defer { endDrag() }
-        guard let dragged, dragged.section != section, let card = dragged.card else { return }
+        guard let dragged, dragged.section != section else { return }
         let favorites = FavoriteCharts(data: storedFavorites)
-        switch section {
-        case .favorites:
+        switch (dragged.item, section) {
+        case (.saved(let saved), _):
+            // A saved graph keeps its key in both sections. Only its star changes.
+            withAnimation(.snappy) {
+                CustomGraphStore.toggleFavorite(saved.id, in: &storedGraphs)
+                storedPins = pinsBeforeDrag.moving(dragged.key, from: dragged.section, to: dragged.key,
+                                                   at: slot, in: section).encoded
+            }
+        case (.card(let card), .favorites):
             let display = card.result.presented(as: card.options.presentation, transpose: card.options.transpose)
             guard let added = try? favorites.adding(card.id.study, options: card.options, name: display.displayTitle)
             else { return }
@@ -513,13 +519,15 @@ private struct StudyGallery: View {
                                                    at: slot, in: .favorites).encoded
             }
             noteInterest(card.options)
-        case .charts:
+        case (.card(let card), .charts):
             guard let favorite = card.id.favorite, let data = try? favorites.removing(favorite) else { return }
             withAnimation(.snappy) {
                 storedFavorites = data
                 storedPins = pinsBeforeDrag.moving(dragged.key, from: .favorites, to: GalleryTileKey.chart(card.id.study),
                                                    at: slot, in: .charts).encoded
             }
+        case (.customGraph, _):
+            break
         }
     }
 
@@ -541,8 +549,10 @@ private struct StudyGallery: View {
         usageScores = usage.scores()
         if usage.encoded != storedUsage { storedUsage = usage.encoded }
 
+        let graphs = CustomGraphStore.saved(storedGraphs)
+        let saved = Set(graphs.map { GalleryTileKey.savedGraph($0.id) })
         let favorites = Set(FavoriteCharts(data: storedFavorites).charts.map { GalleryTileKey.favorite($0.id) })
-        let saved = Set(CustomGraphStore.saved(storedGraphs).map { GalleryTileKey.savedGraph($0.id) })
+            .union(graphs.filter(\.isFavorite).map { GalleryTileKey.savedGraph($0.id) })
         let pins = ChartPins(data: storedPins)
             .keeping(.favorites, where: favorites.contains)
             .keeping(.charts) { !GalleryTileKey.isSavedGraph($0) || saved.contains($0) }
@@ -623,6 +633,14 @@ private struct StudyGallery: View {
             .accessibilityHint("Searches for \(suggestion.text).")
             .accessibilityIdentifier("data.search.suggestion")
         }
+    }
+
+    private func savedTile(_ saved: SavedGraph) -> some View {
+        SavedGraphTile(saved: saved, history: history, rearranging: rearranging, unfavorite: {
+            CustomGraphStore.toggleFavorite(saved.id, in: &storedGraphs)
+        }, delete: {
+            storedGraphs = CustomGraphStore.encode(CustomGraphStore.saved(storedGraphs).filter { $0.id != saved.id })
+        })
     }
 
     /// A tile in the gallery shows the chart's fixed name. Searches and favorites name what they show.

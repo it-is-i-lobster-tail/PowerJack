@@ -53,6 +53,7 @@ struct SavedGraphTile: View {
     let history: StudyHistory
     /// While the gallery is being rearranged, holding the tile picks it up instead of opening its menu.
     var rearranging = false
+    let unfavorite: () -> Void
     let delete: () -> Void
 
     var body: some View {
@@ -81,6 +82,9 @@ struct SavedGraphTile: View {
         .buttonStyle(.plain)
         .contextMenu {
             if !rearranging {
+                if saved.isFavorite {
+                    Button("Remove from Favorites", systemImage: "star.slash", role: .destructive, action: unfavorite)
+                }
                 Button("Delete Chart", systemImage: "trash", role: .destructive, action: delete)
             }
         }
