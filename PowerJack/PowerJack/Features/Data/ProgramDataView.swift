@@ -484,11 +484,13 @@ private struct StudyGallery: View {
     /// A tap on a gallery tile. Its page's time on screen counts toward the same tile.
     private func opened(_ key: String) {
         storedUsage = ChartUsage(data: storedUsage).tapping(key).encoded
-        viewing = (key, nil)
+        // The clock starts at the tap: the page can appear before or after the tap ends.
+        viewing = (key, .now)
     }
 
+    /// Back from a page above the chart, the look resumes.
     private func pageAppeared(_ key: String) {
-        guard viewing?.key == key else { return }
+        guard viewing?.key == key, viewing?.since == nil else { return }
         viewing?.since = .now
     }
 
