@@ -20,7 +20,10 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     /// The charts listed under All charts. Records stays out: the Data home's Records card already shows
     /// them, and searches and favorites can still bring the chart up.
     /// Reps by Muscle (`repRanges`) now shows what Changes and Muscle Volume did, so those two stay out too.
-    static var galleryTiles: [TrainingStudy] { allCases.filter { ![.records, .changes, .muscleVolume].contains($0) } }
+    /// Weight Moved stays out because the Data home's Weight Moved card already opens it.
+    static var galleryTiles: [TrainingStudy] {
+        allCases.filter { ![.records, .totalLifted, .changes, .muscleVolume].contains($0) }
+    }
 
     /// The chart's plain name.
     var caption: String {

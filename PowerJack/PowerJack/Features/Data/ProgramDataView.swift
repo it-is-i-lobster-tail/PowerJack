@@ -200,7 +200,7 @@ private struct StudyGallery: View {
             }
             .navigationDestination(for: GalleryCardID.self) { id in
                 if let card = ([results.answer].compactMap { $0 } + favorites + results.cards).first(where: { $0.id == id })
-                    ?? openCards[id] {
+                    ?? openCards[id] ?? homeCard(id) {
                     let options = searchEdits[id] ?? card.options
                     let source = searchEdits[id] == nil ? card.result
                         : cache.result(for: id.study, options: options, in: history, rank: liftRank)
@@ -227,6 +227,13 @@ private struct StudyGallery: View {
                 }
             }
         }
+    }
+
+    /// A chart kept off the gallery that a Data home card opens, such as Weight Moved.
+    private func homeCard(_ id: GalleryCardID) -> GalleryCard? {
+        guard id.favorite == nil, !id.isAnswer, id.exerciseKeys.isEmpty else { return nil }
+        return ChartSearch.card(for: id.study, history: history, saved: SavedStudyViews(data: storedOptions),
+                                interest: ChartInterest(data: storedInterest), rank: liftRank, cache: cache)
     }
 
     /// Shows the charts for the text once typing pauses.
