@@ -1,0 +1,858 @@
+{
+  "What is PowerJack?": {
+    "noCode": "About the app; no single piece of code."
+  },
+  "Why was PowerJack made?": {
+    "noCode": "About the app; no single piece of code."
+  },
+  "Where does the name come from?": {
+    "noCode": "About the app; no single piece of code."
+  },
+  "Who is PowerJack for?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/App/AgeGate/AgeGate.swift"
+      }
+    ],
+    "fingerprint": "f4014488537be3f4"
+  },
+  "Is it based on research?": {
+    "noCode": "Research summary; review when progression rules change."
+  },
+  "Is my training private?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/YourDataSettingsView.swift",
+        "lines": "iCloud"
+      }
+    ],
+    "fingerprint": "7ff66f2f33d4ef6f"
+  },
+  "How do I get started?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramNew.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/TemplateProgramListView.swift",
+        "lines": "addMenu|Button\\("
+      }
+    ],
+    "fingerprint": "81e0fa85747e9b12"
+  },
+  "Which kind of program should I choose?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "strength focus|hypertrophy focus|2nd, 4th"
+      }
+    ],
+    "fingerprint": "2ec48249ddb8e59c"
+  },
+  "What's the difference between a template and a program?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramNew.swift",
+        "lines": "Stop"
+      }
+    ],
+    "fingerprint": "57a84751c2fd94d4"
+  },
+  "Can I build my own template?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/TemplateBuilder.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/TemplateWorkoutBuilder.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/TemplateExerciseBuilder.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/SupersetBuilder.swift"
+      }
+    ],
+    "fingerprint": "b6d0f570845e82cd"
+  },
+  "What happens during a workout?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/WorkoutReviewView.swift",
+        "lines": "Finish"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "keepScreenOn"
+      }
+    ],
+    "fingerprint": "6dd813fb86593ac0"
+  },
+  "What if I can't do an exercise today?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/WorkoutActionsMenu.swift",
+        "lines": "Change Exercise|Skip|Restore"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/Components/ProgramProgressGrid.swift",
+        "lines": "Restore"
+      }
+    ],
+    "fingerprint": "5042f520fb22084a"
+  },
+  "How do rest times work?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Shared/Models/RestLength.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Shared/Models/FatigueLevel.swift"
+      }
+    ],
+    "fingerprint": "cf3f05ed22ab54b2"
+  },
+  "Can I share a template or an exercise?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Sharing/Views/SharedImportView.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Sharing/Models/SharedImport.swift"
+      }
+    ],
+    "fingerprint": "0f3f91d0ff57ba8e"
+  },
+  "Can PowerJack remind me to lift?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/WorkoutPreviews/WorkoutReminderTiming.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "workoutReminders|eveningReminder"
+      }
+    ],
+    "fingerprint": "0dc1294816804e9a"
+  },
+  "Does it work on Apple Watch?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Shared/Sync/WatchActions.swift"
+      }
+    ],
+    "fingerprint": "9e3fdb0facb2465f"
+  },
+  "What can I change in Settings?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "case \\.(appearance|myGym|personalization|yourData)"
+      }
+    ],
+    "fingerprint": "753e7b7970d11346"
+  },
+  "How do I find an exercise?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Search/ExerciseSearch.swift"
+      }
+    ],
+    "fingerprint": "7485948c4b324bd4"
+  },
+  "Can I add my own exercise?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Views/ExerciseNewView.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Search/MovesLike.swift"
+      }
+    ],
+    "fingerprint": "4039c2cbbcc7d351"
+  },
+  "Can I delete an exercise I made?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Models/ExerciseRemoval.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Views/ExerciseDetailView.swift",
+        "lines": "Button\\("
+      }
+    ],
+    "fingerprint": "7f7a2f28f55cd979"
+  },
+  "How does equipment work?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Views/EquipmentList.swift"
+      }
+    ],
+    "fingerprint": "a440a6dbef0422eb"
+  },
+  "How does PowerJack pick my weights?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Views/EquipmentDetail.swift",
+        "lines": "Loads|Even|Only"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Strength/LoadGrid.swift"
+      }
+    ],
+    "fingerprint": "6ee0710867c700ec"
+  },
+  "What does the Data tab show?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/DataHome.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/ChartRange.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/TimeAxisZoom.swift"
+      }
+    ],
+    "fingerprint": "f5e078177cffd64b"
+  },
+  "How do I find a chart?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchIdeas.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/ChartAnswer.swift"
+      }
+    ],
+    "fingerprint": "823ef686705a76d1"
+  },
+  "Can I keep my favorite charts?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/FavoriteCharts.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/GraphFavoriteButton.swift"
+      }
+    ],
+    "fingerprint": "dca3ce37ac9e4553"
+  },
+  "Can I bring in my history from another app?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/FitNotesImportView.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/ImportDataView.swift"
+      }
+    ],
+    "fingerprint": "78baaf3cd8bf8e7c"
+  },
+  "Can I remove imported sets?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/ImportedDataView.swift"
+      }
+    ],
+    "fingerprint": "c19474c55ab03482"
+  },
+  "What does Clear Local Cache do?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "clearLocalCache"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/YourDataSettingsView.swift",
+        "lines": "[Cc]ache"
+      }
+    ],
+    "fingerprint": "0c088e0621fcea00"
+  },
+  "How does PowerJack plan my next week?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift"
+      }
+    ],
+    "fingerprint": "080aa4a8d35a0ec4"
+  },
+  "What does \"reps left\" mean?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/Feedback.swift"
+      }
+    ],
+    "fingerprint": "a4610e588acb62ef"
+  },
+  "Why do some weeks feel harder than others?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgramBlocks.swift"
+      }
+    ],
+    "fingerprint": "deb282b1ed671686"
+  },
+  "How long is a block?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgramBlocks.swift"
+      }
+    ],
+    "fingerprint": "deb282b1ed671686"
+  },
+  "Where do my starting weights come from?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/StartingWeights.swift"
+      }
+    ],
+    "fingerprint": "0c2de450af72ccd1"
+  },
+  "How do Hypertrophy programs progress?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift"
+      }
+    ],
+    "fingerprint": "1a50988e05b6a328"
+  },
+  "How do Strength programs progress?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Strength/StrengthRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
+      }
+    ],
+    "fingerprint": "1fa6a1a2dece3c33"
+  },
+  "How fast does my max go up?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftingLevel.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
+      }
+    ],
+    "fingerprint": "8b782ebb20bb6ac3"
+  },
+  "How do PowerJack programs progress?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "strength|hypertrophy|[Hh]ypertrophy focus"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/PowerJack/PowerJackRoles.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
+        "lines": "struct PowerJackChart|Flow"
+      }
+    ],
+    "fingerprint": "9471a8a1e4611b36"
+  },
+  "When will my Hypertrophy lift gain weight instead of reps?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionRules.swift"
+      }
+    ],
+    "fingerprint": "f1642adae16e0b5b"
+  },
+  "What changes in a lighter week?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgramBlocks.swift"
+      }
+    ],
+    "fingerprint": "deb282b1ed671686"
+  },
+  "What happens if something hurts?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Strength/StrengthPain.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "[Pp]ain"
+      }
+    ],
+    "fingerprint": "51b90ed5a78b9997"
+  },
+  "What if I miss workouts or take a break?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift",
+        "lines": "[Bb]reak|missed"
+      }
+    ],
+    "fingerprint": "ecab77e500476f36"
+  },
+  "How often should I train?": {
+    "noCode": "General training advice."
+  },
+  "How hard should I push?": {
+    "noCode": "General training advice."
+  },
+  "How do I get my ratings right?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/Feedback.swift"
+      }
+    ],
+    "fingerprint": "a4610e588acb62ef"
+  },
+  "Should I skip the lighter weeks?": {
+    "noCode": "General training advice."
+  },
+  "Can I change the plan?": {
+    "noCode": "General training advice."
+  },
+  "What about food and sleep?": {
+    "noCode": "General training advice."
+  },
+  "Can I swap an exercise just for today?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Models/WorkoutExercise+Substitute.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/WorkoutActionsMenu.swift",
+        "lines": "[Ss]ubstitute"
+      }
+    ],
+    "fingerprint": "2d5a582a0c7958d9"
+  },
+  "Can I pause a workout?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramDetailView.swift",
+        "lines": "[Pp]ause"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Models/Workout.swift",
+        "lines": "[Pp]aused?"
+      }
+    ],
+    "fingerprint": "59034adad993b898"
+  },
+  "Can I add or remove a set?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/SetGroupHeader.swift",
+        "lines": "Add|Remove"
+      }
+    ],
+    "fingerprint": "4d6ffe8ceff63c76"
+  },
+  "Can I skip my warmups?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/SetGroupHeader.swift",
+        "lines": "[Ww]armups"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/WorkoutActionsMenu.swift",
+        "lines": "Turn On Warmups"
+      }
+    ],
+    "fingerprint": "cd30e719ee96390a"
+  },
+  "Can I leave a note on an exercise?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/ExerciseNoteSheet.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/WorkoutActionsMenu.swift",
+        "lines": "Note"
+      }
+    ],
+    "fingerprint": "23f33f6eb16c6897"
+  },
+  "Can I change an exercise's rep range or rest?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Views/Components/ExerciseForm.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/WorkoutActionsMenu.swift",
+        "lines": "Edit Exercise"
+      }
+    ],
+    "fingerprint": "022a7623d4bbb189"
+  },
+  "Can I superset during a workout?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/WorkoutActionsMenu.swift",
+        "lines": "[Ss]uperset"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/SupersetPicker.swift"
+      }
+    ],
+    "fingerprint": "2b7884aafebc59f7"
+  },
+  "Can I fix a workout I already finished?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/WorkoutDetailView.swift",
+        "lines": "[Ll]ock"
+      }
+    ],
+    "fingerprint": "19da75dd3a70a4b9"
+  },
+  "Where can I see my best lifts for an exercise?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/RepMaxSheet.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/WorkoutDetailView.swift",
+        "lines": "repMax"
+      }
+    ],
+    "fingerprint": "d4bb441bac4b782f"
+  },
+  "What if I don't know my max?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/ConfirmMaxSheet.swift"
+      }
+    ],
+    "fingerprint": "8cde2e39c793f110"
+  },
+  "How long will my workout take?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Models/Workout+Estimate.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/Components/ProgramUpNext.swift",
+        "lines": "About"
+      }
+    ],
+    "fingerprint": "741cff95954c87ca"
+  },
+  "How do timed exercises like planks work?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Shared/Models/HoldTime.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Views/Components/ExerciseForm.swift",
+        "lines": "isTimed|Count"
+      }
+    ],
+    "fingerprint": "d8a59b0e3a389298"
+  },
+  "What's a run step in a workout?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/CardioStepView.swift"
+      }
+    ],
+    "fingerprint": "fd503e8e6e211411"
+  },
+  "What if I'm traveling?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/Travel/TravelModeSheet.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramDetailView.swift",
+        "lines": "Travel"
+      }
+    ],
+    "fingerprint": "749b4c3e4115230c"
+  },
+  "Can I change the exercises in a program I've started?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramLayoutView.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramDetailView.swift",
+        "lines": "Edit Days"
+      }
+    ],
+    "fingerprint": "8870cb4d33df4552"
+  },
+  "Can PowerJack build a template for me?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/BuildForMe/BuildForMeView.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/BuildForMe/BuildForMeReview.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/BuildForMe/FillTheRest.swift"
+      }
+    ],
+    "fingerprint": "ede7aaeb59bebbca"
+  },
+  "Can I use resistance bands?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Views/BandListSection.swift"
+      }
+    ],
+    "fingerprint": "02be52959e2b7939"
+  },
+  "What is an exercise's fatigue level?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Shared/Models/FatigueLevel.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Views/Components/ExerciseForm.swift",
+        "lines": "[Ff]atigue|Rest Between"
+      }
+    ],
+    "fingerprint": "bad3c0631ec63e06"
+  },
+  "What is Moves Like?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Search/MovesLike.swift"
+      }
+    ],
+    "fingerprint": "7b1beec972dd689b"
+  },
+  "How do I change a chart's dates?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/ChartRange.swift"
+      }
+    ],
+    "fingerprint": "47a4cfd7b9f1be0a"
+  },
+  "Can I change how a chart looks?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/StudyCustomizationView.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/ChartPage.swift",
+        "lines": "Customize"
+      }
+    ],
+    "fingerprint": "0ad327eb412fdd96"
+  },
+  "Can I keep the view a search gives me?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/ProgramDataView.swift",
+        "lines": "[Ss]aveSearchView|Default View"
+      }
+    ],
+    "fingerprint": "214fb019cbad6bd4"
+  },
+  "What is Custom Graph?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraphPage.swift"
+      }
+    ],
+    "fingerprint": "f459871cc221d66f"
+  },
+  "Can I pick which exercises Estimated 1RM shows?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/GraphExercisesSheet.swift"
+      }
+    ],
+    "fingerprint": "e7282cefe9df62e4"
+  },
+  "How do the pie charts work?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/StudyPieView.swift",
+        "lines": "///"
+      }
+    ],
+    "fingerprint": "8a283048b5571ab5"
+  },
+  "What do the charts show?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/TrainingStudy.swift",
+        "lines": "case \\.|galleryTiles"
+      }
+    ],
+    "fingerprint": "755491439a3528d4"
+  },
+  "Can I remove a recent search?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/ProgramDataView.swift",
+        "lines": "Recents|recentRow"
+      }
+    ],
+    "fingerprint": "a80dcc5b97e0d601"
+  },
+  "How do I find a setting?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/SettingsView.swift",
+        "lines": "searchable"
+      }
+    ],
+    "fingerprint": "8ef30ff4dbd62bf6"
+  },
+  "Why do the bars fade during a workout?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "fadeIdleControls"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/AppSettings.swift",
+        "lines": "fadeIdleControls"
+      }
+    ],
+    "fingerprint": "f06657463bd7d825"
+  },
+  "Can I keep my screen on during a workout?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "keepScreenOn"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/AppSettings.swift",
+        "lines": "keepScreenOn"
+      }
+    ],
+    "fingerprint": "6c163f5478722f75"
+  },
+  "Can I use kg instead of lb?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "weightUnit"
+      }
+    ],
+    "fingerprint": "b84c798dc0a32bb3"
+  },
+  "What is Lifting Level?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "liftingLevel"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftingLevel.swift"
+      }
+    ],
+    "fingerprint": "431768f835c5b261"
+  },
+  "Where does the rest timer show?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "inAppTimer|restLiveActivity"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/AppSettings.swift",
+        "lines": "inAppRestTimer|restLiveActivity"
+      }
+    ],
+    "fingerprint": "199a9c4af3491a3a"
+  },
+  "Can my iPhone or Apple Watch buzz when rest ends?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/RestHapticsView.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "haptics|headsUp|liftPattern"
+      }
+    ],
+    "fingerprint": "90d715a75459687b"
+  },
+  "Can PowerJack say my next set out loud?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "voice"
+      }
+    ],
+    "fingerprint": "4f65141a20179787"
+  },
+  "How do I turn off hints?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "hints"
+      }
+    ],
+    "fingerprint": "309d77a9fe3de609"
+  },
+  "What does iCloud Backup keep?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "iCloudBackup"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/YourDataSettingsView.swift",
+        "lines": "iCloud"
+      }
+    ],
+    "fingerprint": "7c2512560e94d039"
+  },
+  "Can my workouts go to Apple Health?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "saveToHealth"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/AppSettings.swift",
+        "lines": "saveToHealth"
+      }
+    ],
+    "fingerprint": "4057e91d01901506"
+  },
+  "Can I export my workout history?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "exportHistory"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/YourDataSettingsView.swift",
+        "lines": "[Ee]xport"
+      }
+    ],
+    "fingerprint": "a46b9bed6bd14ff3"
+  },
+  "Where's the privacy policy?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/SettingsView.swift",
+        "lines": "Legal|Version"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/LegalSettingsView.swift"
+      }
+    ],
+    "fingerprint": "5b6fc2f3dd019a40"
+  }
+}
