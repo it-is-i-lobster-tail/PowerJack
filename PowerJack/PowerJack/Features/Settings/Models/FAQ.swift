@@ -669,7 +669,7 @@ extension FAQ {
                 answer: [
                     "A graph you put together yourself. Pick what goes up the side and along the bottom, the dates, the colors and the chart type, and the graph redraws as you go.",
                     .screenshot(.init(image: "FAQ/custom-graph", description: "The Custom Graph page, with its choices circled.")),
-                    "Save it to keep it in the Data tab. A saved graph keeps every change you make to it.",
+                    "Save it to keep it in the Data tab. The page becomes your saved graph, which keeps every change you make to it, and Custom Graph starts fresh next time. Star a saved graph to keep it in Favorites.",
                 ]
             ),
             Entry(

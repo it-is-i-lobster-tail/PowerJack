@@ -292,14 +292,19 @@ private struct StudyGallery: View {
                                      belowHome: Bool = false) -> some View {
         let shown = layout.shown
         let empty = layout.empty
+        // Saved graphs show only on the gallery. A starred one shows under Favorites instead of with the rest.
+        let graphs = searching ? [] : CustomGraphStore.saved(storedGraphs)
+        let favoriteGraphs = graphs.filter(\.isFavorite)
+        let hasFavorites = !favorites.isEmpty || !favoriteGraphs.isEmpty
         if searching { reading }
-        if belowHome, favorites.isEmpty, !shown.isEmpty {
+        if belowHome, !hasFavorites, !shown.isEmpty {
             Text("Charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
         }
-        if !favorites.isEmpty {
+        if hasFavorites {
             Text("Favorites").font(.title3.bold()).padding(.top, belowHome ? 8 : 0).accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                 ForEach(favorites) { tile($0, expanded: false, fixedName: false) }
+                ForEach(favoriteGraphs) { savedTile($0) }
             }
             if !layout.shown.isEmpty {
                 Text("All charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
@@ -311,13 +316,7 @@ private struct StudyGallery: View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
             // Saved graphs, then the Custom Graph tile, always last.
-            if !searching {
-                ForEach(CustomGraphStore.saved(storedGraphs)) { saved in
-                    SavedGraphTile(saved: saved, history: history) {
-                        storedGraphs = CustomGraphStore.encode(CustomGraphStore.saved(storedGraphs).filter { $0.id != saved.id })
-                    }
-                }
-            }
+            ForEach(graphs.filter { !$0.isFavorite }) { savedTile($0) }
             if !shown.isEmpty { CustomGraphTile() }
         }
         if shown.count < layout.filledCount {
@@ -388,6 +387,14 @@ private struct StudyGallery: View {
             .accessibilityHint("Searches for \(suggestion.text).")
             .accessibilityIdentifier("data.search.suggestion")
         }
+    }
+
+    private func savedTile(_ saved: SavedGraph) -> some View {
+        SavedGraphTile(saved: saved, history: history, unfavorite: {
+            CustomGraphStore.toggleFavorite(saved.id, in: &storedGraphs)
+        }, delete: {
+            storedGraphs = CustomGraphStore.encode(CustomGraphStore.saved(storedGraphs).filter { $0.id != saved.id })
+        })
     }
 
     /// A tile in the gallery shows the chart's fixed name. Searches and favorites name what they show.

@@ -117,6 +117,39 @@ struct CustomGraphTests {
         #expect(CustomGraphStore.scratch(Data()) == GraphConfig())
     }
 
+    @Test("Saving keeps the chart and clears the unsaved graph, even when the same chart is saved twice")
+    func saveResetsScratch() {
+        var config = GraphConfig()
+        config.settings = GraphSettings(metric: .reps, axis: .lift, style: .pie)
+        var saved = Data()
+        var scratch = CustomGraphStore.encode(config)
+        let first = CustomGraphStore.save(config, named: "Reps", saved: &saved, scratch: &scratch)
+        #expect(CustomGraphStore.scratch(scratch) == GraphConfig())
+        let second = CustomGraphStore.save(config, named: "Reps", saved: &saved, scratch: &scratch)
+        let all = CustomGraphStore.saved(saved)
+        #expect(all.map(\.id) == [first, second])
+        #expect(all.allSatisfy { $0.config == config && $0.name == "Reps" && !$0.isFavorite })
+    }
+
+    @Test("A saved chart can be starred and unstarred, and charts saved before favorites read as unstarred")
+    func favoriteSavedChart() throws {
+        var saved = Data()
+        var scratch = Data()
+        let id = CustomGraphStore.save(GraphConfig(), named: "Sets", saved: &saved, scratch: &scratch)
+        CustomGraphStore.toggleFavorite(id, in: &saved)
+        #expect(CustomGraphStore.saved(saved).first?.isFavorite == true)
+
+        // An older save has no favorite field at all.
+        var old = try #require(JSONSerialization.jsonObject(with: saved) as? [[String: Any]])
+        #expect(old[0].removeValue(forKey: "favorite") != nil)
+        let upgraded = CustomGraphStore.saved(try JSONSerialization.data(withJSONObject: old))
+        #expect(upgraded.map(\.id) == [id])
+        #expect(upgraded.first?.isFavorite == false)
+
+        CustomGraphStore.toggleFavorite(id, in: &saved)
+        #expect(CustomGraphStore.saved(saved).first?.isFavorite == false)
+    }
+
     @Test("A lift or muscle filter keeps only its sets")
     func filter() {
         let graph = Self.graph(GraphSettings(metric: .sets, axis: .lift, filter: .muscle(.quads)))
