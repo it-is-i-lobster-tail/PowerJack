@@ -9,7 +9,8 @@ import SwiftUI
 import UIKit
 
 /// Adds a window-wide tap recognizer that sees taps without blocking them or any other gesture.
-/// Taps in a text field are left out, since they move focus or start typing.
+/// Taps in a text field are left out, since they move focus or start typing. Taps in an alert are left out
+/// too: closing the keyboard moves the alert, so a tap on its button would land nowhere.
 struct WindowTapObserver: UIViewRepresentable {
     /// Called with the tapped window.
     let onTap: (UIView) -> Void
@@ -50,7 +51,7 @@ struct WindowTapObserver: UIViewRepresentable {
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            !touch.isInTextInput
+            !touch.isInTextInput && !touch.isInAlert
         }
 
         func gestureRecognizer(
@@ -69,6 +70,16 @@ extension UITouch {
         while let current = view {
             if current is UITextField || current is UITextView { return true }
             view = current.superview
+        }
+        return false
+    }
+
+    /// Whether the touch landed in an alert, such as one with a name field and a Save button.
+    var isInAlert: Bool {
+        var responder: UIResponder? = view
+        while let current = responder {
+            if current is UIAlertController { return true }
+            responder = current.next
         }
         return false
     }
