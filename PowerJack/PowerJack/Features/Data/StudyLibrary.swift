@@ -81,14 +81,14 @@ extension StudyHistory {
 
 extension StudyHistory {
     /// Each muscle's working sets per week, averaged over the chosen dates, and the sets' split between
-    /// muscle groups. Each set counts once, for its lift's main muscle.
+    /// main muscles. Each set counts once, for its lift's main muscle.
     fileprivate func weeklySets(_ id: TrainingStudy) -> StudyResult {
-        let parts = muscleParts
+        let parts = mainMuscleParts
         let matches = sessions.filter {
             includes($0.date) && $0.date <= today && exerciseMatches($0) && !$0.done.isEmpty
                 && $0.primary.map { muscle in parts.contains { $0.muscles.contains(muscle) } } == true
         }
-        let pie = musclePie("Total sets", .count, parts: parts, matches) { $0.done.count }
+        let pie = mainMusclePie("Total sets", .count, matches) { $0.done.count }
         // A history shorter than a week still counts as one week, so a first workout isn't multiplied up.
         let weeks = max(1, Double(days(span.start, span.end)) / 7)
         let rows = DataSummary.setsByMuscle(matches).compactMap { muscle, sets -> SetVolumeRow? in
@@ -117,7 +117,7 @@ extension StudyHistory {
     fileprivate func repRanges(_ id: TrainingStudy) -> StudyResult {
         let chosen = chosenMuscles
         let ranges = RepRangeSplit.ranges
-        let parts = muscleParts
+        let parts = mainMuscleParts
         let shown = repRangeRows(parts: parts, dots: true)
         var data: [StudyBar] = []
         for row in shown {
@@ -143,7 +143,7 @@ extension StudyHistory {
         result.subject = "Most reps · \(rangeLabel)"
         result.repRangeRows = shown
         // A hold's reps are seconds, so holds stay out, the same as in the rows.
-        let pie = musclePie("Reps", .count, parts: parts, repRangeSessions(muscles: parts.flatMap(\.muscles))) {
+        let pie = mainMusclePie("All reps", .count, repRangeSessions(muscles: parts.flatMap(\.muscles))) {
             $0.done.compactMap(\.reps).reduce(0, +)
         }
         result.repsPie = pie.slices.isEmpty ? nil : pie
@@ -209,15 +209,34 @@ extension StudyHistory {
         ("Arms", [.biceps, .triceps, .forearms]), ("Core", [.abs, .obliques]), ("Legs", legs),
     ]
 
+    /// Every main muscle on its own, with abs and obliques together as Core. A muscle's place is its pie color,
+    /// so the eight that usually take the most work come first and get the eight most different colors.
+    static let mainMuscles: [(name: String, muscles: [Muscle])] = [
+        ("Chest", [.chest]), ("Shoulders", [.shoulders]), ("Back", [.back]), ("Biceps", [.biceps]),
+        ("Triceps", [.triceps]), ("Hamstrings", [.hamstrings]), ("Glutes", [.glutes]), ("Quads", [.quads]),
+        ("Adductors", [.adductors]), ("Core", [.abs, .obliques]), ("Calves", [.calves]), ("Forearms", [.forearms]),
+    ]
+
     /// What a muscle donut splits into: each chosen muscle, or the muscle groups when nothing is chosen.
     var muscleParts: [(name: String, muscles: [Muscle])] {
         guard !options.muscles.isEmpty || !options.exerciseKeys.isEmpty else { return Self.muscleGroups }
         return Muscle.displayOrder.filter(muscles(Muscle.allCases).contains).map { ($0.rawValue.capitalized, [$0]) }
     }
 
+    /// What Time spent, Total sets and Weight Moved split into: each chosen muscle, or every main muscle.
+    var mainMuscleParts: [(name: String, muscles: [Muscle])] {
+        options.muscles.isEmpty && options.exerciseKeys.isEmpty ? Self.mainMuscles : muscleParts
+    }
+
+    /// One total split between `mainMuscleParts`, each slice opening straight to its lifts.
+    func mainMusclePie(_ title: String, _ measure: StudyPie.Measure, _ sessions: [StudySession],
+                       value: (StudySession) -> Int) -> StudyPie {
+        musclePie(title, measure, parts: mainMuscleParts, straightToLifts: true, sessions, value: value)
+    }
+
     /// Weight × reps in `sessions`, split between muscles each set's lift works most. Nil when nothing had weight.
     func liftedByMuscle(_ sessions: [StudySession]) -> StudyPie? {
-        let pie = musclePie("By muscle", .weight(unit), parts: muscleParts, sessions) { TotalLifted.tenths($0) }
+        let pie = mainMusclePie("By muscle", .weight(unit), sessions) { TotalLifted.tenths($0) }
         return pie.total > 0 ? pie : nil
     }
 
@@ -258,15 +277,18 @@ extension StudyHistory {
     }
 
     /// One total split between `parts`, each part split into its muscles and then its lifts, largest first.
+    /// With `straightToLifts`, each part splits into its lifts alone, even a part that holds one lift.
     /// A part keeps its color in every donut.
     func musclePie(_ title: String, _ measure: StudyPie.Measure, parts: [(name: String, muscles: [Muscle])],
+                   straightToLifts: Bool = false,
                    _ sessions: [StudySession], value: (StudySession) -> Int) -> StudyPie {
-        func slice(_ name: String, _ sessions: [StudySession], color: Int?, parts: [StudyPie.Slice]) -> StudyPie.Slice? {
+        func slice(_ name: String, _ sessions: [StudySession], color: Int?, parts: [StudyPie.Slice],
+                   skipsLoneSplit: Bool = true) -> StudyPie.Slice? {
             let total = Double(sessions.reduce(0) { $0 + value($1) })
             guard total > 0 else { return nil }
             // A split into one slice says nothing, so skip to the level under it: Chest goes straight to its lifts.
             return StudyPie.Slice(name: name, value: total, text: measure.exact(total), color: color,
-                                  parts: parts.count == 1 ? parts[0].parts : parts)
+                                  parts: skipsLoneSplit && parts.count == 1 ? parts[0].parts : parts)
         }
         func largestFirst(_ slices: [StudyPie.Slice]) -> [StudyPie.Slice] {
             slices.sorted { ($0.value, $1.name) > ($1.value, $0.name) }
@@ -281,6 +303,7 @@ extension StudyHistory {
         }
         let slices = parts.enumerated().compactMap { index, part in
             let own = sessions.filter { $0.primary.map(part.muscles.contains) == true }
+            if straightToLifts { return slice(part.name, own, color: index, parts: lifts(own), skipsLoneSplit: false) }
             let split = part.muscles.count == 1 ? lifts(own) : part.muscles.enumerated().compactMap { index, muscle in
                 let mine = own.filter { $0.primary == muscle }
                 return slice(muscle.rawValue.capitalized, mine, color: index, parts: lifts(mine))
