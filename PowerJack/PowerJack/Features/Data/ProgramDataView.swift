@@ -117,7 +117,7 @@ private struct StudyGallery: View {
                         }
                     } else if home {
                         DataHome(summary: summary, unit: history.unit)
-                        charts(layout, favorites: favorites, searching: false, belowHome: true)
+                        charts(layout, favorites: favorites, searching: false, home: summary)
                     } else {
                         charts(layout, favorites: favorites, searching: searching)
                     }
@@ -190,6 +190,9 @@ private struct StudyGallery: View {
                     MusclePage(muscle: muscle, sessions: history.sessions, today: history.today, calendar: history.calendar)
                 case .records:
                     RecordsPage(records: summary.records, unit: history.unit, today: history.today, calendar: history.calendar)
+                case .exercises:
+                    ExercisesPage(exercises: summary.exercises, recordKeys: summary.recordKeys, unit: history.unit,
+                                  today: history.today, calendar: history.calendar)
                 case .customGraph(let id):
                     CustomGraphPage(history: history, savedID: id)
                 }
@@ -273,8 +276,10 @@ private struct StudyGallery: View {
 
     /// The chart gallery: favorites, then every chart, or a search's charts.
     /// Below the home cards, a heading sets the tiles apart from the cards above.
+    /// `home` is the Data home's summary when the charts sit below it, which adds the Exercises tile.
     @ViewBuilder private func charts(_ layout: GalleryLayout, favorites: [GalleryCard], searching: Bool,
-                                     belowHome: Bool = false) -> some View {
+                                     home: DataSummary? = nil) -> some View {
+        let belowHome = home != nil
         let shown = layout.shown
         let empty = layout.empty
         if searching { reading }
@@ -294,6 +299,9 @@ private struct StudyGallery: View {
             tile(answer, expanded: true, fixedName: false)
         }
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+            if let home, !home.exercises.isEmpty {
+                ExercisesTile(exercises: home.exercises, unit: history.unit)
+            }
             ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
             // Saved graphs, then the Custom Graph tile, always last.
             if !searching {
