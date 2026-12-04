@@ -59,13 +59,14 @@ final class WatchSync {
     }
 
     /// Sends everything pending. With nothing pending it just asks the iPhone for its program.
+    /// It goes both ways at once: the workout session is fastest while PowerJack runs on the iPhone,
+    /// but iOS holds what it carries while PowerJack is asleep on a locked iPhone, often until the
+    /// rest it started is over. A message over `DeviceLink` wakes PowerJack there, so the rest voice
+    /// and the Live Activity follow the set on time. The iPhone applies each change only once.
     func push() {
         guard let changes = try? SyncPayload.encode(replica.pending) else { return }
-        Task {
-            if await !WorkoutMirroring.shared.send(changes) {
-                DeviceLink.shared.send(changes: changes)
-            }
-        }
+        DeviceLink.shared.send(changes: changes)
+        Task { _ = await WorkoutMirroring.shared.send(changes) }
     }
 
     private func currentWorkout(in context: ModelContext) throws -> Workout? {
