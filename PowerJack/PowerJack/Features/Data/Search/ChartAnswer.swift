@@ -14,8 +14,7 @@ enum AnswerMetric: String, Codable, CaseIterable {
         case .workingSets, .lastTrained: .weeklySets
         case .totalReps: .muscleVolume
         case .volumeLoad: .totalLifted
-        case .maximumLoad, .maximumReps: .records
-        case .peakEstimate, .latestEstimate, .averageRIR: .strength
+        case .maximumLoad, .maximumReps, .peakEstimate, .latestEstimate, .averageRIR: .strength
         case .workoutCount, .sessionsPerWeek, .workoutMinutes, .averageMinutes: .workouts
         }
     }

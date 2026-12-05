@@ -14,7 +14,6 @@ extension StudyHistory {
 
     func strength(_ id: TrainingStudy) -> StudyResult {
         switch id {
-        case .records: records(id)
         case .totalLifted: totalLifted(id)
         default: strengthTrend(id)
         }
@@ -181,37 +180,6 @@ extension StudyHistory {
     /// A series' lift name, without what it charts.
     private static func liftName(_ series: String) -> String {
         series.replacingOccurrences(of: " · \(bestSetReps)", with: "").replacingOccurrences(of: " · \(longestHold)", with: "")
-    }
-
-    /// The heaviest load at each rep count for one lift.
-    private func records(_ id: TrainingStudy) -> StudyResult {
-        let fallback = mostTrainedLifts { EstimatedMax.estimates($0) }.first ?? StudyHistory.squat
-        let lift = focusedLift(fallback).filter { EstimatedMax.estimates($0) }
-        let name = focusName(fallback, exerciseName(for: fallback))
-        let byReps = Dictionary(
-            grouping: lift.flatMap { s in
-                s.done.compactMap { set -> (reps: Int, load: Int, date: Date)? in
-                    guard let reps = set.reps, let load = set.load, load > 0 else { return nil }
-                    return (reps, load, s.date)
-                }
-            }, by: \.reps)
-        let reps = byReps.keys.sorted().filter { $0 <= 20 }
-        var rows: [[String]] = []
-        var data: [StudyBar] = []
-        for count in reps {
-            guard let logged = byReps[count], let best = logged.map(\.load).max(),
-                  let first = logged.filter({ $0.load == best }).map(\.date).min() else { continue }
-            rows.append(["\(count)", loadText(best), day(first)])
-            data.append(StudyBar(label: String(count), value: weight(best)))
-        }
-        var result = bars(id, "\(name) · heaviest set for each rep count", "Reps", "Best load (\(unit.symbol))", data,
-                          summary: "The heaviest weight you've lifted for each exact number of reps.",
-                          detail: StudyTable(columns: ["Reps", "Best load", "First lifted"], rows: rows))
-        if let heaviest = reps.compactMap({ byReps[$0]?.map(\.load).max() }).max() {
-            result.headline = loadText(heaviest)
-            result.subject = "\(shortName(name)) · heaviest set"
-        }
-        return result
     }
 
     /// What the Weight Moved chart counts for the chosen lifts, muscles and dates.

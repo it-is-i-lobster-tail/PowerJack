@@ -26,7 +26,6 @@ struct ChartIndexTests {
         ("weekly volume for chest", .weeklySets), ("How many sets am I doing for back each week?", .weeklySets),
         ("What muscles have I been neglecting?", .weeklySets), ("total reps last month", .muscleVolume),
         ("Do I mostly do sets of five or sets of ten?", .repRanges), ("Did my rep counts change this month?", .changes),
-        ("heaviest squat for 5 reps", .records), ("What's my bench PR?", .records), ("best deadlift ever", .records),
         ("How often do I go to the gym?", .workouts), ("How many workouts did I do this month?", .workouts),
         ("total tonnage", .totalLifted), ("How much weight did I move?", .totalLifted),
         ("muscle volume", .muscleVolume), ("total reps", .muscleVolume),
@@ -41,7 +40,7 @@ struct ChartIndexTests {
     @Test("Unambiguous questions rank their chart first")
     func clearWinners() throws {
         for (question, chart) in [("total tonnage", TrainingStudy.totalLifted), ("workouts per week", .workouts),
-                                  ("What rep ranges do I train in?", .repRanges), ("What's my bench PR?", .records),
+                                  ("What rep ranges do I train in?", .repRanges),
                                   ("muscle volume", .muscleVolume)] {
             #expect(try top(question, 1) == [chart], "\(question)")
         }
