@@ -78,7 +78,7 @@ struct DataSummaryTests {
             Self.session(Self.date(9, 15), [(5, 245), (15, 300), (8, 200)]),
             Self.lift("curl", Self.date(9, 15), muscle: .biceps, loaded: false, [(5, 0), (8, 0)]),
         ]
-        let records = LiftRecord.all(in: sessions)
+        let records = LiftRecord.recent(in: sessions, today: Self.date(9, 15), calendar: Self.calendar)
         // Sept 1 sets the bar. Sept 8 beats 5 reps once, at its heaviest; 3 reps went lighter.
         #expect(records.map { $0.reps } == [5])
         #expect(records.first?.load == 2450)
@@ -241,18 +241,30 @@ struct DataSummaryTests {
         #expect(summary.recordKeys == ["squat"])
     }
 
-    @Test("A lift's page pins only the records from the last 30 days, newest first")
+    @Test("A lift's page pins only the standing record for each rep count from the last 30 days, in rep order")
     func newRecords() {
+        let key = "row"
         let sessions = [
-            Self.session(Self.date(9, 1), [(5, 225), (3, 245)]),
-            Self.session(Self.date(10, 1), [(5, 230)]),
-            Self.session(Self.date(11, 20), [(5, 240), (3, 250)]),
+            Self.lift(key, Self.daysAgo(60), muscle: .back, [(7, 55), (9, 40), (12, 35)]),
+            Self.lift(key, Self.daysAgo(35), muscle: .back, [(12, 45)]),
+            Self.lift(key, Self.daysAgo(14), muscle: .back, [(7, 60), (9, 50)]),
+            Self.lift(key, Self.daysAgo(7), muscle: .back, [(7, 65)]),
+            Self.lift(key, Self.daysAgo(1), muscle: .back, [(7, 65), (9, 45)]),
         ]
-        let lift = LiftSummary(key: "squat", sessions: sessions, today: Self.today, calendar: Self.calendar)
-        // Oct 1 was a record too, but more than 30 days ago.
-        #expect(lift.newRecords.map(\.date) == [Self.date(11, 20), Self.date(11, 20)])
-        #expect(Set(lift.newRecords.map(\.reps)) == [3, 5])
-        #expect(LiftSummary(key: "squat", sessions: Array(sessions.prefix(2)), today: Self.today,
+        let today = Self.today
+        let records = LiftSummary(key: key, sessions: sessions, today: today, calendar: Self.calendar).newRecords
+        #expect(records.map(\.reps) == [7, 9])
+        #expect(records.map(\.load) == [650, 500])
+        #expect(records.map(\.date) == [Self.daysAgo(7), Self.daysAgo(14)])
+        let curls = [
+            Self.lift("curl", Self.daysAgo(45), muscle: .biceps, [(7, 20)]),
+            Self.lift("curl", Self.daysAgo(3), muscle: .biceps, [(7, 25)]),
+        ]
+        let home = DataSummary(sessions: curls + sessions, today: today, calendar: Self.calendar)
+        #expect(home.records.filter { $0.key == key } == records)
+        #expect(home.records.map(\.reps) == [7, 7, 9])
+        #expect(home.records.filter { $0.reps == 7 }.map(\.key) == ["curl", key])
+        #expect(LiftSummary(key: key, sessions: Array(sessions.prefix(2)), today: today,
                             calendar: Self.calendar).newRecords.isEmpty)
     }
 
