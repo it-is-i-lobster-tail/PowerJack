@@ -63,7 +63,7 @@ struct DataSummary {
     let exercises: [Lift]
     let muscles: [MuscleWeek]
     let workouts: Workouts?
-    /// Records from the last 30 days, newest first.
+    /// Standing records from the last 30 days, in rep order.
     let records: [LiftRecord]
     /// The lifts with a record in the last 30 days.
     var recordKeys: Set<String> { Set(records.map(\.key)) }
@@ -104,8 +104,7 @@ struct DataSummary {
         workouts = weekCounts.contains { $0 > 0 }
             ? Workouts(done: counts[thisWeek] ?? 0, goal: goal, weeks: weekCounts) : nil
 
-        let recordStart = calendar.date(byAdding: .day, value: -Self.recordDays, to: today) ?? today
-        records = LiftRecord.all(in: trained).filter { $0.date >= recordStart }.reversed()
+        records = LiftRecord.recent(in: trained, today: today, calendar: calendar)
         lifted = Self.lifted(trained, today: today, calendar: calendar)
     }
 
