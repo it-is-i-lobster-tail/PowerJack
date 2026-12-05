@@ -180,7 +180,7 @@ struct LiftSummary {
         return MaxChange(now: last.tenths, then: (before ?? first).tenths)
     }
 
-    /// Records from the last 30 days, newest first: a heavier load than ever before at that rep count.
+    /// Records earned in the last 30 days, compared against the whole history, newest first.
     var newRecords: [LiftRecord] {
         let since = calendar.date(byAdding: .day, value: -Self.newDays, to: today) ?? today
         return LiftRecord.all(in: sessions).filter { $0.date >= since }.reversed()
