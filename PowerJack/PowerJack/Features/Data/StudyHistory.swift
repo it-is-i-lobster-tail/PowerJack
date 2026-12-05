@@ -138,8 +138,16 @@ struct StudyHistory {
         for session in self.sessions {
             hasher.combine(session.date)
             hasher.combine(session.key)
+            hasher.combine(session.workout)
+            hasher.combine(session.name)
+            hasher.combine(session.primary)
+            hasher.combine(session.loaded)
+            hasher.combine(session.usesBands)
+            hasher.combine(session.repsOnly)
+            hasher.combine(session.twoDumbbells)
             hasher.combine(session.timed)
             for set in session.sets + session.warmups {
+                hasher.combine(set.seconds)
                 hasher.combine(set.reps)
                 hasher.combine(set.load)
                 hasher.combine(set.status)
