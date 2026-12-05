@@ -143,7 +143,9 @@ enum ChartSearch {
         let cards = studies.flatMap { study in
             (configurations[study] ?? []).map { options in
                 GalleryCard(id: GalleryCardID(study: study, exerciseKeys: options.exerciseKeys), options: options,
-                            result: cache.result(for: study, options: options, in: history, rank: liftRank))
+                            result: cache.result(for: study, options: options, in: history, rank: liftRank),
+                            weightMovedMuscle: study == .totalLifted && query.hasSingleMuscleSubject
+                                ? query.muscleGroups.first?.name.capitalized : nil)
             }
         }
         // Charts with matching history come first, in ranked order.

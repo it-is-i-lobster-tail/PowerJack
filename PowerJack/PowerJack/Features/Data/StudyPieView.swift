@@ -31,20 +31,25 @@ struct StudyPiesView: View {
             .contentShape(Rectangle())
             .onTapGesture { picked = [:] }
             .navigationDestination(item: $opened) { opened in
-                ScrollView {
-                    StudyPiesView(pies: [opened.pie], note: nil, compact: false)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                }
-                .navigationTitle(opened.name)
+                opened.page
             }
         }
     }
+}
 
-    /// A slice opened on its own page, split one level down.
-    private struct OpenedSlice: Hashable {
-        let name: String
-        let pie: StudyPie
+/// A slice opened on its own page, split one level down.
+struct OpenedSlice: Hashable {
+    let name: String
+    let pie: StudyPie
+
+    var page: some View {
+        ScrollView {
+            StudyPiesView(pies: [pie], note: nil, compact: false)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+        }
+        .navigationTitle(name)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
