@@ -691,10 +691,18 @@ extension FAQ {
             Entry(
                 question: "What do the charts show?",
                 answer: [
-                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. New records from the last 30 days are on the Strength card at the top of the Data tab.",
+                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. Tap the new records count near the top of the Data tab to see records earned in the last 30 days.",
                     .screenshot(.init(image: "FAQ/chart-gallery", description: "The Data tab's chart tiles, circled.")),
                     "Search for a muscle and volume, like “back volume,” to see which exercises contributed the most reps and sets per week. Tap either preview for the full breakdown. Tap Weight Moved for Back to see how much weight each exercise contributed over the selected dates.",
                     "Open any chart to see it bigger, change its dates, or star it to keep it in Favorites.",
+                ]
+            ),
+            Entry(
+                question: "How do timed holds earn records?",
+                answer: [
+                    "Your longest completed hold in your first workout sets the time to beat. A longer hold in a later workout earns a record for that exercise. If you add weight, each weight has its own best time.",
+                    .screenshot(.init(image: "FAQ/hold-records", description: "The Records list with a timed hold and its added weight circled.")),
+                    "Tap the new records count on the Data tab to see the last 30 days. PowerJack compares each hold with your whole history. Tap a record to open the exercise.",
                 ]
             ),
             Entry(

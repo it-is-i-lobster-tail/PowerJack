@@ -80,9 +80,53 @@ struct DataSummaryTests {
         ]
         let records = LiftRecord.all(in: sessions)
         // Sept 1 sets the bar. Sept 8 beats 5 reps once, at its heaviest; 3 reps went lighter.
-        #expect(records.map { $0.reps } == [5])
-        #expect(records.first?.load == 2450)
+        #expect(records.map(\.comparison) == [.weightAtReps(5)])
+        #expect(records.first?.text(in: .pounds) == "5 × 245 lb")
         #expect(records.first?.date == Self.date(9, 8))
+    }
+
+    @Test("A hold breaks its lifetime best at the same weight on both Records screens")
+    func timedRecords() {
+        func hold(_ daysAgo: Int, _ sets: [StudySet], bodyweight: Bool = false) -> StudySession {
+            var session = Self.lift("plank", Self.daysAgo(daysAgo), muscle: .abs, loaded: false, [])
+            session.repsOnly = bodyweight
+            session.timed = true
+            session.sets = sets
+            return session
+        }
+        func set(_ reps: Int, _ load: Int?, status: Status = .complete) -> StudySet {
+            StudySet(reps: reps, load: load, status: status)
+        }
+        // Bodyweight logged with no weight or an explicit zero is the same comparison.
+        let baseline = hold(70, [set(8, nil)], bodyweight: true)
+        let earlier = hold(40, [set(9, 0), set(12, 250)])
+        let tied = hold(5, [set(9, 0), set(11, 250), set(20, 500)])
+        var improved = hold(1, [set(10, 0), set(13, 250), set(14, 250), set(30, 250, status: .skipped)])
+        improved.warmups = [set(30, 250)]
+        var secondSlot = improved
+        secondSlot.slot += 1
+        secondSlot.sets = [set(15, 250)]
+        let sessions = [improved, earlier, baseline, tied, secondSlot]
+        let home = DataSummary(sessions: sessions, today: Self.today, calendar: Self.calendar)
+        let lift = LiftSummary(key: "plank", sessions: sessions, today: Self.today, calendar: Self.calendar)
+
+        #expect(home.lifts.isEmpty)
+        #expect(home.recordKeys == ["plank"])
+        #expect(home.records == lift.newRecords)
+        #expect(home.records.map(\.date) == [Self.daysAgo(1), Self.daysAgo(1)])
+        #expect(home.records.map { $0.text(in: .pounds) } == ["1:15 at 25 lb", "0:50"])
+        #expect(home.records.first?.text(in: .kilograms) == "1:15 at \(WeightUnit.kilograms.format(tenthsPounds: 250)) kg")
+    }
+
+    @Test("Records at different weights can have the same hold time")
+    func distinctHoldRecords() {
+        var first = Self.session(Self.daysAgo(2), [(8, 25), (4, 50)])
+        var second = Self.session(Self.daysAgo(1), [(10, 25), (10, 50)])
+        first.timed = true
+        second.timed = true
+        let records = LiftRecord.all(in: [first, second])
+        #expect(records.map { $0.text(in: .pounds) } == ["0:50 at 25 lb", "0:50 at 50 lb"])
+        #expect(Set(records.map(\.id)).count == 2)
     }
 
     // MARK: Home
@@ -251,7 +295,7 @@ struct DataSummaryTests {
         let lift = LiftSummary(key: "squat", sessions: sessions, today: Self.today, calendar: Self.calendar)
         // Oct 1 was a record too, but more than 30 days ago.
         #expect(lift.newRecords.map(\.date) == [Self.date(11, 20), Self.date(11, 20)])
-        #expect(Set(lift.newRecords.map(\.reps)) == [3, 5])
+        #expect(Set(lift.newRecords.map(\.comparison)) == [.weightAtReps(3), .weightAtReps(5)])
         #expect(LiftSummary(key: "squat", sessions: Array(sessions.prefix(2)), today: Self.today,
                             calendar: Self.calendar).newRecords.isEmpty)
     }

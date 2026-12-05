@@ -87,34 +87,85 @@ enum EstimatedMax {
     }
 }
 
-/// A heavier load than ever before at that rep count.
-struct LiftRecord: Equatable, Identifiable {
+/// A heavier lift at the same rep count, or a longer hold at the same load.
+struct LiftRecord: Hashable, Identifiable {
+    enum Comparison: Hashable {
+        case weightAtReps(Int)
+        case secondsAtLoad(Int)
+
+        var order: Int {
+            switch self {
+            case .weightAtReps(let reps): reps
+            case .secondsAtLoad(let load): load
+            }
+        }
+    }
+
     let key: String
     let name: String
     let date: Date
-    let reps: Int
-    let load: Int
-    var id: String { "\(key)|\(reps)|\(date.timeIntervalSinceReferenceDate)" }
+    let comparison: Comparison
+    /// Tenths of a pound for a lift, seconds for a hold.
+    let value: Int
+    var id: Self { self }
 
-    /// Records count for 1 to 12 reps. Past that a set says little about strength.
-    static let reps = 1...12
+    func text(in unit: WeightUnit) -> String {
+        switch comparison {
+        case .weightAtReps(let reps):
+            return "\(reps) × \(DataFormat.load(value, unit)) \(unit.symbol)"
+        case .secondsAtLoad(let load):
+            let time = HoldTime.text(seconds: value)
+            return load == 0 ? time : "\(time) at \(DataFormat.load(load, unit)) \(unit.symbol)"
+        }
+    }
 
-    /// Every record in the sessions, oldest first. A first set at a rep count sets the bar but isn't a record.
-    /// Several sets at one rep count in a session make one record, at the heaviest.
-    static func all(in sessions: [StudySession]) -> [LiftRecord] {
-        var heaviest: [String: [Int: Int]] = [:]
-        var records: [LiftRecord] = []
-        for session in sessions.sorted(by: { $0.date < $1.date }) where EstimatedMax.estimates(session) {
-            var top: [Int: Int] = [:]
-            for set in session.done {
-                guard let reps = set.reps, let load = set.load, load > 0, Self.reps.contains(reps) else { continue }
-                top[reps] = max(top[reps] ?? 0, load)
+    /// The best completed working set for each comparison in this session.
+    private static func sessionBests(_ session: StudySession) -> [Comparison: Int] {
+        guard !session.usesBands, session.timed || EstimatedMax.estimates(session) else { return [:] }
+        var best: [Comparison: Int] = [:]
+        for set in session.done {
+            guard let reps = set.reps, reps > 0 else { continue }
+            if session.timed {
+                guard let load = session.repsOnly ? 0 : set.load, load >= 0 else { continue }
+                let comparison = Comparison.secondsAtLoad(load)
+                best[comparison] = max(best[comparison] ?? 0, HoldTime.seconds(reps: reps))
+            } else if reps <= 12, let load = set.load, load > 0 {
+                let comparison = Comparison.weightAtReps(reps)
+                best[comparison] = max(best[comparison] ?? 0, load)
             }
-            for (reps, load) in top.sorted(by: { $0.key < $1.key }) {
-                if let before = heaviest[session.key]?[reps], load > before {
-                    records.append(LiftRecord(key: session.key, name: session.name, date: session.date, reps: reps, load: load))
+        }
+        return best
+    }
+
+    /// A hold can appear in several slots of one workout. Compare their best together.
+    private static func combiningHoldSlots(_ sessions: [StudySession]) -> [StudySession] {
+        var grouped: [StudySession] = []
+        var holdIndex: [String: [String: Int]] = [:]
+        for session in sessions {
+            if session.timed {
+                if let index = holdIndex[session.workout]?[session.key] {
+                    grouped[index].sets.append(contentsOf: session.sets)
+                    continue
                 }
-                heaviest[session.key, default: [:]][reps] = max(heaviest[session.key]?[reps] ?? 0, load)
+                holdIndex[session.workout, default: [:]][session.key] = grouped.count
+            }
+            grouped.append(session)
+        }
+        return grouped
+    }
+
+    /// Oldest first. The first result in each comparison establishes the baseline.
+    static func all(in sessions: [StudySession]) -> [LiftRecord] {
+        var best: [String: [Comparison: Int]] = [:]
+        var records: [LiftRecord] = []
+        for session in combiningHoldSlots(sessions).sorted(by: { $0.date < $1.date }) {
+            for (comparison, value) in sessionBests(session).sorted(by: { $0.key.order < $1.key.order }) {
+                if let before = best[session.key]?[comparison] {
+                    guard value > before else { continue }
+                    records.append(LiftRecord(key: session.key, name: session.name, date: session.date,
+                                              comparison: comparison, value: value))
+                }
+                best[session.key, default: [:]][comparison] = value
             }
         }
         return records
