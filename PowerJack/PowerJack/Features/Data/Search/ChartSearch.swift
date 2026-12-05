@@ -4,6 +4,8 @@ import Foundation
 /// charts that answer it best, those with data first.
 struct ChartSearchResults {
     var answer: GalleryCard?
+    var generated: SearchGraph?
+    var standardScopeNote: String?
     var exerciseFilter: ExerciseListFilter?
     var cards: [GalleryCard] = []
     var note: String?
@@ -11,7 +13,7 @@ struct ChartSearchResults {
     /// Another search to try when no chart has data.
     var suggestion: ChartQuery.Suggestion?
 
-    var isEmpty: Bool { answer == nil && cards.isEmpty }
+    var isEmpty: Bool { answer == nil && generated == nil && cards.isEmpty }
 }
 
 /// Which tiles the Data tab shows. The gallery shows only charts with data. A search shows its best
@@ -69,13 +71,14 @@ extension ChartQuery {
             seen.append(positions)
             let label: String
             switch parameter {
-            case .load: label = "\(unit.format(tenthsPounds: value)) \(unit.symbol)"
+            case .load: label = ExactSetFilter.loadText(value, unit: unit)
             case .sets: label = parameters[.reps].map { "\(value)×\($0)" } ?? "\(value) sets"
-            case .reps: label = "\(value) reps"
+            case .reps: label = ExactSetFilter.repText(value)
             case .sessions: label = "\(value) workouts"
             case .minutes: label = "\(value) min"
             }
-            chips.append(ScopeChip(label: label, isLift: false, removed: text(replacing: positions, with: nil)))
+            let phrase = exactSetFilter?.isEmpty == false ? exactPhrasePositions(positions) : positions
+            chips.append(ScopeChip(label: label, isLift: false, removed: text(replacing: phrase, with: nil)))
         }
         return chips
     }
@@ -112,16 +115,17 @@ enum ChartSearch {
         guard !query.isEmpty else {
             return gallery(history: history, saved: saved, interest: interest, rank: liftRank, cache: cache)
         }
-        let answer = answer(for: query, plan: plan, history: history)
         let note = note(for: query, history: history)
         // "Did I sleep enough?" has no chart. "Did sleep help my bench?" still shows the bench's charts.
         let unrecorded = UnrecordedMeasure.reason(for: query) != nil
         if unrecorded && !query.hasScope {
-            return ChartSearchResults(answer: answer, note: note, scope: query.scopeChips(unit: history.unit))
+            return ChartSearchResults(answer: answer(for: query, plan: plan, history: history),
+                                      note: note, scope: query.scopeChips(unit: history.unit))
         }
         // Each chart configured for the search's scope. A chart that can't show the scope has none.
+        let reference = query.standardReferenceQuery
         let configurations = Dictionary(uniqueKeysWithValues: TrainingStudy.allCases.map { study in
-            (study, query.options(for: study, saved: saved[study], history: history))
+            (study, reference.options(for: study, saved: saved[study], history: history))
         })
         func rank(_ intent: String) -> [TrainingStudy] {
             // A search made only of scope, such as "arms October", narrows every chart. A single day
@@ -140,7 +144,8 @@ enum ChartSearch {
         }
         let volume: [TrainingStudy] = query.hasSingleMuscleSubject && query.intent == "volume"
             ? [.muscleVolume, .weeklySets, .totalLifted] : []
-        let studies = (volume + (plan?.studies ?? []) + ranked).uniqued()
+        let generated = unrecorded ? nil : SearchGraph(query, history: history)
+        let studies = (volume + (generated?.standardStudies ?? []) + (plan?.studies ?? []) + ranked).uniqued()
         let cards = studies.flatMap { study in
             (configurations[study] ?? []).map { options in
                 GalleryCard(id: GalleryCardID(study: study, exerciseKeys: options.exerciseKeys), options: options,
@@ -155,14 +160,28 @@ enum ChartSearch {
             ? ExerciseListFilter(name: (query.lifts.isEmpty ? query.muscleGroups : query.lifts)
                 .map(\.name).formatted(.list(type: .and)).chartTitleCased,
                                  muscles: Set(query.muscles), keys: Set(query.exerciseKeys)) : nil
+        let showAnswer = generated?.accompaniesAnswer ?? true
         return ChartSearchResults(
-            answer: answer, exerciseFilter: filter, cards: filled + cards.filter { $0.result.figure == nil }, note: note,
-            scope: query.scopeChips(unit: history.unit), suggestion: filled.isEmpty ? query.suggestion : nil)
+            answer: showAnswer ? answer(for: query, plan: plan, history: history) : nil, generated: generated,
+            standardScopeNote: filled.isEmpty ? nil : standardScopeNote(for: query),
+            exerciseFilter: filter, cards: filled + cards.filter { $0.result.figure == nil }, note: note,
+            scope: query.scopeChips(unit: history.unit), suggestion: filled.isEmpty && generated?.graph.isEmpty != false ? query.suggestion : nil)
     }
 
     /// Short filters answer instantly. Questions are worth a model request.
     static func asksModel(_ query: ChartQuery) -> Bool {
         query.isQuestion && UnrecordedMeasure.reason(for: query) == nil
+    }
+
+    private static func standardScopeNote(for query: ChartQuery) -> String? {
+        let exact = query.exactSetFilter?.isEmpty == false
+        let fixedDates = query.periods.filter { $0.range == nil && $0.interval != nil }
+        if !fixedDates.isEmpty {
+            let requested = fixedDates.map(\.label).formatted(.list(type: .and))
+            let dates = "Standard charts use preset ranges that can extend beyond \(requested)."
+            return exact ? dates + " They can also include sets outside the exact filter." : dates
+        }
+        return exact ? "Standard charts use their displayed settings and can include sets outside the exact filter." : nil
     }
 
     private static func answer(for query: ChartQuery, plan: ChartSearchPlan?, history: StudyHistory) -> GalleryCard? {
@@ -172,6 +191,9 @@ enum ChartSearch {
         } else if AnswerMetric.isAsked(by: query),
                   // The model may choose what to count only when the words ask for a number without naming it.
                   let metric = AnswerMetric.named(by: query) ?? plan?.total ?? AnswerMetric(asking: query) {
+            guard let filter = query.exactSetFilter, ChartAnswer.canApply(filter, to: metric),
+                  !query.mentions(["which exercise", "which lift", "which muscle", "rank exercises", "rank lifts", "rank muscles"])
+            else { return nil }
             result = ChartAnswer.result(metric, for: query, history: history)
         } else {
             return nil
@@ -188,7 +210,10 @@ enum ChartSearch {
             return "Your workout log has no workouts yet."
         }
         let unlogged = query.unloggedLifts.isEmpty ? [] : ["No logged sets for \(query.unloggedLifts.formatted(.list(type: .and)))."]
-        let notes = unlogged + query.notes
+        var notes = unlogged + query.notes
+        if query.exactSetFilter == nil, query.parameters.keys.allSatisfy({ $0 == .load || $0 == .reps }) {
+            notes.append("For a set-level result, enter one exact weight or rep count, such as 225 lb or 5 reps.")
+        }
         return notes.isEmpty ? nil : notes.joined(separator: " ")
     }
 }

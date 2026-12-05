@@ -4,7 +4,7 @@ import FoundationModels
 /// A single number a search can ask for, such as "How many bench sets did I do in October?"
 @Generable
 enum AnswerMetric: String, Codable, CaseIterable {
-    case workingSets, totalReps, volumeLoad, maximumLoad, maximumReps
+    case workingSets, totalReps, volumeLoad, maximumLoad, maximumReps, averageReps
     case peakEstimate, latestEstimate, workoutCount, workoutMinutes, averageMinutes, averageRIR
     case lastTrained, sessionsPerWeek
 
@@ -12,7 +12,7 @@ enum AnswerMetric: String, Codable, CaseIterable {
     var study: TrainingStudy {
         switch self {
         case .workingSets, .lastTrained: .weeklySets
-        case .totalReps: .muscleVolume
+        case .totalReps, .averageReps: .muscleVolume
         case .volumeLoad: .totalLifted
         case .maximumLoad, .maximumReps, .peakEstimate, .latestEstimate, .averageRIR: .strength
         case .workoutCount, .sessionsPerWeek, .workoutMinutes, .averageMinutes: .workouts
@@ -23,6 +23,7 @@ enum AnswerMetric: String, Codable, CaseIterable {
         switch self {
         case .workingSets: "Working sets"
         case .totalReps: "Total reps"
+        case .averageReps: "Average reps per set"
         case .volumeLoad: "Weight moved (\(unit))"
         case .maximumLoad: "Heaviest load (\(unit))"
         case .maximumReps: "Most reps in one set"
@@ -41,9 +42,16 @@ enum AnswerMetric: String, Codable, CaseIterable {
     /// is a chart rather than one number, and so is a yes-or-no question such as "is my bench going up".
     static func isAsked(by query: ChartQuery) -> Bool {
         let has = query.mentions
-        return !has(["per", "each", "every", "by", "trend", "over time", "progress", "chart", "graph", "why"])
-            && has(["how many", "how much", "how long", "how often", "total", "count", "number of", "sum", "average",
-                    "mean", "heaviest", "most", "max", "maximum", "highest", "best", "pr", "pb", "record"] + lastPhrases)
+        let words = query.words.map(SearchWords.singular)
+        let repsPerSet = has(["rep per set", "repetition per set"])
+        let otherDenominator = words.indices.contains { index in
+            guard words[index] == "per" else { return false }
+            return !repsPerSet || index + 1 >= words.count || words[index + 1] != "set"
+        }
+        return !otherDenominator && !has(["each", "every", "by", "daily", "weekly", "monthly", "yearly",
+                                          "trend", "over time", "progress", "chart", "graph", "why"])
+            && (repsPerSet || has(["how many", "how much", "how long", "how often", "total", "count", "number of", "sum", "average",
+                    "mean", "heaviest", "most", "max", "maximum", "highest", "best", "pr", "pb", "record"] + lastPhrases))
     }
 
     private static let lastPhrases = ["when did i last", "when was my last", "when was the last", "last time i", "last trained"]
@@ -55,7 +63,7 @@ enum AnswerMetric: String, Codable, CaseIterable {
         guard isAsked(by: query) else { return nil }
         if has(lastPhrases) { return .lastTrained }
         if has(["how often"]) { return .sessionsPerWeek }
-        if has(["estimated", "e1rm", "1rm", "one rep max"]) {
+        if has(["estimated", "e1rm", "1rm", "one rep max", "1 rep max"]) {
             return has(["latest", "current", "now"]) ? .latestEstimate : .peakEstimate
         }
         if has(["rir", "reps in reserve"]) { return has(["average", "mean"]) ? .averageRIR : nil }
@@ -63,7 +71,17 @@ enum AnswerMetric: String, Codable, CaseIterable {
             return has(["total", "how much time", "time spent"]) ? .workoutMinutes : .averageMinutes
         }
         if has(["tonnage", "volume load", "weight moved", "total weight", "pounds lifted", "weight lifted"]) { return .volumeLoad }
-        if has(["most reps", "max reps", "maximum reps", "most rep"]) { return .maximumReps }
+        // Numeric "for 5 reps" qualifies another measure. In "max bench reps" the rep count itself is the measure.
+        let positions = Set(query.parameterPositions.values.flatMap { $0 } + query.lifts.flatMap(\.positions))
+        let measureWords = Set(query.words.indices.filter { !positions.contains($0) }.map { SearchWords.singular(query.words[$0]) })
+        if !measureWords.isDisjoint(with: ["rep", "repetition"]) {
+            if has(["average", "mean"]) { return .averageReps }
+            if has(["most", "max", "maximum", "highest", "best", "peak"]), !has(["heaviest", "weight", "load", "total"]) {
+                return .maximumReps
+            }
+            if has(["rep per set", "repetition per set"]) { return .averageReps }
+            if has(["total", "sum"]) { return .totalReps }
+        }
         if has(["heaviest", "max", "maximum", "most weight", "best", "pr", "pb", "record", "highest"]) { return .maximumLoad }
         if has(["workout", "session", "time", "day"]) { return .workoutCount }
         if has(["set"]) { return .workingSets }
@@ -87,10 +105,19 @@ enum AnswerMetric: String, Codable, CaseIterable {
 
 /// A direct answer: one value for each subject and period the search names, from the logged sets.
 enum ChartAnswer {
+    static func canApply(_ filter: ExactSetFilter, to metric: AnswerMetric) -> Bool {
+        filter.isEmpty || ![AnswerMetric.workoutMinutes, .averageMinutes, .sessionsPerWeek].contains(metric)
+    }
+
     static func result(_ metric: AnswerMetric, for query: ChartQuery, history h: StudyHistory) -> StudyResult {
-        let includeWarmups = query.mentions(["warmup", "warm up", "warm ups"])
-            && !query.mentions(["without", "excluding", "except", "no"])
-        let exactReps = [.workingSets, .maximumLoad].contains(metric) ? query.parameters[.reps] : nil
+        guard let exact = query.exactSetFilter, canApply(exact, to: metric) else {
+            var result = StudyResult(id: metric.study, scope: "Recorded history")
+            result.emptyReason = "This measure cannot use the requested set filter."
+            result.summary = result.emptyReason ?? ""
+            result.question = query.text
+            return result
+        }
+        let selection = SetSelection(query)
         // Workout length belongs to whole workouts, not to the lifts inside them.
         let wholeLog = !query.hasScope || metric == .workoutMinutes || metric == .averageMinutes
         // A word that covers several lifts, such as "squat", gets a value for each lift.
@@ -112,20 +139,31 @@ enum ChartAnswer {
         for period in periods {
             let inPeriod = { (date: Date) in period.range.map { $0.contains(date) && date < $0.end } ?? true }
             for subject in subjects {
-                let sessions = h.sessions.filter { inPeriod($0.date) && includes($0, in: subject) }
-                let trained = Set(sessions.filter { !$0.done.isEmpty }.map(\.workout))
+                let scoped = h.sessions.filter { inPeriod($0.date) && includes($0, in: subject) }
+                let sessions = exact.isEmpty ? scoped : scoped.map { session in
+                    var matching = session
+                    let weighed = EstimatedMax.estimates(session)
+                    let matches = { (set: StudySet) in
+                        exact.matches(load: weighed ? set.load.flatMap { $0 > 0 ? $0 : nil } : nil,
+                                      reps: session.timed ? nil : set.reps)
+                    }
+                    matching.sets = session.sets.filter(matches)
+                    matching.warmups = session.warmups.filter(matches)
+                    return matching
+                }
+                let trained = Set(sessions.filter { !selection.completed(in: $0).isEmpty }.map(\.workout))
                 let workouts = h.workouts.filter { workout in
                     workout.status == .complete && workout.date.map(inPeriod) == true
-                        && (wholeLog || trained.contains(workout.key))
+                        && ((wholeLog && exact.isEmpty) || trained.contains(workout.key))
                 }
-                let value = measure(metric, sessions: sessions, workouts: workouts, exactReps: exactReps,
-                                    includeWarmups: includeWarmups, range: period.range, history: h)
+                let value = measure(metric, sessions: sessions, workouts: workouts,
+                                    selection: selection, range: period.range, history: h)
                 rows.append((subject.name, period.label, value.value, value.count, value.text))
             }
         }
 
         let heading = metric.label(h.unit.symbol)
-        let qualifiers = [includeWarmups ? "Including warmups" : nil, exactReps.map { "exactly \($0) reps" }]
+        let qualifiers = [selection.qualifier, exact.isEmpty ? nil : "Exactly " + exact.description(unit: h.unit)]
             .compactMap { $0 }
         let text = { (row: (subject: String, period: String, value: Double?, count: Int, text: String?)) in
             row.text ?? row.value?.studyNumber ?? "—"
@@ -143,7 +181,8 @@ enum ChartAnswer {
             result.figure = .table(table)
         } else {
             result.summary = rows.map { "\(name($0)): \(text($0))" }.joined(separator: "; ") + "."
-            result.figure = .bars(rows.map { StudyBar(label: name($0), value: $0.value ?? 0) })
+            let bars = rows.compactMap { row in row.value.map { StudyBar(label: name(row), value: $0) } }
+            result.figure = bars.isEmpty ? .table(table) : .bars(bars)
             result.detail = table
         }
         if rows.contains(where: { $0.value == nil }) {
@@ -165,10 +204,41 @@ enum ChartAnswer {
         return result
     }
 
+    private enum SetSelection {
+        case working, includingWarmups, onlyWarmups
+
+        init(_ query: ChartQuery) {
+            let has = query.mentions
+            if !has(["warmup", "warm up", "warm ups"]) || has(["without", "excluding", "except", "no"]) {
+                self = .working
+            } else if has(["only warmup", "warmup only", "only warm up", "warm up only", "only warm ups", "warm ups only", "just warmup", "just warm up", "just warm ups"]) {
+                self = .onlyWarmups
+            } else if has(["including", "include", "with", "and warmup", "and warm up", "and warm ups", "warmup and working", "warm up and working", "warm ups and working"]) {
+                self = .includingWarmups
+            } else {
+                self = .onlyWarmups
+            }
+        }
+
+        var qualifier: String? {
+            switch self {
+            case .working: nil
+            case .includingWarmups: "Including warmups"
+            case .onlyWarmups: "Warmups only"
+            }
+        }
+
+        func completed(in session: StudySession) -> [StudySet] {
+            if self == .working { return session.done }
+            let warmups = session.warmups.filter { $0.status == .complete }
+            return self == .onlyWarmups ? warmups : session.done + warmups
+        }
+    }
+
     private static func measure(_ metric: AnswerMetric, sessions: [StudySession], workouts: [StudyWorkout],
-                                exactReps: Int?, includeWarmups: Bool, range: DateInterval?,
+                                selection: SetSelection, range: DateInterval?,
                                 history h: StudyHistory) -> (value: Double?, count: Int, text: String?) {
-        let trained = sessions.filter { !$0.done.isEmpty }
+        let trained = sessions.filter { !selection.completed(in: $0).isEmpty }
         switch metric {
         case .lastTrained:
             // The days since, with the date: "Nov 20, 2026 · 5 days ago".
@@ -184,37 +254,43 @@ enum ChartAnswer {
             let days = Set(trained.map { h.calendar.startOfDay(for: $0.date) }).count
             return ((Double(days) / weeks * 10).rounded() / 10, days, nil)
         default:
-            let value = measure(metric, sessions: sessions, workouts: workouts, exactReps: exactReps,
-                                includeWarmups: includeWarmups, history: h)
+            let value = measure(metric, sessions: sessions, workouts: workouts,
+                                selection: selection, history: h)
             return (value.value, value.count, nil)
         }
     }
 
     private static func measure(_ metric: AnswerMetric, sessions: [StudySession], workouts: [StudyWorkout],
-                                exactReps: Int?, includeWarmups: Bool, history h: StudyHistory) -> (value: Double?, count: Int) {
-        func completed(_ session: StudySession) -> [StudySet] {
-            includeWarmups ? session.done + session.warmups.filter { $0.status == .complete } : session.done
+                                selection: SetSelection, history h: StudyHistory) -> (value: Double?, count: Int) {
+        let measuringReps = [.totalReps, .maximumReps, .averageReps].contains(metric)
+        let eligibleSessions = sessions.filter {
+            if metric == .maximumLoad { return EstimatedMax.estimates($0) }
+            return !measuringReps || !$0.timed
         }
-        let sets = sessions.flatMap(completed).filter { exactReps == nil || $0.reps == exactReps }
-        let reps = sets.compactMap(\.reps)
+        let sets = eligibleSessions.flatMap(selection.completed)
         switch metric {
         case .workingSets:
             return (Double(sets.count), sets.count)
-        case .totalReps:
-            return (Double(reps.reduce(0, +)), reps.count)
-        case .maximumReps:
-            return (reps.max().map(Double.init), reps.count)
+        case .totalReps, .maximumReps, .averageReps:
+            let reps = sets.compactMap(\.reps)
+            if metric == .maximumReps { return (reps.max().map(Double.init), reps.count) }
+            let sum = Double(reps.reduce(0, +))
+            if metric == .averageReps { return (reps.isEmpty ? nil : sum / Double(reps.count), reps.count) }
+            return (sum, reps.count)
         case .maximumLoad:
             let loads = sets.filter { ($0.reps ?? 0) > 0 }.compactMap(\.load).filter { $0 > 0 }
             return (loads.max().map(h.weight), loads.count)
         case .volumeLoad:
-            let volumes = sessions.filter { EstimatedMax.estimates($0) }.flatMap(completed).compactMap { set -> Double? in
-                guard let load = set.load, load > 0, let reps = set.reps else { return nil }
-                return h.weight(load) * Double(reps)
-            }
-            return (volumes.reduce(0, +), volumes.count)
+            let volumes = sessions.filter(EstimatedMax.estimates).flatMap { session in
+                selection.completed(in: session).map { TotalLifted.tenths($0) * (session.twoDumbbells ? 2 : 1) }
+            }.filter { $0 > 0 }
+            return (h.weight(volumes.reduce(0, +)), volumes.count)
         case .peakEstimate, .latestEstimate:
-            let estimates = sessions.compactMap { session in session.best.map { (session.date, $0.tenthsPounds) } }
+            let estimates = sessions.filter(EstimatedMax.estimates).compactMap { session in
+                var selected = session
+                selected.sets = selection.completed(in: session)
+                return selected.best.map { (session.date, $0.tenthsPounds) }
+            }
             let latest = estimates.map(\.0).max()
             let chosen = metric == .latestEstimate ? estimates.filter { $0.0 == latest } : estimates
             return (chosen.map(\.1).max().map(h.weight), chosen.count)
