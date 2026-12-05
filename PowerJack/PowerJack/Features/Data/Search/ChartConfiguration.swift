@@ -14,6 +14,7 @@ struct GalleryCard: Identifiable {
     let id: GalleryCardID
     let options: StudyOptions
     let result: StudyResult
+    var weightMovedMuscle: String?
 }
 
 /// Keep a search phrase only while its original selection still describes the chart.
