@@ -218,7 +218,7 @@
         "file": "PowerJack/PowerJack/Features/Data/TimeAxisZoom.swift"
       }
     ],
-    "fingerprint": "96b507d3c0c3caff"
+    "fingerprint": "4b4c57359d7ec846"
   },
   "How do I find a chart?": {
     "code": [
@@ -854,6 +854,22 @@
       }
     ],
     "fingerprint": "5b6fc2f3dd019a40"
+  },
+  "How do I find the workouts I logged on a day?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/WorkoutWeek.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/DataSummary.swift",
+        "lines": "usualWorkouts|weight = 53|firstWeekday = 2|total /|total > 0"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/ProgramDataView.swift",
+        "lines": "plannedPerWeek: programs.active"
+      }
+    ],
+    "fingerprint": "bb39db8452eba451"
   },
   "How do timed holds earn records?": {
     "code": [
