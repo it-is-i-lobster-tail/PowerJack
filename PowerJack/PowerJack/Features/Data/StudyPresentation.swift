@@ -19,7 +19,7 @@ extension StudyResult {
         switch id {
         case .strength: [.original, .bar, .line, .scatter, .table]
         case .workouts, .totalLifted: [.original, .line, .table]
-        case .weeklySets, .records, .repRanges, .changes, .muscleVolume: [.original, .table]
+        case .weeklySets, .repRanges, .changes, .muscleVolume: [.original, .table]
         }
     }
 

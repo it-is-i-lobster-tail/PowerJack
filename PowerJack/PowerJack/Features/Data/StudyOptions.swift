@@ -157,7 +157,7 @@ extension TrainingStudy {
     var hasMuscleFocus: Bool {
         switch self {
         case .strength, .weeklySets, .repRanges, .totalLifted, .changes, .muscleVolume: true
-        case .records, .workouts: false
+        case .workouts: false
         }
     }
 
@@ -165,7 +165,7 @@ extension TrainingStudy {
     var multipleExercises: Bool {
         switch self {
         case .strength, .repRanges, .totalLifted, .changes, .muscleVolume: true
-        case .weeklySets, .records, .workouts: false
+        case .weeklySets, .workouts: false
         }
     }
 
@@ -174,7 +174,7 @@ extension TrainingStudy {
     /// The range a chart shows until the lifter picks another.
     var defaultRange: ChartRange {
         switch self {
-        case .strength, .records: .all
+        case .strength: .all
         case .weeklySets, .repRanges, .workouts: .threeMonths
         case .totalLifted, .muscleVolume: .yearToDate
         case .changes: .month
@@ -187,7 +187,6 @@ extension TrainingStudy {
     var defaultExerciseLabel: String {
         switch self {
         case .strength: "Your most-trained lifts"
-        case .records: "Your most-trained lift"
         default: "All matching exercises"
         }
     }

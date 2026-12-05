@@ -36,7 +36,7 @@ extension StudyHistory {
         case .workouts: workoutsPerWeek(id)
         case .changes: repChanges(id)
         case .muscleVolume: muscleVolume(id)
-        case .strength, .records, .totalLifted: strength(id)
+        case .strength, .totalLifted: strength(id)
         }
     }
 
