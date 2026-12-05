@@ -7,22 +7,21 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     case strength = 7
     /// Set Volume. Kept under its first name so saved favorites and views still open it.
     case weeklySets = 1
-    case records = 8
     case repRanges = 5
     case workouts = 40
     case totalLifted = 41
     case changes = 6
     case muscleVolume = 2
-    // Retired: 36 (Bands).
+    // Retired: 8 (Records), 36 (Bands).
 
     var id: Self { self }
 
-    /// The charts listed under All charts. Records and Estimated 1RM stay out: the Strength card and the
-    /// Exercises tile lead to each lift's page instead, and searches and favorites can still bring them up.
+    /// The charts listed under All charts. Estimated 1RM stays out: the Strength card and the
+    /// Exercises tile lead to each lift's page instead, and searches and favorites can still bring it up.
     /// Reps by Muscle (`repRanges`) now shows what Changes and Muscle Volume did, so those two stay out too.
     /// Weight Moved stays out because the Data home's Weight Moved card already opens it.
     static var galleryTiles: [TrainingStudy] {
-        allCases.filter { ![.records, .strength, .totalLifted, .changes, .muscleVolume].contains($0) }
+        allCases.filter { ![.strength, .totalLifted, .changes, .muscleVolume].contains($0) }
     }
 
     /// The chart's plain name.
@@ -30,7 +29,6 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         switch self {
         case .strength: "Estimated 1RM"
         case .weeklySets: "Set Volume"
-        case .records: "Records"
         case .repRanges: "Reps by Muscle"
         case .workouts: "Workout Time"
         case .totalLifted: "Weight Moved"
@@ -47,7 +45,6 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
         switch self {
         case .strength: "Whether each lift is getting stronger: the line is your best estimated one-rep max over the last 4 weeks."
         case .weeklySets: "Each muscle's working sets per week on average, counted once for each lift's main muscle."
-        case .records: "The heaviest weight you've lifted for each number of reps."
         case .repRanges: "Each muscle's share of your reps, the change from the period before, and how its sets split between rep ranges."
         case .workouts: "How many workouts you finished each \(grain)."
         case .totalLifted: "All the weight you moved in working sets: weight × reps, added up."

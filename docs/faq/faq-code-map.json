@@ -218,7 +218,7 @@
         "file": "PowerJack/PowerJack/Features/Data/TimeAxisZoom.swift"
       }
     ],
-    "fingerprint": "3e67fc5e8a8a32e0"
+    "fingerprint": "4b4c57359d7ec846"
   },
   "How do I find a chart?": {
     "code": [
@@ -233,7 +233,7 @@
         "file": "PowerJack/PowerJack/Features/Data/Search/ChartAnswer.swift"
       }
     ],
-    "fingerprint": "92af4967be62b7dc"
+    "fingerprint": "c0b6a875134a3ac9"
   },
   "Can I keep my favorite charts?": {
     "code": [
@@ -715,10 +715,10 @@
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Data/StudyPieView.swift",
-        "lines": "///"
+        "lines": "///|WeightMovedBreakdown|pie.isPicked\\(series.slice"
       }
     ],
-    "fingerprint": "7ddf9a3c50e16591"
+    "fingerprint": "d75ff67a8f951124"
   },
   "What do the charts show?": {
     "code": [
@@ -727,7 +727,7 @@
         "lines": "case \\.|galleryTiles"
       }
     ],
-    "fingerprint": "95b8fd8ff364850e"
+    "fingerprint": "e77b8f0d8622e0e5"
   },
   "Can I remove a recent search?": {
     "code": [
@@ -920,5 +920,34 @@
       }
     ],
     "fingerprint": "eed1fa52a67e1b29"
+  },
+  "How do I find the workouts I logged on a day?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/WorkoutWeek.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/DataSummary.swift",
+        "lines": "usualWorkouts|weight = 53|firstWeekday = 2|total /|total > 0"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/ProgramDataView.swift",
+        "lines": "plannedPerWeek: programs.active"
+      }
+    ],
+    "fingerprint": "bb39db8452eba451"
+  },
+  "How do timed holds earn records?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/TrainingMath.swift",
+        "lines": "LiftRecord|setLabel|countByLoad|loadByCount"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/DataHome.swift",
+        "lines": "RecentRecordsLink|record.setLabel"
+      }
+    ],
+    "fingerprint": "a05fc72b8625f605"
   }
 }

@@ -104,24 +104,25 @@ struct TotalLiftedTests {
 
     @Test("Favorites and saved views of charts that are gone are dropped, the rest kept")
     func retiredChartsDecode() throws {
-        // As an earlier build wrote them: a duration chart (21), a volume-load chart (34) and records (8).
+        // As an earlier build wrote them: a duration chart (21), a volume-load chart (34), records (8), and strength (7).
         let favorites = #"{"version":1,"charts":["#
             + #"{"id":"6F1C2A8E-2B44-4C55-9A1B-1E2D3C4B5A60","study":21,"name":"Workout Completion Times","options":{"period":{"original":{}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"original","parameters":[]}},"#
             + #"{"id":"6F1C2A8E-2B44-4C55-9A1B-1E2D3C4B5A61","study":34,"name":"Changes in Volume Load","options":{"period":{"original":{}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"original","parameters":[]}},"#
-            + #"{"id":"6F1C2A8E-2B44-4C55-9A1B-1E2D3C4B5A62","study":8,"name":"Squat Records","options":{"period":{"all":{}},"muscles":[],"exerciseKeys":["catalog:barbell-back-squat"],"transpose":false,"presentation":"original","parameters":[]}}"#
+            + #"{"id":"6F1C2A8E-2B44-4C55-9A1B-1E2D3C4B5A62","study":8,"name":"Squat Records","options":{"muscles":[],"exerciseKeys":[]}},"#
+            + #"{"id":"6F1C2A8E-2B44-4C55-9A1B-1E2D3C4B5A63","study":7,"name":"Strength","options":{"period":{"all":{}},"muscles":[],"exerciseKeys":["catalog:barbell-back-squat"],"transpose":false,"presentation":"original","parameters":[]}}"#
             + "]}"
         let decoded = FavoriteCharts(data: Data(favorites.utf8))
-        #expect(decoded.charts.map(\.study) == [.records])
+        #expect(decoded.charts.map(\.study) == [.strength])
         #expect(decoded.charts.first?.options.exerciseKeys == ["catalog:barbell-back-squat"])
         // Starring another chart keeps the readable one.
         let toggled = try decoded.toggling(.totalLifted, options: StudyOptions(), name: "Total Lifted")
-        #expect(FavoriteCharts(data: toggled).charts.map(\.study) == [.totalLifted, .records])
+        #expect(FavoriteCharts(data: toggled).charts.map(\.study) == [.totalLifted, .strength])
 
         let views = #"{"21":{"period":{"all":{}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"original","parameters":[]},"#
-            + #""8":{"period":{"all":{}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"original","parameters":[]}}"#
+            + #""8":{},"7":{"period":{"all":{}},"muscles":[],"exerciseKeys":[],"transpose":false,"presentation":"original","parameters":[]}}"#
         let saved = SavedStudyViews(data: Data(views.utf8))
-        #expect(saved[.records].range == .all)
-        #expect(TrainingStudy.allCases.filter { saved.has($0) } == [.records])
+        #expect(saved[.strength].range == .all)
+        #expect(TrainingStudy.allCases.filter { saved.has($0) } == [.strength])
         let gallery = ChartSearch.gallery(history: ChartSearchFixture.history(), saved: saved)
         #expect(gallery.cards.map(\.id.study) == TrainingStudy.galleryTiles)
     }
