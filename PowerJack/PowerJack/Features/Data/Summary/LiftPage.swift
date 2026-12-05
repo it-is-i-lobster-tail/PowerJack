@@ -17,7 +17,8 @@ struct LiftPage: View {
             if lift.estimates {
                 let times = Dictionary(lift.workWeeks(range).map { ($0.start, $0.work.times) }, uniquingKeysWith: max)
                 EstimatedMaxCard(points: lift.trend(range), times: times, change: lift.change(range),
-                                 trend: strengthTrend, range: range, unit: unit)
+                                 trend: strengthTrend, range: range, unit: unit,
+                                 weeks: TrainingWeeks(calendar: lift.calendar))
             }
             WorkCard(lift: lift, range: range)
             let loaded = lift.loadedSets(range)
@@ -269,6 +270,7 @@ private struct EstimatedMaxCard: View {
     let trend: StrengthTrend?
     let range: ChartRange
     let unit: WeightUnit
+    let weeks: TrainingWeeks
     @State private var selected: Date?
     @State private var showsTrendInfo = false
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 220
@@ -278,15 +280,31 @@ private struct EstimatedMaxCard: View {
         ChartPalette.color(at: [8, 0, 1][min(max(times, 1), 3) - 1], scheme: scheme)
     }
 
-    /// The line's colors left to right, each week's color at its place along the line.
-    private var lineGradient: LinearGradient {
-        guard let first = points.first?.date, let last = points.last?.date, last > first else {
-            return LinearGradient(colors: [color(times: points.first.map { times[$0.date] ?? 1 } ?? 1)],
-                                  startPoint: .leading, endPoint: .trailing)
+    private var domain: ClosedRange<Date> {
+        let first = times.keys.min() ?? points.first?.date ?? .now
+        let last = times.keys.max() ?? points.last?.date ?? first
+        return first...weeks.start(weeksBefore: -1, last)
+    }
+
+    private var runs: [[MaxPoint]] {
+        var runs: [[MaxPoint]] = []
+        for point in points {
+            if let last = runs.last?.last,
+               last.date == weeks.start(weeksBefore: 1, point.date) {
+                runs[runs.count - 1].append(point)
+            } else {
+                runs.append([point])
+            }
         }
-        let span = last.timeIntervalSince(first)
-        let stops = points.map {
-            Gradient.Stop(color: color(times: times[$0.date] ?? 1), location: $0.date.timeIntervalSince(first) / span)
+        return runs
+    }
+
+    /// Align the stops to their dates on the plot so a gap does not shift the colors.
+    private func lineGradient(in domain: ClosedRange<Date>) -> LinearGradient {
+        let span = domain.upperBound.timeIntervalSince(domain.lowerBound)
+        let stops = points.map { point in
+            Gradient.Stop(color: color(times: times[point.date] ?? 1),
+                          location: point.date.timeIntervalSince(domain.lowerBound) / span)
         }
         return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
     }
@@ -325,10 +343,28 @@ private struct EstimatedMaxCard: View {
         .sheet(isPresented: $showsTrendInfo) { TrendInfo(trend: trend) }
     }
 
-    /// The week under the finger, while dragging.
-    private var reading: MaxPoint? {
+    private var selectedWeek: Date? {
         guard let selected else { return nil }
-        return points.min { abs($0.date.timeIntervalSince(selected)) < abs($1.date.timeIntervalSince(selected)) }
+        let week = weeks.start(of: selected)
+        return times[week] == nil ? nil : week
+    }
+
+    private func readout(for week: Date) -> some View {
+        let count = times[week] ?? 0
+        let detail: String
+        if let point = points.first(where: { $0.date == week }) {
+            detail = "\(DataFormat.estimate(point.tenths, unit)) \(unit.symbol) · trained \(count == 1 ? "once" : "\(count) times")"
+        } else if count == 0 {
+            detail = "0 sessions logged for this exercise"
+        } else {
+            detail = "No estimated max · trained \(count == 1 ? "once" : "\(count) times")"
+        }
+        return VStack(alignment: .leading, spacing: 2) {
+            Text("Week of \(week.formatted(.dateTime.month(.abbreviated).day().year()))")
+                .font(.subheadline.weight(.medium))
+            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     var body: some View {
@@ -340,21 +376,21 @@ private struct EstimatedMaxCard: View {
                 } else {
                     chart.frame(height: height)
                     legend
+                    if runs.count > 1 {
+                        Label("Gaps mark weeks without training.", systemImage: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let selectedWeek { readout(for: selectedWeek) }
                     if let trend { trendText(trend) }
                 }
             }
         }
+        .onChange(of: range) { selected = nil }
     }
 
     @ViewBuilder private var header: some View {
-        if let reading {
-            VStack(alignment: .leading, spacing: 2) {
-                BigNumber(value: DataFormat.estimate(reading.tenths, unit), unit: unit.symbol)
-                let count = times[reading.date] ?? 0
-                Text("Week of \(reading.date.formatted(.dateTime.month(.abbreviated).day().year())) · trained \(count == 1 ? "once" : "\(count) times")")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
-        } else if let change {
+        if let change {
             VStack(alignment: .leading, spacing: 2) {
                 BigNumber(value: DataFormat.estimate(change.now, unit), unit: unit.symbol)
                 DataFormat.change(change, span: range.changeSpan, unit: unit).font(.subheadline.weight(.medium))
@@ -371,33 +407,51 @@ private struct EstimatedMaxCard: View {
         let high = values.max() ?? 1
         let pad = Swift.max((high - low) * 0.1, 5)
         let fill = Color.primary
-        let gradient = lineGradient
+        let domain = domain
+        let gradient = lineGradient(in: domain)
         return Chart {
-            ForEach(points) { point in
-                let value = unit.value(fromTenthsPounds: point.tenths)
-                AreaMark(x: .value("Week", point.date), yStart: .value("Floor", low - pad), yEnd: .value("Est. max", value))
-                    .foregroundStyle(.linearGradient(colors: [fill.opacity(0.10), fill.opacity(0)],
-                                                     startPoint: .top, endPoint: .bottom))
-                    .interpolationMethod(.monotone)
-                LineMark(x: .value("Week", point.date), y: .value("Est. max", value))
-                    .foregroundStyle(gradient)
-                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .interpolationMethod(.monotone)
+            ForEach(runs, id: \.first?.id) { run in
+                if let first = run.first {
+                    if run.count == 1, first.date != selectedWeek, first.id != points.last?.id {
+                        PointMark(x: .value("Week", first.date), y: .value("Est. max", unit.value(fromTenthsPounds: first.tenths)))
+                            .foregroundStyle(color(times: times[first.date] ?? 1)).symbolSize(70)
+                    }
+                    if run.count > 1 {
+                        ForEach(run) { point in
+                            let value = unit.value(fromTenthsPounds: point.tenths)
+                            let series = PlottableValue.value("Run", first.date)
+                            AreaMark(x: .value("Week", point.date), yStart: .value("Floor", low - pad),
+                                     yEnd: .value("Est. max", value), series: series)
+                                .foregroundStyle(.linearGradient(colors: [fill.opacity(0.10), fill.opacity(0)],
+                                                                 startPoint: .top, endPoint: .bottom))
+                                .interpolationMethod(.monotone)
+                            LineMark(x: .value("Week", point.date), y: .value("Est. max", value), series: series)
+                                .foregroundStyle(gradient)
+                                .alignsMarkStylesWithPlotArea()
+                                .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .interpolationMethod(.monotone)
+                        }
+                    }
+                }
             }
-            if let last = points.last, reading == nil {
+            if let last = points.last, last.date != selectedWeek {
                 PointMark(x: .value("Week", last.date), y: .value("Est. max", unit.value(fromTenthsPounds: last.tenths)))
                     .foregroundStyle(color(times: times[last.date] ?? 1)).symbolSize(70)
             }
-            if let reading {
-                RuleMark(x: .value("Week", reading.date)).foregroundStyle(Color.secondary.opacity(0.5))
-                PointMark(x: .value("Week", reading.date), y: .value("Est. max", unit.value(fromTenthsPounds: reading.tenths)))
-                    .foregroundStyle(color(times: times[reading.date] ?? 1)).symbolSize(90)
+            if let selectedWeek {
+                RuleMark(x: .value("Week", selectedWeek))
+                    .foregroundStyle(Color.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                if let point = points.first(where: { $0.date == selectedWeek }) {
+                    PointMark(x: .value("Week", selectedWeek), y: .value("Est. max", unit.value(fromTenthsPounds: point.tenths)))
+                        .foregroundStyle(color(times: times[selectedWeek] ?? 1)).symbolSize(90)
+                }
             }
         }
-        .chartXScale(domain: (points.first?.date ?? .now)...(points.last?.date ?? .now))
+        .chartXScale(domain: domain)
         .chartYScale(domain: (low - pad)...(high + pad))
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) {
+            AxisMarks(values: .automatic(desiredCount: 6)) {
                 AxisGridLine()
                 AxisValueLabel()
             }
@@ -409,6 +463,10 @@ private struct EstimatedMaxCard: View {
             }
         }
         .chartXSelection(value: $selected)
+        .chartGesture { proxy in
+            SpatialTapGesture().onEnded { proxy.selectXValue(at: $0.location.x) }
+                .simultaneously(with: DragGesture().onChanged { proxy.selectXValue(at: $0.location.x) })
+        }
         .accessibilityLabel("Estimated max by week")
     }
 }
