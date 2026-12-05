@@ -283,6 +283,7 @@ extension FAQ {
                 question: "What does the Data tab show?",
                 answer: [
                     "Charts of your training: how strong each exercise is getting, new records, sets by muscle, how often you train and more. Tap a card or chart to open it. Use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
+                    "Records go from fewest to most reps. For each exercise and rep count, you see your heaviest record if you set it in the last 30 days.",
                     "Each graph has its own expand button to see it full screen and share it. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
                 ]
             ),

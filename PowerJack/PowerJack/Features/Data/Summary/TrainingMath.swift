@@ -94,29 +94,32 @@ struct LiftRecord: Equatable, Identifiable {
     let date: Date
     let reps: Int
     let load: Int
-    var id: String { "\(key)|\(reps)|\(date.timeIntervalSinceReferenceDate)" }
+    var id: String { "\(key)|\(reps)" }
 
     /// Records count for 1 to 12 reps. Past that a set says little about strength.
     static let reps = 1...12
 
-    /// Every record in the sessions, oldest first. A first set at a rep count sets the bar but isn't a record.
-    /// Several sets at one rep count in a session make one record, at the heaviest.
-    static func all(in sessions: [StudySession]) -> [LiftRecord] {
+    /// Standing records earned in the last 30 days. The first session at a rep count sets its baseline.
+    static func recent(in sessions: [StudySession], today: Date, calendar: Calendar) -> [LiftRecord] {
+        let since = calendar.date(byAdding: .day, value: -DataSummary.recordDays, to: today) ?? today
         var heaviest: [String: [Int: Int]] = [:]
-        var records: [LiftRecord] = []
-        for session in sessions.sorted(by: { $0.date < $1.date }) where EstimatedMax.estimates(session) {
+        var records: [String: LiftRecord] = [:]
+        for session in sessions.sorted(by: { $0.date < $1.date }) where session.date <= today && EstimatedMax.estimates(session) {
             var top: [Int: Int] = [:]
             for set in session.done {
                 guard let reps = set.reps, let load = set.load, load > 0, Self.reps.contains(reps) else { continue }
                 top[reps] = max(top[reps] ?? 0, load)
             }
-            for (reps, load) in top.sorted(by: { $0.key < $1.key }) {
-                if let before = heaviest[session.key]?[reps], load > before {
-                    records.append(LiftRecord(key: session.key, name: session.name, date: session.date, reps: reps, load: load))
+            for (reps, load) in top {
+                let before = heaviest[session.key]?[reps]
+                guard load > (before ?? 0) else { continue }
+                heaviest[session.key, default: [:]][reps] = load
+                if before != nil && session.date >= since {
+                    let record = LiftRecord(key: session.key, name: session.name, date: session.date, reps: reps, load: load)
+                    records[record.id] = record
                 }
-                heaviest[session.key, default: [:]][reps] = max(heaviest[session.key]?[reps] ?? 0, load)
             }
         }
-        return records
+        return records.values.sorted { ($0.reps, $0.name, $0.key) < ($1.reps, $1.name, $1.key) }
     }
 }
