@@ -265,6 +265,14 @@ extension StudyHistory {
         return pie.total > 0 ? pie : nil
     }
 
+    func weightMovedSlice(for name: String, options: StudyOptions) -> OpenedSlice? {
+        let scoped = configured(for: options, study: .totalLifted)
+        let pie = scoped.musclePie("By muscle", .weight(unit), parts: [(name, options.muscles)],
+                                   straightToLifts: true, scoped.liftedTotals().sessions) { TotalLifted.tenths($0) }
+        guard let slice = pie.slices.first else { return nil }
+        return OpenedSlice(name: name, pie: pie.drilled(into: slice))
+    }
+
     /// Reps in the chosen dates, split between muscle groups, or between the chosen muscles.
     /// Each set counts once, for its lift's main muscle. Set Volume splits the sets.
     fileprivate func muscleVolume(_ id: TrainingStudy) -> StudyResult {

@@ -66,6 +66,12 @@ struct MuscleVolumeTests {
         for card in results.cards.prefix(3) {
             #expect(card.options.range(for: card.id.study) == .threeMonths)
         }
+        let weight = try #require(results.cards.first { $0.id.study == .totalLifted })
+        let muscle = try #require(weight.weightMovedMuscle)
+        let opened = try #require(log.weightMovedSlice(for: muscle, options: weight.options))
+        #expect(opened.name == "Back")
+        #expect(opened.pie.slices.map(\.name) == ["row"])
+        #expect(opened.pie.total == 800 * 18)
         let reps = try #require(results.cards.first?.result.pie("Reps"))
         #expect(reps.slices.map(\.name) == ["row", "pull up"])
         #expect(reps.slices.map(\.value) == [18, 6])
