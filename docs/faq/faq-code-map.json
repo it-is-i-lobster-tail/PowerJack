@@ -218,7 +218,7 @@
         "file": "PowerJack/PowerJack/Features/Data/TimeAxisZoom.swift"
       }
     ],
-    "fingerprint": "399107426a3e93fb"
+    "fingerprint": "96b507d3c0c3caff"
   },
   "How do I find a chart?": {
     "code": [
@@ -854,5 +854,18 @@
       }
     ],
     "fingerprint": "5b6fc2f3dd019a40"
+  },
+  "How do timed holds earn records?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/TrainingMath.swift",
+        "lines": "LiftRecord|setLabel|countByLoad|loadByCount"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/DataHome.swift",
+        "lines": "RecentRecordsLink|record.setLabel"
+      }
+    ],
+    "fingerprint": "a05fc72b8625f605"
   }
 }
