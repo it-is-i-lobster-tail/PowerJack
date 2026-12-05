@@ -122,13 +122,14 @@ struct FavoriteChartsTests {
     func searchIdeas() {
         let history = ChartSearchSampleHistoryTests.history
         let ideas = SearchIdeas.make(from: history)
-        #expect(ideas.count == 5)
+        #expect(ideas.count == 6)
+        #expect(ideas.contains { $0.text == "Training overview last month" })
         #expect(ideas.first?.text == "Barbell Back Squat progress" || ideas.first?.text == "Barbell Bench Press progress", "\(ideas)")
         for idea in (ideas + SearchIdeas.chips(from: history)).map(\.text) {
             let results = ChartSearch.results(for: ChartQuery(idea, history: history), history: history,
                                               saved: SavedStudyViews(data: Data()))
             #expect(results.cards.contains { $0.result.figure != nil }, "\(idea)")
         }
-        #expect(SearchIdeas.make(from: ChartSearchFixture.empty).count == 5, "an empty log still has ideas")
+        #expect(SearchIdeas.make(from: ChartSearchFixture.empty).count == ideas.count, "an empty log still has ideas")
     }
 }
