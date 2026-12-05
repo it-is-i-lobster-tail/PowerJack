@@ -283,6 +283,7 @@ extension FAQ {
                 question: "What does the Data tab show?",
                 answer: [
                     "Charts of your training: how strong each exercise is getting, new records, sets by muscle, how often you train and more. Tap a card or chart to open it. Use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
+                    "For each exercise and rep count, you see your heaviest record if you set it in the last 30 days. For timed exercises, you can also see when you held the same weight for longer.",
                     "Each graph has its own expand button to see it full screen and share it. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
                 ]
             ),
@@ -700,7 +701,7 @@ extension FAQ {
             Entry(
                 question: "How do timed holds earn records?",
                 answer: [
-                    "Your longest completed hold in your first workout sets the time to beat. A longer hold in a later workout earns a record for that exercise. If you add weight, each weight has its own best time.",
+                    "Your longest completed hold in your first workout sets the time to beat. A longer hold in a later workout earns a record at that weight. Holding more weight for the same time can also earn a record.",
                     .screenshot(.init(image: "FAQ/hold-records", description: "The Records list with a timed hold and its added weight circled.")),
                     "Tap the new records count on the Data tab to see the last 30 days. PowerJack compares each hold with your whole history. Tap a record to open the exercise.",
                 ]

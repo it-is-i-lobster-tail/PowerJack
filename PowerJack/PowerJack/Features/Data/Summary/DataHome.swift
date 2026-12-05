@@ -295,7 +295,7 @@ private struct WorkoutWeekCard: View {
     }
 }
 
-/// Every record from the last 30 days, newest first.
+/// Standing records from the last 30 days across all exercises.
 struct RecordsPage: View {
     let records: [LiftRecord]
     let unit: WeightUnit
@@ -309,14 +309,14 @@ struct RecordsPage: View {
                     NavigationLink(value: DataRoute.lift(record.key)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(record.name)
-                            Text(record.text(in: unit) + " · "
+                            Text(record.setLabel(unit: unit) + " · "
                                  + DataFormat.relativeDay(record.date, today: today, calendar: calendar).capitalizedFirst)
                                 .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                         }
                     }
                 }
             } footer: {
-                Text("A record is a heavier weight for the same reps, or a longer hold at the same weight.")
+                Text("Records track heavier weights at each rep count or hold duration, and longer holds at the same weight.")
             }
         }
         .navigationTitle("Records")
