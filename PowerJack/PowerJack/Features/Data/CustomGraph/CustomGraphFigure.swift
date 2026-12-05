@@ -223,9 +223,10 @@ struct CustomGraphFigure: View {
                                     if let date = value.as(Date.self) {
                                         AxisValueLabel(anchor: ticks.count == 1 ? .top : date == ticks.first ? .topLeading : date == ticks.last ? .topTrailing : .top,
                                                        collisionResolution: .disabled) {
+                                            let label = graph.dateAxisLabel(date)
                                             VStack(spacing: 0) {
-                                                Text(date, format: graph.bucket == .month ? .dateTime.month(.abbreviated) : .dateTime.month(.abbreviated).day())
-                                                Text(date, format: .dateTime.year())
+                                                Text(label.period)
+                                                Text(label.year)
                                             }.foregroundStyle(Self.axisInk)
                                         }
                                     }

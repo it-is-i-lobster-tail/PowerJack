@@ -14,6 +14,7 @@ enum SearchIdeas {
         return [
             SearchIdea(text: "\(first) progress", detail: "Strength chart", symbol: "chart.line.uptrend.xyaxis"),
             SearchIdea(text: "\(muscle.capitalized) volume last month", detail: "Volume chart", symbol: "chart.bar.fill"),
+            SearchIdea(text: "Training overview last month", detail: "Training days, muscles and exercises", symbol: "chart.bar.fill"),
             SearchIdea(text: "Heaviest \(second)", detail: "Top sets", symbol: "trophy"),
             SearchIdea(text: "Sets by exercise", detail: "Rank exercises by working sets", symbol: "chart.bar.xaxis"),
             SearchIdea(text: "\(first) weight vs reps", detail: "Compare the weight and reps of each set", symbol: "chart.dots.scatter"),

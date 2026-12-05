@@ -39,6 +39,8 @@ private struct StudyGallery: View {
     @State private var appliedQuery = ""
     @State private var plan: ChartSearchPlan?
     @State private var results = ChartSearchResults()
+    @State private var storyEdit: GraphConfig?
+    @State private var scrollPosition = ScrollPosition()
     /// The spelling fix the results are for, when the search as typed found nothing.
     @State private var correction: String?
     @State private var cache = ChartResultCache()
@@ -126,6 +128,7 @@ private struct StudyGallery: View {
                 }
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
             }
+            .scrollPosition($scrollPosition)
             .scrollDismissesKeyboard(.interactively)
             // The soft edge stops above the search field, so cards showed through it. A hard edge reaches
             // below the field, keeping it pinned under the title with the cards passing beneath.
@@ -254,10 +257,12 @@ private struct StudyGallery: View {
     private func apply(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text != appliedQuery else { return }
+        storyEdit = nil
         searchEdits.removeAll()
         plan = nil
         showsAllCharts = false
         appliedQuery = text
+        scrollPosition.scrollTo(edge: .top)
     }
 
     /// Runs a search chosen from a row, a chip or "Did you mean", and keeps it in the recent searches.
@@ -266,6 +271,7 @@ private struct StudyGallery: View {
         apply(text)
         record()
         searchFocused = false
+        scrollPosition.scrollTo(edge: .top)
     }
 
     private func record() {
@@ -316,6 +322,8 @@ private struct StudyGallery: View {
         // Show one row of built-in charts before a generated plot that may be several screens tall.
         let leading = shown.prefix(generated == nil ? 0 : columns.count)
         let remaining = shown.dropFirst(leading.count)
+        let standardNote = storyEdit == nil ? results.standardScopeNote
+            : "Standard charts use the original search. Your edits apply to the custom graphs."
         if searching { reading }
         if belowHome, !hasFavorites, !shown.isEmpty {
             Text("Charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
@@ -330,25 +338,33 @@ private struct StudyGallery: View {
                 Text("All charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
             }
         }
-        if let answer = results.answer {
+        if storyEdit == nil, let answer = results.answer {
             tile(answer, expanded: true, fixedName: false)
         }
         if !leading.isEmpty {
-            Text("Standard charts").font(.headline).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Standard charts").font(.headline).accessibilityAddTraits(.isHeader)
+                if let note = standardNote {
+                    Text(note).font(.caption).foregroundStyle(.secondary)
+                }
+            }
             LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                 ForEach(leading) { tile($0, expanded: false, fixedName: false) }
             }
         }
         if let result = generated {
-            Text("Custom graph").font(.headline).accessibilityAddTraits(.isHeader)
-            let span = result.config.spanName(today: history.today, calendar: history.calendar)
-            SearchGraphCard(result: result, scope: span) {
+            SearchGraphStoryView(source: result, text: correction ?? appliedQuery, history: history, edit: $storyEdit) { config in
                 searchFocused = false
-                path.append(result.config)
+                path.append(config)
             }
         }
         if searching && !remaining.isEmpty {
-            Text(leading.isEmpty ? "Standard charts" : "More standard charts").font(.headline).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(leading.isEmpty ? "Standard charts" : "More standard charts").font(.headline).accessibilityAddTraits(.isHeader)
+                if leading.isEmpty, let note = standardNote {
+                    Text(note).font(.caption).foregroundStyle(.secondary)
+                }
+            }
         }
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             if let home, !home.exercises.isEmpty {
@@ -451,7 +467,8 @@ private struct StudyGallery: View {
         let display = study.presented(as: options.presentation, transpose: options.transpose)
         let range = options.range(for: study.id)
         // Standard charts use preset ranges; their titles omit the default even for a dated search.
-        let defaultDates = !appliedQuery.isEmpty && !expanded && range == study.id.defaultRange ? range.label : nil
+        let includesDates = study.subject?.components(separatedBy: " · ").contains(range.label) == true
+        let defaultDates = !appliedQuery.isEmpty && !expanded && !includesDates && range == study.id.defaultRange ? range.label : nil
         let subtitle = [study.subject, defaultDates].compactMap { $0 }.joined(separator: " · ")
         return NavigationLink(value: card.id) {
           Group {

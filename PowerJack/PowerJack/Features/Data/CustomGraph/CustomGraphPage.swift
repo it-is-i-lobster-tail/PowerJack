@@ -82,7 +82,9 @@ struct CustomGraphPage: View {
             saveActions(graph)
         }
         .navigationTitle(savedGraph?.name ?? "Custom Graph").navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $filtering) { filterSheet }
+        .sheet(isPresented: $filtering) {
+            GraphScopeSheet(config: Binding(get: { self.config }, set: { self.config = $0 }), history: history)
+        }
         .sensoryFeedback(.selection, trigger: config.settings)
         .alert(savedID == nil ? "Save Chart" : "Rename Chart", isPresented: $naming) {
             TextField("Name", text: $name)
@@ -190,12 +192,7 @@ struct CustomGraphPage: View {
 
     private func scope(_ config: GraphConfig) -> String {
         let span = config.spanName(today: history.today, calendar: history.calendar)
-        let filter = config.settings.filter
-        let names = (filter.muscles.map { $0.rawValue.capitalized } + filter.exercises.map(history.exerciseName(for:)))
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        let subjects = names.prefix(3).formatted(.list(type: .and))
-        let others = names.count > 3 ? " + \(names.count - 3) more" : ""
-        return "\(span) · \(names.isEmpty ? "All exercises" : subjects + others)"
+        return "\(span) · \(config.filterSummary(in: history))"
     }
 
     // MARK: Controls
@@ -247,9 +244,9 @@ struct CustomGraphPage: View {
                     .disabled(settings.style == .pie)
             }
             Divider().padding(.leading, 16)
-            row("Filter", id: "filter", value: filterName(settings.filter)) {
+            row("Filter", id: "filter", value: config.filterSummary(in: history)) {
                 Button { filtering = true } label: {
-                    Text(filterName(settings.filter))
+                    Text(config.filterSummary(in: history))
                         .padding(.horizontal, typeSize.isAccessibilitySize ? 0 : 12)
                         .frame(minHeight: 44)
                 }
@@ -359,64 +356,4 @@ struct CustomGraphPage: View {
         items.sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
     }
 
-    // MARK: Lifts
-
-    private var filterSheet: some View {
-        NavigationStack {
-            List {
-                Button("All exercises") { pick(\.settings.filter).wrappedValue = .all }
-                Section("Muscles") {
-                    ForEach(aToZ(muscles, \.rawValue)) { muscle in
-                        filterChoice(muscle.rawValue.capitalized, muscle, in: \.muscles)
-                    }
-                }
-                Section("Exercises") {
-                    ForEach(lifts, id: \.key) { lift in filterChoice(lift.name, lift.key, in: \.exercises) }
-                }
-            }
-            .navigationTitle("Include sets from")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { filtering = false } }
-        }
-    }
-
-    private func filterChoice<Value: Hashable>(_ name: String, _ value: Value,
-                                                in path: WritableKeyPath<GraphFilter, Set<Value>>) -> some View {
-        let filter = config.settings.filter
-        let selected = filter[keyPath: path].contains(value)
-        return Button {
-            var updated = filter
-            if selected { updated[keyPath: path].remove(value) }
-            else { updated[keyPath: path].insert(value) }
-            pick(\.settings.filter).wrappedValue = updated
-        } label: {
-            HStack {
-                Text(name).foregroundStyle(.primary)
-                Spacer()
-                if selected { Image(systemName: "checkmark") }
-            }
-        }
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private var muscles: [Muscle] {
-        let trained = Set(GraphSet.sets(in: history).compactMap(\.muscle))
-        return Muscle.displayOrder.filter(trained.contains)
-    }
-
-    /// Every lift with a logged set, A to Z.
-    private var lifts: [(key: String, name: String)] {
-        var names: [String: String] = [:]
-        for set in GraphSet.sets(in: history) { names[set.key] = set.lift }
-        return names.map { (key: $0.key, name: $0.value) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
-    private func filterName(_ filter: GraphFilter) -> String {
-        let count = filter.muscles.count + filter.exercises.count
-        if count > 1 { return "\(count) selected" }
-        if let muscle = filter.muscles.first { return muscle.rawValue.capitalized }
-        if let key = filter.exercises.first { return history.exerciseName(for: key) }
-        return "All exercises"
-    }
 }
