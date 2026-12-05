@@ -45,6 +45,22 @@ struct DataHomeScreenTests {
         #expect(await screen.waitUntil { screen.labels.contains { $0.contains("Usual week") } }, "\(screen.labels)")
     }
 
+    @Test("The last day of a six-row month opens its workouts")
+    func calendarShowsLastRow() async throws {
+        let today = DataSummaryTests.date(12, 5)
+        let lastDay = DataSummaryTests.date(11, 30)
+        var session = DataSummaryTests.session(lastDay, [(5, 200)])
+        session.routine = "Monday strength"
+        let summary = DataSummary(sessions: [session], today: today, calendar: DataSummaryTests.calendar)
+        let workouts = try #require(summary.workouts)
+        let screen = try await HostedView(NavigationStack { WorkoutWeekPage(workouts: workouts, unit: .pounds) })
+        defer { screen.close() }
+        #expect(await screen.tap("Previous month"))
+        let label = lastDay.formatted(.dateTime.weekday(.wide).month(.wide).day().year())
+        try #require(await screen.tap(label), "\(screen.labels)")
+        #expect(await screen.waitUntil { screen.label(startingWith: "Monday strength") != nil }, "\(screen.labels)")
+    }
+
     @Test("A timed-only history opens its record from Data and from the Records list")
     func timedRecordNavigation() async throws {
         let store = PowerJackStore(inMemory: true)

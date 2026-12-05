@@ -40,11 +40,25 @@ struct DataSummary {
     }
 
     struct Workouts {
-        let done: Int
-        /// The program's days per week, or the usual workouts in a week.
+        let today: Date
+        let calendar: Calendar
         let goal: Int?
-        /// Workouts in each of the last 12 weeks, oldest first, this week last.
-        let weeks: [Int]
+        let usual: Int?
+        let byDay: [Date: [LoggedWorkout]]
+        let firstDay: Date
+        var dateStyle: Date.FormatStyle { Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone) }
+        var currentWeek: Date { TrainingWeeks(calendar: calendar).start(of: today) }
+        func days(in week: Date) -> [Date] {
+            (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: week) }
+        }
+        var done: Int { days(in: currentWeek).reduce(0) { $0 + byDay[$1, default: []].count } }
+    }
+
+    struct LoggedWorkout: Identifiable {
+        let id: String
+        let date: Date
+        let name: String
+        let exercises: [StudySession]
     }
 
     struct Lifted {
@@ -95,17 +109,45 @@ struct DataSummary {
                                activeWeeks: activeWeeks, recentStart: weeks.start(weeksBefore: Usual.weeks, today),
                                all: trained, behind: weeks.isLastDay(today), weeks: weeks)
 
-        let counts = Dictionary(grouping: trained, by: { weeks.start(of: $0.date) })
-            .mapValues { Set($0.map(\.workout)).count }
-        let usualWorkouts = Usual.median(activeWeeks.map { Double(counts[$0] ?? 0) }).map { Int($0.rounded()) }
-        let goal = plannedPerWeek.flatMap { $0 > 0 ? $0 : nil } ?? usualWorkouts
-        let shown = (0..<Self.trendWeeks).reversed().map { weeks.start(weeksBefore: $0, today) }
-        let weekCounts = shown.map { counts[$0] ?? 0 }
-        workouts = weekCounts.contains { $0 > 0 }
-            ? Workouts(done: counts[thisWeek] ?? 0, goal: goal, weeks: weekCounts) : nil
+        var workoutCalendar = calendar
+        workoutCalendar.firstWeekday = 2 // The workout strip runs Monday through Sunday.
+        let workoutWeeks = TrainingWeeks(calendar: workoutCalendar)
+        let logs = Dictionary(grouping: trained, by: \.workout).compactMap { id, rows -> LoggedWorkout? in
+            let exercises = rows.sorted { $0.slot < $1.slot }
+            guard let first = exercises.first else { return nil }
+            return LoggedWorkout(id: id, date: first.date, name: first.routine.isEmpty ? "Workout" : first.routine,
+                                 exercises: exercises)
+        }.sorted { ($0.date, $0.id) > ($1.date, $1.id) }
+        if let oldest = logs.last {
+            let goal = plannedPerWeek.flatMap { $0 > 0 ? $0 : nil }
+            let firstDay = workoutCalendar.startOfDay(for: oldest.date)
+            workouts = Workouts(today: today, calendar: workoutCalendar, goal: goal,
+                                usual: goal == nil ? Self.usualWorkouts(logs, weeks: workoutWeeks, today: today) : nil,
+                                byDay: Dictionary(grouping: logs, by: { workoutCalendar.startOfDay(for: $0.date) }),
+                                firstDay: firstDay)
+        } else {
+            workouts = nil
+        }
 
         records = LiftRecord.recent(in: trained, today: today, calendar: calendar)
         lifted = Self.lifted(trained, today: today, calendar: calendar)
+    }
+
+    /// Average workouts per completed week, with a linear fade from last week (52) to a year ago (1).
+    private static func usualWorkouts(_ logs: [LoggedWorkout], weeks: TrainingWeeks, today: Date) -> Int? {
+        let counts = Dictionary(grouping: logs, by: { weeks.start(of: $0.date) }).mapValues(\.count)
+        guard let first = counts.keys.min() else { return nil }
+        var total = 0
+        var weights = 0
+        for age in 1...52 {
+            let start = weeks.start(weeksBefore: age, today)
+            guard start >= first else { break }
+            let weight = 53 - age
+            total += counts[start, default: 0] * weight
+            weights += weight
+        }
+        guard total > 0 else { return nil }
+        return Int((Double(total) / Double(weights)).rounded())
     }
 
     /// This month's total lifted against the same days of last month, and the last 6 months.
