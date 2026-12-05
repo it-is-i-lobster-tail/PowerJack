@@ -13,6 +13,7 @@ struct ExerciseSummaryView: View {
     let setCounts: [MuscleSetCount]
     /// `nil` for workouts started before workouts were timed.
     var duration: TimeInterval?
+    var records: WorkoutSummaryRecords?
     let onContinue: () -> Void
     @Environment(\.colorScheme) private var scheme
 
@@ -29,6 +30,26 @@ struct ExerciseSummaryView: View {
 
                 if let duration {
                     WorkoutTimeCard(title: "Total workout time", duration: duration)
+                }
+
+                if let records, !records.entries.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label(records.entries.count == 1 ? "1 personal record" : "\(records.entries.count) personal records",
+                              systemImage: "trophy.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.orange)
+                        records.rows(limit: 2)
+                        if records.entries.count > 2 {
+                            NavigationLink {
+                                records.allRecordsPage
+                            } label: {
+                                Text("Show \(records.entries.count - 2) more")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                        }
+                    }
+                    .padding(16)
+                    .powerJackGroupedCard()
                 }
 
                 Text("Today you did")
@@ -71,4 +92,86 @@ struct ExerciseSummaryView: View {
         duration: 3125,
         onContinue: {}
     )
+}
+
+
+struct WorkoutSummaryRecords {
+    let entries: [LiftRecord]
+    private let history: StudyHistory
+
+    init(workout: String, history: StudyHistory) {
+        self.history = history
+        let keys = Set(history.sessions.lazy.filter { $0.workout == workout }.map(\.key))
+        entries = LiftRecord.all(in: history.sessions.filter { keys.contains($0.key) })
+            .filter { $0.workout == workout }
+            .sorted {
+                let order = $0.name.localizedStandardCompare($1.name)
+                if order != .orderedSame { return order == .orderedAscending }
+                return ($0.key, $0.reps, $0.load) < ($1.key, $1.reps, $1.load)
+            }
+    }
+
+    @ViewBuilder
+    func rows(limit: Int) -> some View {
+        let groups = Dictionary(grouping: entries.prefix(limit), by: \.key)
+        let keys = entries.prefix(limit).map(\.key).reduce(into: [String]()) { keys, key in
+            if keys.last != key { keys.append(key) }
+        }
+        ForEach(keys, id: \.self) { key in
+            if let records = groups[key], let first = records.first {
+                if key != keys.first { Divider() }
+                NavigationLink {
+                    liftPage(key)
+                } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(first.name).font(.body.weight(.semibold))
+                            ForEach(records) { record in
+                                HStack {
+                                    Text(record.setLabel(unit: history.unit))
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Text(record.improvementLabel(unit: history.unit))
+                                        .fontWeight(.semibold)
+                                }
+                                .font(.subheadline.monospacedDigit())
+                            }
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .padding(.top, 5)
+                    }
+                    .foregroundStyle(.primary)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    var allRecordsPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("\(entries.count) new records this workout")
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 12) {
+                    rows(limit: entries.count)
+                }
+                .padding(16)
+                .powerJackGroupedCard()
+            }
+            .padding(16)
+        }
+        .navigationTitle("Personal records")
+        .toolbarVisibility(.hidden, for: .tabBar)
+    }
+
+    private func liftPage(_ key: String) -> some View {
+        LiftPage(lift: LiftSummary(key: key, sessions: history.sessions, today: history.today,
+                                   calendar: history.calendar, seconds: history.setSeconds(forExercise: key)),
+                 unit: history.unit)
+            .toolbarVisibility(.hidden, for: .tabBar)
+    }
 }

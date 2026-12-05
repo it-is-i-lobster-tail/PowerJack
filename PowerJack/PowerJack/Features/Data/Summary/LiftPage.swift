@@ -44,7 +44,7 @@ struct LiftPage: View {
                 .foregroundStyle(.orange)
             ForEach(records) { record in
                 HStack(alignment: .firstTextBaseline) {
-                    Text("\(record.reps) × \(DataFormat.load(record.load, unit)) \(unit.symbol)")
+                    Text(record.setLabel(unit: unit))
                         .font(.title3.weight(.semibold)).monospacedDigit()
                     Spacer()
                     Text(DataFormat.relativeDay(record.date, today: lift.today, calendar: lift.calendar).capitalizedFirst)
