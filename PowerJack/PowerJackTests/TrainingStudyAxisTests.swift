@@ -35,7 +35,7 @@ extension TrainingStudyTests {
     private func check(_ study: StudyResult, in chosen: DateInterval, period: ChartRange) {
         let name = "\(study.id.caption) \(period.label) \(study.presentation)"
         switch study.figure {
-        case .traces(let series, true), .liftPanels(let series):
+        case .traces(let series, true):
             let domain = study.dateDomain(for: series)
             #expect(domain.start >= chosen.start && domain.end <= chosen.end, "\(name) date axis")
             let ticks = StudyAxisPlan.timeTicks(in: domain)

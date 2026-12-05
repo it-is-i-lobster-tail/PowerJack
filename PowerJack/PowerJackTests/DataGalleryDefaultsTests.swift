@@ -36,11 +36,21 @@ struct DataGalleryDefaultsTests {
     @Test("Gallery tiles keep a chart's fixed name whatever it shows. Searches name what they show")
     func fixedNames() {
         let history = importedHistory()
-        let custom = history.result(for: .strength, options: StudyOptions(range: .yearToDate, exerciseKeys: [Self.squat]))
-        #expect(custom.galleryName(fixed: true) == TrainingStudy.strength.genericName)
-        #expect(custom.galleryAccessibilityName(fixed: true) == TrainingStudy.strength.genericName)
+        let custom = history.result(for: .totalLifted, options: StudyOptions(range: .yearToDate, exerciseKeys: [Self.squat]))
+        #expect(custom.galleryName(fixed: true) == TrainingStudy.totalLifted.genericName)
+        #expect(custom.galleryAccessibilityName(fixed: true) == TrainingStudy.totalLifted.genericName)
         #expect(custom.galleryName(fixed: false) == custom.galleryCaption)
-        #expect(custom.galleryName(fixed: false) != TrainingStudy.strength.genericName)
+        #expect(custom.galleryName(fixed: false) != TrainingStudy.totalLifted.genericName)
+    }
+
+    @Test("Looks fade, so one from long ago counts less than one today")
+    func recentLooksWin() {
+        let old = Self.calendar.date(byAdding: .day, value: -60, to: Self.today)!
+        let interest = ChartInterest()
+            .noting(lifts: [Self.curl], muscles: [], now: old)
+            .noting(lifts: [Self.curl], muscles: [], now: old)
+            .noting(lifts: [Self.squat], muscles: [], now: Self.today)
+        #expect(interest.score(lift: Self.squat, now: Self.today) > interest.score(lift: Self.curl, now: Self.today))
     }
 
     @Test("The gallery hides empty charts. A search lists them apart, each with its reason")
