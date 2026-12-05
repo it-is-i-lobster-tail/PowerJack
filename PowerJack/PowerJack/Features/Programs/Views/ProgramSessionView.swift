@@ -19,11 +19,13 @@ struct ProgramSessionView: View {
     /// Totals for the workout just finished, shown until the user taps Continue.
     @State private var summary: [MuscleSetCount] = []
     @State private var summaryDuration: TimeInterval?
+    @State private var summaryRecords: WorkoutSummaryRecords?
 
     var body: some View {
         Group {
             if !summary.isEmpty {
-                ExerciseSummaryView(setCounts: summary, duration: summaryDuration, onContinue: continueAfterSummary)
+                ExerciseSummaryView(setCounts: summary, duration: summaryDuration,
+                                    records: summaryRecords, onContinue: continueAfterSummary)
                     .transition(.push(from: .trailing))
             } else if let workout = program.nextWorkout {
                 WorkoutDetailView(
@@ -55,6 +57,11 @@ struct ProgramSessionView: View {
             leave()
         } else {
             summaryDuration = workout.duration()
+            if let week = workout.programWeekValue, let owner = week.programValue {
+                let key = HistoryParts.workoutKey(workout, in: week, of: owner)
+                let history = StudyHistory(context: modelContext, unit: .current)
+                summaryRecords = WorkoutSummaryRecords(workout: key, history: history)
+            }
             summary = setCounts
         }
     }

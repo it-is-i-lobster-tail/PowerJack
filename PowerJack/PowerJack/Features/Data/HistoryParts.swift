@@ -128,10 +128,15 @@ extension HistoryParts {
         return exercises.count - 1
     }
 
+    static func workoutKey(_ workout: PowerJack.Workout, in week: ProgramWeek, of program: Program) -> String {
+        let pid = program.syncID?.uuidString ?? String(describing: program.persistentModelID)
+        return "\(pid)/\(week.order)/\(workout.order)"
+    }
+
     /// One program workout's sessions, as `StudyHistory` reads them.
     mutating func part(of workout: PowerJack.Workout, in week: ProgramWeek, of program: Program) -> Workout {
         let pid = program.syncID?.uuidString ?? String(describing: program.persistentModelID)
-        let key = "\(pid)/\(week.order)/\(workout.order)"
+        let key = Self.workoutKey(workout, in: week, of: program)
         let dated = workout.status == .planned ? nil : Self.date(of: workout)
         let summary = StudyWorkout(key: key, status: workout.status, began: workout.startedAt,
             ended: workout.endedAt ?? (workout.isFinished ? dated : nil),

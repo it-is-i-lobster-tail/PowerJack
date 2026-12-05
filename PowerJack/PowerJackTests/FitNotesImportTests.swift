@@ -126,7 +126,7 @@ struct FitNotesImportTests {
 
         var options = StudyOptions()
         options.range = .all
-        for study in [TrainingStudy.weeklySets, .records, .strength] {
+        for study in [TrainingStudy.weeklySets, .strength] {
             #expect(history.result(for: study, options: options).figure != nil, "\(study.caption) should show imported sets")
         }
     }

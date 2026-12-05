@@ -78,11 +78,29 @@ struct DataSummaryTests {
             Self.session(Self.date(9, 15), [(5, 245), (15, 300), (8, 200)]),
             Self.lift("curl", Self.date(9, 15), muscle: .biceps, loaded: false, [(5, 0), (8, 0)]),
         ]
-        let records = LiftRecord.all(in: sessions)
+        let records = LiftRecord.recent(in: sessions, today: Self.date(9, 15), calendar: Self.calendar)
         // Sept 1 sets the bar. Sept 8 beats 5 reps once, at its heaviest; 3 reps went lighter.
         #expect(records.map { $0.reps } == [5])
         #expect(records.first?.load == 2450)
         #expect(records.first?.date == Self.date(9, 8))
+    }
+
+    @Test("Timed holds compare the same duration or weight, including bodyweight holds")
+    func holdRecords() {
+        var old = Self.lift("weighted-plank", Self.date(9, 1), [(6, 30), (10, 25)])
+        old.timed = true
+        var new = Self.lift("weighted-plank", Self.date(9, 8), [(6, 35), (12, 25)])
+        new.timed = true
+        var plank = Self.lift("plank", Self.date(9, 1), loaded: false, [(9, 0)])
+        plank.timed = true
+        var longer = Self.lift("plank", Self.date(9, 8), loaded: false, [(12, 0), (10, 0)])
+        longer.timed = true
+
+        let records = LiftRecord.all(in: [new, old, longer, plank])
+        #expect(records.map(\.workout).allSatisfy { $0 == new.workout })
+        #expect(records.filter { $0.key == new.key }.map(\.improvement) == [.load(50), .count(2)])
+        #expect(records.filter { $0.key == plank.key }.map(\.improvement) == [.count(3)])
+        #expect(records.first(where: { $0.key == plank.key })?.setLabel(unit: .pounds) == "1:00 hold")
     }
 
     // MARK: Home
@@ -146,11 +164,36 @@ struct DataSummaryTests {
         sessions.append(Self.lift("bench", Self.date(11, 23), workout: sessions.last!.workout, [(5, 200)]))
         let usual = try #require(DataSummary(sessions: sessions, today: Self.today, calendar: Self.calendar).workouts)
         #expect(usual.done == 1, "Two lifts in one workout count once")
-        #expect(usual.goal == 3)
-        #expect(usual.weeks.count == 12)
-        #expect(usual.weeks.last == 1)
+        #expect(usual.goal == nil)
+        #expect(usual.usual == 3)
+        let days = usual.days(in: usual.currentWeek)
+        #expect(days.count == 7)
+        #expect(usual.byDay[days[0]]?.first?.exercises.count == 2)
+        sessions.append(Self.session(Self.date(11, 23), workout: "second", [(8, 100)]))
         let planned = DataSummary(sessions: sessions, today: Self.today, calendar: Self.calendar, plannedPerWeek: 4)
         #expect(planned.workouts?.goal == 4)
+        #expect(planned.workouts?.usual == nil)
+        #expect(planned.workouts?.byDay[days[0]]?.count == 2)
+    }
+
+    @Test("Usually counts rest weeks and weights recent weeks more across one year")
+    func usualWorkoutFade() {
+        func result(heavyFirst: Bool) -> Int? {
+            var sessions: [StudySession] = []
+            for age in 1...52 {
+                let count = (age <= 26) == heavyFirst ? 5 : 1
+                for index in 0..<count {
+                    sessions.append(Self.session(Self.daysAgo(7 * age), workout: "\(age)-\(index)", [(5, 100)]))
+                }
+            }
+            return DataSummary(sessions: sessions, today: Self.today, calendar: Self.calendar).workouts?.usual
+        }
+        #expect(result(heavyFirst: true) == 4)
+        #expect(result(heavyFirst: false) == 2)
+        let recent = Self.session(Self.daysAgo(21), [(5, 100)])
+        let expired = Self.session(Self.daysAgo(371), [(5, 100)])
+        #expect(DataSummary(sessions: [recent], today: Self.today, calendar: Self.calendar).workouts?.usual == 0)
+        #expect(DataSummary(sessions: [expired], today: Self.today, calendar: Self.calendar).workouts?.usual == nil)
     }
 
     @Test("No history leaves every card empty")
@@ -241,18 +284,30 @@ struct DataSummaryTests {
         #expect(summary.recordKeys == ["squat"])
     }
 
-    @Test("A lift's page pins only the records from the last 30 days, newest first")
+    @Test("A lift's page pins only the standing record for each rep count from the last 30 days, in rep order")
     func newRecords() {
+        let key = "row"
         let sessions = [
-            Self.session(Self.date(9, 1), [(5, 225), (3, 245)]),
-            Self.session(Self.date(10, 1), [(5, 230)]),
-            Self.session(Self.date(11, 20), [(5, 240), (3, 250)]),
+            Self.lift(key, Self.daysAgo(60), muscle: .back, [(7, 55), (9, 40), (12, 35)]),
+            Self.lift(key, Self.daysAgo(35), muscle: .back, [(12, 45)]),
+            Self.lift(key, Self.daysAgo(14), muscle: .back, [(7, 60), (9, 50)]),
+            Self.lift(key, Self.daysAgo(7), muscle: .back, [(7, 65)]),
+            Self.lift(key, Self.daysAgo(1), muscle: .back, [(7, 65), (9, 45)]),
         ]
-        let lift = LiftSummary(key: "squat", sessions: sessions, today: Self.today, calendar: Self.calendar)
-        // Oct 1 was a record too, but more than 30 days ago.
-        #expect(lift.newRecords.map(\.date) == [Self.date(11, 20), Self.date(11, 20)])
-        #expect(Set(lift.newRecords.map(\.reps)) == [3, 5])
-        #expect(LiftSummary(key: "squat", sessions: Array(sessions.prefix(2)), today: Self.today,
+        let today = Self.today
+        let records = LiftSummary(key: key, sessions: sessions, today: today, calendar: Self.calendar).newRecords
+        #expect(records.map(\.reps) == [7, 9])
+        #expect(records.map(\.load) == [650, 500])
+        #expect(records.map(\.date) == [Self.daysAgo(7), Self.daysAgo(14)])
+        let curls = [
+            Self.lift("curl", Self.daysAgo(45), muscle: .biceps, [(7, 20)]),
+            Self.lift("curl", Self.daysAgo(3), muscle: .biceps, [(7, 25)]),
+        ]
+        let home = DataSummary(sessions: curls + sessions, today: today, calendar: Self.calendar)
+        #expect(home.records.filter { $0.key == key } == records)
+        #expect(home.records.map(\.reps) == [7, 7, 9])
+        #expect(home.records.filter { $0.reps == 7 }.map(\.key) == ["curl", key])
+        #expect(LiftSummary(key: key, sessions: Array(sessions.prefix(2)), today: today,
                             calendar: Self.calendar).newRecords.isEmpty)
     }
 
