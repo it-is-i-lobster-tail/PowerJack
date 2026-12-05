@@ -21,6 +21,14 @@ struct ChartSearchTests {
         #expect(results.answer == nil)
     }
 
+    @Test("Push lists the estimated maxes of every matching loaded lift in gallery order")
+    func pushEstimatedMaxes() throws {
+        let filter = try #require(search("push").exerciseFilter)
+        let summary = DataSummary(sessions: history.sessions, today: history.today, calendar: history.calendar)
+        #expect(summary.exercises.filter(filter.matches).map(\.key) == [F.bench.key, F.incline.key])
+        #expect(search("push this month").exerciseFilter == nil)
+    }
+
     @Test("A lift search ranks strength first and keeps every chart on that lift")
     func liftSearch() throws {
         let results = search("bench progress")

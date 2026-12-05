@@ -4,6 +4,7 @@ import Foundation
 /// charts that answer it best, those with data first.
 struct ChartSearchResults {
     var answer: GalleryCard?
+    var exerciseFilter: ExerciseListFilter?
     var cards: [GalleryCard] = []
     var note: String?
     var scope: [ScopeChip] = []
@@ -148,8 +149,12 @@ enum ChartSearch {
         }
         // Charts with matching history come first, in ranked order.
         let filled = cards.filter { $0.result.figure != nil }
+        let filter = query.hasScope && query.periods.isEmpty
+            ? ExerciseListFilter(name: (query.lifts.isEmpty ? query.muscleGroups : query.lifts)
+                .map(\.name).formatted(.list(type: .and)).chartTitleCased,
+                                 muscles: Set(query.muscles), keys: Set(query.exerciseKeys)) : nil
         return ChartSearchResults(
-            answer: answer, cards: filled + cards.filter { $0.result.figure == nil }, note: note,
+            answer: answer, exerciseFilter: filter, cards: filled + cards.filter { $0.result.figure == nil }, note: note,
             scope: query.scopeChips(unit: history.unit), suggestion: filled.isEmpty ? query.suggestion : nil)
     }
 
