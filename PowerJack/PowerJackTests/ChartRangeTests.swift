@@ -107,7 +107,7 @@ struct ChartRangeTests {
     @Test("Each chart opens on its own default range, and picking it again clears the choice")
     func defaults() {
         let expected: [TrainingStudy: ChartRange] = [
-            .strength: .all, .weeklySets: .threeMonths, .records: .all, .repRanges: .threeMonths,
+            .strength: .all, .weeklySets: .threeMonths, .repRanges: .threeMonths,
             .workouts: .threeMonths, .totalLifted: .yearToDate, .changes: .month, .muscleVolume: .yearToDate,
         ]
         for study in TrainingStudy.allCases {
