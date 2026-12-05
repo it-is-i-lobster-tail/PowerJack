@@ -283,6 +283,11 @@ struct StudyResult: Identifiable, Equatable {
     var setVolumeRows: [SetVolumeRow] = []
     /// The weeks Set Volume averages over, for its group pages.
     var setVolumeWeeks = 1.0
+    var groupsVolumeByExercise = false
+    var exerciseVolume: StudyPie? {
+        guard groupsVolumeByExercise, case .pies(let pies, _) = figure else { return nil }
+        return pies.first
+    }
     /// Each muscle group's lifts, for Set Volume's group pages.
     var setVolumeLifts: [String: StudyPie] = [:]
 
@@ -292,7 +297,12 @@ struct StudyResult: Identifiable, Equatable {
     var usesSetVolume: Bool { id == .weeklySets && !setVolumeRows.isEmpty }
     var displayTitle: String { title?.full ?? id.caption }
     /// What the chart shows, naming the buckets its bars count, such as "each day" over a short range.
-    var explanation: String { timeline.map { id.explanation(each: $0.noun.lowercased()) } ?? id.explanation }
+    var explanation: String {
+        if groupsVolumeByExercise {
+            return id == .weeklySets ? "Average working sets per week for each exercise." : "Completed reps for each exercise."
+        }
+        return timeline.map { id.explanation(each: $0.noun.lowercased()) } ?? id.explanation
+    }
     var galleryCaption: String { title?.caption ?? id.genericName }
     var galleryAccessibilityLabel: String { title?.full ?? id.genericName }
     /// The gallery shows each chart under one fixed name, whatever lift or dates it shows.
