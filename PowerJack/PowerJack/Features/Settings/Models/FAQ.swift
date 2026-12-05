@@ -282,7 +282,7 @@ extension FAQ {
             Entry(
                 question: "What does the Data tab show?",
                 answer: [
-                    "Charts of your training: how strong each exercise is getting, new records, sets by muscle, how often you train and more. Tap a card or chart to open it. Use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
+                    "Charts of your training: how strong each exercise is getting, new records, sets by muscle, how often you train and more. Tap This week to see your workouts on a calendar. Open a chart and use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
                     "For each exercise and rep count, you see your heaviest record if you set it in the last 30 days. For timed exercises, you can also see when you held the same weight for longer.",
                     "Each graph has its own expand button to see it full screen and share it. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
                 ]
@@ -643,6 +643,14 @@ extension FAQ {
             ),
         ]),
         Topic(title: "Charts", entries: [
+            Entry(
+                question: "How do I find the workouts I logged on a day?",
+                answer: [
+                    "In Data, tap This week. Use the arrows to change months, then tap a date to see its workouts below the calendar. A check means one workout. A number means you logged more than one. Tap a workout to see its sets.",
+                    .screenshot(.init(image: "FAQ/workout-calendar", description: "Workout history, with a logged day circled and its workout below.")),
+                    "Goal is your active program’s workouts per week. Without a program, Usually is your weekly average, rounded to a whole workout. It looks back up to 52 finished weeks, starting with your first logged week. Weeks off count, and each newer week carries a little more weight. You’ll see just the workout count until there’s history in that window.",
+                ]
+            ),
             Entry(
                 question: "How do I change a chart's dates?",
                 answer: [
