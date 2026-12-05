@@ -223,13 +223,17 @@
   "How do I find a chart?": {
     "code": [
       {
+        "file": "PowerJack/PowerJack/Features/Data/Search/ChartSearch.swift",
+        "lines": "standardStudies|showAnswer|generated:"
+      },
+      {
         "file": "PowerJack/PowerJack/Features/Data/Search/SearchIdeas.swift"
       },
       {
         "file": "PowerJack/PowerJack/Features/Data/Search/ChartAnswer.swift"
       }
     ],
-    "fingerprint": "95b8139a7d8ca0d5"
+    "fingerprint": "06479b71ce948d90"
   },
   "Can I keep my favorite charts?": {
     "code": [
@@ -665,13 +669,17 @@
   "How do I graph a question in Data?": {
     "code": [
       {
+        "file": "PowerJack/PowerJack/Features/Data/ProgramDataView.swift",
+        "lines": "Standard charts|More standard charts|SearchGraphCard"
+      },
+      {
         "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraph.swift"
       },
       {
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/GraphReadout.swift"
       }
     ],
-    "fingerprint": "33a5e3b66ff51e4f"
+    "fingerprint": "f78f2b22c686fa59"
   },
   "How do I see the numbers behind a search graph?": {
     "code": [
@@ -693,7 +701,7 @@
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraphPage.swift"
       }
     ],
-    "fingerprint": "9a3600c3fdd7af3d"
+    "fingerprint": "40bca03e6e8dcc1d"
   },
   "Can I pick which exercises Estimated 1RM shows?": {
     "code": [
