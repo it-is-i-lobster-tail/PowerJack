@@ -12,6 +12,9 @@ struct DataHome: View {
         VStack(alignment: .leading, spacing: 16) {
             if let top = summary.lifts.first {
                 StrengthCard(top: top, others: Array(summary.lifts.dropFirst()), records: summary.records.count, unit: unit)
+            } else if !summary.records.isEmpty {
+                RecentRecordsLink(count: summary.records.count)
+                    .powerJackGroupedCard()
             }
             if !summary.muscles.isEmpty {
                 MuscleWeekCard(muscles: summary.muscles)
@@ -140,21 +143,7 @@ private struct StrengthCard: View {
             }
             if records > 0 {
                 Divider().padding(.leading, 16)
-                NavigationLink(value: DataRoute.records) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "trophy.fill").foregroundStyle(.orange)
-                        Text("\(records) new \(records == 1 ? "record" : "records") in the last \(DataSummary.recordDays) days")
-                            .font(.subheadline)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens recent records.")
-                .accessibilityIdentifier("data.home.records")
+                RecentRecordsLink(count: records)
             }
         }
         .powerJackGroupedCard()
@@ -165,6 +154,28 @@ private struct StrengthCard: View {
             }
             plannedMaxes = found
         }
+    }
+}
+
+private struct RecentRecordsLink: View {
+    let count: Int
+
+    var body: some View {
+        NavigationLink(value: DataRoute.records) {
+            HStack(spacing: 8) {
+                Image(systemName: "trophy.fill").foregroundStyle(.orange)
+                Text("\(count) new \(count == 1 ? "record" : "records") in the last \(DataSummary.recordDays) days")
+                    .font(.subheadline)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens recent records.")
+        .accessibilityIdentifier("data.home.records")
     }
 }
 
