@@ -173,7 +173,7 @@ struct SearchGraphTests {
 
     @Test func builtInChartsAndCustomGraphsShareSearchResults() throws {
         let saved = SavedStudyViews(data: Data())
-        for (text, first) in [("bench weight vs reps", TrainingStudy.records), ("bench 1 rep max by month", .strength)] {
+        for (text, first) in [("bench weight vs reps", TrainingStudy.strength), ("bench 1 rep max by month", .strength)] {
             let results = ChartSearch.results(for: ChartQuery(text, history: history), plan: ChartSearchPlan(charts: [.totalWeightLifted], total: nil), history: history,
                                               saved: saved, index: ChartIndex(encoder: nil))
             #expect(results.generated != nil)
