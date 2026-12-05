@@ -119,7 +119,7 @@ private struct StudyGallery: View {
                         }
                     } else if home {
                         DataHome(summary: summary, unit: history.unit)
-                        charts(layout, favorites: favorites, searching: false, belowHome: true)
+                        charts(layout, favorites: favorites, searching: false, home: summary)
                     } else {
                         charts(layout, favorites: favorites, searching: searching)
                     }
@@ -188,12 +188,16 @@ private struct StudyGallery: View {
                 switch route {
                 case .lift(let key):
                     LiftPage(lift: LiftSummary(key: key, sessions: history.sessions, today: history.today,
-                                               calendar: history.calendar), unit: history.unit)
+                                               calendar: history.calendar,
+                                               seconds: history.setSeconds(forExercise: key)), unit: history.unit)
                         .onAppear { noteInterest(StudyOptions(exerciseKeys: [key])) }
                 case .muscle(let muscle):
                     MusclePage(muscle: muscle, sessions: history.sessions, today: history.today, calendar: history.calendar)
                 case .records:
                     RecordsPage(records: summary.records, unit: history.unit, today: history.today, calendar: history.calendar)
+                case .exercises:
+                    ExercisesPage(exercises: summary.exercises, recordKeys: summary.recordKeys, unit: history.unit,
+                                  today: history.today, calendar: history.calendar)
                 case .customGraph(let id):
                     CustomGraphPage(history: history, savedID: id)
                 }
@@ -288,8 +292,10 @@ private struct StudyGallery: View {
 
     /// The chart gallery: favorites, then every chart, or a search's charts.
     /// Below the home cards, a heading sets the tiles apart from the cards above.
+    /// `home` is the Data home's summary when the charts sit below it, which adds the Exercises tile.
     @ViewBuilder private func charts(_ layout: GalleryLayout, favorites: [GalleryCard], searching: Bool,
-                                     belowHome: Bool = false) -> some View {
+                                     home: DataSummary? = nil) -> some View {
+        let belowHome = home != nil
         let shown = layout.shown
         let empty = layout.empty
         // Saved graphs show only on the gallery. A starred one shows under Favorites instead of with the rest.
@@ -314,6 +320,9 @@ private struct StudyGallery: View {
             tile(answer, expanded: true, fixedName: false)
         }
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+            if let home, !home.exercises.isEmpty {
+                ExercisesTile(exercises: home.exercises, unit: history.unit)
+            }
             ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
             // Saved graphs, then the Custom Graph tile, always last.
             ForEach(graphs.filter { !$0.isFavorite }) { savedTile($0) }
