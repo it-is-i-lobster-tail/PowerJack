@@ -284,7 +284,7 @@ private struct WorkoutWeekCard: View {
     }
 }
 
-/// Every record from the last 30 days, newest first.
+/// Standing records from the last 30 days across all exercises.
 struct RecordsPage: View {
     let records: [LiftRecord]
     let unit: WeightUnit
