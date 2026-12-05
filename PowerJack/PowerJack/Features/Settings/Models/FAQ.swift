@@ -693,6 +693,7 @@ extension FAQ {
                 answer: [
                     "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. New records from the last 30 days are on the Strength card at the top of the Data tab.",
                     .screenshot(.init(image: "FAQ/chart-gallery", description: "The Data tab's chart tiles, circled.")),
+                    "Search for a muscle and volume, like “back volume,” to see which exercises contributed the most reps and sets per week. Tap either preview for the full breakdown.",
                     "Open any chart to see it bigger, change its dates, or star it to keep it in Favorites.",
                 ]
             ),

@@ -435,7 +435,9 @@ private struct StudyGallery: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
-                if study.figure != nil {
+                if let pie = study.exerciseVolume, !pie.slices.isEmpty {
+                    ExerciseVolumePreview(pie: pie, weeks: study.id == .weeklySets ? study.setVolumeWeeks : nil)
+                } else if study.figure != nil {
                     StudyThumbnail(study: display.miniChart)
                         .aspectRatio(expanded ? 2.4 : 1.7, contentMode: .fit)
                         .padding(.top, 4)
@@ -466,10 +468,41 @@ private struct StudyGallery: View {
                 }
             }
         }
-        .accessibilityLabel(study.galleryAccessibilityName(fixed: fixedName) + (expanded ? ". " + study.summary : ""))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(study.galleryAccessibilityName(fixed: fixedName) + (expanded ? ". " + study.summary : ""), isEnabled: study.exerciseVolume == nil)
         .accessibilityHint(study.figure == nil ? "No matching history. Opens chart details." : "Opens full-size chart.")
         .accessibilityIdentifier(card.id.favorite != nil ? "data.favorite.\(study.id.rawValue)"
                                  : expanded ? "data.answer" : "data.study.\(study.id.rawValue)")
+    }
+}
+
+private struct ExerciseVolumePreview: View {
+    let pie: StudyPie
+    let weeks: Double?
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(pie.slices.prefix(3)), id: \.self) { lift in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(lift.name).font(.caption.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                    Text(value(for: lift)).font(.caption2).foregroundStyle(.secondary)
+                    if weeks != nil {
+                        GeometryReader { area in
+                            Capsule().fill(lift.ink(scheme))
+                                .frame(width: area.size.width * lift.value / (pie.slices.first?.value ?? 1))
+                        }
+                        .frame(height: 4)
+                    }
+                }
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func value(for lift: StudyPie.Slice) -> String {
+        if let weeks { return "\((lift.value / weeks).studyNumber) sets/week" }
+        return "\(lift.text) reps · \(StudyPie.percent(pie.share(lift)))"
     }
 }
 
