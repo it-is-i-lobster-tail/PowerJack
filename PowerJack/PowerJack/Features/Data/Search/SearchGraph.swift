@@ -5,11 +5,25 @@ import Foundation
 struct SearchGraph {
     let config: GraphConfig
     let graph: CustomGraph
+    /// The graph explains the single number the question asked for.
+    let accompaniesAnswer: Bool
+    private let namedStudy: TrainingStudy?
+
+    /// Built-in views of the same observations, before the broader text matches.
+    var standardStudies: [TrainingStudy] {
+        let related: [TrainingStudy] = switch config.settings.metric {
+        case .sets: [.weeklySets, .repRanges]
+        case .reps, .averageReps: [.repRanges, .muscleVolume]
+        case .estimatedMax, .maximumReps: [.strength, .records]
+        case .weightMoved: [.totalLifted, .weeklySets]
+        case .heaviest: [.records, .strength]
+        case .workouts, .setTime: [.workouts]
+        }
+        return [namedStudy].compactMap { $0 } + related
+    }
 
     init?(_ query: ChartQuery, history: StudyHistory) {
-        // "1 rep max" names a metric. Other numbers constrain the selected sets and need a matching filter.
-        let oneRepMax = query.parameters == [.reps: 1] && query.mentions(["1 rep max"])
-        guard !query.isEmpty, query.periods.count <= 1, query.parameters.isEmpty || oneRepMax,
+        guard !query.isEmpty, query.periods.count <= 1, query.parameters.isEmpty,
               query.unloggedLifts.isEmpty, UnrecordedMeasure.reason(for: query) == nil else { return nil }
 
         // A lift named "Machine Row" or a date containing "week" must not choose a metric or axis.
@@ -34,12 +48,65 @@ struct SearchGraph {
         let filter = GraphFilter(exercises: Set(query.exerciseKeys), muscles: Set(muscles))
         let sets = GraphSet.sets(in: history)
         let interval = config.interval(today: history.today, calendar: history.calendar)
-        guard let settings = intent.settings(filter: filter, scoped: query.hasScope || !query.periods.isEmpty,
-                                             sets: sets, sessions: history.sessions, interval: interval) else { return nil }
+        let nameWords = words.filter { !["show", "my", "the", "for", "in", "chart"].contains($0) }
+        namedStudy = TrainingStudy.allCases.first { SearchWords.tokens($0.genericName).map(SearchWords.singular) == nameWords }
+        let parsed: (GraphSettings, Bool)?
+        if let namedStudy {
+            let asksForRecords = namedStudy == .records && (query.hasScope || !query.periods.isEmpty)
+            parsed = (namedStudy.companion(filter: filter), asksForRecords)
+        } else {
+            parsed = intent.settings(filter: filter, scoped: query.hasScope || !query.periods.isEmpty,
+                                     sets: sets, sessions: history.sessions, interval: interval,
+                                     scalarMetric: AnswerMetric.named(by: query)?.graphMetric)
+        }
+        guard let (recipe, accompaniesAnswer) = parsed else { return nil }
+        var settings = recipe
+        if accompaniesAnswer, !filter.muscles.isEmpty, query.muscleGroups.contains(where: { $0.muscles.count > 1 }) {
+            // A scalar for "arms" combines biceps and triceps. Keep that same subject in the trend.
+            guard query.muscleGroups.count == 1 else { return nil }
+            settings.grouping = .none
+            if settings.axis == .date { settings.style = settings.metric.adds ? .bar : .line }
+        }
+        self.accompaniesAnswer = accompaniesAnswer
         config.settings = settings
         self.config = config
         graph = CustomGraph(sets: sets, settings: settings, interval: interval, unit: history.unit,
                             calendar: history.calendar, today: history.today)
+    }
+}
+
+private extension TrainingStudy {
+    /// Searching a chart's name keeps its original tile and adds an editable view of the same training.
+    func companion(filter: GraphFilter) -> GraphSettings {
+        let perLift: GraphGrouping = filter.exercises.count == 1 ? .none : .lift
+        var settings: GraphSettings
+        switch self {
+        case .strength: settings = GraphSettings(metric: .estimatedMax, grouping: perLift, style: .line)
+        case .records: settings = GraphSettings(metric: .heaviest, axis: .reps, grouping: perLift)
+        case .weeklySets: settings = GraphSettings(metric: .sets, grouping: .muscle, dateInterval: .week)
+        case .repRanges, .muscleVolume: settings = GraphSettings(metric: .reps, axis: .muscle)
+        case .totalLifted: settings = GraphSettings(metric: .weightMoved, axis: .lift)
+        case .changes: settings = GraphSettings(metric: .reps, grouping: perLift, dateInterval: .week)
+        case .workouts: settings = GraphSettings(metric: .workouts, dateInterval: .week)
+        }
+        settings.filter = filter
+        return settings
+    }
+}
+
+private extension AnswerMetric {
+    /// Only pair a numeric answer with a graph when both count the same kind of working set.
+    var graphMetric: GraphMetric? {
+        switch self {
+        case .workingSets: .sets
+        case .totalReps: .reps
+        case .maximumReps: .maximumReps
+        case .averageReps: .averageReps
+        case .volumeLoad: .weightMoved
+        case .maximumLoad: .heaviest
+        case .peakEstimate: .estimatedMax
+        case .latestEstimate, .workoutCount, .workoutMinutes, .averageMinutes, .averageRIR, .lastTrained, .sessionsPerWeek: nil
+        }
     }
 }
 
@@ -197,7 +264,7 @@ private struct GraphIntent {
     }
 
     func settings(filter: GraphFilter, scoped: Bool, sets: [GraphSet], sessions: [StudySession],
-                  interval: DateInterval?) -> GraphSettings? {
+                  interval: DateInterval?, scalarMetric: GraphMetric?) -> (GraphSettings, Bool)? {
         var terms = GraphTerms(words: words)
         let progress = ["progress", "progression", "progressed", "improved", "improving", "stronger", "strength"]
             .contains(where: terms.contains)
@@ -230,7 +297,7 @@ private struct GraphIntent {
                 }
                 settings.style = .scatter
                 settings.grouping = layout.grouping ?? inferredGroup ?? .none
-                return settings
+                return (settings, false)
             }
             // In "bench vs squat by month" the exercise parser already consumed both compared subjects.
             guard inferredGroup != nil else { return nil }
@@ -240,7 +307,9 @@ private struct GraphIntent {
         let measure = measure(terms.words)
         guard measure.valid else { return nil }
         let asksForLayout = layout.axis != nil || layout.trend || layout.grouping != nil || layout.style != nil || asksToPlot
-        guard !scalar || asksForLayout, measure.metric != nil || asksForLayout || scoped else { return nil }
+        let accompaniesAnswer = scalar && !asksForLayout
+        guard !accompaniesAnswer || (scalarMetric != nil && scalarMetric == measure.metric),
+              measure.metric != nil || asksForLayout || scoped else { return nil }
         // Phrases containing only grammatical filler are not named subjects or measurements.
         if !asksForLayout, measure.metric == nil, !terms.words.allSatisfy({ ["and", "or", "in", "for"].contains($0) }) {
             return nil
@@ -263,7 +332,7 @@ private struct GraphIntent {
             settings.axis = inferredGroup == .lift ? .lift : .muscle
             group = nil
         } else {
-            let time = layout.trend || layout.grouping != nil || inferredGroup != nil || !filter.exercises.isEmpty
+            let time = accompaniesAnswer || layout.trend || layout.grouping != nil || inferredGroup != nil || !filter.exercises.isEmpty
                 || settings.metric == .workouts || layout.style == .line
             settings.axis = time ? .date : .lift
         }
@@ -281,6 +350,6 @@ private struct GraphIntent {
             let comparison = inferredGroup != nil && settings.grouping != .none
             settings.style = !comparison && (settings.metric.adds || settings.metric == .workouts) ? .bar : .line
         }
-        return settings
+        return (settings, accompaniesAnswer)
     }
 }

@@ -141,7 +141,8 @@ enum ChartSearch {
         }
         let volume: [TrainingStudy] = query.hasSingleMuscleSubject && query.intent == "volume"
             ? [.muscleVolume, .weeklySets, .totalLifted] : []
-        let studies = (volume + (plan?.studies ?? []) + ranked).uniqued()
+        let generated = unrecorded ? nil : SearchGraph(query, history: history)
+        let studies = (volume + (generated?.standardStudies ?? []) + (plan?.studies ?? []) + ranked).uniqued()
         let cards = studies.flatMap { study in
             (configurations[study] ?? []).map { options in
                 GalleryCard(id: GalleryCardID(study: study, exerciseKeys: options.exerciseKeys), options: options,
@@ -156,9 +157,9 @@ enum ChartSearch {
             ? ExerciseListFilter(name: (query.lifts.isEmpty ? query.muscleGroups : query.lifts)
                 .map(\.name).formatted(.list(type: .and)).chartTitleCased,
                                  muscles: Set(query.muscles), keys: Set(query.exerciseKeys)) : nil
-        let generated = unrecorded ? nil : SearchGraph(query, history: history)
+        let showAnswer = generated?.accompaniesAnswer ?? true
         return ChartSearchResults(
-            answer: generated == nil ? answer(for: query, plan: plan, history: history) : nil, generated: generated,
+            answer: showAnswer ? answer(for: query, plan: plan, history: history) : nil, generated: generated,
             exerciseFilter: filter, cards: filled + cards.filter { $0.result.figure == nil }, note: note,
             scope: query.scopeChips(unit: history.unit), suggestion: filled.isEmpty && generated?.graph.isEmpty != false ? query.suggestion : nil)
     }
@@ -175,6 +176,10 @@ enum ChartSearch {
         } else if AnswerMetric.isAsked(by: query),
                   // The model may choose what to count only when the words ask for a number without naming it.
                   let metric = AnswerMetric.named(by: query) ?? plan?.total ?? AnswerMetric(asking: query) {
+            // The scalar reader can filter sets by exact reps for these two measures.
+            guard query.parameters.keys.allSatisfy({ $0 == .reps && [.workingSets, .maximumLoad].contains(metric) }),
+                  !query.mentions(["which exercise", "which lift", "which muscle", "rank exercises", "rank lifts", "rank muscles"])
+            else { return nil }
             result = ChartAnswer.result(metric, for: query, history: history)
         } else {
             return nil
