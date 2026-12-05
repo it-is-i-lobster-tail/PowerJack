@@ -171,7 +171,7 @@ struct WorkoutSummaryRecords {
     private func liftPage(_ key: String) -> some View {
         LiftPage(lift: LiftSummary(key: key, sessions: history.sessions, today: history.today,
                                    calendar: history.calendar, seconds: history.setSeconds(forExercise: key)),
-                 unit: history.unit)
+                 unit: history.unit, workoutRecords: entries.filter { $0.key == key })
             .toolbarVisibility(.hidden, for: .tabBar)
     }
 }

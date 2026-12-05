@@ -284,7 +284,7 @@ private struct WorkoutWeekCard: View {
     }
 }
 
-/// Every record from the last 30 days, newest first.
+/// Standing records from the last 30 days across all exercises.
 struct RecordsPage: View {
     let records: [LiftRecord]
     let unit: WeightUnit
@@ -305,7 +305,7 @@ struct RecordsPage: View {
                     }
                 }
             } footer: {
-                Text("Records track heavier weights, more reps at the same weight, and longer holds.")
+                Text("Records track heavier weights at each rep count or hold duration, and longer holds at the same weight.")
             }
         }
         .navigationTitle("Records")
