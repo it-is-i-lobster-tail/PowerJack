@@ -1,11 +1,24 @@
 import Foundation
 
+/// The same exercise selection drives the search tile and its destination.
+struct ExerciseListFilter: Hashable {
+    let name: String
+    let muscles: Set<Muscle>
+    let keys: Set<String>
+
+    func matches(_ lift: DataSummary.Lift) -> Bool {
+        if !keys.isEmpty { return keys.contains(lift.key) }
+        return !muscles.isDisjoint(with: lift.primaryMuscles)
+    }
+}
+
 /// What the Data home shows: the lifter's main lifts, this week's sets per muscle, workouts this week
 /// and new records. Built once per history, since it reads every session.
 struct DataSummary {
     struct Lift: Identifiable {
         let key: String
         let name: String
+        let primaryMuscles: Set<Muscle>
         /// The same change the lift's page shows for `range`.
         let change: MaxChange?
         let now: Int
@@ -123,7 +136,8 @@ struct DataSummary {
             let trend = summary.trend(range)
             guard let now = trend.last?.tenths ?? summary.trend(.all).last?.tenths,
                   let last = summary.lastTrained else { return nil }
-            let lift = Lift(key: key, name: summary.name, change: trend.isEmpty ? nil : summary.change(range), now: now,
+            let lift = Lift(key: key, name: summary.name, primaryMuscles: Set(sessions.compactMap(\.primary)),
+                            change: trend.isEmpty ? nil : summary.change(range), now: now,
                             trend: trend, lastTrained: last, recent: sessions.filter { $0.date >= recentStart }.count)
             return (lift, sessions.count)
         }
