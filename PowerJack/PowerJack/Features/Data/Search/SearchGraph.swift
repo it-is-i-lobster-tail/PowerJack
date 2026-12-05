@@ -59,6 +59,8 @@ struct SearchGraph {
         let parsed: (GraphSettings, Bool)?
         if let namedStudy {
             parsed = (namedStudy.companion(filter: filter), false)
+        } else if words.filter({ !["show", "my", "the", "for", "in", "chart"].contains($0) }) == ["record"] {
+            parsed = (GraphSettings(metric: .heaviest, axis: .reps, grouping: filter.exercises.count > 1 ? .lift : .none, filter: filter), true)
         } else if Self.isTrainingOverview(words) {
             parsed = (GraphSettings(metric: .sets, axis: .date, filter: filter), false)
         } else {
