@@ -4,6 +4,7 @@ import Foundation
 /// charts that answer it best, those with data first.
 struct ChartSearchResults {
     var answer: GalleryCard?
+    var generated: SearchGraph?
     var exerciseFilter: ExerciseListFilter?
     var cards: [GalleryCard] = []
     var note: String?
@@ -11,7 +12,7 @@ struct ChartSearchResults {
     /// Another search to try when no chart has data.
     var suggestion: ChartQuery.Suggestion?
 
-    var isEmpty: Bool { answer == nil && cards.isEmpty }
+    var isEmpty: Bool { answer == nil && generated == nil && cards.isEmpty }
 }
 
 /// Which tiles the Data tab shows. The gallery shows only charts with data. A search shows its best
@@ -112,12 +113,12 @@ enum ChartSearch {
         guard !query.isEmpty else {
             return gallery(history: history, saved: saved, interest: interest, rank: liftRank, cache: cache)
         }
-        let answer = answer(for: query, plan: plan, history: history)
         let note = note(for: query, history: history)
         // "Did I sleep enough?" has no chart. "Did sleep help my bench?" still shows the bench's charts.
         let unrecorded = UnrecordedMeasure.reason(for: query) != nil
         if unrecorded && !query.hasScope {
-            return ChartSearchResults(answer: answer, note: note, scope: query.scopeChips(unit: history.unit))
+            return ChartSearchResults(answer: answer(for: query, plan: plan, history: history),
+                                      note: note, scope: query.scopeChips(unit: history.unit))
         }
         // Each chart configured for the search's scope. A chart that can't show the scope has none.
         let configurations = Dictionary(uniqueKeysWithValues: TrainingStudy.allCases.map { study in
@@ -155,9 +156,11 @@ enum ChartSearch {
             ? ExerciseListFilter(name: (query.lifts.isEmpty ? query.muscleGroups : query.lifts)
                 .map(\.name).formatted(.list(type: .and)).chartTitleCased,
                                  muscles: Set(query.muscles), keys: Set(query.exerciseKeys)) : nil
+        let generated = unrecorded ? nil : SearchGraph(query, history: history)
         return ChartSearchResults(
-            answer: answer, exerciseFilter: filter, cards: filled + cards.filter { $0.result.figure == nil }, note: note,
-            scope: query.scopeChips(unit: history.unit), suggestion: filled.isEmpty ? query.suggestion : nil)
+            answer: generated == nil ? answer(for: query, plan: plan, history: history) : nil, generated: generated,
+            exerciseFilter: filter, cards: filled + cards.filter { $0.result.figure == nil }, note: note,
+            scope: query.scopeChips(unit: history.unit), suggestion: filled.isEmpty && generated?.graph.isEmpty != false ? query.suggestion : nil)
     }
 
     /// Short filters answer instantly. Questions are worth a model request.

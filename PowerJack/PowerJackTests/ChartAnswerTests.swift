@@ -38,6 +38,60 @@ struct ChartAnswerTests {
         #expect(try values(question) == [expected.studyNumber], "\(question)")
     }
 
+    @Test func scalarRepMeasuresRespectTheirDenominators() throws {
+        let stale = ChartSearchPlan(charts: [], total: .maximumLoad)
+        for (query, metric, expected) in [
+            ("average cable curl reps", AnswerMetric.averageReps, 10.8),
+            ("mean reps per set for cable curl", .averageReps, 10.8),
+            ("cable curl reps per set", .averageReps, 10.8),
+            ("max cable curl reps", .maximumReps, 12.0),
+            ("total cable curl reps", .totalReps, 54.0)
+        ] {
+            let query = ChartQuery(query, history: history)
+            #expect(AnswerMetric.named(by: query) == metric)
+            let search = ChartSearch.results(for: query, plan: stale, history: history, saved: SavedStudyViews(data: Data()))
+            let answer = try #require(search.answer)
+            #expect(search.generated == nil)
+            guard case .table(let table) = answer.result.figure else { Issue.record("Expected scalar"); return }
+            #expect(table.rows.first?[2] == expected.studyNumber)
+            #expect(table.rows.first?[3] == "5")
+        }
+        for query in ["average reps per set by month", "average reps per set per week", "weekly max reps per set"] {
+            #expect(!AnswerMetric.isAsked(by: ChartQuery(query, history: history)))
+        }
+    }
+
+    @Test func timedHoldsWarmupsAndDumbbellPairs() throws {
+        var lift = try #require(history.sessions.first)
+        lift.key = "catalog:dumbbell-bench-press"
+        lift.name = "Dumbbell Bench Press"
+        lift.twoDumbbells = true
+        lift.sets = [StudySet(reps: 6, load: 200, status: .complete), StudySet(reps: 10, load: 200, status: .complete)]
+        lift.warmups = [StudySet(reps: 14, load: 100, status: .complete), StudySet(reps: 30, load: 100, status: .planned)]
+        var hold = lift
+        hold.key = "catalog:plank"
+        hold.name = "Plank"
+        hold.timed = true
+        hold.sets = [StudySet(reps: 80, load: nil, status: .complete)]
+        hold.warmups = []
+        var parts = HistoryParts()
+        parts.imported = [lift, hold]
+        let log = StudyHistory(parts: parts, unit: .pounds, today: history.today, calendar: history.calendar)
+        for (query, number, count) in [
+            ("total reps", 16.0, 2), ("maximum reps", 10.0, 2), ("average reps per set", 8.0, 2),
+            ("maximum reps including warmups", 14.0, 3), ("average reps excluding warmups", 8.0, 2),
+            ("max reps including warm-ups", 14.0, 3), ("mean reps only warm ups", 14.0, 1),
+            ("average warmup reps", 14.0, 1), ("total weight moved", 640.0, 2),
+            ("total weight moved with warmups", 920.0, 3)
+        ] {
+            let result = ChartSearch.results(for: ChartQuery(query, history: log), history: log, saved: SavedStudyViews(data: Data()))
+            let answer = try #require(result.answer, "\(query)")
+            guard case .table(let table) = answer.result.figure else { Issue.record("Expected scalar"); return }
+            #expect(table.rows.first?[2] == number.studyNumber, "\(query)")
+            #expect(table.rows.first?[3] == String(count), "\(query)")
+        }
+    }
+
     @Test("Two months or two lifts get one value each")
     func comparisons() throws {
         #expect(try values("How many sets did I do in October versus November?") == ["19", "8"])

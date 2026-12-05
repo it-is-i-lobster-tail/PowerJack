@@ -9,6 +9,26 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct DataHomeScreenTests {
+    @Test("A chart's exact values open from live search and return to the same result")
+    func inspectSearchGraph() async throws {
+        let history = ChartSearchFixture.history()
+        let query = ChartQuery("bench weight vs reps", history: history)
+        let result = try #require(SearchGraph(query, history: history))
+        let view = NavigationStack {
+            ScrollView { SearchGraphCard(result: result, scope: "All history") {} }
+        }
+        let screen = try await HostedView(view)
+        defer { screen.close() }
+        try #require(await screen.waitUntil(timeout: .seconds(10)) { screen.contains(result.graph.title) },
+                     "\(screen.labels)")
+        try #require(await screen.scroll(toShow: "Plotted values"), "\(screen.labels)")
+        try #require(await screen.tap("Plotted values"), "\(screen.labels)")
+        try #require(await screen.waitUntil { screen.contains("Done") }, "\(screen.labels)")
+        #expect(screen.labels.contains { $0.contains("195 lb") && $0.contains("5 reps") }, "\(screen.labels)")
+        try #require(await screen.tap("Done"))
+        #expect(await screen.waitUntil { !screen.contains("Done") && screen.contains("Open in Custom Graph") })
+    }
+
     @Test("The Data home shows its cards with the chart tiles below, and no separate charts page")
     func homeAndGallery() async throws {
         let store = PowerJackStore(inMemory: true)
