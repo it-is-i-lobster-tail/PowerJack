@@ -5,7 +5,7 @@ enum DataRoute: Hashable {
     case lift(String)
     case muscle(Muscle)
     case records
-    case exercises
+    case exercises(ExerciseListFilter?)
     /// A saved Custom Graph, or nil for the unsaved one.
     case customGraph(UUID?)
 }
