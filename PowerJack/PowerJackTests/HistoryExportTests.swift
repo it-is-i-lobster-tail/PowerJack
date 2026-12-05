@@ -84,6 +84,59 @@ struct HistoryExportTests {
         #expect(try String(contentsOf: url, encoding: .utf8).hasPrefix("Program #,Program ID,Program,"))
     }
 
+    @Test("Permanent deletion clears saved history and a delayed watch copy")
+    func permanentProgramDeletion() throws {
+        let context = container.mainContext
+        let workout = try makeLoggedWorkout()
+        let program = try #require(workout.programWeekValue?.programValue)
+        program.finishWorkout(workout)
+        program.assignSyncIDs()
+        let id = try #require(program.syncID)
+        let sessionID = try #require(workout.syncID)
+        let state = try #require(program.syncState)
+        let watch = PowerJackSeed.makeInMemoryContainer().mainContext
+        watch.insert(Program(snapshot: state))
+        try watch.save()
+        program.archivedAtValue = .now
+        #expect(try HistoryArchive.records(in: context).contains { $0.programID == id })
+
+        try ProgramLibrary.delete([program], in: context)
+        try context.save()
+        #expect(try !HistoryArchive.records(in: context).contains { $0.programID == id })
+        #expect(try !WorkoutLog.withSession(in: context).contains { $0.sessionID == sessionID })
+        #expect(try !SetReceipt.written(since: .distantPast, in: context).contains { $0.sessionID == sessionID })
+
+        let snapshot = try ProgramSnapshot.make(in: context, applied: [:])
+        try snapshot.apply(to: watch)
+        #expect(try watch.fetch(FetchDescriptor<Program>()).isEmpty)
+        watch.insert(Program(snapshot: state))
+        try watch.save()
+        try SyncTidyUp.run(in: watch)
+        #expect(try watch.fetch(FetchDescriptor<Program>()).isEmpty)
+    }
+
+    @Test("Older deleted programs can be purged without touching another program's history")
+    func purgeLegacyArchive() throws {
+        let context = container.mainContext
+        let workout = try makeLoggedWorkout()
+        let program = try #require(workout.programWeekValue?.programValue)
+        program.finishWorkout(workout)
+        let id = try #require(program.syncID)
+        let end = try #require(workout.endedAt)
+        try HistoryArchive.programWillBeDeleted(program, in: context)
+        program.delete()
+        try context.save()
+        let unrelated = WorkoutLog(date: end.addingTimeInterval(60), setsByMuscle: [.back: 1])
+        context.insert(unrelated)
+        try context.save()
+
+        try ProgramLibrary.delete([], historyIDs: [id], in: context)
+        try context.save()
+
+        #expect(try HistoryArchive.records(in: context).isEmpty)
+        #expect(try context.fetch(FetchDescriptor<WorkoutLog>()) == [unrelated])
+    }
+
     // MARK: Long view
 
     @Test("A finished program's sets are saved once, and the export reads the same from them")

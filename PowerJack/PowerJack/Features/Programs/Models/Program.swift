@@ -19,6 +19,9 @@ final class Program {
     @Relationship(deleteRule: .cascade, inverse: \ProgramWeek.programValue)
     var programWeeksValue: [ProgramWeek]? = []
     var lockedValue: Bool = false
+    var createdAtValue: Date?
+    var archivedAtValue: Date?
+    var isArchived: Bool { archivedAtValue != nil }
     // Copied from the template at creation, so later template edits can't change a running
     // program. Rows saved before these existed read 0 / "" / [] and fall back (see below).
     var workoutsPerWeekValue: Int = 0
@@ -51,6 +54,7 @@ final class Program {
     private static let programWeekValueMax = 12
 
     init(programLengthWeeks: Int, templateProgram: TemplateProgram) {
+        self.createdAtValue = .now
         self.programLengthWeeksValue = min(
             Self.programWeekValueMax,
             max(1, programLengthWeeks)
@@ -132,7 +136,7 @@ extension Program {
 
 extension Program: StatusProviding {
     /// A travel plan runs beside its paused program, which stays the one active program.
-    var countsAsActive: Bool { status == .active && !isTravel }
+    var countsAsActive: Bool { status == .active && !isTravel && !isArchived }
 }
 
 //

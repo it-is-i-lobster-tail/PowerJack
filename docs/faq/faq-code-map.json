@@ -883,5 +883,16 @@
       }
     ],
     "fingerprint": "a05fc72b8625f605"
+  },
+  "How do I archive, restore, or delete a program?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/ArchivedProgramsView.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramListView.swift"
+      }
+    ],
+    "fingerprint": "1bcbb75290fd6494"
   }
 }
