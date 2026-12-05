@@ -14,9 +14,9 @@ struct SearchGraph {
         let related: [TrainingStudy] = switch config.settings.metric {
         case .sets: [.weeklySets, .repRanges]
         case .reps, .averageReps: [.repRanges, .muscleVolume]
-        case .estimatedMax, .maximumReps: [.strength, .records]
+        case .estimatedMax, .maximumReps: [.strength]
         case .weightMoved: [.totalLifted, .weeklySets]
-        case .heaviest: [.records, .strength]
+        case .heaviest: [.strength]
         case .workouts, .setTime: [.workouts]
         }
         return [namedStudy].compactMap { $0 } + related
@@ -58,8 +58,7 @@ struct SearchGraph {
         namedStudy = TrainingStudy.named(in: words)
         let parsed: (GraphSettings, Bool)?
         if let namedStudy {
-            let asksForRecords = namedStudy == .records && (query.hasScope || !query.periods.isEmpty)
-            parsed = (namedStudy.companion(filter: filter), asksForRecords)
+            parsed = (namedStudy.companion(filter: filter), false)
         } else if Self.isTrainingOverview(words) {
             parsed = (GraphSettings(metric: .sets, axis: .date, filter: filter), false)
         } else {
@@ -108,7 +107,6 @@ private extension TrainingStudy {
         var settings: GraphSettings
         switch self {
         case .strength: settings = GraphSettings(metric: .estimatedMax, grouping: perLift, style: .line)
-        case .records: settings = GraphSettings(metric: .heaviest, axis: .reps, grouping: perLift)
         case .weeklySets: settings = GraphSettings(metric: .sets, grouping: .muscle, dateInterval: .week)
         case .repRanges, .muscleVolume: settings = GraphSettings(metric: .reps, axis: .muscle)
         case .totalLifted: settings = GraphSettings(metric: .weightMoved, axis: .lift)
