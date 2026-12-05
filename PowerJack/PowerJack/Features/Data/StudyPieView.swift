@@ -129,6 +129,7 @@ private struct StudyDonut: View {
     @State private var fingerTurn: Double?
     /// True once the finger has moved far enough to spin rather than tap.
     @State private var spinning = false
+    @State private var bumperTicks = 0
     @State private var coast: Task<Void, Never>?
     @Environment(\.colorScheme) private var scheme
 
@@ -152,13 +153,24 @@ private struct StudyDonut: View {
                 if tapPicked != nil {
                     let radius = min(geometry.size.width, geometry.size.height) / 2
                     let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                    let seams = pie.seamTurns
+                    if !seams.isEmpty {
+                        Capsule()
+                            .fill(.primary)
+                            .frame(width: 3, height: 8)
+                            .background(Capsule().stroke(.background, lineWidth: 2))
+                            .position(x: center.x, y: center.y - radius * 0.92)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
                     middle.frame(width: radius).position(center)
                     Color.clear
                         .contentShape(Ring(center: center, inner: radius * 0.5, outer: radius * 1.05), eoFill: true)
-                        .gesture(spinOrTap(center: center))
+                        .gesture(spinOrTap(center: center, seams: seams))
                 }
             }
         }
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.45), trigger: bumperTicks)
         .onDisappear { coast?.cancel() }
     }
 
@@ -188,7 +200,7 @@ private struct StudyDonut: View {
 
     /// Dragging round the ring turns the donut with the finger, and a flick lets it coast to a stop.
     /// A touch that barely moves is a tap: it picks the slice under it, or taps the picked one again.
-    private func spinOrTap(center: CGPoint) -> some Gesture {
+    private func spinOrTap(center: CGPoint, seams: [Double]) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { drag in
                 if fingerTurn == nil {
@@ -198,13 +210,13 @@ private struct StudyDonut: View {
                 if hypot(drag.translation.width, drag.translation.height) >= 10 { spinning = true }
                 guard spinning, let last = fingerTurn else { return }
                 let now = PieTurn.turn(of: drag.location, from: center)
-                rotation.wrappedValue += .degrees(PieTurn.step(from: last, to: now) * 360)
+                _ = advance(by: PieTurn.step(from: last, to: now) * 360, seams: seams)
                 fingerTurn = now
             }
             .onEnded { drag in
                 defer { fingerTurn = nil; spinning = false }
                 if spinning {
-                    coast(from: PieTurn.spinSpeed(of: drag.velocity, at: drag.location, from: center))
+                    coast(from: PieTurn.spinSpeed(of: drag.velocity, at: drag.location, from: center), seams: seams)
                 } else if let name = pie.slice(atTurn: PieTurn.turn(of: drag.location, from: center),
                                                rotatedBy: rotation.wrappedValue)?.name {
                     if name == selected { tapPicked?(name) } else { selected = name }
@@ -212,8 +224,17 @@ private struct StudyDonut: View {
             }
     }
 
+    private func advance(by degrees: Double, seams: [Double]) -> Int {
+        let start = rotation.wrappedValue.degrees
+        let end = start + degrees
+        let hits = PieTurn.crossings(from: start / 360, to: end / 360, seams: seams)
+        rotation.wrappedValue = .degrees(end)
+        bumperTicks += hits
+        return hits
+    }
+
     /// Lets the donut keep turning after a flick, slowing to a stop within about one more turn.
-    private func coast(from speed: Double) {
+    private func coast(from speed: Double, seams: [Double]) {
         let settle = 0.35
         coast = Task {
             var speed = min(max(speed, -360 / settle), 360 / settle)
@@ -221,10 +242,12 @@ private struct StudyDonut: View {
             var last = clock.now
             while abs(speed) > 4, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(8))
+                guard !Task.isCancelled else { return }
                 let now = clock.now
                 let seconds = (now - last) / .seconds(1)
                 last = now
-                rotation.wrappedValue += .degrees(speed * seconds)
+                let hits = advance(by: speed * seconds, seams: seams)
+                speed *= pow(0.96, Double(hits))
                 speed *= exp(-seconds / settle)
             }
         }
@@ -252,10 +275,31 @@ enum PieTurn {
         return around / distance * 180 / .pi
     }
 
+    /// Count arrivals at twelve, excluding a seam already there when this step began.
+    static func crossings(from start: Double, to end: Double, seams: [Double]) -> Int {
+        seams.reduce(0) { hits, seam in
+            let before = start + seam
+            let after = end + seam
+            if end >= start { return hits + Int(floor(after) - floor(before)) }
+            return hits + Int(ceil(before) - ceil(after))
+        }
+    }
+
     static func wrapped(_ turn: Double) -> Double { turn - turn.rounded(.down) }
 }
 
 extension StudyPie {
+    var seamTurns: [Double] {
+        let visible = drawn.filter { $0.value > 0 }
+        guard visible.count > 1 else { return [] }
+        let total = visible.reduce(0) { $0 + $1.value }
+        var sum = 0.0
+        return visible.map { slice in
+            defer { sum += slice.value }
+            return sum / total
+        }
+    }
+
     /// The slice under a finger at this turn, with the donut turned clockwise by the rotation.
     func slice(atTurn turn: Double, rotatedBy rotation: Angle) -> Slice? {
         slice(atTurn: PieTurn.wrapped(turn - rotation.degrees / 360))
