@@ -685,7 +685,7 @@ extension FAQ {
                 answer: [
                     "Tap a slice, or its row in the table, to see its share in the middle. Tap it again to open it, like a muscle into its exercises. Tap empty space to clear it.",
                     .screenshot(.init(image: "FAQ/pie", description: "A pie chart, with one slice picked and circled.")),
-                    "Drag around the pie to spin it. Tap the expand button to see it full screen.",
+                    "Drag around the pie to spin it. You’ll feel a light tick as each divider passes the mark at the top. Flick and release, and each tick slows the spin a little. Tap the expand button to see it full screen.",
                 ]
             ),
             Entry(
