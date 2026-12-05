@@ -22,12 +22,18 @@ struct StudySearchFocus: Equatable, Codable {
     let muscles: [Muscle]
     let exercises: [String]
 
+    var byExercise: Bool?
+
     func describes(_ options: StudyOptions) -> Bool {
         Set(muscles) == Set(options.muscles) && Set(exercises) == Set(options.exerciseKeys)
     }
 }
 
 extension ChartQuery {
+    var hasSingleMuscleSubject: Bool {
+        lifts.isEmpty && muscleGroups.count == 1 && muscles.count < Muscle.allCases.count
+    }
+
     /// The search's scope applied to one chart, starting from the chart's saved controls.
     /// Empty when the chart can't show that scope, such as a lift filter on a muscle-credit chart.
     /// A chart about one lift gets one configuration for each matching lift.
@@ -47,6 +53,10 @@ extension ChartQuery {
             options.muscles = muscles
             options.searchFocus = StudySearchFocus(name: muscleGroups.map(\.name).formatted(.list(type: .and)),
                                                    muscles: muscles, exercises: [])
+            if hasSingleMuscleSubject, [.muscleVolume, .weeklySets, .totalLifted].contains(study) {
+                options.setRange(range ?? .threeMonths, for: study)
+                if study != .totalLifted { options.searchFocus?.byExercise = true }
+            }
             return [options]
         }
         func canShow(_ key: String) -> Bool {

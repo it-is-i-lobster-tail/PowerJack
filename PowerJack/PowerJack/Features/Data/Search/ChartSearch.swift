@@ -137,7 +137,9 @@ enum ChartSearch {
             let rest = query.intent.dropLast(last.count).trimmingCharacters(in: .whitespaces)
             if !rest.isEmpty || query.hasScope || last.count < 4 { ranked = rank(rest) }
         }
-        let studies = ((plan?.studies ?? []) + ranked).uniqued()
+        let volume: [TrainingStudy] = query.hasSingleMuscleSubject && query.intent == "volume"
+            ? [.muscleVolume, .weeklySets, .totalLifted] : []
+        let studies = (volume + (plan?.studies ?? []) + ranked).uniqued()
         let cards = studies.flatMap { study in
             (configurations[study] ?? []).map { options in
                 GalleryCard(id: GalleryCardID(study: study, exerciseKeys: options.exerciseKeys), options: options,
