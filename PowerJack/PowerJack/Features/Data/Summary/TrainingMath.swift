@@ -136,6 +136,25 @@ struct LiftRecord: Equatable, Identifiable {
         var countByLoad: [Int: Int] = [:]
     }
 
+    /// Only show standing records in Data. Workouts can still show the records earned that day.
+    static func recent(in sessions: [StudySession], today: Date, calendar: Calendar) -> [LiftRecord] {
+        let since = calendar.date(byAdding: .day, value: -DataSummary.recordDays, to: today) ?? today
+        var byCount: [String: [Int: LiftRecord]] = [:]
+        var holdsByLoad: [String: [Int: LiftRecord]] = [:]
+        for record in all(in: sessions.filter { $0.date <= today }) where record.date >= since {
+            switch record.improvement {
+            case .load:
+                byCount[record.key, default: [:]][record.reps] = record
+            case .count where record.timed:
+                holdsByLoad[record.key, default: [:]][record.load] = record
+            case .count:
+                break
+            }
+        }
+        let standing = byCount.values.flatMap(\.values) + holdsByLoad.values.flatMap(\.values)
+        return standing.sorted { ($0.reps, $0.name, $0.key, $0.load) < ($1.reps, $1.name, $1.key, $1.load) }
+    }
+
     /// First efforts establish a baseline. Repeated slots in a workout share that workout's bests.
     static func all(in sessions: [StudySession]) -> [LiftRecord] {
         let groups = Dictionary(grouping: sessions) {
