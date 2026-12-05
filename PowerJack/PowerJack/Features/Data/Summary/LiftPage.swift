@@ -5,13 +5,14 @@ import SwiftUI
 struct LiftPage: View {
     let lift: LiftSummary
     let unit: WeightUnit
+    var workoutRecords: [LiftRecord]?
     @AppStorage(ChartRange.pageStorageKey) private var range = ChartRange.pageDefault
     /// How fast the estimated max is changing, fitted off the main thread when the page opens.
     @State private var strengthTrend: StrengthTrend?
 
     var body: some View {
         ChartPage(range: $range) {
-            let records = lift.newRecords
+            let records = workoutRecords ?? lift.newRecords
             if !records.isEmpty { newRecords(records) }
             if lift.estimates {
                 let times = Dictionary(lift.workWeeks(range).map { ($0.start, $0.work.times) }, uniquingKeysWith: max)
@@ -44,7 +45,7 @@ struct LiftPage: View {
                 .foregroundStyle(.orange)
             ForEach(records) { record in
                 HStack(alignment: .firstTextBaseline) {
-                    Text(record.text(in: unit))
+                    Text(record.setLabel(unit: unit))
                         .font(.title3.weight(.semibold)).monospacedDigit()
                     Spacer()
                     Text(DataFormat.relativeDay(record.date, today: lift.today, calendar: lift.calendar).capitalizedFirst)
