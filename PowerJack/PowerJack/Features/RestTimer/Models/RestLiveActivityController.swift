@@ -61,7 +61,7 @@ enum RestLiveActivityController {
             await end(running.filter { $0.id != activity.id })
             let content = contentWithCurrentHeartRate(state)
             if activity.content.state != content.state {
-                TraceLog.record(.timer, "Live Activity updated: \(state.setText), resting \(state.rest != nil)")
+                TraceLog.record(.timer, "Live Activity updated: exercise \(state.exerciseOrder), \(state.setText), resting \(state.rest != nil)")
                 await activity.update(content)
             }
             return
@@ -70,7 +70,7 @@ enum RestLiveActivityController {
         await end(running)
         do {
             _ = try Activity.request(attributes: attributes, content: contentWithCurrentHeartRate(state))
-            TraceLog.record(.timer, "Live Activity started: \(state.setText)")
+            TraceLog.record(.timer, "Live Activity started: exercise \(state.exerciseOrder), \(state.setText)")
         } catch {
             Logger.restTimer.error("Could not start the workout Live Activity: \(error.localizedDescription)")
             TraceLog.record(.timer, "Could not start the Live Activity: \(TraceLog.describe(error))")
