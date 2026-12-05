@@ -682,10 +682,10 @@
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Data/StudyPieView.swift",
-        "lines": "///"
+        "lines": "///|WeightMovedBreakdown|pie.isPicked\\(series.slice"
       }
     ],
-    "fingerprint": "7ddf9a3c50e16591"
+    "fingerprint": "d75ff67a8f951124"
   },
   "What do the charts show?": {
     "code": [
