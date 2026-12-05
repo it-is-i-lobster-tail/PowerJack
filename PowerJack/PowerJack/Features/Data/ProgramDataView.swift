@@ -121,7 +121,7 @@ private struct StudyGallery: View {
                         DataHome(summary: summary, unit: history.unit)
                         charts(layout, favorites: favorites, searching: false, home: summary)
                     } else {
-                        charts(layout, favorites: favorites, searching: searching)
+                        charts(layout, favorites: favorites, searching: searching, searchExercises: summary.exercises)
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
@@ -195,9 +195,9 @@ private struct StudyGallery: View {
                     MusclePage(muscle: muscle, sessions: history.sessions, today: history.today, calendar: history.calendar)
                 case .records:
                     RecordsPage(records: summary.records, unit: history.unit, today: history.today, calendar: history.calendar)
-                case .exercises:
-                    ExercisesPage(exercises: summary.exercises, recordKeys: summary.recordKeys, unit: history.unit,
-                                  today: history.today, calendar: history.calendar)
+                case .exercises(let filter):
+                    ExercisesPage(exercises: filter.map { summary.exercises.filter($0.matches) } ?? summary.exercises, recordKeys: summary.recordKeys, unit: history.unit,
+                                  today: history.today, calendar: history.calendar, scopeName: filter?.name)
                 case .customGraph(let id):
                     CustomGraphPage(history: history, savedID: id)
                 }
@@ -301,7 +301,7 @@ private struct StudyGallery: View {
     /// Below the home cards, a heading sets the tiles apart from the cards above.
     /// `home` is the Data home's summary when the charts sit below it, which adds the Exercises tile.
     @ViewBuilder private func charts(_ layout: GalleryLayout, favorites: [GalleryCard], searching: Bool,
-                                     home: DataSummary? = nil) -> some View {
+                                     home: DataSummary? = nil, searchExercises: [DataSummary.Lift] = []) -> some View {
         let belowHome = home != nil
         let shown = layout.shown
         let empty = layout.empty
@@ -330,7 +330,14 @@ private struct StudyGallery: View {
             if let home, !home.exercises.isEmpty {
                 ExercisesTile(exercises: home.exercises, unit: history.unit)
             }
-            ForEach(shown) { tile($0, expanded: false, fixedName: !searching) }
+            ForEach(shown) { card in
+                if searching, card.id.study == .strength, let filter = results.exerciseFilter,
+                   case let lifts = searchExercises.filter(filter.matches), !lifts.isEmpty {
+                    ExercisesTile(exercises: lifts, unit: history.unit, filter: filter)
+                } else {
+                    tile(card, expanded: false, fixedName: !searching)
+                }
+            }
             // Saved graphs, then the Custom Graph tile, always last.
             ForEach(graphs.filter { !$0.isFavorite }) { savedTile($0) }
             if !shown.isEmpty { CustomGraphTile() }
