@@ -202,6 +202,9 @@ private struct StudyGallery: View {
                     CustomGraphPage(history: history, savedID: id)
                 }
             }
+            .navigationDestination(for: GraphConfig.self) { config in
+                CustomGraphPage(history: history, savedID: nil, searchDraft: config)
+            }
             .navigationDestination(for: GalleryCardID.self) { id in
                 if let card = ([results.answer].compactMap { $0 } + favorites + results.cards).first(where: { $0.id == id })
                     ?? openCards[id] ?? homeCard(id) {
@@ -323,8 +326,18 @@ private struct StudyGallery: View {
                 Text("All charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
             }
         }
+        if searching, let result = results.generated {
+            let span = result.config.spanName(today: history.today, calendar: history.calendar)
+            SearchGraphCard(result: result, scope: span) {
+                searchFocused = false
+                path.append(result.config)
+            }
+        }
         if let answer = results.answer {
             tile(answer, expanded: true, fixedName: false)
+        }
+        if searching && !shown.isEmpty {
+            Text("Related charts").font(.headline).accessibilityAddTraits(.isHeader)
         }
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             if let home, !home.exercises.isEmpty {
