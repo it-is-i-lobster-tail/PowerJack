@@ -10,7 +10,7 @@ struct StudyFullscreenTests {
         let table = StudyTable(
             columns: (1...8).map { "Column \($0)" },
             rows: (1...44).map { row in (1...8).map { "\(row), \($0)" } })
-        let result = StudyResult(id: .records, scope: "Rep records", figure: .table(table))
+        let result = StudyResult(id: .weeklySets, scope: "Rep records", figure: .table(table))
         let screen = try await HostedView(StudyFullscreenView(study: result, title: "Rep records"))
         defer { screen.close() }
 

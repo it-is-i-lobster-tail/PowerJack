@@ -196,6 +196,10 @@ private struct StudyGallery: View {
                         .onAppear { noteInterest(StudyOptions(exerciseKeys: [key])) }
                 case .muscle(let muscle):
                     MusclePage(muscle: muscle, sessions: history.sessions, today: history.today, calendar: history.calendar)
+                case .workoutWeek:
+                    if let workouts = summary.workouts {
+                        WorkoutWeekPage(workouts: workouts, unit: history.unit)
+                    }
                 case .records:
                     RecordsPage(records: summary.records, unit: history.unit, today: history.today, calendar: history.calendar)
                 case .exercises(let filter):

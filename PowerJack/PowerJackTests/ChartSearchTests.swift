@@ -42,15 +42,11 @@ struct ChartSearchTests {
     @Test("A filter with no intent narrows every chart that can show it")
     func scopeOnly() throws {
         let results = search("arms October")
-        #expect(results.cards.count > 6)
+        #expect(Set(results.cards.map(\.id.study)) == Set(TrainingStudy.allCases.filter(\.hasMuscleFocus)))
         for card in results.cards {
             // October snaps to the smallest range that reaches back to it.
             #expect(card.options.range(for: card.id.study) == .threeMonths, "\(card.id.study)")
-            if card.id.study.hasMuscleFocus {
-                #expect(card.options.muscles == [.biceps, .triceps])
-            } else {
-                #expect(card.options.exerciseKeys == [F.curl.key], "the most-logged arm lift")
-            }
+            #expect(card.options.muscles == [.biceps, .triceps])
         }
     }
 
@@ -64,16 +60,16 @@ struct ChartSearchTests {
     @Test("A bodyweight lift skips charts that need weight, and Strength shows its reps")
     func bodyweight() {
         let studies = search("push ups").cards.map(\.id.study)
-        #expect(!studies.contains(.records) && !studies.contains(.totalLifted))
+        #expect(!studies.contains(.totalLifted))
         #expect(studies.contains(.strength))
     }
 
     @Test("The model's charts lead, but the scope stays the user's")
     func planReorders() throws {
-        let plan = ChartSearchPlan(charts: [.repRecords, .estimatedMaxTrend], total: nil)
+        let plan = ChartSearchPlan(charts: [.totalWeightLifted, .estimatedMaxTrend], total: nil)
         let results = search("How did my bench sessions go in October?", plan: plan)
         let withData = results.cards.filter { $0.result.figure != nil }.map(\.id.study)
-        #expect(Array(withData.prefix(2)) == [.records, .strength])
+        #expect(Array(withData.prefix(2)) == [.totalLifted, .strength])
         for card in results.cards {
             #expect(card.options.exerciseKeys == [F.bench.key])
             #expect(card.options.range(for: card.id.study) == .threeMonths)

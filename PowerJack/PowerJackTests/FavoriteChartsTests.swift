@@ -11,14 +11,14 @@ struct FavoriteChartsTests {
     @Test("Starring saves the chart with its choices, newest first, and starring again removes it")
     func toggle() throws {
         var data = try FavoriteCharts(data: Data()).toggling(.strength, options: bench, name: "Bench max")
-        data = try FavoriteCharts(data: data).toggling(.records, options: StudyOptions(muscles: [.quads]), name: "Quad records")
+        data = try FavoriteCharts(data: data).toggling(.weeklySets, options: StudyOptions(muscles: [.quads]), name: "Quad sets")
         let saved = FavoriteCharts(data: data)
-        #expect(saved.charts.map(\.name) == ["Quad records", "Bench max"])
+        #expect(saved.charts.map(\.name) == ["Quad sets", "Bench max"])
         #expect(saved.favorite(.strength, options: bench)?.options == bench)
         #expect(saved.favorite(.strength, options: StudyOptions()) == nil, "other choices are another chart")
 
         let removed = FavoriteCharts(data: try saved.toggling(.strength, options: bench, name: "Bench max"))
-        #expect(removed.charts.map(\.name) == ["Quad records"])
+        #expect(removed.charts.map(\.name) == ["Quad sets"])
         let id = try #require(removed.charts.first?.id)
         #expect(FavoriteCharts(data: try removed.removing(id)).charts.isEmpty)
     }
@@ -110,8 +110,8 @@ struct FavoriteChartsTests {
         #expect(TrainingStudy(rawValue: 36) == nil)
         let saved = FavoriteCharts(data: Data(old.utf8))
         #expect(saved.charts.map(\.name) == ["Bench max"])
-        let toggled = FavoriteCharts(data: try saved.toggling(.records, options: bench, name: "Records"))
-        #expect(toggled.charts.map(\.name) == ["Records", "Bench max"])
+        let toggled = FavoriteCharts(data: try saved.toggling(.weeklySets, options: bench, name: "Set Volume"))
+        #expect(toggled.charts.map(\.name) == ["Set Volume", "Bench max"])
 
         let views = SavedStudyViews(data: Data(#"{"36":\#(options)}"#.utf8))
         #expect(TrainingStudy.allCases.allSatisfy { !views.has($0) })
