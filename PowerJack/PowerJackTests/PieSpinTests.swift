@@ -33,6 +33,17 @@ struct PieSpinTests {
         #expect(pie.slice(atTurn: 0.25, rotatedBy: .degrees(720))?.name == "Legs")
     }
 
+    @Test("The bumper ticks on arrival in either direction, including across whole turns")
+    func bumperCrossings() {
+        let seams = [0.0, 0.25, 0.875]
+        #expect(PieTurn.crossings(from: 0, to: 0.125, seams: seams) == 1)
+        #expect(PieTurn.crossings(from: 0.125, to: 0.14, seams: seams) == 0)
+        #expect(PieTurn.crossings(from: 0.14, to: 0.125, seams: seams) == 1)
+        #expect(PieTurn.crossings(from: 0.125, to: 0, seams: seams) == 1)
+        #expect(PieTurn.crossings(from: -1, to: 1, seams: seams) == 6)
+        #expect(PieTurn.crossings(from: 1, to: -1, seams: seams) == 6)
+    }
+
     @Test("Only motion round the ring spins it, clockwise positive")
     func spinSpeed() {
         let top = CGPoint(x: 100, y: 0)
