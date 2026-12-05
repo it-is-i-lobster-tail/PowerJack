@@ -291,7 +291,7 @@ extension FAQ {
                 question: "How do I find a chart?",
                 answer: [
                     "Search the way you'd ask, like \"bench last 3 months\", \"squat vs deadlift\" or \"rear delt sets\". Tap a quick search under the field, or one of your recent or suggested searches.",
-                    "Try “bench weight vs reps”. Standard charts near the top open the familiar Records and Estimated 1RM views. The custom graph below plots the weights and reps you logged together. You can open, change and save it.",
+                    "Try “bench weight vs reps”. A standard chart near the top opens the Estimated 1RM view. The custom graph below plots the weights and reps you logged together. You can open, change and save it.",
                     "If nothing matches, PowerJack says why and suggests what you might have meant.",
                 ]
             ),
@@ -678,7 +678,7 @@ extension FAQ {
                 question: "How do I graph a question in Data?",
                 answer: [
                     "Type what you want to measure and how to group it. Try “bench reps by week”, “sets by exercise” or “bench weight vs reps”. Each dot on the weight and reps chart comes from sets logged at that combination.",
-                    .screenshot(.init(image: "FAQ/search-graph", description: "Records and Estimated 1RM above the weight and reps plot, with Custom graph circled.")),
+                    .screenshot(.init(image: "FAQ/search-interpretation", description: "A search graph with its interpretation controls.")),
                     "Matching standard charts appear above the custom graph. Each standard chart shows its own date range. The custom graph uses the dates and exact set filters in your search. Tap a dot to inspect a set, or a date to compare exercises. Tap Open in Custom Graph to change or save it.",
                 ]
             ),
