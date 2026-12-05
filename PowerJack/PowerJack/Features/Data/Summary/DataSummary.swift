@@ -6,10 +6,14 @@ struct DataSummary {
     struct Lift: Identifiable {
         let key: String
         let name: String
+        /// The same change the lift's page shows for `range`.
         let change: MaxChange?
         let now: Int
-        /// Each week's best estimate over the last 12 weeks, for the sparkline.
+        /// Each week's best estimate over `range`, for the sparkline. Empty when it wasn't trained in the range.
         let trend: [MaxPoint]
+        let lastTrained: Date
+        /// Workouts in the last 12 weeks.
+        let recent: Int
         var id: String { key }
     }
 
@@ -42,13 +46,19 @@ struct DataSummary {
 
     /// Top lift first. The home shows the first in full and the next two in a row.
     let lifts: [Lift]
+    /// Every lift with an estimated max, most trained first, for the Exercises page.
+    let exercises: [Lift]
     let muscles: [MuscleWeek]
     let workouts: Workouts?
     /// Records from the last 30 days, newest first.
     let records: [LiftRecord]
+    /// The lifts with a record in the last 30 days.
+    var recordKeys: Set<String> { Set(records.map(\.key)) }
     let lifted: Lifted?
 
     static let trendWeeks = 12
+    /// The span the Strength card's change and sparkline cover: the lift page's default range, so they match.
+    static let range = ChartRange.pageDefault
     static let maxMuscles = 6
     static let recordDays = 30
 
@@ -59,7 +69,8 @@ struct DataSummary {
         let thisWeek = weeks.start(of: today)
         let trained = sessions.filter { !$0.done.isEmpty && $0.date <= today }
 
-        lifts = Self.lifts(trained, today: today, calendar: calendar, weeks: weeks)
+        exercises = Self.exercises(trained, today: today, calendar: calendar)
+        lifts = Array(exercises.filter { $0.recent > 0 && !$0.trend.isEmpty }.prefix(3))
 
         // The usual week looks back over earlier weeks that had a workout.
         let earlier = trained.filter { $0.date < thisWeek && $0.date >= weeks.start(weeksBefore: 52, today) }
@@ -102,26 +113,22 @@ struct DataSummary {
                       lastMonth: TotalLifted.tenths(trained, from: lastMonth, to: lastMonthEnd), months: months)
     }
 
-    /// Loaded lifts by sessions in the last 12 weeks, each with this month's best estimate against
-    /// the best of the 4 weeks that ended 8 weeks ago.
-    private static func lifts(_ trained: [StudySession], today: Date, calendar: Calendar,
-                              weeks: TrainingWeeks) -> [Lift] {
-        func daysAgo(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: today) ?? today }
-        let trendStart = weeks.start(weeksBefore: trendWeeks - 1, today)
-        let nowStart = daysAgo(28)
-        let thenEnd = daysAgo(56)
-        let thenStart = daysAgo(84)
-        let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: today)) ?? today
+    /// Every loaded lift, ranked by workouts in the last 12 weeks and then by all its workouts, each with
+    /// its change the way the lift's page counts it over `range`.
+    private static func exercises(_ trained: [StudySession], today: Date, calendar: Calendar) -> [Lift] {
+        let recentStart = calendar.date(byAdding: .day, value: -84, to: today) ?? today
         let byLift = Dictionary(grouping: trained.filter { EstimatedMax.estimates($0) }, by: \.key)
-        let ranked = byLift.compactMap { key, sessions -> (lift: Lift, count: Int)? in
-            let recent = sessions.filter { $0.date >= daysAgo(84) }
-            guard !recent.isEmpty, let now = EstimatedMax.best(in: sessions, from: nowStart, to: end) else { return nil }
-            let then = EstimatedMax.best(in: sessions, from: thenStart, to: thenEnd)
-            let lift = Lift(key: key, name: sessions.last?.name ?? key, change: then.map { MaxChange(now: now, then: $0) },
-                            now: now, trend: EstimatedMax.weekly(sessions, from: trendStart, weeks: weeks))
-            return (lift, recent.count)
+        return byLift.compactMap { key, sessions -> (lift: Lift, total: Int)? in
+            let summary = LiftSummary(key: key, sessions: sessions, today: today, calendar: calendar)
+            let trend = summary.trend(range)
+            guard let now = trend.last?.tenths ?? summary.trend(.all).last?.tenths,
+                  let last = summary.lastTrained else { return nil }
+            let lift = Lift(key: key, name: summary.name, change: trend.isEmpty ? nil : summary.change(range), now: now,
+                            trend: trend, lastTrained: last, recent: sessions.filter { $0.date >= recentStart }.count)
+            return (lift, sessions.count)
         }
-        return ranked.sorted { ($0.count, $1.lift.name) > ($1.count, $0.lift.name) }.prefix(3).map(\.lift)
+        .sorted { ($0.lift.recent, $0.total, $1.lift.name) > ($1.lift.recent, $1.total, $0.lift.name) }
+        .map(\.lift)
     }
 
     private static func muscles(window: [StudySession], thisWeek: [StudySession], activeWeeks: [Date],
