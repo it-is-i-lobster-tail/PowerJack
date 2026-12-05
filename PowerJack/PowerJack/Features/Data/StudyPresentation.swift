@@ -176,7 +176,7 @@ extension StudyResult {
             // One row per muscle, its amount in each pie.
             let names = pies.flatMap { $0.slices.map(\.name) }.studyUnique
             return StudyTable(
-                columns: ["Muscle"] + pies.map(\.title),
+                columns: [exerciseVolume == nil ? "Muscle" : "Exercise"] + pies.map(\.title),
                 rows: names.map { name in
                     [name] + pies.map { pie in pie.slices.first { $0.name == name }?.text ?? "0" }
                 })
