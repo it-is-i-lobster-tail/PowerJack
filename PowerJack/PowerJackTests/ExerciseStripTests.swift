@@ -90,7 +90,7 @@ struct ExerciseStripTests {
         }
         #expect(workout.currentRest != nil)
         #expect(workout.currentSet?.workoutExercise === members.last)
-        #expect(workout.currentExerciseIndex == 0)
+        #expect(workout.currentExerciseIndex == (superset ? 4 : 3))
         let card = superset ? "Lift 5" : "Lift 4"
 
         // Opening the workout via the timer and tapping again from another page use the same destination.
@@ -100,8 +100,8 @@ struct ExerciseStripTests {
         router.showCurrentExercise(of: program)
         let strip = try #require(await stripScrollView(in: screen))
         #expect(await screen.waitUntil { isCardCentered(card, in: strip, screen: screen) })
-        #expect(await screen.tap("Lift 1"))
-        #expect(await screen.waitUntil { isCardCentered("Lift 1", in: strip, screen: screen) })
+        #expect(await screen.tap("Review"))
+        #expect(await screen.waitUntil { isCardCentered("Review", in: strip, screen: screen) })
         router.showCurrentExercise(of: program)
         #expect(await screen.waitUntil { isCardCentered(card, in: strip, screen: screen) })
     }
@@ -277,6 +277,35 @@ struct ExerciseStripTests {
         current.workoutExercise.completeSet(current.workoutSet)
         #expect(workout.currentSet?.workoutExercise === pair[1])
         #expect(await screen.waitUntil { isCardCentered(1, in: strip, screen: screen) && pagerPage(pager) == 1 })
+    }
+
+    @Test("Jumping to an unfinished superset updates the Live Activity and pages to its partner after logging")
+    func jumpToLaterSuperset() async throws {
+        let (_, workout) = try makeStartedWorkout()
+        let exercises = workout.workoutExercises
+        let firstGroup = UUID(), laterGroup = UUID()
+        for member in exercises.prefix(2) { member.setSuperset(firstGroup) }
+        for member in exercises[2...3] { member.setSuperset(laterGroup) }
+        let selectedSet = try #require(exercises[2].warmupSets.first)
+        selectedSet.weightTenthsPounds = 450
+        selectedSet.reps = 8
+        let screen = try await HostedView(workoutScreen(workout))
+        defer { screen.close() }
+        let strip = try #require(await stripScrollView(in: screen))
+        let pager = try #require(screen.horizontalScrollViews.first { $0 !== strip })
+        try #require(await screen.tap("Lift 3"))
+        try #require(await screen.waitUntil { isCardCentered(2, in: strip, screen: screen) && pagerPage(pager) == 2 })
+        let selected = try #require(workout.activityState())
+        #expect(selected.exerciseOrder == exercises[2].order)
+        #expect(selected.setOrder == selectedSet.order)
+
+        try #require(await screen.tap("Warmup 1"), "\(screen.labels)")
+        try #require(selectedSet.status == .complete)
+        let followed = await screen.waitUntil { isCardCentered(3, in: strip, screen: screen) && pagerPage(pager) == 3 }
+        let partner = try #require(workout.activityState())
+        #expect(followed, "Pager stayed on page \(pagerPage(pager))")
+        #expect(partner.exerciseOrder == exercises[3].order)
+        #expect(exercises.prefix(2).allSatisfy { $0.workoutSets.allSatisfy { $0.status == .active } })
     }
 
     // MARK: Helpers
