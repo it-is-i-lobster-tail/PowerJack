@@ -2,7 +2,7 @@ import SwiftUI
 
 extension CustomGraph {
     var metricLabel: String {
-        settings.axis == .eachSetReps && settings.metric == .heaviest ? "Set weight" : settings.metric.label
+        settings.measureLabel
     }
 
     var valueAxisTitle: String {
@@ -16,6 +16,15 @@ extension CustomGraph {
         if axis == .eachSetReps { return "Reps per set" }
         let suffix = axis.metric?.axisUnit(unit) ?? (axis.isWeight ? unit.symbol : "")
         return suffix.isEmpty ? axis.label : "\(axis.label) (\(suffix))"
+    }
+
+    /// Midnight at a bucket boundary can still be the previous day or year in the device's time zone.
+    func dateAxisLabel(_ date: Date) -> (period: String, year: String) {
+        var format = Date.FormatStyle.dateTime
+        format.calendar = calendar
+        format.timeZone = calendar.timeZone
+        let period = bucket == .month ? format.month(.abbreviated) : format.month(.abbreviated).day()
+        return (date.formatted(period), date.formatted(format.year()))
     }
 
     func valueText(_ raw: Double) -> String {
@@ -62,7 +71,12 @@ extension CustomGraph {
     }
 
     var emptyReason: String {
-        if scopedSetCount == 0 { return "No working sets were logged for these exercises and dates." }
+        if scopedSetCount == 0 {
+            if let filter = settings.setFilter {
+                return "No working set matched \(filter.description(unit: unit)) for these exercises and dates."
+            }
+            return "No working sets were logged for these exercises and dates."
+        }
         if settings.axis.metric != nil { return "No workout has data for both selected measures." }
         if settings.metric == .setTime { return "These sets have no usable set-clock times." }
         if settings.metric == .estimatedMax { return "These sets have no estimated one-rep max." }
@@ -74,17 +88,20 @@ extension CustomGraph {
     var highlight: String? {
         let observed = points.filter { $0.observations > 0 }
         guard let peak = observed.max(by: { $0.value < $1.value }) else { return nil }
-        let tied = observed.filter { $0.value == peak.value }.count
+        let tied = observed.filter { $0.value == peak.value }
         let amount = valueText(peak.value)
         if let association = workoutAssociation { return association }
         if settings.axis.isCategory, settings.metric.adds, measuredValue > 0,
            let leader = categoryTotals.max(by: { $0.value < $1.value }) {
-            let leaders = categoryTotals.values.filter { $0 == leader.value }.count
-            if leaders == 1 {
+            let leaders = categoryTotals.compactMap { $0.value == leader.value ? $0.key : nil }.sorted()
+            if leaders.count == 1 {
                 let share = (leader.value / measuredValue).formatted(.percent.precision(.fractionLength(0)))
-                return "\(leader.key) accounts for \(share) of the \(valueText(measuredValue)) logged."
+                let scope = settings.axis == .muscle ? "assigned to a primary muscle" : "logged"
+                return "\(leader.key) accounts for \(share) of the \(valueText(measuredValue)) \(scope)."
             }
-            return "\(leaders) \(settings.axis == .lift ? "exercises" : "muscles") tied for the most at \(valueText(leader.value)) each."
+            let names = leaders.count <= 3 ? leaders.formatted(.list(type: .and))
+                : "\(leaders.count) \(settings.axis == .lift ? "exercises" : "muscles")"
+            return "\(names) tied for the most at \(valueText(leader.value)) each."
         }
         if settings.axis == .eachSetReps, settings.metric == .heaviest {
             let modes = observed.filter { $0.observations == peakObservations }
@@ -95,7 +112,32 @@ extension CustomGraph {
             }
         }
         if let comparison = seriesComparison(observed) { return comparison }
-        if tied > 1 { return "\(tied) plotted values share the high of \(amount)." }
+        if settings.axis == .date, groups.isEmpty, observed.count == 1 {
+            let period = bucket == .day ? "day" : bucket == .weekOfYear ? "week" : "month"
+            return "\(place(peak)) was the only \(period) with a recorded value (\(amount))."
+        }
+        if tied.count > 1 {
+            if groups.isEmpty, settings.axis == .date {
+                let periods = bucket == .day ? "days" : bucket == .weekOfYear ? "weeks" : "months"
+                if tied.count > 3 { return "\(tied.count) \(periods) tied at the high of \(amount)." }
+                let dates = tied.compactMap(\.date)
+                var format = Date.FormatStyle.dateTime.month(.abbreviated)
+                if bucket != .month { format = format.day() }
+                if Set(dates.map { calendar.component(.year, from: $0) }).count > 1 { format = format.year() }
+                format.calendar = calendar
+                format.timeZone = calendar.timeZone
+                let labels = tied.compactMap { point in
+                    point.date.map { $0.formatted(format) + (point.partialPeriod ? " (partial)" : "") }
+                }.formatted(.list(type: .and))
+                let when = bucket == .day ? "on" : bucket == .weekOfYear ? "in the weeks starting" : "in"
+                return "The high was \(amount) \(when) \(labels)."
+            }
+            if groups.isEmpty, settings.axis == .weight, settings.metric.adds {
+                let loads = tied.count <= 3 ? tied.map(place).formatted(.list(type: .and)) : "\(tied.count) loads"
+                return "\(loads) tied for the most at \(amount) each."
+            }
+            return "\(tied.count) plotted values share the high of \(amount)."
+        }
         if settings.axis.metric != nil {
             let date = peak.workoutDate?.formatted(date: .abbreviated, time: .omitted) ?? "Workout"
             return "\(date) · \(amount) with \(place(peak))."
@@ -184,6 +226,7 @@ extension CustomGraph {
 struct SearchGraphCard: View {
     let result: SearchGraph
     let scope: String
+    var identifier = "data.search.graph"
     let open: () -> Void
 
     var body: some View {
@@ -214,7 +257,7 @@ struct SearchGraphCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .powerJackGroupedCard()
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("data.search.graph")
+        .accessibilityIdentifier(identifier)
     }
 
     @ViewBuilder private func graphActions(_ graph: CustomGraph) -> some View {
@@ -224,7 +267,8 @@ struct SearchGraphCard: View {
                 .frame(minHeight: 44).contentShape(.rect)
         }
         .buttonStyle(.plain).foregroundStyle(.tint).font(.subheadline.weight(.semibold))
-        .accessibilityIdentifier("data.search.openGraph")
+        .accessibilityHint("Opens \(graph.title) in the graph editor.")
+        .accessibilityIdentifier(identifier == "data.search.graph" ? "data.search.openGraph" : identifier + ".open")
     }
 }
 

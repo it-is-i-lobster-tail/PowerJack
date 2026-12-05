@@ -36,6 +36,7 @@ struct ChartQuery: Equatable {
     let words: [String]
     private(set) var periods: [Period] = []
     private(set) var parameters: [StudyParameter: Int] = [:]
+    private(set) var exactSetFilter: ExactSetFilter?
     private(set) var lifts: [Subject] = []
     private(set) var muscleGroups: [Subject] = []
     /// Catalog lifts the search names that have no logged sets.
@@ -93,13 +94,14 @@ struct ChartQuery: Equatable {
         } else if let start = periods.map({ $0.interval?.start ?? .distantPast }).min() {
             range = ChartRange.covering(start, today: history.today, calendar: history.calendar)
         }
-        (parameters, parameterPositions) = Self.takeParameters(from: &tokens)
+        (parameters, parameterPositions) = Self.takeParameters(from: &tokens, displayUnit: history.unit)
         tokens.words = tokens.words.map { Self.liftVerbs[$0] ?? SearchWords.singular($0) }
         let known = ChartLifts.of(history)
         takeLifts(from: &tokens, known, unit: history.unit)
         takeMovements(from: &tokens, known)
         muscleGroups += Self.takeMuscles(from: &tokens)
         readIntent(tokens, known)
+        exactSetFilter = readExactSetFilter()
     }
 
     private static let questionWords: Set<String> = [
@@ -223,11 +225,14 @@ private struct PeriodReader {
             default: return (span(start, tomorrow), 3)
             }
         }
-        if let stated = Self.year(word) { return self.year(stated).map { ($0, 1) } }
+        if let stated = Self.year(word), !ChartQuery.isParameterUnit(next) { return self.year(stated).map { ($0, 1) } }
         guard let month = month(at: index, in: tokens) else { return nil }
-        let dayOfMonth = Int(next).flatMap { (1...31).contains($0) ? $0 : nil }
+        func beginsQuantity(at index: Int) -> Bool {
+            tokens.indices.contains(index + 1) && ChartQuery.isParameterUnit(tokens[index + 1])
+        }
+        let dayOfMonth = beginsQuantity(at: index + 1) ? nil : Int(next).flatMap { (1...31).contains($0) ? $0 : nil }
         let yearIndex = index + (dayOfMonth == nil ? 1 : 2)
-        let stated = tokens.indices.contains(yearIndex) ? Self.year(tokens[yearIndex]) : nil
+        let stated = tokens.indices.contains(yearIndex) && !beginsQuantity(at: yearIndex) ? Self.year(tokens[yearIndex]) : nil
         let year = stated
             ?? (month > now.month || (month == now.month && (dayOfMonth ?? 0) > now.day) ? now.year - 1 : now.year)
         let length = 1 + (dayOfMonth == nil ? 0 : 1) + (stated == nil ? 0 : 1)
@@ -298,8 +303,79 @@ private struct PeriodReader {
 // MARK: - Numbers
 
 extension ChartQuery {
+    /// Nil means a numeric request cannot be represented as equality predicates on individual sets.
+    private func readExactSetFilter() -> ExactSetFilter? {
+        guard parameters.keys.allSatisfy({ $0 == .load || $0 == .reps }) else { return nil }
+        let numericPositions = parameterPositions.values.flatMap { $0 }
+        var used = Set(numericPositions + periodPositions.flatMap { $0 } + lifts.flatMap(\.positions))
+        for index in words.indices where words[index] == "1" && index + 2 < words.count {
+            if SearchWords.singular(words[index + 1]) == "rep", words[index + 2] == "max" { used.insert(index) }
+        }
+        guard !words.indices.contains(where: { !used.contains($0) && Double(words[$0]) != nil }) else { return nil }
+        let filter = ExactSetFilter(load: parameters[.load], reps: parameters[.reps])
+        guard !filter.isEmpty else { return filter }
+        for positions in parameterPositions.values {
+            guard positions.filter({ Double(words[$0]) != nil || Self.spokenCounts[words[$0]] != nil }).count == 1 else { return nil }
+        }
+        if let index = parameterPositions[.reps]?.first, let number = Double(words[index]), number != number.rounded() { return nil }
+        guard filter.load != 0,
+              text.range(of: #"[<>≤≥≠~≈+]|(?:^|\s)[−-]\s*\.?\d|\d\s*[–—-]\s*\d"#, options: .regularExpression) == nil,
+              !mentions(["at least", "at most", "more than", "less than", "fewer than", "greater than", "up to",
+                         "or more", "or less", "or fewer", "or above", "or below", "or higher", "or lower",
+                         "or heavier", "or lighter", "and above", "and below", "and heavier", "and lighter",
+                         "or up", "and up", "and down", "or less than", "or greater", "or better", "or worse",
+                         "heavier than", "lighter than", "no more", "no less", "around", "approximately", "about",
+                         "other than", "not at", "not exactly", "except for", "except at", "minimum of", "maximum of",
+                         "minimum weight", "minimum load"]) else { return nil }
+        for index in words.indices where ["except", "excluding", "without", "not"].contains(words[index]) {
+            let next = words.dropFirst(index + 1).prefix(2).joined(separator: " ")
+            if !next.hasPrefix("warmup") && !next.hasPrefix("warm up") { return nil }
+        }
+        for positions in parameterPositions.values {
+            guard let first = positions.min(), first > 0 else { continue }
+            let previous = words[first - 1]
+            if ["over", "under", "above", "below", "between", "except", "excluding", "without", "not",
+                "minimum", "top", "from", "to", "through", "hundred", "thousand", "thirty", "forty",
+                "fifty", "sixty", "seventy", "eighty", "ninety"].contains(previous)
+                || Self.spokenCounts[previous] != nil { return nil }
+        }
+        if let a = parameterPositions[.load]?.first, let b = parameterPositions[.reps]?.first,
+           words[min(a, b)...max(a, b)].contains("or") { return nil }
+        return filter
+    }
+
+    /// Strip equality connectors with the quantities so the remaining words describe the measure and chart.
+    var exactSetFilterPositions: Set<Int> {
+        Set(parameterPositions.values.flatMap { exactPhrasePositions($0) })
+    }
+
+    func exactPhrasePositions(_ indices: [Int]) -> [Int] {
+        guard let start = indices.min(), let last = indices.max() else { return [] }
+        var first = start
+        if indices == parameterPositions[.load], first >= 2, words[first - 1] == "of",
+           ["weight", "load"].contains(words[first - 2]) {
+            first -= 2
+            if first > 0, ["a", "the"].contains(words[first - 1]) { first -= 1 }
+        }
+        while first > 0, ["at", "for", "with", "of", "weighing", "exactly"].contains(words[first - 1]) {
+            first -= 1
+        }
+        let suffix = last + 1 < words.count && words[last + 1] == "exactly" ? [last + 1] : []
+        return Array(first..<start) + indices + suffix
+    }
+
+    /// A standard study has its own set rules; its references preserve the subjects and dates.
+    var standardReferenceQuery: Self {
+        guard let exact = exactSetFilter, !exact.isEmpty else { return self }
+        var copy = self
+        copy.parameters = [:]
+        copy.parameterPositions = [:]
+        copy.exactSetFilter = ExactSetFilter()
+        return copy
+    }
+
     /// Reads "185 lb", "80 kg", "5 reps", "3 sets", "3x5" and "50 minutes".
-    private static func takeParameters(from tokens: inout Tokens) -> ([StudyParameter: Int], [StudyParameter: [Int]]) {
+    private static func takeParameters(from tokens: inout Tokens, displayUnit: WeightUnit) -> ([StudyParameter: Int], [StudyParameter: [Int]]) {
         var parameters: [StudyParameter: Int] = [:]
         var positions: [StudyParameter: [Int]] = [:]
         var index = 0
@@ -313,14 +389,39 @@ extension ChartQuery {
                 positions[.reps] = positions[.sets]
                 continue
             }
-            guard let number = Double(word), number.isFinite, number >= 0, number <= 100_000,
-                  let unit = Self.units[tokens.word(at: index + 1)] else {
+            let next = tokens.word(at: index + 1)
+            let afterSetOf = tokens.word(at: index - 1) == "of" && ["set", "sets"].contains(tokens.word(at: index - 2))
+            let repUnit = ["rep", "reps", "repetition", "repetitions"].contains(next)
+            let namesOneRepMax = word == "one" && tokens.word(at: index + 2) == "max"
+            let spokenReps = afterSetOf || (repUnit && !namesOneRepMax) ? Self.spokenCounts[word] : nil
+            guard let number = Double(word) ?? spokenReps.map(Double.init), number.isFinite, number >= 0, number <= 100_000 else {
+                index += 1
+                continue
+            }
+            // "At 225" uses the display unit, and "sets of 5" means five reps in each set.
+            // An unfamiliar unit after the number must not be silently read as pounds or reps.
+            let boundary = ["", "and", "at", "by", "during", "exactly", "for", "in", "on", "or", "per", "with"].contains(next)
+            let connector = tokens.word(at: index - 1) == "exactly" ? index - 2 : index - 1
+            let bareWeight = tokens.word(at: connector) == "at" || (tokens.word(at: connector) == "of"
+                && ["weight", "load"].contains(tokens.word(at: connector - 1)))
+            let unit: Unit
+            let length: Int
+            if let explicit = Self.units[next] {
+                unit = explicit
+                length = 2
+            } else if boundary, bareWeight, Self.bareLoads.contains(number) {
+                unit = displayUnit == .kilograms ? .loadKilograms : .load
+                length = 1
+            } else if boundary, afterSetOf {
+                unit = .other(.reps)
+                length = 1
+            } else {
                 index += 1
                 continue
             }
             // Normalize the name of the measure before looking for a rep-count filter.
             // A separate "for 1 rep" in the same question still becomes a filter.
-            if number == 1, case .other(.reps) = unit, tokens.word(at: index + 2) == "max" {
+            if length == 2, number == 1, case .other(.reps) = unit, tokens.word(at: index + 2) == "max" {
                 tokens.take(index..<index + 2)
                 tokens.words[index] = "1rm"
                 continue
@@ -337,12 +438,17 @@ extension ChartQuery {
                 parameter = other
                 parameters[other] = Int(number)
             }
-            positions[parameter] = tokens.take(index..<index + 2)
+            positions[parameter, default: []] += tokens.take(index..<index + length)
         }
         return (parameters, positions)
     }
 
     private enum Unit { case load, loadKilograms, other(StudyParameter) }
+    fileprivate static func isParameterUnit(_ word: String) -> Bool { units[word] != nil }
+
+    private static let spokenCounts = Dictionary(uniqueKeysWithValues:
+        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
+            .split(separator: " ").enumerated().map { (String($0.element), $0.offset) })
 
     private static let units: [String: Unit] = {
         var units: [String: Unit] = [:]
@@ -642,8 +748,12 @@ enum SearchWords {
     static func tokens(_ text: String) -> [String] {
         let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
             .lowercased().replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "'", with: "")
-        return folded.split { !$0.isLetter && !$0.isNumber && $0 != "." && $0 != "×" }
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
+        let spaced = folded.replacing(#/\b(\d+(?:\.\d+)?)(lbs?|kgs?|reps?|pounds?|kilograms?)\b/#) { "\($0.1) \($0.2)" }
+        return spaced.split { !$0.isLetter && !$0.isNumber && $0 != "." && $0 != "×" }
+            .map { token in
+                let trimmed = token.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                return token.first == "." && token.dropFirst().first?.isNumber == true ? "0." + trimmed : trimmed
+            }
             .filter { !$0.isEmpty }
     }
 
