@@ -229,7 +229,7 @@
         "file": "PowerJack/PowerJack/Features/Data/Search/ChartAnswer.swift"
       }
     ],
-    "fingerprint": "823ef686705a76d1"
+    "fingerprint": "95faa89081d3f2d3"
   },
   "Can I keep my favorite charts?": {
     "code": [
@@ -694,7 +694,7 @@
         "lines": "case \\.|galleryTiles"
       }
     ],
-    "fingerprint": "95b8fd8ff364850e"
+    "fingerprint": "e77b8f0d8622e0e5"
   },
   "Can I remove a recent search?": {
     "code": [
