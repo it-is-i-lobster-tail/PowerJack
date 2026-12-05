@@ -146,6 +146,29 @@ struct SupersetTests {
         #expect(workout.currentExerciseIndex == 1)
     }
 
+    @Test("The Lock Screen logs the selected superset member after reopening and rejects the old check")
+    func activityCheckAfterSwitching() throws {
+        let workout = try makeSupersetWorkout()
+        let exercises = workout.workoutExercises
+        let c = exercises[2]
+        c.completeSet(c.workingSets[0], at: start)
+        let oldActivity = try #require(workout.activityState(at: start))
+        let b = exercises[1]
+        workout.focusExercise(b)
+        try container.mainContext.save()
+
+        let reopenedContext = ModelContext(container)
+        let reopened = try #require(reopenedContext.model(for: workout.persistentModelID) as? Workout)
+        let activity = try #require(reopened.activityState(at: start + 30))
+        #expect(reopened.currentExerciseIndex == b.order)
+        #expect(activity.exerciseOrder == b.order)
+        #expect(activity.rest == nil)
+        #expect(!reopened.completeCurrentSet(exerciseOrder: oldActivity.exerciseOrder, setOrder: oldActivity.setOrder))
+        #expect(reopened.completeCurrentSet(exerciseOrder: activity.exerciseOrder, setOrder: activity.setOrder, at: start + 30))
+        #expect(reopened.currentSet?.workoutExercise.order == exercises[0].order)
+        #expect(reopened.workoutExercises[2].workingSets[1].status == .active)
+    }
+
     @Test("Exercises only form a superset next to each other")
     func groupsNeedNeighbors() throws {
         let workout = try makeSupersetWorkout()

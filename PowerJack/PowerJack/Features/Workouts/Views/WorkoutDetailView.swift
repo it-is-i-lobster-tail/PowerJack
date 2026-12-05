@@ -165,7 +165,13 @@ struct WorkoutDetailView: View {
                     screenWidth: geometry.size.width,
                     topInset: geometry.safeAreaInsets.top,
                     workoutExercises: exercises,
-                    selectedExerciseIndex: $selectedExerciseIndex,
+                    selectedExerciseIndex: Binding(
+                        get: { selectedExerciseIndex },
+                        set: { index in
+                            selectedExerciseIndex = index
+                            focusSelectedExercise()
+                        }
+                    ),
                     focusedSetField: $focusedSetField,
                     onExerciseSetsDone: handleSetsDone,
                     review: isReadOnly ? nil : WorkoutReviewView(
@@ -437,9 +443,15 @@ struct WorkoutDetailView: View {
         }
     }
 
+    private func focusSelectedExercise() {
+        guard !isReadOnly, let selectedWorkoutExercise else { return }
+        workout.focusExercise(selectedWorkoutExercise)
+    }
+
     private func selectExercise(_ index: Int) {
         withAnimation(.easeInOut(duration: 0.325)) {
             selectedExerciseIndex = index
+            focusSelectedExercise()
         }
     }
 
