@@ -267,10 +267,37 @@ extension StudyHistory {
 
     func weightMovedSlice(for name: String, options: StudyOptions) -> OpenedSlice? {
         let scoped = configured(for: options, study: .totalLifted)
-        let pie = scoped.musclePie("By muscle", .weight(unit), parts: [(name, options.muscles)],
-                                   straightToLifts: true, scoped.liftedTotals().sessions) { TotalLifted.tenths($0) }
-        guard let slice = pie.slices.first else { return nil }
-        return OpenedSlice(name: name, pie: pie.drilled(into: slice))
+        let totals = scoped.liftedTotals()
+        let breakdown = scoped.musclePie("By exercise", .weight(unit), parts: [(name, options.muscles)],
+                                         straightToLifts: true, totals.sessions) { TotalLifted.tenths($0) }
+        guard let slice = breakdown.slices.first else { return nil }
+        // Historical exercise IDs can share a displayed name. Give each name one row and band.
+        let exercises = Dictionary(grouping: slice.parts, by: \.name).map { name, slices in
+            let value = slices.reduce(0) { $0 + $1.value }
+            return StudyPie.Slice(name: name, value: value, text: breakdown.measure.exact(value))
+        }.sorted { ($0.value, $0.name) > ($1.value, $1.name) }
+        let pie = StudyPie(title: breakdown.title, slices: exercises.enumerated().map { index, exercise in
+            var exercise = exercise
+            exercise.color = index
+            return exercise
+        }, measure: breakdown.measure)
+        let grain = StudyTimeline.unit(forWeekly: totals.range, series: pie.drawn.count)
+        let timeline = StudyTimeline(range: totals.range, unit: grain, calendar: calendar)
+        let sessions = totals.sessions.filter { $0.primary.map(options.muscles.contains) == true }
+        let lifts = Dictionary(grouping: sessions, by: \.key)
+        let sessionsByName = Dictionary(grouping: lifts.values) { $0[0].name }
+        let series = pie.drawn.map { slice in
+            let names = slice.parts.isEmpty ? [slice.name] : slice.parts.map(\.name)
+            let sessions = names.flatMap { sessionsByName[$0, default: []].flatMap { $0 } }
+            let byBucket = Dictionary(grouping: sessions) { timeline.bucket(containing: $0.date)?.interval.start }
+            return WeightMovedTrend.Series(slice: slice, values: timeline.buckets.map { bucket in
+                let tenths = byBucket[bucket.interval.start, default: []].reduce(0) { $0 + TotalLifted.tenths($1) }
+                return unit.value(fromTenthsPounds: tenths)
+            })
+        }
+        return OpenedSlice(name: name, pie: pie, weightTrend: WeightMovedTrend(
+            dates: timeline.buckets.map { $0.interval.start.addingTimeInterval($0.interval.duration / 2) },
+            range: timeline.range, unit: unit, series: series))
     }
 
     /// Reps in the chosen dates, split between muscle groups, or between the chosen muscles.
