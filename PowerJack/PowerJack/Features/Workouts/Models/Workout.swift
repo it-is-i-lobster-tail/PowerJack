@@ -24,6 +24,9 @@ final class Workout {
     // Time paused so far, and the part of it since the latest set was logged (left out of the next set's time).
     private var pausedSecondsValue: Double = 0
     private var setPausedSecondsValue: Double = 0
+    // A manual page selection takes priority until another set is logged, including on the watch.
+    var focusedExerciseID: UUID?
+    var lastCompletionAtFocus: Date?
     var programWeekValue: ProgramWeek?
     // The day's exercises from next week on, saved when it's edited after it started this week.
     @Relationship(deleteRule: .cascade, inverse: \TemplateExercise.nextWeekWorkoutValue)
@@ -115,9 +118,8 @@ extension Workout {
             return max(0, exercises.count - 1)
         }
         guard
-            !exercises[index].allSetsDone(),
+            !exercises[index].isCardio, !exercises[index].allSetsDone(),
             let next = currentSet?.workoutExercise,
-            exercises[index].supersetPartners.contains(where: { $0 === next }),
             let nextIndex = exercises.firstIndex(where: { $0 === next })
         else {
             return index
