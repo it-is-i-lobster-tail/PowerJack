@@ -29,7 +29,10 @@ struct SetVolumeView: View {
         } else {
             FocusedSetVolume(bars: rows.map(bar), pie: pie, slice: { id in rows.first { $0.muscle.rawValue == id }?.group },
                              namesAbove: false, open: { opened = $0 })
-                .navigationDestination(item: $opened) { SetVolumeGroupPage(lifts: liftPie(for: $0), weeks: weeks).navigationTitle($0.name) }
+                .navigationDestination(item: $opened) { group in
+                    ChartPage(range: nil) { SetVolumeLiftBreakdown(lifts: liftPie(for: group), weeks: weeks) }
+                        .navigationTitle(group.name)
+                }
         }
     }
 
@@ -50,15 +53,13 @@ struct SetVolumeView: View {
 }
 
 /// One group's lifts: each lift's sets per week as a bar in its slice's color, then the pie of its lifts.
-private struct SetVolumeGroupPage: View {
+struct SetVolumeLiftBreakdown: View {
     let lifts: StudyPie
     let weeks: Double
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ChartPage(range: nil) {
-            FocusedSetVolume(bars: lifts.slices.map(bar), pie: lifts, slice: { $0 }, namesAbove: true, open: nil)
-        }
+        FocusedSetVolume(bars: lifts.slices.map(bar), pie: lifts, slice: { $0 }, namesAbove: true, open: nil)
     }
 
     private func bar(_ lift: StudyPie.Slice) -> MuscleBar {
