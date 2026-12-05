@@ -85,6 +85,24 @@ struct DataSummaryTests {
         #expect(records.first?.date == Self.date(9, 8))
     }
 
+    @Test("Timed holds compare the same duration or weight, including bodyweight holds")
+    func holdRecords() {
+        var old = Self.lift("weighted-plank", Self.date(9, 1), [(6, 30), (10, 25)])
+        old.timed = true
+        var new = Self.lift("weighted-plank", Self.date(9, 8), [(6, 35), (12, 25)])
+        new.timed = true
+        var plank = Self.lift("plank", Self.date(9, 1), loaded: false, [(9, 0)])
+        plank.timed = true
+        var longer = Self.lift("plank", Self.date(9, 8), loaded: false, [(12, 0), (10, 0)])
+        longer.timed = true
+
+        let records = LiftRecord.all(in: [new, old, longer, plank])
+        #expect(records.map(\.workout).allSatisfy { $0 == new.workout })
+        #expect(records.filter { $0.key == new.key }.map(\.improvement) == [.load(50), .count(2)])
+        #expect(records.filter { $0.key == plank.key }.map(\.improvement) == [.count(3)])
+        #expect(records.first(where: { $0.key == plank.key })?.setLabel(unit: .pounds) == "1:00 hold")
+    }
+
     // MARK: Home
 
     @Test("Strength compares the latest week's estimate with where the lift stood coming into the last 3 months")
