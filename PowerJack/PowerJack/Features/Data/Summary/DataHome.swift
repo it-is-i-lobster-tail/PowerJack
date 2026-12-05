@@ -298,14 +298,14 @@ struct RecordsPage: View {
                     NavigationLink(value: DataRoute.lift(record.key)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(record.name)
-                            Text("\(record.reps) × \(DataFormat.load(record.load, unit)) \(unit.symbol) · "
+                            Text(record.setLabel(unit: unit) + " · "
                                  + DataFormat.relativeDay(record.date, today: today, calendar: calendar).capitalizedFirst)
                                 .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                         }
                     }
                 }
             } footer: {
-                Text("A record is a heavier weight than ever before for that many reps.")
+                Text("Records track heavier weights, more reps at the same weight, and longer holds.")
             }
         }
         .navigationTitle("Records")
