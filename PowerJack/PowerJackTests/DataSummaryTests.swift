@@ -164,11 +164,36 @@ struct DataSummaryTests {
         sessions.append(Self.lift("bench", Self.date(11, 23), workout: sessions.last!.workout, [(5, 200)]))
         let usual = try #require(DataSummary(sessions: sessions, today: Self.today, calendar: Self.calendar).workouts)
         #expect(usual.done == 1, "Two lifts in one workout count once")
-        #expect(usual.goal == 3)
-        #expect(usual.weeks.count == 12)
-        #expect(usual.weeks.last == 1)
+        #expect(usual.goal == nil)
+        #expect(usual.usual == 3)
+        let days = usual.days(in: usual.currentWeek)
+        #expect(days.count == 7)
+        #expect(usual.byDay[days[0]]?.first?.exercises.count == 2)
+        sessions.append(Self.session(Self.date(11, 23), workout: "second", [(8, 100)]))
         let planned = DataSummary(sessions: sessions, today: Self.today, calendar: Self.calendar, plannedPerWeek: 4)
         #expect(planned.workouts?.goal == 4)
+        #expect(planned.workouts?.usual == nil)
+        #expect(planned.workouts?.byDay[days[0]]?.count == 2)
+    }
+
+    @Test("Usually counts rest weeks and weights recent weeks more across one year")
+    func usualWorkoutFade() {
+        func result(heavyFirst: Bool) -> Int? {
+            var sessions: [StudySession] = []
+            for age in 1...52 {
+                let count = (age <= 26) == heavyFirst ? 5 : 1
+                for index in 0..<count {
+                    sessions.append(Self.session(Self.daysAgo(7 * age), workout: "\(age)-\(index)", [(5, 100)]))
+                }
+            }
+            return DataSummary(sessions: sessions, today: Self.today, calendar: Self.calendar).workouts?.usual
+        }
+        #expect(result(heavyFirst: true) == 4)
+        #expect(result(heavyFirst: false) == 2)
+        let recent = Self.session(Self.daysAgo(21), [(5, 100)])
+        let expired = Self.session(Self.daysAgo(371), [(5, 100)])
+        #expect(DataSummary(sessions: [recent], today: Self.today, calendar: Self.calendar).workouts?.usual == 0)
+        #expect(DataSummary(sessions: [expired], today: Self.today, calendar: Self.calendar).workouts?.usual == nil)
     }
 
     @Test("No history leaves every card empty")
