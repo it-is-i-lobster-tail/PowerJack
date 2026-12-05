@@ -56,6 +56,24 @@ struct MuscleVolumeTests {
         ])
     }
 
+    @Test("A muscle volume search previews the lifts and opens the same breakdown")
+    func backVolumeSearch() throws {
+        let log = history([("bench", "Chest", 1850, 5), ("row", "Back", 800, 10),
+                           ("pull up", "Back", nil, 6), ("row", "Back", 800, 8)])
+        let results = ChartSearch.results(for: ChartQuery("back volume", history: log), history: log,
+                                          saved: SavedStudyViews(data: Data()))
+        #expect(results.cards.prefix(3).map(\.id.study) == [.muscleVolume, .weeklySets, .totalLifted])
+        for card in results.cards.prefix(3) {
+            #expect(card.options.range(for: card.id.study) == .threeMonths)
+        }
+        let reps = try #require(results.cards.first?.result.pie("Reps"))
+        #expect(reps.slices.map(\.name) == ["row", "pull up"])
+        #expect(reps.slices.map(\.value) == [18, 6])
+        let sets = try #require(results.cards.first { $0.id.study == .weeklySets }?.result)
+        #expect(sets.pie("Total sets")?.slices.map(\.value) == [2, 1])
+        #expect(sets.setVolumeWeeks == log.result(for: .weeklySets, options: StudyOptions(range: .threeMonths)).setVolumeWeeks)
+    }
+
     @Test("Two pies of reps and sets, each adding up to 100%")
     func repsPie() throws {
         let result = mixed.result(for: .muscleVolume)
