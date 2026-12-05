@@ -233,7 +233,7 @@
         "file": "PowerJack/PowerJack/Features/Data/Search/ChartAnswer.swift"
       }
     ],
-    "fingerprint": "06479b71ce948d90"
+    "fingerprint": "92af4967be62b7dc"
   },
   "Can I keep my favorite charts?": {
     "code": [
@@ -679,7 +679,7 @@
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/GraphReadout.swift"
       }
     ],
-    "fingerprint": "f78f2b22c686fa59"
+    "fingerprint": "a9a99ebe38e26d0d"
   },
   "How do I see the numbers behind a search graph?": {
     "code": [
@@ -690,7 +690,7 @@
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraphFigure.swift"
       }
     ],
-    "fingerprint": "540b73d1f5476fc1"
+    "fingerprint": "37a2abb1cf9b08b6"
   },
   "What is Custom Graph?": {
     "code": [
@@ -701,7 +701,7 @@
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraphPage.swift"
       }
     ],
-    "fingerprint": "40bca03e6e8dcc1d"
+    "fingerprint": "9a62b40447994144"
   },
   "Can I pick which exercises Estimated 1RM shows?": {
     "code": [
@@ -887,5 +887,38 @@
       }
     ],
     "fingerprint": "5b6fc2f3dd019a40"
+  },
+  "How do I change what a search graph measures?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraphControls.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraphStoryView.swift"
+      }
+    ],
+    "fingerprint": "21363081ef051f13"
+  },
+  "How do I graph sets at an exact weight or rep count?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/ExactSetFilter.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/ChartQuery.swift"
+      }
+    ],
+    "fingerprint": "24316ccc3d8bc6de"
+  },
+  "Why does one search show several custom graphs?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraphStory.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraphStoryView.swift"
+      }
+    ],
+    "fingerprint": "eed1fa52a67e1b29"
   }
 }

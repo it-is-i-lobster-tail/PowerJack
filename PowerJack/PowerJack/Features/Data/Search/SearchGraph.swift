@@ -22,13 +22,20 @@ struct SearchGraph {
         return [namedStudy].compactMap { $0 } + related
     }
 
+    init(config: GraphConfig, graph: CustomGraph) {
+        self.config = config
+        self.graph = graph
+        self.accompaniesAnswer = false
+        self.namedStudy = nil
+    }
+
     init?(_ query: ChartQuery, history: StudyHistory) {
-        guard !query.isEmpty, query.periods.count <= 1, query.parameters.isEmpty,
+        guard !query.isEmpty, query.periods.count <= 1, let exact = query.exactSetFilter,
               query.unloggedLifts.isEmpty, UnrecordedMeasure.reason(for: query) == nil else { return nil }
 
         // A lift named "Machine Row" or a date containing "week" must not choose a metric or axis.
         let subjects = query.lifts + query.muscleGroups.filter { $0.name != "all muscles" }
-        let removed = Set(subjects.flatMap(\.positions) + query.periodPositions.flatMap { $0 })
+        let removed = Set(subjects.flatMap(\.positions) + query.periodPositions.flatMap { $0 }).union(query.exactSetFilterPositions)
         let words = query.words.indices.filter { !removed.contains($0) }.map { SearchWords.singular(query.words[$0]) }
         let intent = GraphIntent(words: words)
 
@@ -48,19 +55,22 @@ struct SearchGraph {
         let filter = GraphFilter(exercises: Set(query.exerciseKeys), muscles: Set(muscles))
         let sets = GraphSet.sets(in: history)
         let interval = config.interval(today: history.today, calendar: history.calendar)
-        let nameWords = words.filter { !["show", "my", "the", "for", "in", "chart"].contains($0) }
-        namedStudy = TrainingStudy.allCases.first { SearchWords.tokens($0.genericName).map(SearchWords.singular) == nameWords }
+        namedStudy = TrainingStudy.named(in: words)
         let parsed: (GraphSettings, Bool)?
         if let namedStudy {
             let asksForRecords = namedStudy == .records && (query.hasScope || !query.periods.isEmpty)
             parsed = (namedStudy.companion(filter: filter), asksForRecords)
+        } else if Self.isTrainingOverview(words) {
+            parsed = (GraphSettings(metric: .sets, axis: .date, filter: filter), false)
         } else {
-            parsed = intent.settings(filter: filter, scoped: query.hasScope || !query.periods.isEmpty,
-                                     sets: sets, sessions: history.sessions, interval: interval,
+            parsed = intent.settings(filter: filter, scoped: query.hasScope || !query.periods.isEmpty || !exact.isEmpty,
+                                     sets: exact.isEmpty ? sets : sets.filter { exact.matches(load: $0.load, reps: $0.reps) },
+                                     sessions: history.sessions, interval: interval,
                                      scalarMetric: AnswerMetric.named(by: query)?.graphMetric)
         }
         guard let (recipe, accompaniesAnswer) = parsed else { return nil }
         var settings = recipe
+        settings.setFilter = exact.isEmpty ? nil : exact
         if accompaniesAnswer, !filter.muscles.isEmpty, query.muscleGroups.contains(where: { $0.muscles.count > 1 }) {
             // A scalar for "arms" combines biceps and triceps. Keep that same subject in the trend.
             guard query.muscleGroups.count == 1 else { return nil }
@@ -72,6 +82,22 @@ struct SearchGraph {
         self.config = config
         graph = CustomGraph(sets: sets, settings: settings, interval: interval, unit: history.unit,
                             calendar: history.calendar, today: history.today)
+    }
+
+    private static func isTrainingOverview(_ words: [String]) -> Bool {
+        let terms = words.filter { !["my", "the", "in", "for", "this", "last", "please", "show", "me", "of", "an"].contains($0) }
+        return ["where did training go", "where did workout go", "training overview", "overview training",
+                "training summary", "summarize training", "workout overview", "training breakdown",
+                "how did training go"].contains(terms.joined(separator: " "))
+    }
+}
+
+extension TrainingStudy {
+    static func named(in words: [String]) -> Self? {
+        let name = words.filter { !["show", "my", "the", "for", "in", "chart"].contains($0) }
+        return allCases.first { study in
+            SearchWords.tokens(study.genericName).map { SearchWords.singular($0) } == name
+        }
     }
 }
 

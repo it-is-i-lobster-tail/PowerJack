@@ -24,6 +24,16 @@ struct SearchGraphTests {
         #expect(range.end == F.calendar.startOfDay(for: F.date(11, 1)))
     }
 
+    @Test func trainingOverviewUsesTheRequestedDates() throws {
+        for phrase in ["Where did my October training go?", "Training overview in October"] {
+            let query = ChartQuery(phrase, history: history)
+            let result = ChartSearch.results(for: query, history: history, saved: SavedStudyViews(data: Data()))
+            let overview = try #require(result.generated, "\(phrase)")
+            #expect(overview.graph.measuredValue == 19 && overview.graph.matchingWorkouts == 3)
+            #expect(result.cards.contains { $0.result.figure != nil })
+        }
+    }
+
     @Test func metricAndGroupingCompose() throws {
         let settings: [(String, GraphMetric, GraphAxis)] = [
             ("sets by exercise", .sets, .lift), ("sets by weight", .sets, .weight),
@@ -126,7 +136,7 @@ struct SearchGraphTests {
     @Test func missingValuesAndUnsupportedQueries() throws {
         let result = try #require(search("push ups weight moved by month"))
         #expect(result.graph.isEmpty)
-        for query in ["sleep vs bench", "bench 225 lb by week", "bench sets including warmups",
+        for query in ["sleep vs bench", "bench over 225 lb by week", "bench sets including warmups",
                       "workout duration over time", "sets per workout", "reps by year",
                       "bench October vs November", "how many bench sets including warmups",
                       "sets between November and October", "saxophone wallpaper"] {
@@ -179,10 +189,10 @@ struct SearchGraphTests {
         #expect(graph.points.reduce(0) { $0 + $1.value } == 6 && count.answer?.result.summary.contains("6") == true)
         #expect(count.cards.contains { $0.result.figure != nil })
         let filtered = ChartQuery("bench 1 rep max for 1 rep", history: history)
-        #expect(filtered.parameters[.reps] == 1 && SearchGraph(filtered, history: history) == nil)
-        let unsupported = ChartSearch.results(for: ChartQuery("Which exercise had the most reps at 225 lb?", history: history),
+        #expect(filtered.parameters[.reps] == 1 && SearchGraph(filtered, history: history)?.config.settings.setFilter?.reps == 1)
+        let ranking = ChartSearch.results(for: ChartQuery("Which exercise had the most reps at 225 lb?", history: history),
                                               history: history, saved: saved)
-        #expect(unsupported.answer == nil && unsupported.generated == nil)
+        #expect(ranking.answer == nil && ranking.generated?.graph.points.first?.name == F.squat.name)
         let arms = try #require(search("how many arms sets")?.graph)
         #expect(arms.groups.isEmpty && arms.measuredValue == 5)
     }
