@@ -411,6 +411,10 @@ struct GraphSettings: Hashable, Codable {
     var filter = GraphFilter.all
     /// Nil follows the date range automatically, including for previously saved charts.
     var dateInterval: GraphInterval?
+    /// Optional so previously saved graph settings continue to decode.
+    var setFilter: ExactSetFilter?
+
+    var measureLabel: String { axis == .eachSetReps && metric == .heaviest ? "Set weight" : metric.label }
 
     static func perSetAxes(for metric: GraphMetric) -> [GraphAxis] {
         GraphAxis.perSet.filter { axis in
@@ -467,7 +471,10 @@ struct GraphConfig: Hashable, Codable {
     func spanName(today: Date, calendar: Calendar) -> String {
         if let range = span.range { return range.label }
         let (first, last) = dates(today: today, calendar: calendar)
-        return "\(min(first, last).formatted(date: .abbreviated, time: .omitted)) – \(max(first, last).formatted(date: .abbreviated, time: .omitted))"
+        var format = Date.FormatStyle(date: .abbreviated, time: .omitted)
+        format.calendar = calendar
+        format.timeZone = calendar.timeZone
+        return "\(min(first, last).formatted(format)) – \(max(first, last).formatted(format))"
     }
 }
 
@@ -596,6 +603,7 @@ struct CustomGraph: Equatable {
         let scoped = all.filter { set in
             if let interval, !interval.contains(set.date) || set.date == interval.end { return false }
             guard settings.filter.contains(set) else { return false }
+            guard settings.setFilter?.matches(load: set.load, reps: set.reps) != false else { return false }
             scopedCount += 1
 
             switch axis {
