@@ -41,15 +41,107 @@ struct StudyPiesView: View {
 struct OpenedSlice: Hashable {
     let name: String
     let pie: StudyPie
+    var weightTrend: WeightMovedTrend?
 
-    var page: some View {
+    @ViewBuilder var page: some View {
+        if let weightTrend {
+            WeightMovedBreakdown(name: name, pie: pie, trend: weightTrend)
+        } else {
+            ScrollView {
+                StudyPiesView(pies: [pie], note: nil, compact: false)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+            }
+            .navigationTitle(name)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+struct WeightMovedTrend: Hashable {
+    struct Series: Hashable {
+        let slice: StudyPie.Slice
+        let values: [Double]
+    }
+
+    let dates: [Date]
+    let range: DateInterval
+    let unit: WeightUnit
+    let series: [Series]
+}
+
+private struct WeightMovedBreakdown: View {
+    let name: String
+    let pie: StudyPie
+    let trend: WeightMovedTrend
+    @State private var selected: String?
+    @State private var opened: OpenedSlice?
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .caption) private var chartHeight = 155.0
+
+    var body: some View {
         ScrollView {
-            StudyPiesView(pies: [pie], note: nil, compact: false)
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Weight over time").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    Text(pie.measure.exact(pie.total)).font(.title2.bold())
+                    weightChart
+                }
+                Divider()
+                StudyPieSection(pie: pie, selected: $selected) { slice in
+                    opened = OpenedSlice(name: slice.name, pie: pie.drilled(into: slice))
+                }
+            }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
         }
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $opened) { opened in
+            ScrollView {
+                StudyPiesView(pies: [opened.pie], note: nil, compact: false).padding(16)
+            }
+            .navigationTitle(opened.name)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var weightChart: some View {
+        Chart {
+            ForEach(trend.series.indices, id: \.self) { index in
+                let series = trend.series[index]
+                let ink = pie.ink(series.slice, scheme)
+                let opacity = selected == nil || pie.isPicked(series.slice, by: selected) ? 1.0 : 0.22
+                ForEach(trend.dates.indices, id: \.self) { point in
+                    if trend.dates.count == 1 {
+                        BarMark(x: .value("Date", trend.dates[point]),
+                                y: .value("Weight", series.values[point]), width: .ratio(0.55))
+                            .foregroundStyle(ink).opacity(opacity)
+                    } else {
+                        AreaMark(x: .value("Date", trend.dates[point]),
+                                 y: .value("Weight", series.values[point]),
+                                 series: .value("Exercise", index), stacking: .standard)
+                            .interpolationMethod(.monotone)
+                            .foregroundStyle(ink).opacity(opacity)
+                            .accessibilityLabel(series.slice.name)
+                    }
+                }
+            }
+        }
+        .chartLegend(.hidden)
+        .chartXScale(domain: trend.range.start...trend.range.end)
+        .chartYAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { tick in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let weight = tick.as(Double.self) {
+                        Text(weight.formatted(.number.notation(.compactName)) + " " + trend.unit.symbol)
+                    }
+                }
+            }
+        }
+        .frame(height: chartHeight)
+        .animation(.snappy(duration: 0.25), value: selected)
     }
 }
 

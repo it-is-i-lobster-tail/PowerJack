@@ -282,7 +282,8 @@ extension FAQ {
             Entry(
                 question: "What does the Data tab show?",
                 answer: [
-                    "Charts of your training: how strong each exercise is getting, new records, sets by muscle, how often you train and more. Tap a card or chart to open it. Use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
+                    "Charts of your training: how strong each exercise is getting, new records, sets by muscle, how often you train and more. Tap This week to see your workouts on a calendar. Open a chart and use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
+                    "For each exercise and rep count, you see your heaviest record if you set it in the last 30 days. For timed exercises, you can also see when you held the same weight for longer.",
                     "Each graph has its own expand button to see it full screen and share it. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
                 ]
             ),
@@ -644,6 +645,14 @@ extension FAQ {
         ]),
         Topic(title: "Charts", entries: [
             Entry(
+                question: "How do I find the workouts I logged on a day?",
+                answer: [
+                    "In Data, tap This week. Use the arrows to change months, then tap a date to see its workouts below the calendar. A check means one workout. A number means you logged more than one. Tap a workout to see its sets.",
+                    .screenshot(.init(image: "FAQ/workout-calendar", description: "Workout history, with a logged day circled and its workout below.")),
+                    "Goal is your active program’s workouts per week. Without a program, Usually is your weekly average, rounded to a whole workout. It looks back up to 52 finished weeks, starting with your first logged week. Weeks off count, and each newer week carries a little more weight. You’ll see just the workout count until there’s history in that window.",
+                ]
+            ),
+            Entry(
                 question: "How do I change a chart's dates?",
                 answer: [
                     "Tap a range on the bar at the top of the chart: 1W is the last week, 1M the last month, 3M the last three months, YTD this year so far, and All your whole history.",
@@ -728,16 +737,25 @@ extension FAQ {
                 answer: [
                     "Tap a slice, or its row in the table, to see its share in the middle. Tap it again to open it, like a muscle into its exercises. Tap empty space to clear it.",
                     .screenshot(.init(image: "FAQ/pie", description: "A pie chart, with one slice picked and circled.")),
+                    "When you open a Weight Moved result from a muscle search, tap an exercise in the pie or list to highlight its matching band in the weight chart above. The top of the chart still shows the total weight moved over time.",
                     "Drag around the pie to spin it. You’ll feel a light tick as each divider passes the mark at the top. Flick and release, and each tick slows the spin a little. Tap the expand button to see it full screen.",
                 ]
             ),
             Entry(
                 question: "What do the charts show?",
                 answer: [
-                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. New records from the last 30 days are on the Strength card at the top of the Data tab.",
+                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. Tap the new records count near the top of the Data tab to see records earned in the last 30 days.",
                     .screenshot(.init(image: "FAQ/chart-gallery", description: "The Data tab's chart tiles, circled.")),
                     "Search for a muscle and volume, like “back volume,” to see which exercises contributed the most reps and sets per week. Tap either preview for the full breakdown. Tap Weight Moved for Back to see how much weight each exercise contributed over the selected dates.",
                     "Open any chart to see it bigger, change its dates, or star it to keep it in Favorites.",
+                ]
+            ),
+            Entry(
+                question: "How do timed holds earn records?",
+                answer: [
+                    "Your longest completed hold in your first workout sets the time to beat. A longer hold in a later workout earns a record at that weight. Holding more weight for the same time can also earn a record.",
+                    .screenshot(.init(image: "FAQ/hold-records", description: "The Records list with a timed hold and its added weight circled.")),
+                    "Tap the new records count on the Data tab to see the last 30 days. PowerJack compares each hold with your whole history. Tap a record to open the exercise.",
                 ]
             ),
             Entry(
