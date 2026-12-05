@@ -312,6 +312,10 @@ private struct StudyGallery: View {
         let graphs = searching ? [] : CustomGraphStore.saved(storedGraphs)
         let favoriteGraphs = graphs.filter(\.isFavorite)
         let hasFavorites = !favorites.isEmpty || !favoriteGraphs.isEmpty
+        let generated = searching ? results.generated : nil
+        // Show one row of built-in charts before a generated plot that may be several screens tall.
+        let leading = shown.prefix(generated == nil ? 0 : columns.count)
+        let remaining = shown.dropFirst(leading.count)
         if searching { reading }
         if belowHome, !hasFavorites, !shown.isEmpty {
             Text("Charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
@@ -326,34 +330,40 @@ private struct StudyGallery: View {
                 Text("All charts").font(.title3.bold()).padding(.top, 8).accessibilityAddTraits(.isHeader)
             }
         }
-        if searching, let result = results.generated {
+        if let answer = results.answer {
+            tile(answer, expanded: true, fixedName: false)
+        }
+        if !leading.isEmpty {
+            Text("Standard charts").font(.headline).accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                ForEach(leading) { tile($0, expanded: false, fixedName: false) }
+            }
+        }
+        if let result = generated {
+            Text("Custom graph").font(.headline).accessibilityAddTraits(.isHeader)
             let span = result.config.spanName(today: history.today, calendar: history.calendar)
             SearchGraphCard(result: result, scope: span) {
                 searchFocused = false
                 path.append(result.config)
             }
         }
-        if let answer = results.answer {
-            tile(answer, expanded: true, fixedName: false)
-        }
-        if searching && !shown.isEmpty {
-            Text("Related charts").font(.headline).accessibilityAddTraits(.isHeader)
+        if searching && !remaining.isEmpty {
+            Text(leading.isEmpty ? "Standard charts" : "More standard charts").font(.headline).accessibilityAddTraits(.isHeader)
         }
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             if let home, !home.exercises.isEmpty {
                 ExercisesTile(exercises: home.exercises, unit: history.unit)
             }
-            ForEach(shown) { card in
-                if searching, card.id.study == .strength, let filter = results.exerciseFilter,
-                   case let lifts = searchExercises.filter(filter.matches), !lifts.isEmpty {
-                    ExercisesTile(exercises: lifts, unit: history.unit, filter: filter)
-                } else {
-                    tile(card, expanded: false, fixedName: !searching)
-                }
+            ForEach(remaining) { card in
+                tile(card, expanded: false, fixedName: !searching)
+            }
+            if searching, shown.contains(where: { $0.id.study == .strength }), let filter = results.exerciseFilter,
+               case let lifts = searchExercises.filter(filter.matches), !lifts.isEmpty {
+                ExercisesTile(exercises: lifts, unit: history.unit, filter: filter)
             }
             // Saved graphs, then the Custom Graph tile, always last.
             ForEach(graphs.filter { !$0.isFavorite }) { savedTile($0) }
-            if !shown.isEmpty { CustomGraphTile() }
+            if !shown.isEmpty && generated == nil { CustomGraphTile() }
         }
         if shown.count < layout.filledCount {
             Button("All \(layout.filledCount) charts for \(scopeName)") { showsAllCharts = true }
@@ -439,9 +449,13 @@ private struct StudyGallery: View {
         let study = searchEdits[card.id] == nil ? card.result
             : cache.result(for: card.id.study, options: options, in: history, rank: liftRank)
         let display = study.presented(as: options.presentation, transpose: options.transpose)
+        let range = options.range(for: study.id)
+        // Standard charts use preset ranges; their titles omit the default even for a dated search.
+        let defaultDates = !appliedQuery.isEmpty && !expanded && range == study.id.defaultRange ? range.label : nil
+        let subtitle = [study.subject, defaultDates].compactMap { $0 }.joined(separator: " · ")
         return NavigationLink(value: card.id) {
           Group {
-            if card.id.study == .workouts, !expanded, study.figure != nil {
+            if card.id.study == .workouts, appliedQuery.isEmpty, !expanded, study.figure != nil {
                 WorkoutTimeTile(calendar: TrainingCalendar(history: history))
             } else {
             // Title, what it's about, one big number, then a clean mini chart.
@@ -451,8 +465,9 @@ private struct StudyGallery: View {
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                if let subject = study.subject, study.figure != nil {
-                    Text(subject).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                if !subtitle.isEmpty, study.figure != nil {
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(appliedQuery.isEmpty ? 2 : nil)
                 }
                 if let headline = study.headline, study.figure != nil {
                     Text(headline)
@@ -496,7 +511,8 @@ private struct StudyGallery: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(study.galleryAccessibilityName(fixed: fixedName) + (expanded ? ". " + study.summary : ""), isEnabled: study.exerciseVolume == nil)
+        .accessibilityLabel([study.galleryAccessibilityName(fixed: fixedName), defaultDates, expanded ? study.summary : nil]
+            .compactMap { $0 }.joined(separator: ". "), isEnabled: study.exerciseVolume == nil)
         .accessibilityHint(study.figure == nil ? "No matching history. Opens chart details." : "Opens full-size chart.")
         .accessibilityIdentifier(card.id.favorite != nil ? "data.favorite.\(study.id.rawValue)"
                                  : expanded ? "data.answer" : "data.study.\(study.id.rawValue)")

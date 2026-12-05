@@ -318,6 +318,13 @@ extension ChartQuery {
                 index += 1
                 continue
             }
+            // Normalize the name of the measure before looking for a rep-count filter.
+            // A separate "for 1 rep" in the same question still becomes a filter.
+            if number == 1, case .other(.reps) = unit, tokens.word(at: index + 2) == "max" {
+                tokens.take(index..<index + 2)
+                tokens.words[index] = "1rm"
+                continue
+            }
             let parameter: StudyParameter
             switch unit {
             case .load:

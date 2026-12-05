@@ -243,7 +243,11 @@ enum ChartAnswer {
     private static func measure(_ metric: AnswerMetric, sessions: [StudySession], workouts: [StudyWorkout],
                                 exactReps: Int?, selection: SetSelection, history h: StudyHistory) -> (value: Double?, count: Int) {
         let measuringReps = [.totalReps, .maximumReps, .averageReps].contains(metric) || exactReps != nil
-        let sets = sessions.filter { !measuringReps || !$0.timed }.flatMap(selection.completed)
+        let eligibleSessions = sessions.filter {
+            if metric == .maximumLoad { return EstimatedMax.estimates($0) }
+            return !measuringReps || !$0.timed
+        }
+        let sets = eligibleSessions.flatMap(selection.completed)
             .filter { exactReps == nil || $0.reps == exactReps }
         switch metric {
         case .workingSets:
@@ -263,7 +267,7 @@ enum ChartAnswer {
             }.filter { $0 > 0 }
             return (h.weight(volumes.reduce(0, +)), volumes.count)
         case .peakEstimate, .latestEstimate:
-            let estimates = sessions.compactMap { session in
+            let estimates = sessions.filter(EstimatedMax.estimates).compactMap { session in
                 var selected = session
                 selected.sets = selection.completed(in: session)
                 return selected.best.map { (session.date, $0.tenthsPounds) }

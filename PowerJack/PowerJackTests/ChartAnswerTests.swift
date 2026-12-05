@@ -51,7 +51,8 @@ struct ChartAnswerTests {
             #expect(AnswerMetric.named(by: query) == metric)
             let search = ChartSearch.results(for: query, plan: stale, history: history, saved: SavedStudyViews(data: Data()))
             let answer = try #require(search.answer)
-            #expect(search.generated == nil)
+            let graph = try #require(search.generated?.graph)
+            #expect(graph.measuredValue == expected && graph.matchingSets == 5)
             guard case .table(let table) = answer.result.figure else { Issue.record("Expected scalar"); return }
             #expect(table.rows.first?[2] == expected.studyNumber)
             #expect(table.rows.first?[3] == "5")
@@ -59,6 +60,22 @@ struct ChartAnswerTests {
         for query in ["average reps per set by month", "average reps per set per week", "weekly max reps per set"] {
             #expect(!AnswerMetric.isAsked(by: ChartQuery(query, history: history)))
         }
+    }
+
+    @Test func scalarAndTrendUseTheSameLiftedLoads() throws {
+        var bench = try #require(history.sessions.first { $0.key == ChartSearchFixture.bench.key })
+        bench.sets = [StudySet(reps: 5, load: 1850, status: .complete), StudySet(reps: 0, load: 2250, status: .complete)]
+        var timed = bench
+        timed.timed = true
+        timed.sets = [StudySet(reps: 60, load: 3000, status: .complete)]
+        var parts = HistoryParts()
+        parts.imported = [bench, timed]
+        let log = StudyHistory(parts: parts, unit: .pounds, today: history.today, calendar: history.calendar)
+        let result = ChartSearch.results(for: ChartQuery("heaviest set", history: log), history: log, saved: SavedStudyViews(data: Data()))
+        let graph = try #require(result.generated?.graph)
+        #expect(graph.measuredValue == 1850 && graph.matchingSets == 1)
+        guard case .table(let table) = result.answer?.result.figure else { Issue.record("Expected the heaviest set"); return }
+        #expect(table.rows.first?[2] == "185" && table.rows.first?[3] == "1")
     }
 
     @Test func timedHoldsWarmupsAndDumbbellPairs() throws {

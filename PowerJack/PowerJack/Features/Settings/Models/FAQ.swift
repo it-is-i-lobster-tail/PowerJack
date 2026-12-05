@@ -290,7 +290,7 @@ extension FAQ {
                 question: "How do I find a chart?",
                 answer: [
                     "Search the way you'd ask, like \"bench last 3 months\", \"squat vs deadlift\" or \"rear delt sets\". Tap a quick search under the field, or one of your recent or suggested searches.",
-                    "Try “sets by exercise” for a ranking, “weekly bench reps” for a timeline, or “bench weight vs reps” to see individual set weights. Open the graph to change or save it. Related charts below it offer other views of your history.",
+                    "Try “bench weight vs reps”. Standard charts near the top open the familiar Records and Estimated 1RM views. The custom graph below plots the weights and reps you logged together. You can open, change and save it.",
                     "If nothing matches, PowerJack says why and suggests what you might have meant.",
                 ]
             ),
@@ -669,8 +669,8 @@ extension FAQ {
                 question: "How do I graph a question in Data?",
                 answer: [
                     "Type what you want to measure and how to group it. Try “bench reps by week”, “sets by exercise” or “bench weight vs reps”. Each dot on the weight and reps chart comes from sets logged at that combination.",
-                    .screenshot(.init(image: "FAQ/search-graph", description: "A graph made from a search, with Open in Custom Graph circled.")),
-                    "Tap a dot to see its values, or tap a date to compare the exercises recorded in that period. A gap in a strength line means there was no estimate for that period. Tap Open in Custom Graph to change or save the chart.",
+                    .screenshot(.init(image: "FAQ/search-graph", description: "Records and Estimated 1RM above the weight and reps plot, with Custom graph circled.")),
+                    "Matching standard charts appear above the custom graph. Each standard chart shows its own date range. Tap a dot on the custom graph to inspect a set, or a date to compare exercises. Tap Open in Custom Graph to change or save it.",
                 ]
             ),
             Entry(
