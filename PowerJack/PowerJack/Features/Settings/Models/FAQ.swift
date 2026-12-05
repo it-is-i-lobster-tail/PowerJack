@@ -686,6 +686,7 @@ extension FAQ {
                 answer: [
                     "Tap a slice, or its row in the table, to see its share in the middle. Tap it again to open it, like a muscle into its exercises. Tap empty space to clear it.",
                     .screenshot(.init(image: "FAQ/pie", description: "A pie chart, with one slice picked and circled.")),
+                    "When you open a Weight Moved result from a muscle search, tap an exercise in the pie or list to highlight its matching band in the weight chart above. The top of the chart still shows the total weight moved over time.",
                     "Drag around the pie to spin it. You’ll feel a light tick as each divider passes the mark at the top. Flick and release, and each tick slows the spin a little. Tap the expand button to see it full screen.",
                 ]
             ),
