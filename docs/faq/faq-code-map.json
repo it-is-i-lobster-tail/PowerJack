@@ -229,7 +229,7 @@
         "file": "PowerJack/PowerJack/Features/Data/Search/ChartAnswer.swift"
       }
     ],
-    "fingerprint": "823ef686705a76d1"
+    "fingerprint": "95b8139a7d8ca0d5"
   },
   "Can I keep my favorite charts?": {
     "code": [
@@ -662,13 +662,38 @@
     ],
     "fingerprint": "1e0f5ee717499a9c"
   },
+  "How do I graph a question in Data?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraph.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/GraphReadout.swift"
+      }
+    ],
+    "fingerprint": "33a5e3b66ff51e4f"
+  },
+  "How do I see the numbers behind a search graph?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/GraphReadout.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraphFigure.swift"
+      }
+    ],
+    "fingerprint": "540b73d1f5476fc1"
+  },
   "What is Custom Graph?": {
     "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraph.swift"
+      },
       {
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraphPage.swift"
       }
     ],
-    "fingerprint": "e62f50d4b9a14a71"
+    "fingerprint": "9a3600c3fdd7af3d"
   },
   "Can I pick which exercises Estimated 1RM shows?": {
     "code": [

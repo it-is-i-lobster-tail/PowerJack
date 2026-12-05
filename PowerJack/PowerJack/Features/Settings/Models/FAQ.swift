@@ -290,6 +290,7 @@ extension FAQ {
                 question: "How do I find a chart?",
                 answer: [
                     "Search the way you'd ask, like \"bench last 3 months\", \"squat vs deadlift\" or \"rear delt sets\". Tap a quick search under the field, or one of your recent or suggested searches.",
+                    "Try “sets by exercise” for a ranking, “weekly bench reps” for a timeline, or “bench weight vs reps” to see individual set weights. Open the graph to change or save it. Related charts below it offer other views of your history.",
                     "If nothing matches, PowerJack says why and suggests what you might have meant.",
                 ]
             ),
@@ -665,10 +666,28 @@ extension FAQ {
                 ]
             ),
             Entry(
+                question: "How do I graph a question in Data?",
+                answer: [
+                    "Type what you want to measure and how to group it. Try “bench reps by week”, “sets by exercise” or “bench weight vs reps”. Each dot on the weight and reps chart comes from sets logged at that combination.",
+                    .screenshot(.init(image: "FAQ/search-graph", description: "A graph made from a search, with Open in Custom Graph circled.")),
+                    "Tap a dot to see its values, or tap a date to compare the exercises recorded in that period. A gap in a strength line means there was no estimate for that period. Tap Open in Custom Graph to change or save the chart.",
+                ]
+            ),
+            Entry(
+                question: "How do I see the numbers behind a search graph?",
+                answer: [
+                    "Tap Plotted values below the graph. Each row matches a point or bar and shows its value in your units. For a workout comparison, the row also shows the workout date.",
+                    .screenshot(.init(image: "FAQ/search-graph-values", description: "A search graph with Plotted values circled.")),
+                    "When a chart compares several exercises or muscles, use Series in the table to read one at a time. Tap Done to return to the graph.",
+                ]
+            ),
+            Entry(
                 question: "What is Custom Graph?",
                 answer: [
                     "A graph you put together yourself. Pick what goes up the side and along the bottom, the dates, the colors and the chart type, and the graph redraws as you go.",
                     .screenshot(.init(image: "FAQ/custom-graph", description: "The Custom Graph page, with its choices circled.")),
+                    "Choose Interval to group dates by day, week or month. Filter lets you include several exercises or primary muscles. For rep progress, compare Most Reps in a Set or Average Reps per Set over time.",
+                    "The chart types depend on what you measure. A scatter plot pairs measurements from the same set or workout. A pie shows how a total divides into parts. Plotted values opens the numbers behind either view.",
                     "Save it to keep it in the Data tab. The page becomes your saved graph, which keeps every change you make to it, and Custom Graph starts fresh next time. Star a saved graph to keep it in Favorites.",
                 ]
             ),
