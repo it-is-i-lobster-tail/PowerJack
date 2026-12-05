@@ -140,7 +140,6 @@ extension TrainingStudy {
         switch self {
         case .strength: ("Estimated 1RM", "est. 1RM", "")
         case .weeklySets: ("Set volume", "set volume", "all muscles")
-        case .records: ("Records", "records", "")
         case .repRanges: ("Reps by muscle", "reps by muscle", "all muscles")
         case .workouts: ("Workouts per week", "workouts", "")
         case .totalLifted: ("Weight moved", "weight moved", "all lifts")

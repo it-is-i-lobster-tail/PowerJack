@@ -61,6 +61,39 @@ struct DataHomeScreenTests {
         #expect(await screen.waitUntil { screen.label(startingWith: "Monday strength") != nil }, "\(screen.labels)")
     }
 
+    @Test("A timed-only history opens its record from Data and from the Records list")
+    func timedRecordNavigation() async throws {
+        let store = PowerJackStore(inMemory: true)
+        let container = try #require(store.container)
+        let context = container.mainContext
+        let plank = Exercise(exerciseName: "Front Plank", exerciseEquipment: .bodyweight, primaryMuscleFocus: .abs)
+        plank.isTimed = true
+        plank.assignSyncID()
+        context.insert(plank)
+        let key = try #require(plank.syncKey)
+        for (daysAgo, reps) in [(40, 9), (2, 10)] {
+            let row = ImportedSet()
+            row.trainingDay = Date.now.addingTimeInterval(-Double(daysAgo) * 86_400).formatted(.iso8601.year().month().day())
+            row.exerciseKey = key
+            row.exerciseName = plank.exerciseName
+            row.sourceExercise = plank.exerciseName
+            row.reps = reps
+            context.insert(row)
+        }
+        try context.save()
+        StudyHistory.forget()
+
+        let screen = try await HostedView(ProgramDataView().modelContainer(container))
+        defer { screen.close() }
+        let link = "1 new record in the last 30 days"
+        try #require(await screen.waitUntil { screen.contains(link) }, "\(screen.labels)")
+        try #require(await screen.tap(link))
+        let row = try #require(screen.labels.first { $0.contains("Front Plank") && $0.contains("0:50") }, "\(screen.labels)")
+        try #require(await screen.tap(row))
+        #expect(await screen.waitUntil { screen.contains("New record") }, "\(screen.labels)")
+        #expect(screen.labels.contains { $0.hasPrefix("0:50") })
+    }
+
     @Test("Unstarring a favorite from its page keeps the page open, and the chart returns to All charts")
     func unfavoriteKeepsPage() async throws {
         let suite = "PowerJackUnfavoriteTests-\(UUID().uuidString)"

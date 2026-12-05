@@ -218,7 +218,7 @@
         "file": "PowerJack/PowerJack/Features/Data/TimeAxisZoom.swift"
       }
     ],
-    "fingerprint": "a02ca9a627632504"
+    "fingerprint": "4b4c57359d7ec846"
   },
   "How do I find a chart?": {
     "code": [
@@ -229,7 +229,7 @@
         "file": "PowerJack/PowerJack/Features/Data/Search/ChartAnswer.swift"
       }
     ],
-    "fingerprint": "823ef686705a76d1"
+    "fingerprint": "95faa89081d3f2d3"
   },
   "Can I keep my favorite charts?": {
     "code": [
@@ -694,7 +694,7 @@
         "lines": "case \\.|galleryTiles"
       }
     ],
-    "fingerprint": "95b8fd8ff364850e"
+    "fingerprint": "e77b8f0d8622e0e5"
   },
   "Can I remove a recent search?": {
     "code": [
@@ -870,5 +870,18 @@
       }
     ],
     "fingerprint": "bb39db8452eba451"
+  },
+  "How do timed holds earn records?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/TrainingMath.swift",
+        "lines": "LiftRecord|setLabel|countByLoad|loadByCount"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/DataHome.swift",
+        "lines": "RecentRecordsLink|record.setLabel"
+      }
+    ],
+    "fingerprint": "a05fc72b8625f605"
   }
 }
