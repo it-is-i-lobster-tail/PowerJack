@@ -66,7 +66,7 @@ struct SearchGraphTests {
         #expect(pushUpVolume.settings.metric == .reps && pushUpVolume.measuredValue == 40)
         let total = ChartSearch.results(for: ChartQuery("push ups total reps", history: history),
                                         history: history, saved: SavedStudyViews(data: Data()))
-        #expect(total.generated == nil && total.answer?.result.summary.contains("40") == true)
+        #expect(total.generated?.graph.measuredValue == 40 && total.answer?.result.summary.contains("40") == true)
         let maximum = try #require(search("max reps by exercise")?.graph)
         #expect(maximum.points.first?.value == 20)
         let average = try #require(search("average reps per set by exercise")?.graph)
@@ -95,7 +95,7 @@ struct SearchGraphTests {
         for query in ["sets by weekday per month", "sets by exercise by muscle", "weekly sets by day",
                       "sets by exercise and muscle", "sets by weekday by reps", "bench excluding incline",
                       "reps and weight moved by week", "sets and workouts by week", "median reps by exercise", "minimum reps by week",
-                      "workouts vs weight moved", "bench sets vs sets", "total reps in October",
+                      "workouts vs weight moved", "bench sets vs sets", "total workout minutes in October",
                       "pie chart of heaviest set by exercise", "line chart of reps by muscle",
                       "bar chart of bench weight vs reps", "reps in October vs November"] {
             #expect(search(query) == nil, "\(query)")
@@ -128,7 +128,7 @@ struct SearchGraphTests {
         #expect(result.graph.isEmpty)
         for query in ["sleep vs bench", "bench 225 lb by week", "bench sets including warmups",
                       "workout duration over time", "sets per workout", "reps by year",
-                      "bench October vs November", "how many bench sets",
+                      "bench October vs November", "how many bench sets including warmups",
                       "sets between November and October", "saxophone wallpaper"] {
             #expect(search(query) == nil, "\(query)")
         }
@@ -158,7 +158,50 @@ struct SearchGraphTests {
 
         let scalar = ChartSearch.results(for: ChartQuery("How many bench sets?", history: history),
                                          plan: stale, history: history, saved: SavedStudyViews(data: Data()))
-        #expect(scalar.generated == nil && scalar.answer != nil)
+        #expect(scalar.generated?.config.settings.metric == .sets && scalar.answer != nil)
+    }
+
+    @Test func builtInChartsAndCustomGraphsShareSearchResults() throws {
+        let saved = SavedStudyViews(data: Data())
+        for (text, first) in [("bench weight vs reps", TrainingStudy.records), ("bench 1 rep max by month", .strength)] {
+            let results = ChartSearch.results(for: ChartQuery(text, history: history), plan: ChartSearchPlan(charts: [.totalWeightLifted], total: nil), history: history,
+                                              saved: saved, index: ChartIndex(encoder: nil))
+            #expect(results.generated != nil)
+            let layout = GalleryLayout(results: results, searching: true, showsAll: false, limit: 6)
+            #expect(layout.shown.first?.id.study == first)
+            #expect(layout.shown.contains { $0.id.study == .strength && $0.options.exerciseKeys == [F.bench.key] })
+            #expect(Set(results.cards.map(\.id)).count == results.cards.count)
+            #expect(!results.scope.contains { $0.label == "1 reps" })
+        }
+        let count = ChartSearch.results(for: ChartQuery("how many bench sets in October", history: history), history: history, saved: saved)
+        let graph = try #require(count.generated?.graph)
+        #expect(graph.settings.axis == .date && graph.settings.metric == .sets)
+        #expect(graph.points.reduce(0) { $0 + $1.value } == 6 && count.answer?.result.summary.contains("6") == true)
+        #expect(count.cards.contains { $0.result.figure != nil })
+        let filtered = ChartQuery("bench 1 rep max for 1 rep", history: history)
+        #expect(filtered.parameters[.reps] == 1 && SearchGraph(filtered, history: history) == nil)
+        let unsupported = ChartSearch.results(for: ChartQuery("Which exercise had the most reps at 225 lb?", history: history),
+                                              history: history, saved: saved)
+        #expect(unsupported.answer == nil && unsupported.generated == nil)
+        let arms = try #require(search("how many arms sets")?.graph)
+        #expect(arms.groups.isEmpty && arms.measuredValue == 5)
+    }
+
+    @Test func lookingUpAStandardChartOffersItsEditableCompanion() throws {
+        let saved = SavedStudyViews(data: Data())
+        for study in TrainingStudy.allCases {
+            let query = ChartQuery(study.genericName, history: history)
+            let result = ChartSearch.results(for: query, history: history, saved: saved)
+            let generated = try #require(result.generated, "\(study.genericName)")
+            #expect(result.cards.contains { $0.id.study == study })
+            #expect(!generated.graph.isEmpty, "\(study.genericName)")
+            #expect(result.answer == nil, "\(study.genericName)")
+        }
+        let records = try #require(search("records for bench"))
+        #expect(records.config.settings.metric == .heaviest && records.config.settings.axis == .reps)
+        #expect(records.config.settings.filter.exercises == [F.bench.key])
+        let workouts = try #require(search("workout time"))
+        #expect(workouts.config.settings.metric == .workouts && workouts.config.settings.dateInterval == .week)
     }
 
     @Test func generatedDraftRoundTripsWithoutChangingScratch() throws {

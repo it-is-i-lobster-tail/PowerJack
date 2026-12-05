@@ -77,7 +77,7 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
         case .sets, .workouts: true
         case .reps, .maximumReps, .averageReps: set.reps != nil
         case .weightMoved: set.moved > 0
-        case .heaviest: set.load != nil
+        case .heaviest: set.liftedLoad != nil
         case .estimatedMax: set.estimate != nil
         case .setTime: set.seconds != nil
         }
@@ -94,7 +94,7 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
             let reps = sets.compactMap(\.reps)
             return reps.isEmpty ? 0 : Double(reps.reduce(0, +)) / Double(reps.count)
         case .weightMoved: return Double(sets.reduce(0) { $0 + $1.moved })
-        case .heaviest: return Double(sets.compactMap(\.load).max() ?? 0)
+        case .heaviest: return Double(sets.compactMap(\.liftedLoad).max() ?? 0)
         case .estimatedMax: return Double(sets.compactMap(\.estimate).max() ?? 0)
         case .setTime:
             let seconds = sets.compactMap(\.seconds)
@@ -339,6 +339,8 @@ struct GraphSet: Equatable {
     let reps: Int?
     /// Tenths of a pound. Nil for sets without a weight, such as bodyweight, bands and holds.
     let load: Int?
+    /// A recorded load counts as lifted once at least one rep was completed.
+    var liftedLoad: Int? { (reps ?? 0) > 0 ? load : nil }
     /// Weight × reps in tenths of a pound, doubled for a pair of dumbbells.
     let moved: Int
     /// Estimated one-rep max in tenths of a pound, when the set allows one.
