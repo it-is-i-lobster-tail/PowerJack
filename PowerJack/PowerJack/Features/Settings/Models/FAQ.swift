@@ -850,6 +850,15 @@ extension FAQ {
                 ]
             ),
             Entry(
+                question: "How do I archive, restore, or delete a program?",
+                answer: [
+                    "In Programs, swipe left on a program and choose Archive or Delete. Stop an active program first. Archive hides it from Programs and keeps its workouts in Data.",
+                    "In Settings > Your Data > Archived Programs, select one or more programs and tap Restore or Delete above the list. Older deleted programs may appear as History only. You can delete their saved workouts.",
+                    .screenshot(.init(image: "FAQ/archived-programs", description: "Archived Programs with the selection and actions circled.")),
+                    "Delete permanently removes the program’s workout data from PowerJack, including its synced copies. Workouts already saved to Apple Health can be managed there.",
+                ]
+            ),
+            Entry(
                 question: "Can I export my workout history?",
                 answer: [
                     "Yes. Tap Export Workout History in Settings > Your Data. You get a spreadsheet file (CSV) with every set you've logged, to save or send.",
