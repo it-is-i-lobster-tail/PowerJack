@@ -45,7 +45,8 @@ enum SyncTidyUp {
         let recent = now.addingTimeInterval(-receiptWindow)
         let inFull = scope == .everything || tidiedInFull !== context.container
         let since = inFull ? nil : recent
-        var changed = try mergeSnapshotCopies(in: context)
+        var changed = try DeletedProgram.apply(in: context)
+        changed = try mergeSnapshotCopies(in: context) || changed
         changed = try mergeOwnExercises(in: context) || changed
         changed = try mergeDuplicateDays(in: context, since: since) || changed
         changed = try mergeDuplicateLogs(in: context, since: since ?? .distantPast) || changed

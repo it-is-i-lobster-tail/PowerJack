@@ -36,6 +36,7 @@ final class PhoneReferee {
     func receive(_ changes: [WatchChange], in context: ModelContext, tidiesUp: Bool = true) throws -> ProgramSnapshot {
         // The iPhone's own edits are saved first, so undoing a failed save below never takes them with it.
         if context.hasChanges { try context.save() }
+        if try DeletedProgram.apply(in: context) { try context.save() }
         var applied = self.applied
         let programs = try context.fetch(FetchDescriptor<Program>())
         for change in changes.sorted(by: { $0.id < $1.id }) {

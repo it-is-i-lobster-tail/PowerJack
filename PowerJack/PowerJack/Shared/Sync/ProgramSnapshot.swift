@@ -38,6 +38,7 @@ struct ProgramSnapshot: Codable, Equatable {
     /// The earliest lifting the iPhone knows of, so the watch knows how long the lifter has been lifting
     /// without asking when the iPhone wouldn't. Optional, so a watch on an older version reads the rest.
     var firstLifted: Date? = nil
+    var deletedPrograms: [DeletedProgram]? = nil
 }
 
 extension ProgramSnapshot {
@@ -83,7 +84,8 @@ extension ProgramSnapshot {
             travel: travel?.syncState,
             madeAt: .now,
             ended: ended?.syncState,
-            firstLifted: LiftingLevel.firstLifted(in: context)
+            firstLifted: LiftingLevel.firstLifted(in: context),
+            deletedPrograms: try DeletedProgram.saved(in: context)
         )
     }
 
@@ -105,6 +107,10 @@ extension ProgramSnapshot {
     /// Makes the watch's copy of the running program match the iPhone's, then saves.
     /// Rows the iPhone no longer has go, unless they hold a logged set.
     func apply(to context: ModelContext) throws {
+        try DeletedProgram.apply(deletedPrograms ?? [], in: context)
+        let deletions = try DeletedProgram.saved(in: context)
+        let deletedIDs = Set(deletions.map(\.id))
+        let deletedWeeks = Set(deletions.flatMap(\.weekIDs))
         applyBands(in: context)
         let exercises = try applyExercises(in: context)
         let programs = try context.fetch(FetchDescriptor<Program>())
@@ -113,7 +119,7 @@ extension ProgramSnapshot {
             program.stopForReferee()
         }
 
-        if let state = program {
+        if let state = program, !deletedIDs.contains(state.syncID) {
             let local = Self.match(state, among: programs) ?? {
                 let copy = Program(snapshot: state)
                 context.insert(copy)
@@ -126,11 +132,11 @@ extension ProgramSnapshot {
                 other.stopForReferee()
             }
         }
-        if let ended, let local = programs.first(where: { $0.syncID == ended.syncID && $0.status != .active }) {
+        if let ended, !deletedIDs.contains(ended.syncID), let local = programs.first(where: { $0.syncID == ended.syncID && $0.status != .active }) {
             local.apply(ended)
             applyWeeks(ended.weeks, to: local, exercises: exercises, in: context)
         }
-        if let travel {
+        if let travel, !deletedIDs.contains(travel.syncID) {
             let local = Self.match(travel, among: programs) ?? {
                 let copy = Program(snapshot: travel)
                 context.insert(copy)
@@ -142,7 +148,8 @@ extension ProgramSnapshot {
 
         try removeUnusedOwnCopies(in: context)
 
-        if let strengthLog, try (StrengthLog.latest(in: context)?.date ?? .distantPast) < strengthLog.date {
+        if let strengthLog, strengthLog.sessionID.map(deletedWeeks.contains) != true,
+           try (StrengthLog.latest(in: context)?.date ?? .distantPast) < strengthLog.date {
             context.insert(StrengthLog(snapshot: strengthLog))
             do {
                 try StrengthLog.rotate(in: context)
