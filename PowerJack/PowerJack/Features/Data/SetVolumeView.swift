@@ -79,12 +79,13 @@ private struct FocusedSetVolume: View {
     let namesAbove: Bool
     let open: ((StudyPie.Slice) -> Void)?
     @State private var focus: String?
+    @State private var barPicks = 0
     @Environment(\.chartPageEmptyTaps) private var emptyTaps
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Sets per week").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Text("Average sets per week").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 MuscleBarChart(
                     bars: bars.map(faded),
                     fractionDigits: 1,
@@ -92,6 +93,7 @@ private struct FocusedSetVolume: View {
                     tap: { id in
                         guard let name = slice(id) else { return }
                         if focus != name {
+                            barPicks += 1
                             focus = name
                         } else if let open, let picked = pie.slice(named: name) {
                             open(picked)
@@ -102,6 +104,7 @@ private struct FocusedSetVolume: View {
                     stacksAtLargeText: true,
                     namesAbove: namesAbove
                 )
+                .sensoryFeedback(.selection, trigger: barPicks)
             }
             StudyPieSection(pie: pie, selected: $focus) { picked in
                 if let open { open(picked) } else { focus = nil }
