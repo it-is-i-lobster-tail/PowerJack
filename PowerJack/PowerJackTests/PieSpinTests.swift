@@ -20,7 +20,9 @@ struct PieSpinTests {
     func release() {
         #expect(PieTurn.releaseSpeed(25, reduceMotion: false) == 0)
         #expect(PieTurn.releaseSpeed(-300, reduceMotion: true) == 0)
-        #expect(PieTurn.releaseSpeed(-300, reduceMotion: false) == -300)
+        let gentle = PieTurn.releaseSpeed(-100, reduceMotion: false)
+        #expect(gentle < 0 && gentle > -100)
+        #expect(PieTurn.releaseSpeed(800, reduceMotion: false) > 800)
     }
 
     @Test("Turns run clockwise from twelve o'clock")
@@ -49,15 +51,32 @@ struct PieSpinTests {
         #expect(pie.slice(atTurn: 0.25, rotatedBy: .degrees(720))?.name == "Legs")
     }
 
-    @Test("The bumper ticks on arrival in either direction, including across whole turns")
+    @Test("At an exact seam, feedback follows the slice owning twelve in either direction")
     func bumperCrossings() {
         let seams = [0.0, 0.25, 0.875]
         #expect(PieTurn.crossings(from: 0, to: 0.125, seams: seams) == 1)
-        #expect(PieTurn.crossings(from: 0.125, to: 0.14, seams: seams) == 0)
+        #expect(PieTurn.crossings(from: 0.125, to: 0.14, seams: seams) == 1)
         #expect(PieTurn.crossings(from: 0.14, to: 0.125, seams: seams) == 1)
         #expect(PieTurn.crossings(from: 0.125, to: 0, seams: seams) == 1)
         #expect(PieTurn.crossings(from: -1, to: 1, seams: seams) == 6)
         #expect(PieTurn.crossings(from: 1, to: -1, seams: seams) == 6)
+    }
+
+    @Test("A small wedge reaches full focus and eases on either side of twelve")
+    func focus() {
+        let weight = { (turn: Double) in PieTurn.focus(at: turn, start: 0, width: 0.01) }
+        #expect(weight(0.005) == 1)
+        #expect(abs(weight(0) - 0.5) < 1e-9)
+        #expect(weight(0.998) > 0 && weight(0.998) < weight(0))
+        #expect(abs(weight(0.998) - weight(0.012)) < 1e-9)
+        #expect(weight(0.1) == 0)
+    }
+
+    @Test("Coalesced samples count tiny wedges across wrap and on reversal")
+    func denseCrossings() {
+        let seams = [0.0, 0.001, 0.002, 0.5]
+        #expect(PieTurn.crossings(from: -0.003, to: 0.01, seams: seams) == 3)
+        #expect(PieTurn.crossings(from: 0.01, to: -0.003, seams: seams) == 3)
     }
 
     @Test("Only motion round the ring spins it, clockwise positive")
