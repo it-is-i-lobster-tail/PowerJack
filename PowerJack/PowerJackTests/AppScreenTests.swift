@@ -23,6 +23,26 @@ struct AppScreenTests {
         UserDefaults.standard.removeObject(forKey: TemplateType.selectionKey)
     }
 
+    @Test("Deleting a displayed program removes its row without reading the deleted model")
+    func deletingDisplayedProgram() async throws {
+        let context = container.mainContext
+        let template = TemplateProgram(templateName: "Disposable Program", workoutsPerWeek: 1, templateMuscleFocus: [.chest])
+        context.insert(template)
+        let program = Program(programLengthWeeks: 1, templateProgram: template)
+        try context.insertAndSave(program)
+
+        let screen = try await HostedView(
+            ProgramListView().modelContainer(container).environment(ProgramsRouter())
+        )
+        defer { screen.close() }
+        #expect(await screen.waitUntil { screen.label(startingWith: "Disposable Program") != nil })
+
+        try ProgramLibrary.delete([program], in: context)
+        try context.save()
+
+        #expect(await screen.waitUntil { screen.contains("No programs") }, "\(screen.labels)")
+    }
+
     @Test("Settings opens from the gear and toggles the rest timer options")
     func settings() async throws {
         let defaults = UserDefaults.standard
