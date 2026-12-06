@@ -7,6 +7,22 @@ import Testing
 struct PieSpinTests {
     private let center = CGPoint(x: 100, y: 100)
 
+    @Test("Friction slows a flick and each seam absorbs extra speed without reversing it")
+    func friction() {
+        let free = PieTurn.remainingSpeed(-300, seconds: 0.1, hits: 0)
+        let bumped = PieTurn.remainingSpeed(-300, seconds: 0.1, hits: 1)
+        #expect(free > -300)
+        #expect(bumped > free)
+        #expect(bumped < 0)
+    }
+
+    @Test("Slow releases place exactly; reduced motion never coasts")
+    func release() {
+        #expect(PieTurn.releaseSpeed(25, reduceMotion: false) == 0)
+        #expect(PieTurn.releaseSpeed(-300, reduceMotion: true) == 0)
+        #expect(PieTurn.releaseSpeed(-300, reduceMotion: false) == -300)
+    }
+
     @Test("Turns run clockwise from twelve o'clock")
     func turns() {
         #expect(PieTurn.turn(of: CGPoint(x: 100, y: 0), from: center) == 0)

@@ -15,7 +15,7 @@ struct StudyPiesView: View {
 
     var body: some View {
         if compact {
-            if let pie = pies.first { StudyDonut(pie: pie, selected: .constant(nil)) }
+            if let pie = pies.first { StudyDonut(pie: pie, selected: .constant(nil), coast: .constant(nil)) }
         } else {
             VStack(alignment: .leading, spacing: 28) {
                 ForEach(pies, id: \.title) { pie in
@@ -158,6 +158,9 @@ struct StudyPieSection: View {
     let open: (StudyPie.Slice) -> Void
     @State private var rotation = Angle.zero
     @State private var expanded = false
+    @State private var tablePicks = 0
+    @State private var inlineCoast: Task<Void, Never>?
+    @State private var fullscreenCoast: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -165,26 +168,31 @@ struct StudyPieSection: View {
                 Text(pie.title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 if let info { InfoButton(title: pie.title, text: info) }
                 Spacer()
-                ExpandChartButton(title: pie.title) { expanded = true }
+                ExpandChartButton(title: pie.title) {
+                    inlineCoast?.cancel()
+                    inlineCoast = nil
+                    expanded = true
+                }
             }
-            StudyDonut(pie: pie, selected: $selected, rotation: $rotation, tapPicked: tapPicked).frame(height: 220)
+            StudyDonut(pie: pie, selected: $selected, rotation: $rotation, coast: $inlineCoast, tapPicked: tapPicked).frame(height: 220)
             if showsTable {
                 StudyPieTable(pie: pie, selected: selected) { name in
+                    inlineCoast?.cancel()
+                    inlineCoast = nil
+                    tablePicks += 1
                     if selected == name { tapPicked(name) } else { selected = name }
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: selected)
-        .animation(.snappy(duration: 0.25), value: selected)
+        .sensoryFeedback(.selection, trigger: tablePicks)
         .onChange(of: pie) { selected = nil }
         .fullScreenCover(isPresented: $expanded) {
             ExpandedChartPresentation(title: pie.title, close: { expanded = false }, accessory: { EmptyView() }) {
                 // No pages open from full screen, so tapping the picked slice again only goes back to the whole.
-                StudyDonut(pie: pie, selected: $selected, rotation: $rotation, opens: false) { _ in selected = nil }
+                StudyDonut(pie: pie, selected: $selected, rotation: $rotation, coast: $fullscreenCoast, opens: false) { _ in selected = nil }
                     .aspectRatio(1, contentMode: .fit)
                     .frame(maxWidth: .infinity)
                     .modifier(ExportableChart())
-                    .animation(.snappy(duration: 0.25), value: selected)
             }
         }
     }
@@ -213,11 +221,41 @@ private extension StudyPie {
     }
 }
 
+/// Keep the marks alive between seam crossings. Drag and coast update rotation every frame,
+/// but neither should rebuild the chart while its selection transition is in flight.
+private struct DonutMarks: View, Equatable {
+    let pie: StudyPie
+    let selected: String?
+    let interactive: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.pie == rhs.pie && lhs.selected == rhs.selected && lhs.interactive == rhs.interactive
+    }
+
+    var body: some View {
+        Chart(pie.drawn, id: \.name) { slice in
+            let on = pie.isPicked(slice, by: selected)
+            SectorMark(angle: .value(pie.title, slice.value), innerRadius: .ratio(0.6),
+                       outerRadius: .ratio(on || !interactive ? 1 : 0.92), angularInset: interactive ? 1.5 : 1)
+                .cornerRadius(interactive ? 3 : 2)
+                .foregroundStyle(pie.ink(slice, scheme))
+                .opacity(selected == nil || on ? 1 : 0.35)
+                .accessibilityLabel(slice.name)
+                .accessibilityValue(StudyPie.percent(pie.share(slice)))
+        }
+        .chartLegend(.hidden)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selected)
+    }
+}
+
 private struct StudyDonut: View {
     let pie: StudyPie
     @Binding var selected: String?
     /// How far the donut is turned clockwise. The gallery tile never turns.
     var rotation: Binding<Angle> = .constant(.zero)
+    @Binding var coast: Task<Void, Never>?
     /// False where tapping the picked slice can't open it, so the middle shows no chevron.
     var opens = true
     /// Nil on the gallery tile, which only draws the pie.
@@ -226,23 +264,15 @@ private struct StudyDonut: View {
     @State private var fingerTurn: Double?
     /// True once the finger has moved far enough to spin rather than tap.
     @State private var spinning = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var ringPicks = 0
+    @State private var landings = 0
+    @State private var caught = false
     @State private var bumperTicks = 0
-    @State private var coast: Task<Void, Never>?
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        Chart(pie.drawn, id: \.name) { slice in
-            let on = pie.isPicked(slice, by: selected)
-            // The picked slice stands out past the rest.
-            SectorMark(angle: .value(pie.title, slice.value), innerRadius: .ratio(0.6),
-                       outerRadius: .ratio(on || tapPicked == nil ? 1 : 0.92), angularInset: tapPicked == nil ? 1 : 1.5)
-                .cornerRadius(tapPicked == nil ? 2 : 3)
-                .foregroundStyle(pie.ink(slice, scheme))
-                .opacity(selected == nil || on ? 1 : 0.35)
-                .accessibilityLabel(slice.name)
-                .accessibilityValue(StudyPie.percent(pie.share(slice)))
-        }
-        .chartLegend(.hidden)
+        DonutMarks(pie: pie, selected: selected, interactive: tapPicked != nil)
+        .equatable()
         // Only the ring turns. The middle stays upright.
         .rotationEffect(rotation.wrappedValue)
         .overlay {
@@ -251,15 +281,6 @@ private struct StudyDonut: View {
                     let radius = min(geometry.size.width, geometry.size.height) / 2
                     let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
                     let seams = pie.seamTurns
-                    if !seams.isEmpty {
-                        Capsule()
-                            .fill(.primary)
-                            .frame(width: 3, height: 8)
-                            .background(Capsule().stroke(.background, lineWidth: 2))
-                            .position(x: center.x, y: center.y - radius * 0.92)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
                     middle.frame(width: radius).position(center)
                     Color.clear
                         .contentShape(Ring(center: center, inner: radius * 0.5, outer: radius * 1.05), eoFill: true)
@@ -267,8 +288,12 @@ private struct StudyDonut: View {
                 }
             }
         }
+        .sensoryFeedback(.selection, trigger: ringPicks)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.45), trigger: bumperTicks)
-        .onDisappear { coast?.cancel() }
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: landings)
+        .onDisappear { coast?.cancel(); coast = nil }
+        .onChange(of: pie) { coast?.cancel(); coast = nil }
+        .onChange(of: reduceMotion) { if reduceMotion { coast?.cancel(); coast = nil } }
     }
 
     /// The picked slice's amount, name and share, one per line, or the whole amount when nothing is picked.
@@ -301,7 +326,9 @@ private struct StudyDonut: View {
         DragGesture(minimumDistance: 0)
             .onChanged { drag in
                 if fingerTurn == nil {
+                    caught = coast != nil
                     coast?.cancel()
+                    coast = nil
                     fingerTurn = PieTurn.turn(of: drag.startLocation, from: center)
                 }
                 if hypot(drag.translation.width, drag.translation.height) >= 10 { spinning = true }
@@ -311,11 +338,16 @@ private struct StudyDonut: View {
                 fingerTurn = now
             }
             .onEnded { drag in
-                defer { fingerTurn = nil; spinning = false }
+                defer { fingerTurn = nil; spinning = false; caught = false }
                 if spinning {
+                    if let last = fingerTurn {
+                        let end = PieTurn.turn(of: drag.location, from: center)
+                        _ = advance(by: PieTurn.step(from: last, to: end) * 360, seams: seams)
+                    }
                     coast(from: PieTurn.spinSpeed(of: drag.velocity, at: drag.location, from: center), seams: seams)
-                } else if let name = pie.slice(atTurn: PieTurn.turn(of: drag.location, from: center),
+                } else if !caught, let name = pie.slice(atTurn: PieTurn.turn(of: drag.location, from: center),
                                                rotatedBy: rotation.wrappedValue)?.name {
+                    ringPicks += 1
                     if name == selected { tapPicked?(name) } else { selected = name }
                 }
             }
@@ -325,34 +357,49 @@ private struct StudyDonut: View {
         let start = rotation.wrappedValue.degrees
         let end = start + degrees
         let hits = PieTurn.crossings(from: start / 360, to: end / 360, seams: seams)
-        rotation.wrappedValue = .degrees(end)
+        let angle = Angle.degrees(end)
+        rotation.wrappedValue = angle
+        let name = pie.slice(atTurn: 0, rotatedBy: angle)?.name
+        if selected != name { selected = name }
         bumperTicks += hits
         return hits
     }
 
     /// Lets the donut keep turning after a flick, slowing to a stop within about one more turn.
     private func coast(from speed: Double, seams: [Double]) {
-        let settle = 0.35
-        coast = Task {
-            var speed = min(max(speed, -360 / settle), 360 / settle)
+        let initial = PieTurn.releaseSpeed(speed, reduceMotion: reduceMotion)
+        guard initial != 0 else { landings += 1; return }
+        coast = Task { @MainActor in
+            var speed = initial
             let clock = ContinuousClock()
             var last = clock.now
             while abs(speed) > 4, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(8))
                 guard !Task.isCancelled else { return }
                 let now = clock.now
-                let seconds = (now - last) / .seconds(1)
+                let seconds = min((now - last) / .seconds(1), 1.0 / 30)
                 last = now
                 let hits = advance(by: speed * seconds, seams: seams)
-                speed *= pow(0.96, Double(hits))
-                speed *= exp(-seconds / settle)
+                speed = PieTurn.remainingSpeed(speed, seconds: seconds, hits: hits)
             }
+            guard !Task.isCancelled else { return }
+            coast = nil
+            landings += 1
         }
     }
 }
 
 /// The angle math behind spinning a donut. Turns go clockwise from twelve o'clock, 0 to 1 for a full circle.
 enum PieTurn {
+    static func releaseSpeed(_ speed: Double, reduceMotion: Bool) -> Double {
+        guard !reduceMotion, abs(speed) >= 65 else { return 0 }
+        return min(max(speed, -900), 900)
+    }
+
+    static func remainingSpeed(_ speed: Double, seconds: Double, hits: Int) -> Double {
+        speed * exp(-seconds / 0.42) * pow(0.87, Double(hits))
+    }
+
     /// Where a point sits round the center, as the pie is drawn, from 0 to just under 1.
     static func turn(of point: CGPoint, from center: CGPoint) -> Double {
         wrapped(atan2(point.x - center.x, center.y - point.y) / (2 * .pi))
