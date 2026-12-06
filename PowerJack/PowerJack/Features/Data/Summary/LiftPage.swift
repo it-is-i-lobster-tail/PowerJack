@@ -260,6 +260,13 @@ private struct RepsWeightCard: View {
     }
 }
 
+/// Feedback follows the visible week, not every raw date reported while dragging.
+enum EstimatedMaxSelection {
+    static func playsFeedback(from oldWeek: Date?, to newWeek: Date?) -> Bool {
+        newWeek != nil && newWeek != oldWeek
+    }
+}
+
 private struct EstimatedMaxCard: View {
     @Environment(\.colorScheme) private var scheme
     let points: [MaxPoint]
@@ -466,6 +473,9 @@ private struct EstimatedMaxCard: View {
         .chartGesture { proxy in
             SpatialTapGesture().onEnded { proxy.selectXValue(at: $0.location.x) }
                 .simultaneously(with: DragGesture().onChanged { proxy.selectXValue(at: $0.location.x) })
+        }
+        .sensoryFeedback(.selection, trigger: selectedWeek) { oldWeek, newWeek in
+            EstimatedMaxSelection.playsFeedback(from: oldWeek, to: newWeek)
         }
         .accessibilityLabel("Estimated max by week")
     }
