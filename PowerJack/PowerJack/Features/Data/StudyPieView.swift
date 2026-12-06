@@ -221,32 +221,35 @@ private extension StudyPie {
     }
 }
 
-/// Keep the marks alive between seam crossings. Drag and coast update rotation every frame,
-/// but neither should rebuild the chart while its selection transition is in flight.
+/// Spin emphasis follows angular position directly, not an animation restarted at every seam.
 private struct DonutMarks: View, Equatable {
     let pie: StudyPie
     let selected: String?
+    let focusTurn: Double?
     let interactive: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.pie == rhs.pie && lhs.selected == rhs.selected && lhs.interactive == rhs.interactive
+        lhs.pie == rhs.pie && lhs.selected == rhs.selected && lhs.interactive == rhs.interactive && lhs.focusTurn == rhs.focusTurn
     }
 
     var body: some View {
-        Chart(pie.drawn, id: \.name) { slice in
+        let slices = pie.drawn
+        let starts = slices.reduce(into: [0.0]) { $0.append(($0.last ?? 0) + pie.share($1)) }
+        return Chart(Array(slices.enumerated()), id: \.element.name) { index, slice in
             let on = pie.isPicked(slice, by: selected)
+            let emphasis = focusTurn.map { PieTurn.focus(at: $0, start: starts[index], width: pie.share(slice)) }
             SectorMark(angle: .value(pie.title, slice.value), innerRadius: .ratio(0.6),
-                       outerRadius: .ratio(on || !interactive ? 1 : 0.92), angularInset: interactive ? 1.5 : 1)
+                       outerRadius: .ratio(emphasis.map { 0.92 + 0.08 * $0 } ?? (on || !interactive ? 1 : 0.92)), angularInset: interactive ? 1.5 : 1)
                 .cornerRadius(interactive ? 3 : 2)
                 .foregroundStyle(pie.ink(slice, scheme))
-                .opacity(selected == nil || on ? 1 : 0.35)
+                .opacity(emphasis.map { 0.35 + 0.65 * $0 } ?? (selected == nil || on ? 1 : 0.35))
                 .accessibilityLabel(slice.name)
                 .accessibilityValue(StudyPie.percent(pie.share(slice)))
         }
         .chartLegend(.hidden)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selected)
+        .animation(reduceMotion || focusTurn != nil ? nil : .easeInOut(duration: 0.22), value: selected)
     }
 }
 
@@ -268,10 +271,12 @@ private struct StudyDonut: View {
     @State private var ringPicks = 0
     @State private var landings = 0
     @State private var caught = false
-    @State private var bumperTicks = 0
+    @State private var impact: UIImpactFeedbackGenerator?
 
     var body: some View {
-        DonutMarks(pie: pie, selected: selected, interactive: tapPicked != nil)
+        DonutMarks(pie: pie, selected: selected,
+                   focusTurn: !reduceMotion && (spinning || coast != nil) ? -rotation.wrappedValue.degrees / 360 : nil,
+                   interactive: tapPicked != nil)
         .equatable()
         // Only the ring turns. The middle stays upright.
         .rotationEffect(rotation.wrappedValue)
@@ -289,7 +294,6 @@ private struct StudyDonut: View {
             }
         }
         .sensoryFeedback(.selection, trigger: ringPicks)
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.45), trigger: bumperTicks)
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: landings)
         .onDisappear { coast?.cancel(); coast = nil }
         .onChange(of: pie) { coast?.cancel(); coast = nil }
@@ -326,6 +330,8 @@ private struct StudyDonut: View {
         DragGesture(minimumDistance: 0)
             .onChanged { drag in
                 if fingerTurn == nil {
+                    if impact == nil { impact = UIImpactFeedbackGenerator(style: .rigid) }
+                    impact?.prepare()
                     caught = coast != nil
                     coast?.cancel()
                     coast = nil
@@ -361,7 +367,10 @@ private struct StudyDonut: View {
         rotation.wrappedValue = angle
         let name = pie.slice(atTurn: 0, rotatedBy: angle)?.name
         if selected != name { selected = name }
-        bumperTicks += hits
+        // Submit every logical crossing outside the SwiftUI render cycle. UIKit may
+        // merge simultaneous impacts; don't queue stale ticks after the wheel stops.
+        for _ in 0..<hits { impact?.impactOccurred(intensity: 0.9) }
+        if hits > 0 { impact?.prepare() }
         return hits
     }
 
@@ -391,9 +400,20 @@ private struct StudyDonut: View {
 
 /// The angle math behind spinning a donut. Turns go clockwise from twelve o'clock, 0 to 1 for a full circle.
 enum PieTurn {
+    /// A narrow smooth band either side of the wedge edge, even for a sliver at the wrap.
+    static func focus(at turn: Double, start: Double, width: Double) -> Double {
+        guard width > 0 else { return 0 }
+        guard width < 1 else { return 1 }
+        let band = min(0.016, width / 2)
+        let inside = width / 2 - abs(step(from: start + width / 2, to: turn))
+        let t = min(1, max(0, 0.5 + inside / (2 * band)))
+        return t * t * (3 - 2 * t)
+    }
+
     static func releaseSpeed(_ speed: Double, reduceMotion: Bool) -> Double {
         guard !reduceMotion, abs(speed) >= 65 else { return 0 }
-        return min(max(speed, -900), 900)
+        let gain = 0.45 + 0.9 * min(abs(speed) / 800, 1)
+        return min(max(speed * gain, -1400), 1400)
     }
 
     static func remainingSpeed(_ speed: Double, seconds: Double, hits: Int) -> Double {
@@ -419,13 +439,13 @@ enum PieTurn {
         return around / distance * 180 / .pi
     }
 
-    /// Count arrivals at twelve, excluding a seam already there when this step began.
+    /// A wedge owns its leading edge. Use the same half-open interval in both
+    /// directions so stopping or reversing exactly on a seam matches the pick.
     static func crossings(from start: Double, to end: Double, seams: [Double]) -> Int {
         seams.reduce(0) { hits, seam in
             let before = start + seam
             let after = end + seam
-            if end >= start { return hits + Int(floor(after) - floor(before)) }
-            return hits + Int(ceil(before) - ceil(after))
+            return hits + Int(abs(ceil(after) - ceil(before)))
         }
     }
 
