@@ -122,7 +122,8 @@ extension StudyHistory {
         }
         .sorted { ($0.perWeek, $1.muscle.rawValue) > ($1.perWeek, $0.muscle.rawValue) }
 
-        let name = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty ? muscleLabel(Muscle.allCases, "") : "All muscles"
+        let filtered = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty
+        let name = filtered ? muscleLabel(Muscle.allCases, "") : "All muscles"
         var result = StudyResult(id: id, scope: "\(name) · \(rangeLabel)", figure: rows.isEmpty ? nil : .pies([pie], note: nil))
         result.setVolumeRows = rows
         result.setVolumeWeeks = weeks
@@ -130,10 +131,18 @@ extension StudyHistory {
             (part.name, liftPie(matches.filter { $0.primary.map(part.muscles.contains) == true }) { $0.done.count })
         })
         result.summary = "\(pie.totalText) working sets, \((pie.total / weeks).studyNumber) a week."
-        if let top = rows.first {
-            result.headline = "\(top.muscle.rawValue.capitalized) \(top.perWeek.studyNumber) a week"
+        if filtered {
+            if let top = rows.first {
+                result.headline = "\(top.muscle.rawValue.capitalized) \(top.perWeek.studyNumber) a week"
+            }
+            result.subject = "Most sets · \(rangeLabel)"
+        } else {
+            if !rows.isEmpty {
+                let perWeek = (pie.total / weeks).studyNumber
+                result.headline = "\(perWeek) \(perWeek == "1" ? "set" : "sets") a week"
+            }
+            result.subject = "All muscles · \(rangeLabel)"
         }
-        result.subject = "Most sets · \(rangeLabel)"
         return result
     }
 

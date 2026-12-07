@@ -117,13 +117,23 @@ struct MuscleVolumeTests {
         #expect(quads.muscle == .quads && quads.group == "Quads")
         #expect(quads.perWeek == 2 / result.setVolumeWeeks)
         #expect(result.setVolumeRows.count == 7)
-        #expect(result.headline == "Quads \(quads.perWeek.studyNumber) a week")
+        // With nothing chosen, the headline is every muscle's sets together.
+        #expect(result.headline == "\((8 / result.setVolumeWeeks).studyNumber) sets a week")
+        #expect(result.subject?.hasPrefix("All muscles · ") == true)
         // Each muscle's page lists its lifts. Abs and obliques share Core.
         #expect(result.setVolumeLifts["Quads"]?.slices.map(\.name) == ["squat"])
         #expect(result.setVolumeLifts["Core"]?.slices.map(\.name) == ["plank"])
         #expect(result.setVolumeRows.first { $0.muscle == .abs }?.group == "Core")
         let sets = try #require(result.pie("Total sets"))
         #expect(Set(sets.slices.map(\.name)) == ["Quads", "Hamstrings", "Chest", "Back", "Biceps", "Triceps", "Core"])
+    }
+
+    @Test("Set Volume with chosen muscles headlines the muscle with the most sets")
+    func setVolumeChosenMuscles() throws {
+        let result = mixed.result(for: .weeklySets, options: StudyOptions(range: .yearToDate, muscles: [.quads, .chest]))
+        let top = try #require(result.setVolumeRows.first)
+        #expect(result.headline == "\(top.muscle.rawValue.capitalized) \(top.perWeek.studyNumber) a week")
+        #expect(result.subject?.hasPrefix("Most sets · ") == true)
     }
 
     @Test("Weight Moved splits its total by main muscle, leaving out lifts without weight")
