@@ -76,7 +76,8 @@ struct DataHomeScreenTests {
         let screen = try await HostedView(NavigationStack { WorkoutWeekPage(workouts: workouts, unit: .pounds) })
         defer { screen.close() }
         #expect(await screen.tap("Previous month"))
-        let label = lastDay.formatted(.dateTime.weekday(.wide).month(.wide).day().year())
+        // The calendar labels its days in the summary's own time zone, not the device's.
+        let label = lastDay.formatted(workouts.dateStyle.weekday(.wide).month(.wide).day().year())
         try #require(await screen.tap(label), "\(screen.labels)")
         #expect(await screen.waitUntil { screen.label(startingWith: "Monday strength") != nil }, "\(screen.labels)")
     }

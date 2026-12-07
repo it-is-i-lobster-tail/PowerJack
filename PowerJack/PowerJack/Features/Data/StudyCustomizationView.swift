@@ -84,7 +84,7 @@ struct StudyCustomizationView: View {
     private func nativeName(_ study: StudyResult) -> String {
         switch study.figure {
         case .matrix: "Heatmap (default)"
-        case .traces, .liftPanels: "Trend (default)"
+        case .traces: "Trend (default)"
         case .bars: "Bars (default)"
         case .table: "Table (default)"
         case .attempts: "Attempt counts (default)"
