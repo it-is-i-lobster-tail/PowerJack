@@ -138,7 +138,7 @@ struct DataGalleryDefaultsTests {
         #expect("weekly set credits for legs".chartTitleCased == "Weekly Set Credits for Legs")
         #expect("the change in reps across two lifts".chartTitleCased == "The Change in Reps across Two Lifts")
         #expect("opening-set reps at a fixed load · 185 lb".chartTitleCased == "Opening-Set Reps at a Fixed Load · 185 lb")
-        #expect("estimated 1RM for quads/hamstrings, 2026".chartTitleCased == "Estimated 1RM for Quads/Hamstrings, 2026")
+        #expect("weight moved for quads/hamstrings, 2026".chartTitleCased == "Weight Moved for Quads/Hamstrings, 2026")
         #expect("5-rep records vs RIR".chartTitleCased == "5-Rep Records vs RIR")
         for study in TrainingStudy.allCases {
             #expect(study.genericName == study.genericName.chartTitleCased)
