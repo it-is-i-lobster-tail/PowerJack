@@ -246,6 +246,60 @@ struct TemplateDraftTests {
         #expect(draft.templateWorkoutDraftsValue[1].templateExerciseDrafts.isEmpty)
     }
 
+    @Test("Swapping two days trades their exercises exactly as written, supersets and all")
+    func swapDays() throws {
+        let row = makeExercise()
+        let curl = Exercise(exerciseName: "Curl", exerciseEquipment: .dumbbell, primaryMuscleFocus: .biceps)
+        let press = Exercise(exerciseName: "Press", exerciseEquipment: .dumbbell, primaryMuscleFocus: .shoulders)
+        var draft = TemplateProgramDraft()
+        draft.workoutsPerWeek = 4
+        var day = draft.templateWorkoutDraftsValue[0]
+        for exercise in [row, curl, press] {
+            day.addTemplateExerciseDraft(exercise: exercise)
+        }
+        day.startSuperset(with: day.blocks[0])
+        day.add(day.blocks[1], to: day.supersets[0])
+        draft.templateWorkoutDraftsValue[0] = day
+        draft.templateWorkoutDraftsValue[3].addTemplateExerciseDraft(exercise: press)
+        let original = draft
+        let dayOne = draft.templateWorkoutDraftsValue[0]
+        let dayFour = draft.templateWorkoutDraftsValue[3]
+
+        draft.swapTemplateWorkouts(0, 3)
+
+        let movedToFour = draft.templateWorkoutDraftsValue[3]
+        #expect(movedToFour.templateExerciseDrafts == dayOne.templateExerciseDrafts, "Same drafts, same ids, same order")
+        #expect(movedToFour.blocks.map { $0.exercises.map(\.exercise.exerciseName) } == [["Row", "Curl"], ["Press"]])
+        let supersetID = try #require(dayOne.templateExerciseDrafts[0].supersetID)
+        #expect(movedToFour.templateExerciseDrafts[0].supersetID == supersetID)
+        #expect(draft.templateWorkoutDraftsValue[0].templateExerciseDrafts == dayFour.templateExerciseDrafts)
+        // Each day keeps its own place.
+        #expect(draft.templateWorkoutDraftsValue[0].id == dayOne.id && draft.templateWorkoutDraftsValue[0].order == 0)
+        #expect(movedToFour.id == dayFour.id && movedToFour.order == 3 && movedToFour.enabled)
+        #expect(draft.templateWorkoutDraftsValue[1].templateExerciseDrafts.isEmpty)
+
+        // Swapping again puts them back.
+        draft.swapTemplateWorkouts(3, 0)
+        for (after, before) in zip(draft.templateWorkoutDraftsValue, original.templateWorkoutDraftsValue) {
+            #expect(after.id == before.id)
+            #expect(after.templateExerciseDrafts == before.templateExerciseDrafts)
+        }
+    }
+
+    @Test("Swapping a day with itself or a missing day changes nothing")
+    func swapDaysIgnoresBadDays() {
+        var draft = TemplateProgramDraft()
+        draft.workoutsPerWeek = 2
+        draft.templateWorkoutDraftsValue[0].addTemplateExerciseDraft(exercise: makeExercise())
+        let before = draft.templateWorkoutDraftsValue.map(\.templateExerciseDrafts)
+
+        draft.swapTemplateWorkouts(0, 0)
+        draft.swapTemplateWorkouts(0, 9)
+        draft.swapTemplateWorkouts(-1, 1)
+
+        #expect(draft.templateWorkoutDraftsValue.map(\.templateExerciseDrafts) == before)
+    }
+
     private func makeExercise() -> Exercise {
         Exercise(exerciseName: "Row", exerciseEquipment: .cable, primaryMuscleFocus: .back)
     }

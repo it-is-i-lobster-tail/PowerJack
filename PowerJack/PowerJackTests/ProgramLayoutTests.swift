@@ -361,6 +361,70 @@ struct ProgramLayoutTests {
         #expect(dayOne.workoutExercises.map(ObjectIdentifier.init) == before)
     }
 
+    @Test("Swapping two planned days moves their exercises, sets exactly as written, and deletes nothing")
+    func swapPlannedDays() throws {
+        let (container, template) = try makeTemplate("Full Body")
+        let program = try startProgram(template, in: container)
+        let week = try #require(program.programWeeks.first)
+        let (dayOne, dayTwo) = (week.workouts[0], week.workouts[1])
+        func written(_ workout: Workout) -> [[String]] {
+            workout.workoutExercises.map { exercise in
+                exercise.workoutSets.map { "\($0.repsPlanned ?? -1)x\($0.weightTenthsPlannedPounds ?? -1)" }
+            }
+        }
+        let oneRows = dayOne.workoutExercises.map(ObjectIdentifier.init)
+        let twoRows = dayTwo.workoutExercises.map(ObjectIdentifier.init)
+        let (oneSets, twoSets) = (written(dayOne), written(dayTwo))
+        let rowCount = try container.mainContext.fetchCount(FetchDescriptor<WorkoutExercise>())
+
+        var draft = ProgramLayoutDraft(program: program)
+        #expect(draft.daysWithLoggedSets.isEmpty)
+        draft.days.swapTemplateWorkouts(0, 1)
+        draft.apply()
+        try container.mainContext.save()
+
+        #expect(dayOne.workoutExercises.map(ObjectIdentifier.init) == twoRows)
+        #expect(dayTwo.workoutExercises.map(ObjectIdentifier.init) == oneRows)
+        #expect(written(dayOne) == twoSets)
+        #expect(written(dayTwo) == oneSets)
+        #expect(dayTwo.workoutExercises.allSatisfy { $0.status == .planned && $0.workoutValue === dayTwo })
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<WorkoutExercise>()) == rowCount)
+
+        // Swapping back puts every exercise home again.
+        draft.days.swapTemplateWorkouts(0, 1)
+        draft.apply()
+        #expect(dayOne.workoutExercises.map(ObjectIdentifier.init) == oneRows)
+        #expect(dayTwo.workoutExercises.map(ObjectIdentifier.init) == twoRows)
+        #expect(written(dayOne) == oneSets)
+    }
+
+    @Test("A day in progress with logged sets can't be swapped, and its logged sets never leave it")
+    func loggedDayStays() throws {
+        let (container, template) = try makeTemplate("Full Body")
+        let program = try startProgram(template, in: container)
+        let dayOne = try startNextWorkout(of: program)
+        let logged = try #require(dayOne.workoutExercises.first)
+        try logSets(of: logged)
+        let dayTwo = try #require(program.programWeeks.first?.workouts[1])
+        let twoRows = dayTwo.workoutExercises.map(ObjectIdentifier.init)
+
+        var draft = ProgramLayoutDraft(program: program)
+        #expect(draft.daysWithLoggedSets == [0])
+
+        // Even if a swap got through, the logged exercise stays on day 1 and day 2's planned ones join it.
+        draft.days.swapTemplateWorkouts(0, 1)
+        draft.apply()
+        try container.mainContext.save()
+
+        #expect(dayOne.workoutExercises.contains { $0 === logged })
+        #expect(logged.completedWorkingSets == logged.workingSets.count)
+        #expect(!dayTwo.workoutExercises.contains { $0 === logged })
+        #expect(twoRows.allSatisfy { row in dayOne.workoutExercises.contains { ObjectIdentifier($0) == row } })
+        #expect(dayOne.workoutExercises.allSatisfy { $0.status == .active || $0.hasLoggedWork })
+        #expect(!dayTwo.workoutExercises.isEmpty)
+        #expect(dayTwo.workoutExercises.allSatisfy { $0.status == .planned })
+    }
+
     // MARK: Helpers
 
     private func makeTemplate(_ name: String) throws -> (ModelContainer, TemplateProgram) {

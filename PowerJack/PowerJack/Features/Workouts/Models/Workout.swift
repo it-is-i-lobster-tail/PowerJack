@@ -381,6 +381,25 @@ extension Workout {
         added.suggestStartingWeights()
         return added
     }
+    /// Takes a planned exercise, sets and all, from another planned or in-progress workout, like when two days
+    /// are swapped. Refuses an exercise that's started or has anything logged. Place it with `applyLayout`.
+    @discardableResult
+    func adopt(_ workoutExercise: WorkoutExercise) -> Bool {
+        guard let from = workoutExercise.workoutValue, from !== self,
+              status.isOpen, from.status.isOpen,
+              workoutExercise.status == .planned, !workoutExercise.hasLoggedWork
+        else {
+            Logger.workout.warning("Can only move a planned WorkoutExercise between open Workouts.")
+            return false
+        }
+        from.workoutExercisesValue?.removeAll { $0 === workoutExercise }
+        workoutExercisesValue = (workoutExercisesValue ?? []) + [workoutExercise]
+        if status == .active {
+            workoutExercise.startAndCascade()
+        }
+        TraceLog.record(.workout, "Moved \(workoutExercise.traceDescription) from \(from.traceDescription) to \(traceDescription)")
+        return true
+    }
     /// The day's exercises from next week on, when it was edited after it started. Nil when no edit is waiting.
     var nextWeekLayout: [TemplateExercise]? {
         hasNextWeekLayoutValue ? (nextWeekExercisesValue ?? []).sorted(byOrder: \.order) : nil
