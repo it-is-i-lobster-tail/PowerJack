@@ -5,7 +5,7 @@ import Testing
 @testable import PowerJack
 
 /// Every Data tab count of sets per muscle credits a lift's secondary muscles too, at
-/// `StudySession.assistingSetCredit` (half a set). Reps charts still count main muscles only.
+/// `StudySession.assistingSetCredit` (half a set), Custom Graph included. Reps, weight and maxes still count main muscles only.
 @MainActor
 struct SecondaryMuscleSetTests {
     private let container = PowerJackSeed.makeInMemoryContainer()
@@ -150,5 +150,36 @@ struct SecondaryMuscleSetTests {
         // Reps stay main-muscle only.
         let reps = ChartAnswer.result(.totalReps, for: ChartQuery("how many triceps reps", history: log), history: log)
         #expect(reps.summary.hasPrefix("triceps: 20."), "\(reps.summary)")
+    }
+
+    private func graph(_ settings: GraphSettings) throws -> CustomGraph {
+        CustomGraph(sets: GraphSet.sets(from: try history().sessions), settings: settings, interval: nil,
+                    unit: .pounds, calendar: Self.calendar, today: Self.today)
+    }
+
+    @Test("Custom Graph sets by muscle credit assisted muscles at half, counting each logged set once")
+    func customGraphSets() throws {
+        let byMuscle = try graph(GraphSettings(metric: .sets, axis: .muscle))
+        #expect(byMuscle.categoryTotals == ["Chest": 4, "Triceps": 4, "Shoulders": 2])
+        #expect(byMuscle.matchingSets == 6)
+        #expect(byMuscle.notes.contains { $0.contains("half for each muscle it assists") })
+        let triceps = try graph(GraphSettings(metric: .sets, axis: .lift, filter: .muscle(.triceps)))
+        #expect(triceps.categoryTotals == ["Pushdown": 2, "Incline Press": 2])
+        #expect(triceps.measuredValue == 4)
+        #expect(triceps.matchingSets == 6 && triceps.scopedSetCount == 6)
+        // Without a muscle in the graph, sets count once each.
+        #expect(try graph(GraphSettings(metric: .sets, axis: .lift)).categoryTotals == ["Pushdown": 2, "Incline Press": 4])
+    }
+
+    @Test("Custom Graph reps, weight and estimated max by muscle stay main-muscle only")
+    func customGraphOtherMeasures() throws {
+        #expect(try graph(GraphSettings(metric: .reps, axis: .muscle)).categoryTotals == ["Chest": 40, "Triceps": 20])
+        #expect(try graph(GraphSettings(metric: .weightMoved, axis: .muscle)).categoryTotals
+                == ["Chest": 40 * 500, "Triceps": 20 * 500])
+        let maxes = try graph(GraphSettings(metric: .estimatedMax, axis: .muscle))
+        #expect(Set(maxes.categoryTotals.keys) == ["Chest", "Triceps"])
+        let reps = try graph(GraphSettings(metric: .reps, axis: .date, filter: .muscle(.triceps)))
+        #expect(reps.measuredValue == 20 && reps.matchingSets == 2)
+        #expect(reps.notes.contains("Sets are assigned to each exercise’s primary muscle."))
     }
 }
