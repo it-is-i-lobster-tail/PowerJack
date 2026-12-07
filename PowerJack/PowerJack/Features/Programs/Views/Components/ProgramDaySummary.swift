@@ -117,7 +117,7 @@ struct ProgramDaySummary: View {
                             open(program.swapForGood(workout))
                         }
                         Button("Just This Week") {
-                            open(workout)
+                            open(program.swapForThisWeek(workout))
                         }
                         Button("Cancel", role: .cancel) {}
                     } message: {
@@ -127,6 +127,8 @@ struct ProgramDaySummary: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // A swipe scrolls the list at the medium height too, so its last row can clear the button bar.
+        .presentationContentInteraction(.scrolls)
         .task { pace = SetPace(learningFrom: modelContext) }
     }
 

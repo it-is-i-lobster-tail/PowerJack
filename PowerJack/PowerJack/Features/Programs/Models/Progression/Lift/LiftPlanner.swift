@@ -60,7 +60,7 @@ enum LiftPlanner: WeekPlanner {
         let source = weeks[index - 1]
         let kinds = kinds(in: source, of: program)
         for workout in workouts {
-            guard let sourceWorkout = source.workouts.first(where: { $0.order == workout.order }) else { continue }
+            guard let sourceWorkout = source.workouts.first(where: { $0.homeOrder == workout.homeOrder }) else { continue }
             for (workoutExercise, sourceExercise) in workout.slotPairs(with: sourceWorkout)
             where !workoutExercise.keepsHandChanges {
                 guard let kind = kinds[ObjectIdentifier(sourceExercise)] else { continue }
@@ -91,7 +91,7 @@ enum LiftPlanner: WeekPlanner {
     /// picks its main lifts and alternates their days through the week: the 1st, 3rd, 5th… are strength and the
     /// 2nd, 4th… hypertrophy focus. A second entry of a main lift in the same workout is hypertrophy focus.
     static func kinds(in week: ProgramWeek, of program: Program) -> [ObjectIdentifier: LiftKind] {
-        let rows = week.workouts.map { $0.liftExercises.filter { $0.exercise != nil } }
+        let rows = week.daysInHomeOrder.map { $0.liftExercises.filter { $0.exercise != nil } }
         var kinds: [ObjectIdentifier: LiftKind] = [:]
         switch program.templateType {
         case .powerJack:
@@ -295,7 +295,7 @@ enum LiftPlanner: WeekPlanner {
     /// The same exercise at the same day and position in `week`.
     private static func matching(_ workoutExercise: WorkoutExercise, in workout: Workout, week: ProgramWeek) -> (WorkoutExercise, Workout)? {
         guard
-            let olderWorkout = week.workouts.first(where: { $0.order == workout.order }),
+            let olderWorkout = week.workouts.first(where: { $0.homeOrder == workout.homeOrder }),
             let older = olderWorkout.liftExercises.first(where: { $0.order == workoutExercise.order && $0.exercise === workoutExercise.exercise })
         else { return nil }
         return (older, olderWorkout)
@@ -354,7 +354,7 @@ enum LiftMax {
 
     private static func sessions(of exercise: Exercise, excluding slot: WorkoutExercise?) -> [Session] {
         (exercise.workoutExercisesValue ?? [])
-            .filter { $0 !== slot && $0.programWeek?.weekKind != .deload }
+            .filter { $0 !== slot && $0.programWeek?.weekKind != .deload && !(slot.map($0.comesAfter) ?? false) }
             .compactMap(session)
             .sorted { $0.date < $1.date }
     }
@@ -396,5 +396,16 @@ enum LiftMax {
                 && (set.progressionWeightTenthsPounds ?? 0) >= (set.weightTenthsPlannedPounds ?? 0)
         }
         return Session(row: row, date: date, started: started, sets: sets, repsLeft: row.feedback?.repsInReserve?.rawValue, metPlan: metPlan)
+    }
+}
+
+private extension WorkoutExercise {
+    /// In `slot`'s week but on a later day than `slot`'s own, though done first because a day was done early.
+    /// A max plans as if the week ran in order, so such a session doesn't count yet.
+    func comesAfter(_ slot: WorkoutExercise) -> Bool {
+        guard let week = slot.programWeek, programWeek === week,
+              let home = workoutValue?.homeOrder, let slotHome = slot.workoutValue?.homeOrder
+        else { return false }
+        return home > slotHome
     }
 }

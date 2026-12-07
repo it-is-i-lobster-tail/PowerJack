@@ -26,7 +26,8 @@ struct ProgramLayoutDraft {
     init(program: Program) {
         let week = program.nextWorkout.flatMap(program.programWeek(containing:))
         let isLastWeek = week?.order == program.programLengthWeeks - 1
-        workouts = week?.workouts ?? []
+        // Each day's own workout, even one moved for this week only: edits here are for good.
+        workouts = (week?.workouts ?? []).sorted { $0.homeOrder < $1.homeOrder }
         days = TemplateProgramDraft(templateType: program.templateType)
         days.workoutsPerWeek = workouts.count
 
