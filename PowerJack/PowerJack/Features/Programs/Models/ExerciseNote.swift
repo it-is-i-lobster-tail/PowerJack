@@ -53,7 +53,7 @@ extension WorkoutExercise {
 
     /// The note this row's day keeps for its planned exercise.
     private var storedNote: ExerciseNote? {
-        guard let program = noteProgram, let day = workoutValue?.order, let exercise else { return nil }
+        guard let program = noteProgram, let day = workoutValue?.homeOrder, let exercise else { return nil }
         let key = ExerciseNote.key(for: exercise)
         return program.exerciseNotes.first { $0.dayValue == day && $0.exerciseKeyValue == key }
     }
@@ -71,7 +71,7 @@ extension WorkoutExercise {
 
     /// Saves `text` as the note for this exercise on this day of the program. Empty text deletes it.
     func setNote(_ text: String) {
-        guard canEditNote, let program = noteProgram, let day = workoutValue?.order, let exercise else { return }
+        guard canEditNote, let program = noteProgram, let day = workoutValue?.homeOrder, let exercise else { return }
         let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ExerciseNote.maxLength))
         if let existing = storedNote {
             if trimmed.isEmpty {

@@ -3,9 +3,9 @@
 //  PowerJack
 //
 //  Doing a later day of this week now, before the one up next. For good, the two days trade places from now
-//  on, the same as Swap Day in Edit Days. Just this week, the later day simply runs first: the day up next stays
-//  up next after it, and next week is built day by day from this one as usual, so each day progresses from
-//  its own session.
+//  on, the same as Swap Day in Edit Days. Just this week, the two workouts trade places in this week only and
+//  go back to their own days once the week is done, so next week is built day by day as usual and each day
+//  progresses from its own session.
 //
 
 import Foundation
@@ -29,17 +29,24 @@ extension Program {
     /// Swap Day in Edit Days. Returns the next workout, now holding `workout`'s exercises, ready to start.
     @discardableResult
     func swapForGood(_ workout: Workout) -> Workout? {
-        guard let next = upNext(before: workout),
-              let week = ownWeek(containing: workout),
-              let day = week.workouts.firstIndex(where: { $0 === workout }),
-              let nextDay = week.workouts.firstIndex(where: { $0 === next })
-        else {
-            return nil
-        }
+        guard let next = upNext(before: workout) else { return nil }
+        // Edit Days lists each day in its own place, even one moved for this week.
+        let (day, nextDay) = (workout.homeOrder, next.homeOrder)
         var layout = ProgramLayoutDraft(program: self)
         layout.days.swapTemplateWorkouts(nextDay, day)
         layout.apply()
         TraceLog.record(.workout, "Swapped day \(day + 1) with day \(nextDay + 1) to do it now")
         return next
+    }
+
+    /// Trades `workout`'s place with the next workout's for this week only, so it's the one to do now and the
+    /// day up next runs in its place later this week. Returns `workout`, ready to start.
+    @discardableResult
+    func swapForThisWeek(_ workout: Workout) -> Workout? {
+        guard let next = upNext(before: workout) else { return nil }
+        let (place, nextPlace) = (workout.order, next.order)
+        workout.moveForThisWeek(to: nextPlace)
+        next.moveForThisWeek(to: place)
+        return workout
     }
 }
