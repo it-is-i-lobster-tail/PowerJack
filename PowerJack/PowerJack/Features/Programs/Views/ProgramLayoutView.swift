@@ -28,7 +28,8 @@ struct ProgramLayoutView: View {
             lockedDays: draft.lockedDays,
             dayNotes: draft.dayNotes,
             loggedExercises: draft.loggedExercises,
-            keepsOneExercisePerDay: true
+            keepsOneExercisePerDay: true,
+            unswappableDays: draft.daysWithLoggedSets.reduce(into: [:]) { $0[$1] = "Has logged sets" }
         )
         .saveErrorAlert($saveErrorMessage)
     }

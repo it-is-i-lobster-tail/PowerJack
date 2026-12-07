@@ -246,6 +246,21 @@ extension TemplateProgramDraft {
         )
     }
 
+    /// Trades two days' exercises exactly as written: order, supersets, cardio runs and all.
+    /// Each day keeps its own place, so swapping the same two again puts them back.
+    mutating func swapTemplateWorkouts(_ first: Int, _ second: Int) {
+        guard first != second,
+              templateWorkoutDraftsValue.indices.contains(first),
+              templateWorkoutDraftsValue.indices.contains(second)
+        else {
+            return
+        }
+
+        let firstExercises = templateWorkoutDraftsValue[first].templateExerciseDraftsValue
+        templateWorkoutDraftsValue[first].templateExerciseDraftsValue = templateWorkoutDraftsValue[second].templateExerciseDraftsValue
+        templateWorkoutDraftsValue[second].templateExerciseDraftsValue = firstExercises
+    }
+
     private mutating func updateWorkoutsPerWeek(newValue: Int) {
         for index in templateWorkoutDraftsValue.indices {
             templateWorkoutDraftsValue[index].enabled = templateWorkoutDraftsValue[index].order < newValue
