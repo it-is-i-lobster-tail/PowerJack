@@ -120,6 +120,9 @@ struct ProgramProgressGrid: View {
         .sheet(item: $shownDay) { day in
             ProgramDaySummary(program: program, day: day)
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: shownDay != nil) { _, isPresented in
+            isPresented
+        }
         .onAppear { slideHighlight(to: currentWeek, animated: highlightedWeek != nil) }
         .onChange(of: currentWeek) { _, week in slideHighlight(to: week, animated: true) }
     }

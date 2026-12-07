@@ -707,7 +707,7 @@
         "lines": "///|WeightMovedBreakdown|pie.isPicked\\(series.slice"
       }
     ],
-    "fingerprint": "d75ff67a8f951124"
+    "fingerprint": "75dcf19a4281cdb3"
   },
   "What do the charts show?": {
     "code": [
@@ -938,5 +938,16 @@
       }
     ],
     "fingerprint": "a05fc72b8625f605"
+  },
+  "How do I archive, restore, or delete a program?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/ArchivedProgramsView.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramListView.swift"
+      }
+    ],
+    "fingerprint": "1bcbb75290fd6494"
   }
 }
