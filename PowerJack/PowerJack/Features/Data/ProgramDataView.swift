@@ -791,7 +791,9 @@ private struct StudyDetail: View {
         } content: {
             // Weight Moved leads with its muscle pie, then the same muscles piling up over the range.
             if let byMuscle = lifted?.byMuscle {
-                StudyPiesView(pies: [byMuscle.pie], note: nil, compact: false)
+                StudyPiesView(pies: [byMuscle.pie], note: nil, compact: false) {
+                    history.weightMovedSlice(opening: $0, options: options)
+                }
                 Text("Weight over time").font(.title3.bold()).accessibilityAddTraits(.isHeader).padding(.top, 10)
                 WeightMovedChart(trend: byMuscle.trend, pie: byMuscle.pie)
             } else if showsTime {
