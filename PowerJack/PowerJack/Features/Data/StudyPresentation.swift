@@ -17,7 +17,6 @@ enum StudyPresentation: String, CaseIterable, Codable {
 extension StudyResult {
     var availablePresentations: [StudyPresentation] {
         switch id {
-        case .strength: [.original, .bar, .line, .scatter, .table]
         case .workouts, .totalLifted: [.original, .line, .table]
         case .weeklySets, .repRanges, .changes, .muscleVolume: [.original, .table]
         }
@@ -38,10 +37,7 @@ extension StudyResult {
             }
         }
         if style == .table {
-            // These source tables include observations such as the actual set or the paired week.
-            let sourceTable: StudyTable?
-            sourceTable = id == .strength ? detail : nil
-            if let values = sourceTable ?? result.plottedValues {
+            if let values = result.plottedValues {
                 result.figure = .table(values)
             }
             result.detail = nil
@@ -51,8 +47,6 @@ extension StudyResult {
         switch result.figure {
         case .traces(let series, let dates) where style != .original:
             result.figure = .traces(series.map { $0.presented(as: style) }, dates: dates)
-        case .liftPanels(let series) where style != .original:
-            result.figure = .liftPanels(series.map { $0.presented(as: style) })
         case .matrix(let columns, let rows, let values) where style != .original:
             let axis = matrixAxes(transposed: transpose)
             result.xLabel = axis.column
@@ -143,8 +137,6 @@ extension StudyResult {
         switch figure {
         case .traces(let series, let dates):
             return seriesTable(series, dates: dates)
-        case .liftPanels(let series):
-            return seriesTable(series, dates: true)
         case .bars(let bars):
             let columns = horizontalCategories ? [yLabel, "Series", xLabel] : [xLabel, "Series", yLabel]
             return StudyTable(

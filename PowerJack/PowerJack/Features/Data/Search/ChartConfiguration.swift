@@ -15,6 +15,8 @@ struct GalleryCard: Identifiable {
     let options: StudyOptions
     let result: StudyResult
     var weightMovedMuscle: String?
+    /// Opens this page instead of the chart, such as a lift's page for its best set.
+    var route: DataRoute?
 }
 
 /// Keep a search phrase only while its original selection still describes the chart.
