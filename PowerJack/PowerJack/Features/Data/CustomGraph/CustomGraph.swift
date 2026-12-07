@@ -138,7 +138,7 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         case .date: "By day, week or month"
         case .weekday: "Totals for each weekday"
         case .lift: "One row per exercise"
-        case .muscle: "By main muscle worked"
+        case .muscle: "By muscle worked"
         case .reps: "Sets grouped by reps"
         case .eachSetReps: "One value per set"
         case .weight: "Sets grouped by weight"
@@ -447,6 +447,12 @@ struct GraphSettings: Hashable, Codable {
 
     var measureLabel: String { axis == .eachSetReps && metric == .heaviest ? "Set weight" : metric.label }
 
+    /// The graph sorts sets by muscle: split, grouped or filtered by one.
+    var byMuscle: Bool { axis == .muscle || grouping == .muscle || !filter.muscles.isEmpty }
+
+    /// Set counts by muscle also credit each muscle a set's exercise assists. Other measures don't.
+    var creditsAssistingSets: Bool { byMuscle && (metric == .sets || axis.metric == .sets) }
+
     static func perSetAxes(for metric: GraphMetric) -> [GraphAxis] {
         GraphAxis.perSet.filter { axis in
             axis != .eachSetReps || metric.isWeight || metric.isTime
@@ -630,10 +636,7 @@ struct CustomGraph: Equatable {
         let metric = settings.metric
         let axis = settings.axis
 
-        let byMuscle = axis == .muscle || settings.grouping == .muscle || !settings.filter.muscles.isEmpty
-        // Set counts by muscle also credit each muscle a set's exercise assists. Other measures don't.
-        let countsSets = metric == .sets || axis.metric == .sets
-        let candidates = byMuscle && countsSets ? all + all.flatMap(\.assistingCopies) : all
+        let candidates = settings.creditsAssistingSets ? all + all.flatMap(\.assistingCopies) : all
         let filter = settings.filter
         // A logged set counts once in the set totals: as itself, or else as its first copy the filter keeps.
         func isLogged(_ set: GraphSet) -> Bool {
@@ -702,8 +705,8 @@ struct CustomGraph: Equatable {
         let weekdays = calendar.shortWeekdaySymbols
         func muscleName(_ muscle: Muscle?) -> String { muscle?.rawValue.capitalized ?? "" }
         var notes: [String] = []
-        if byMuscle {
-            notes.append(countsSets
+        if settings.byMuscle {
+            notes.append(settings.creditsAssistingSets
                 ? "Sets count for each exercise’s primary muscle, and half for each muscle it assists."
                 : "Sets are assigned to each exercise’s primary muscle.")
         }
