@@ -105,3 +105,33 @@ struct ProgramExerciseHistory: Identifiable {
         sessions[index].ratings.append(rating)
     }
 }
+
+extension ProgramExerciseHistory {
+    struct MaxEstimate {
+        let tenthsPounds: Int
+        let hasRecordedRIR: Bool
+
+        static func best(in estimates: [Self]) -> Self? {
+            estimates.max {
+                if $0.tenthsPounds == $1.tenthsPounds { return !$0.hasRecordedRIR && $1.hasRecordedRIR }
+                return $0.tenthsPounds < $1.tenthsPounds
+            }
+        }
+    }
+
+    func estimate(_ set: LoggedSet) -> MaxEstimate? {
+        guard supportsLoadEstimate else { return nil }
+        return Self.estimate(load: set.load, reps: set.reps, rating: set.repsInReserve)
+    }
+
+    static func estimate(load: Int?, reps: Int?, rating: RepsInReserve?) -> MaxEstimate? {
+        guard let load, load > 0, let reps, reps > 0,
+              reps <= StrengthRules.e1rmMaxReps else { return nil }
+        let rir = rating?.rawValue ?? 0
+        let repsToFailure = reps + rir
+        guard rir <= StrengthRules.e1rmMaxRIR, repsToFailure <= StrengthRules.e1rmMaxReps else { return nil }
+
+        let estimate = Double(load) * 36 / Double(37 - repsToFailure)
+        return MaxEstimate(tenthsPounds: Int(estimate.rounded()), hasRecordedRIR: rating != nil)
+    }
+}

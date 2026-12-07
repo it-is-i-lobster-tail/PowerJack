@@ -9,10 +9,10 @@ struct StudyTitleTests {
         StudyHistory(programs: [], archive: [], logs: [], unit: unit)
     }
 
-    @Test("The gallery has 7 charts with short plain names")
+    @Test("The gallery has 6 charts with short plain names")
     func genericNames() {
         let names = TrainingStudy.allCases.map(\.genericName)
-        #expect(names == ["Estimated 1RM", "Set Volume", "Reps by Muscle", "Workout Time", "Weight Moved", "Changes",
+        #expect(names == ["Set Volume", "Reps by Muscle", "Workout Time", "Weight Moved", "Changes",
                           "Muscle Volume"])
         for id in TrainingStudy.allCases {
             #expect(!id.explanation.isEmpty && id.explanation.hasSuffix("."))
@@ -120,7 +120,7 @@ struct StudyTitleTests {
     @Test("A date range with no records keeps remembered chart and axis choices")
     func emptyViewRetainsDisplay() {
         let options = StudyOptions(range: .week, presentation: .line)
-        let source = history().result(for: .strength, options: options)
+        let source = history().result(for: .totalLifted, options: options)
         #expect(source.availablePresentations.contains(.line))
         let view = source.presented(as: options.presentation, transpose: options.transpose)
         #expect(view.figure == nil && view.presentation == .line)

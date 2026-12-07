@@ -6,14 +6,10 @@ import SwiftUI
 struct StudyFigureView: View {
     let study: StudyResult
     let compact: Bool
-    /// Full screen shows one graph filling the space, without the lift panel's own title row.
+    /// Full screen shows one graph filling the space.
     var fillsScreen = false
-    /// Opens one lift panel on its own. Given a single-panel study and its title.
-    var expandPanel: ((StudyResult, String) -> Void)?
 
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.graphFavorites) private var graphFavorites
-    @ScaledMetric(relativeTo: .caption) private var panelHeight: CGFloat = 145
     private func ink(_ index: Int) -> Color { ChartPalette.color(at: index, scheme: scheme) }
 
     @ViewBuilder var body: some View {
@@ -31,34 +27,6 @@ struct StudyFigureView: View {
             .modifier(StudyAxes(compact: compact, x: study.xLabel, y: study.yLabel, values: values,
                                 seconds: !series.isEmpty && series.allSatisfy(\.seconds)))
             .modifier(StudyXAxis(series: series, study: study, compact: compact, dates: dates))
-        case .liftPanels(let all):
-            VStack(alignment: .leading, spacing: compact ? 3 : 18) {
-                ForEach(Array(all.prefix(compact ? 3 : all.count).enumerated()), id: \.offset) { index, whole in
-                    let trace = whole.inside(study.dateDomain(for: all))
-                    if !compact && !fillsScreen { panelTitle(trace, whole: whole, onlyGraph: all.count == 1) }
-                    let values = study.valueAxis(trace.points.map(\.y), bars: trace.style == .bars)
-                    Chart(Array(trace.points.enumerated()), id: \.offset) { _, point in
-                        let date = Date(timeIntervalSince1970: point.x)
-                        if trace.style == .bars {
-                            BarMark(x: .value("Date", date), y: .value(study.yLabel, point.y),
-                                    width: .fixed(StudyFigureView.barWidth(trace.points.count)))
-                                .foregroundStyle(ink(index))
-                        } else if trace.style == .dots || trace.points.count == 1 {
-                            PointMark(x: .value("Date", date), y: .value(study.yLabel, point.y)).foregroundStyle(ink(index))
-                        } else {
-                            LineMark(x: .value("Date", date), y: .value(study.yLabel, point.y))
-                                .interpolationMethod(.monotone)
-                                .lineStyle(StrokeStyle(lineWidth: compact ? 1.8 : 2.5, lineCap: .round))
-                                .foregroundStyle(ink(index))
-                        }
-                    }
-                    .modifier(StudyValueAxis(compact: compact, values: values, seconds: trace.seconds))
-                    .frame(height: compact || fillsScreen ? nil : panelHeight)
-                    .frame(maxHeight: fillsScreen ? .infinity : nil)
-                    .modifier(StudyXAxis(series: [trace], study: study, compact: compact, dates: true))
-                    if compact { Divider() }
-                }
-            }
         case .comparison(let points, let connected):
             let categories = points.map(\.category).studyUnique
             let groups = points.map(\.series).studyUnique
@@ -187,38 +155,6 @@ struct StudyFigureView: View {
                                 dash: trace.style == .fit ? [5, 4] : [])
                         )
                         .foregroundStyle(ink(i))
-                }
-            }
-        }
-    }
-}
-
-extension StudyFigureView {
-    /// One lift's title, its star on a page of several graphs, and its expand control.
-    private func panelTitle(_ trace: StudySeries, whole: StudySeries, onlyGraph: Bool) -> some View {
-        let title = "\(trace.name) · \(study.yLabel)"
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 0) {
-                Text(trace.best?.lift ?? title).font(.headline)
-                Spacer(minLength: 8)
-                if !onlyGraph, let graphFavorites, let key = trace.exerciseKey {
-                    GraphFavoriteButton(title: title, key: key, favorites: graphFavorites)
-                }
-                if let expandPanel {
-                    ExpandChartButton(title: title) {
-                        var panel = study
-                        panel.figure = .liftPanels([whole])
-                        expandPanel(panel, title)
-                    }
-                }
-            }
-            if let best = trace.best {
-                Text(best.value).font(.title.weight(.semibold)).monospacedDigit()
-                Text(best.label).font(.subheadline).foregroundStyle(.secondary)
-                if let change = best.change {
-                    Text(change.text).font(.subheadline.weight(.medium))
-                        .foregroundStyle(change.delta == 0 ? AnyShapeStyle(.secondary)
-                                         : AnyShapeStyle(ChartPalette.change(change.delta, largest: abs(change.delta), scheme: scheme)))
                 }
             }
         }

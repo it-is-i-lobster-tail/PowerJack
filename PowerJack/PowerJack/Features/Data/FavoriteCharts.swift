@@ -45,11 +45,6 @@ struct FavoriteCharts {
         return try updated.encoded()
     }
 
-    /// The lifts among `keys` whose own graph of this chart is a favorite.
-    func starredGraphs(_ study: TrainingStudy, options: StudyOptions, keys: [String]) -> Set<String> {
-        Set(keys.filter { favorite(study, options: options.narrowed(to: $0)) != nil })
-    }
-
     /// Each favorite as a gallery tile, opened with its own saved choices.
     func cards(result: (TrainingStudy, StudyOptions) -> StudyResult) -> [GalleryCard] {
         charts.map { favorite in
@@ -84,17 +79,3 @@ struct FavoriteCharts {
 }
 
 extension TrainingStudy: Codable {}
-
-extension StudyOptions {
-    /// The same dates, view and numbers, showing only this lift: one graph of a page that shows several.
-    func narrowed(to exerciseKey: String) -> StudyOptions {
-        var options = self
-        options.exerciseKeys = [exerciseKey]
-        options.muscles = []
-        options.secondExercise = nil
-        // A search phrase no longer describes a single lift.
-        options.searchFocus = nil
-        options.showsFullSearchTitle = nil
-        return options
-    }
-}

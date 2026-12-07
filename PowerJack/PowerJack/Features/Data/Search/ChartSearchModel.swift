@@ -69,7 +69,7 @@ final class ChartSearchModel {
 /// Chart names written for the language model. Each names what its chart measures.
 @Generable
 enum ChartMeasure: String, Codable, CaseIterable {
-    case estimatedMaxTrend, weeklyMuscleSets, repRangeDistribution, workoutsPerWeek, totalWeightLifted
+    case weeklyMuscleSets, repRangeDistribution, workoutsPerWeek, totalWeightLifted
     case repChanges, repTotals
 
     init(_ study: TrainingStudy) {
@@ -78,7 +78,6 @@ enum ChartMeasure: String, Codable, CaseIterable {
 
     var study: TrainingStudy {
         switch self {
-        case .estimatedMaxTrend: .strength
         case .weeklyMuscleSets: .weeklySets
         case .repRangeDistribution: .repRanges
         case .workoutsPerWeek: .workouts

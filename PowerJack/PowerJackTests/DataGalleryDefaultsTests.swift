@@ -36,11 +36,21 @@ struct DataGalleryDefaultsTests {
     @Test("Gallery tiles keep a chart's fixed name whatever it shows. Searches name what they show")
     func fixedNames() {
         let history = importedHistory()
-        let custom = history.result(for: .strength, options: StudyOptions(range: .yearToDate, exerciseKeys: [Self.squat]))
-        #expect(custom.galleryName(fixed: true) == TrainingStudy.strength.genericName)
-        #expect(custom.galleryAccessibilityName(fixed: true) == TrainingStudy.strength.genericName)
+        let custom = history.result(for: .totalLifted, options: StudyOptions(range: .yearToDate, exerciseKeys: [Self.squat]))
+        #expect(custom.galleryName(fixed: true) == TrainingStudy.totalLifted.genericName)
+        #expect(custom.galleryAccessibilityName(fixed: true) == TrainingStudy.totalLifted.genericName)
         #expect(custom.galleryName(fixed: false) == custom.galleryCaption)
-        #expect(custom.galleryName(fixed: false) != TrainingStudy.strength.genericName)
+        #expect(custom.galleryName(fixed: false) != TrainingStudy.totalLifted.genericName)
+    }
+
+    @Test("Looks fade, so one from long ago counts less than one today")
+    func recentLooksWin() {
+        let old = Self.calendar.date(byAdding: .day, value: -60, to: Self.today)!
+        let interest = ChartInterest()
+            .noting(lifts: [Self.curl], muscles: [], now: old)
+            .noting(lifts: [Self.curl], muscles: [], now: old)
+            .noting(lifts: [Self.squat], muscles: [], now: Self.today)
+        #expect(interest.score(lift: Self.squat, now: Self.today) > interest.score(lift: Self.curl, now: Self.today))
     }
 
     @Test("The gallery hides empty charts. A search lists them apart, each with its reason")
@@ -128,7 +138,7 @@ struct DataGalleryDefaultsTests {
         #expect("weekly set credits for legs".chartTitleCased == "Weekly Set Credits for Legs")
         #expect("the change in reps across two lifts".chartTitleCased == "The Change in Reps across Two Lifts")
         #expect("opening-set reps at a fixed load · 185 lb".chartTitleCased == "Opening-Set Reps at a Fixed Load · 185 lb")
-        #expect("estimated 1RM for quads/hamstrings, 2026".chartTitleCased == "Estimated 1RM for Quads/Hamstrings, 2026")
+        #expect("weight moved for quads/hamstrings, 2026".chartTitleCased == "Weight Moved for Quads/Hamstrings, 2026")
         #expect("5-rep records vs RIR".chartTitleCased == "5-Rep Records vs RIR")
         for study in TrainingStudy.allCases {
             #expect(study.genericName == study.genericName.chartTitleCased)

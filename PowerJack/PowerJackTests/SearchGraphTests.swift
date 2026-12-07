@@ -159,7 +159,7 @@ struct SearchGraphTests {
 
     @Test func aCachedScalarPlanCannotReplaceAGeneratedRanking() throws {
         let query = ChartQuery("Which exercise had the most reps in one set?", history: history)
-        let stale = ChartSearchPlan(charts: [.estimatedMaxTrend], total: .maximumLoad)
+        let stale = ChartSearchPlan(charts: [.totalWeightLifted], total: .maximumLoad)
         let ranked = ChartSearch.results(for: query, plan: stale, history: history, saved: SavedStudyViews(data: Data()))
         let graph = try #require(ranked.generated?.graph)
         #expect(ranked.answer == nil)
@@ -173,13 +173,13 @@ struct SearchGraphTests {
 
     @Test func builtInChartsAndCustomGraphsShareSearchResults() throws {
         let saved = SavedStudyViews(data: Data())
-        for (text, first) in [("bench weight vs reps", TrainingStudy.strength), ("bench 1 rep max by month", .strength)] {
+        for text in ["bench weight vs reps", "bench 1 rep max by month"] {
             let results = ChartSearch.results(for: ChartQuery(text, history: history), plan: ChartSearchPlan(charts: [.totalWeightLifted], total: nil), history: history,
                                               saved: saved, index: ChartIndex(encoder: nil))
             #expect(results.generated != nil)
             let layout = GalleryLayout(results: results, searching: true, showsAll: false, limit: 6)
-            #expect(layout.shown.first?.id.study == first)
-            #expect(layout.shown.contains { $0.id.study == .strength && $0.options.exerciseKeys == [F.bench.key] })
+            #expect(layout.shown.first?.id.study == .totalLifted)
+            #expect(layout.shown.first?.options.exerciseKeys == [F.bench.key])
             #expect(Set(results.cards.map(\.id)).count == results.cards.count)
             #expect(!results.scope.contains { $0.label == "1 reps" })
         }

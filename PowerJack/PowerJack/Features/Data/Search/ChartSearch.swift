@@ -94,26 +94,26 @@ enum ChartSearch {
     /// Every chart with its saved controls, for an empty search. A chart the lifter never set up
     /// opens on a lift or muscle that has data.
     static func gallery(history: StudyHistory, saved: SavedStudyViews, interest: ChartInterest = ChartInterest(),
-                        rank: [String: Double] = [:], cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
+                        cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
         ChartSearchResults(cards: TrainingStudy.galleryTiles.map { study in
-            card(for: study, history: history, saved: saved, interest: interest, rank: rank, cache: cache)
+            card(for: study, history: history, saved: saved, interest: interest, cache: cache)
         })
     }
 
     /// One chart as the gallery would show it, also for a chart kept off the gallery that a Data home card opens.
     static func card(for study: TrainingStudy, history: StudyHistory, saved: SavedStudyViews, interest: ChartInterest = ChartInterest(),
-                     rank: [String: Double] = [:], cache: ChartResultCache = ChartResultCache()) -> GalleryCard {
+                     cache: ChartResultCache = ChartResultCache()) -> GalleryCard {
         let options = saved.has(study) ? saved[study]
             : cache.defaultOptions(for: study, in: history, interest: interest)
         return GalleryCard(id: GalleryCardID(study: study, exerciseKeys: []), options: options,
-                           result: cache.result(for: study, options: options, in: history, rank: rank))
+                           result: cache.result(for: study, options: options, in: history))
     }
 
     static func results(for query: ChartQuery, plan: ChartSearchPlan? = nil, history: StudyHistory,
-                        saved: SavedStudyViews, interest: ChartInterest = ChartInterest(), liftRank: [String: Double] = [:],
+                        saved: SavedStudyViews, interest: ChartInterest = ChartInterest(),
                         index: ChartIndex = .shared, cache: ChartResultCache = ChartResultCache()) -> ChartSearchResults {
         guard !query.isEmpty else {
-            return gallery(history: history, saved: saved, interest: interest, rank: liftRank, cache: cache)
+            return gallery(history: history, saved: saved, interest: interest, cache: cache)
         }
         let note = note(for: query, history: history)
         // "Did I sleep enough?" has no chart. "Did sleep help my bench?" still shows the bench's charts.
@@ -149,23 +149,28 @@ enum ChartSearch {
         let cards = studies.flatMap { study in
             (configurations[study] ?? []).map { options in
                 GalleryCard(id: GalleryCardID(study: study, exerciseKeys: options.exerciseKeys), options: options,
-                            result: cache.result(for: study, options: options, in: history, rank: liftRank),
+                            result: cache.result(for: study, options: options, in: history),
                             weightMovedMuscle: study == .totalLifted && query.hasSingleMuscleSubject
                                 ? query.muscleGroups.first?.name.capitalized : nil)
             }
         }
         // Charts with matching history come first, in ranked order.
         let filled = cards.filter { $0.result.figure != nil }
-        let filter = query.hasScope && query.periods.isEmpty
-            ? ExerciseListFilter(name: (query.lifts.isEmpty ? query.muscleGroups : query.lifts)
-                .map(\.name).formatted(.list(type: .and)).chartTitleCased,
-                                 muscles: Set(query.muscles), keys: Set(query.exerciseKeys)) : nil
+        let filter = query.periods.isEmpty ? exerciseFilter(for: query) : nil
         let showAnswer = generated?.accompaniesAnswer ?? true
         return ChartSearchResults(
             answer: showAnswer ? answer(for: query, plan: plan, history: history) : nil, generated: generated,
             standardScopeNote: filled.isEmpty ? nil : standardScopeNote(for: query),
             exerciseFilter: filter, cards: filled + cards.filter { $0.result.figure == nil }, note: note,
             scope: query.scopeChips(unit: history.unit), suggestion: filled.isEmpty && generated?.graph.isEmpty != false ? query.suggestion : nil)
+    }
+
+    /// The search's lifts or muscles, for the Exercises page. Nil without either.
+    private static func exerciseFilter(for query: ChartQuery) -> ExerciseListFilter? {
+        guard query.hasScope else { return nil }
+        return ExerciseListFilter(name: (query.lifts.isEmpty ? query.muscleGroups : query.lifts)
+            .map(\.name).formatted(.list(type: .and)).chartTitleCased,
+                                  muscles: Set(query.muscles), keys: Set(query.exerciseKeys))
     }
 
     /// Short filters answer instantly. Questions are worth a model request.
@@ -186,6 +191,7 @@ enum ChartSearch {
 
     private static func answer(for query: ChartQuery, plan: ChartSearchPlan?, history: StudyHistory) -> GalleryCard? {
         let result: StudyResult
+        var route: DataRoute?
         if let unrecorded = ChartAnswer.unrecorded(query) {
             result = unrecorded
         } else if AnswerMetric.isAsked(by: query),
@@ -195,6 +201,11 @@ enum ChartSearch {
                   !query.mentions(["which exercise", "which lift", "which muscle", "rank exercises", "rank lifts", "rank muscles"])
             else { return nil }
             result = ChartAnswer.result(metric, for: query, history: history)
+            if metric.study == nil {
+                // A lift's best or latest set opens that lift's page, or the Exercises page for several lifts.
+                let keys = query.exerciseKeys
+                route = keys.count == 1 ? .lift(keys[0]) : .exercises(exerciseFilter(for: query))
+            }
         } else {
             return nil
         }
@@ -202,7 +213,7 @@ enum ChartSearch {
         options.exerciseKeys = query.exerciseKeys
         options.muscles = query.muscles
         return GalleryCard(id: GalleryCardID(study: result.id, exerciseKeys: options.exerciseKeys, isAnswer: true),
-                           options: options, result: result)
+                           options: options, result: result, route: route)
     }
 
     private static func note(for query: ChartQuery, history: StudyHistory) -> String? {
@@ -222,7 +233,7 @@ enum ChartSearch {
 /// plan then computes only the charts it hasn't shown yet.
 final class ChartResultCache {
     private var revision: Int?
-    private var entries: [TrainingStudy: [(options: StudyOptions, rank: [String: Double], result: StudyResult)]] = [:]
+    private var entries: [TrainingStudy: [(options: StudyOptions, result: StudyResult)]] = [:]
     private var count = 0
     /// Each chart's automatic choices, worked out once per history and kept while the lifter's
     /// interest ranks the same lifts and muscles first.
@@ -230,10 +241,7 @@ final class ChartResultCache {
     private var picker: ChartDefaults?
     private var interest: ChartInterest?
 
-    /// `rank` orders a page of lift graphs, most looked at first. Other charts ignore it.
-    func result(for study: TrainingStudy, options: StudyOptions, in history: StudyHistory,
-                rank: [String: Double] = [:]) -> StudyResult {
-        let rank = study == .strength ? rank : [:]
+    func result(for study: TrainingStudy, options: StudyOptions, in history: StudyHistory) -> StudyResult {
         // New sets, a new day or another unit change every chart. A long session of searches starts over too.
         if revision != history.revision {
             defaults = [:]
@@ -246,11 +254,9 @@ final class ChartResultCache {
             entries = [:]
             count = 0
         }
-        if let saved = entries[study]?.first(where: { $0.options == options && $0.rank == rank }) { return saved.result }
-        var ranked = history
-        ranked.liftRank = rank
-        let result = ranked.result(for: study, options: options)
-        entries[study, default: []].append((options, rank, result))
+        if let saved = entries[study]?.first(where: { $0.options == options }) { return saved.result }
+        let result = history.result(for: study, options: options)
+        entries[study, default: []].append((options, result))
         count += 1
         return result
     }
