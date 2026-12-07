@@ -171,6 +171,17 @@ struct SecondaryMuscleSetTests {
         #expect(try graph(GraphSettings(metric: .sets, axis: .lift)).categoryTotals == ["Pushdown": 2, "Incline Press": 4])
     }
 
+    @Test("Custom Graph headlines say sets were counted when assisted muscles earn half")
+    func customGraphWording() throws {
+        #expect(GraphAxis.muscle.meaning == "By muscle worked")
+        let shoulders = try graph(GraphSettings(metric: .sets, axis: .lift, filter: .muscle(.shoulders)))
+        #expect(shoulders.highlight == "Incline Press accounts for 100% of the 2 sets counted.", "\(shoulders.highlight ?? "")")
+        let all = try graph(GraphSettings(metric: .sets, axis: .lift))
+        #expect(all.highlight?.hasSuffix("of the 6 sets logged.") == true, "\(all.highlight ?? "")")
+        let reps = try graph(GraphSettings(metric: .reps, axis: .muscle))
+        #expect(reps.highlight?.hasSuffix("assigned to a primary muscle.") == true, "\(reps.highlight ?? "")")
+    }
+
     @Test("Custom Graph reps, weight and estimated max by muscle stay main-muscle only")
     func customGraphOtherMeasures() throws {
         #expect(try graph(GraphSettings(metric: .reps, axis: .muscle)).categoryTotals == ["Chest": 40, "Triceps": 20])
