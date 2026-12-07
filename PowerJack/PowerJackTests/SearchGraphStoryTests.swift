@@ -29,7 +29,7 @@ struct SearchGraphStoryTests {
         #expect(result.primary.graph.measuredValue == 19)
         let composition = try #require(result.secondary)
         #expect(composition.graph.categoryTotals == ["Chest": 10, "Quads": 6, "Biceps": 3])
-        #expect(composition.graph.highlight?.contains("19 sets assigned to a primary muscle") == true)
+        #expect(composition.graph.highlight?.contains("19 sets counted by muscle") == true)
         #expect(result.defaultMuscle == .chest)
         let chest = try #require(result.detail(for: nil))
         #expect(chest.graph.categoryTotals == [F.bench.name: 6, F.incline.name: 2, F.pushUp.name: 2])
