@@ -789,12 +789,12 @@ private struct StudyDetail: View {
             }
             if let lifted { TotalLiftedHeader(totals: lifted.totals, unit: history.unit) }
         } content: {
-            // Weight Moved leads with its muscle pie, then titles the weekly bars to match.
+            // Weight Moved leads with its muscle pie, then the same muscles piling up over the range.
             if let byMuscle = lifted?.byMuscle {
-                StudyPiesView(pies: [byMuscle], note: nil, compact: false)
+                StudyPiesView(pies: [byMuscle.pie], note: nil, compact: false)
                 Text("Weight over time").font(.title3.bold()).accessibilityAddTraits(.isHeader).padding(.top, 10)
-            }
-            if showsTime {
+                WeightMovedChart(trend: byMuscle.trend, pie: byMuscle.pie)
+            } else if showsTime {
                 TimePageContent(calendar: TrainingCalendar(history: history),
                                 history: history.configured(for: options, study: study.id), range: range.wrappedValue)
             } else if study.question == nil && study.figure == nil && !waitingGraphs.isEmpty {
@@ -984,12 +984,12 @@ private struct StudyDetail: View {
         }
     }
 
-    /// Weight Moved's totals and their split by muscle.
-    private var lifted: (totals: StudyHistory.LiftedTotals, byMuscle: StudyPie?)? {
+    /// Weight Moved's totals, their split by muscle, and that split over time.
+    private var lifted: (totals: StudyHistory.LiftedTotals, byMuscle: (pie: StudyPie, trend: WeightMovedTrend)?)? {
         guard study.id == .totalLifted, study.question == nil else { return nil }
         let history = history.configured(for: options, study: .totalLifted)
         let totals = history.liftedTotals()
-        return (totals, history.liftedByMuscle(totals.sessions))
+        return (totals, history.liftedByMuscle(totals.sessions).map { ($0, history.liftedByMuscleTrend($0, totals)) })
     }
 }
 

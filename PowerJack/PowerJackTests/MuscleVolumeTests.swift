@@ -77,8 +77,8 @@ struct MuscleVolumeTests {
         #expect(trend.series.count == 1)
         #expect(series.slice == opened.pie.slices.first)
         #expect(series.values.count == trend.dates.count)
-        #expect(series.values.contains(0))
-        #expect(series.values.reduce(0, +) == trend.unit.value(fromTenthsPounds: 800 * 18))
+        #expect(series.values.first == 0)
+        #expect(series.values.last == trend.unit.value(fromTenthsPounds: 800 * 18))
         let reps = try #require(results.cards.first?.result.pie("Reps"))
         #expect(reps.slices.map(\.name) == ["row", "pull up"])
         #expect(reps.slices.map(\.value) == [18, 6])
@@ -141,6 +141,51 @@ struct MuscleVolumeTests {
             #expect(sets.slices.first { $0.name == slice.name }?.color == slice.color)
         }
         #expect(Set(sets.slices.compactMap(\.color)).count == sets.slices.count)
+    }
+
+    /// Each band only rises, starts at zero, and ends on its slice, so the stack ends on the pie's total.
+    private func expectCumulative(_ trend: WeightMovedTrend, _ pie: StudyPie, total tenths: Int) {
+        #expect(trend.series.map(\.slice) == pie.drawn)
+        #expect(trend.dates == trend.dates.sorted())
+        #expect(trend.dates.first == trend.range.start)
+        for series in trend.series {
+            #expect(series.values.count == trend.dates.count)
+            #expect(series.values.first == 0)
+            #expect(zip(series.values, series.values.dropFirst()).allSatisfy { $0 <= $1 }, "\(series.slice.name)")
+            #expect(abs((series.values.last ?? 0) - trend.unit.value(fromTenthsPounds: Int(series.slice.value))) < 1e-9)
+        }
+        let stacked = trend.dates.indices.map { point in trend.series.reduce(0) { $0 + $1.values[point] } }
+        #expect(zip(stacked, stacked.dropFirst()).allSatisfy { $0 <= $1 })
+        #expect(abs(trend.total - trend.unit.value(fromTenthsPounds: tenths)) < 1e-9)
+        #expect(stacked.last == trend.total)
+    }
+
+    @Test("Weight over time piles each muscle up to the page's total, small muscles in Other")
+    func weightMovedOverTimeByMuscle() throws {
+        let log = history([
+            ("squat", "Quads", 2250, 5), ("bench", "Chest", 1850, 5), ("row", "Back", 1350, 10),
+            ("squat", "Quads", 2250, 5), ("calf raise", "Calves", 100, 2), ("wrist curl", "Forearms", 100, 2),
+        ])
+        let history = log.configured(for: StudyOptions(range: .yearToDate), study: .totalLifted)
+        let totals = history.liftedTotals()
+        let pie = try #require(history.liftedByMuscle(totals.sessions))
+        let other = try #require(pie.drawn.first { $0.name == StudyPie.other })
+        #expect(Set(other.parts.map(\.name)) == ["Calves", "Forearms"])
+        let trend = history.liftedByMuscleTrend(pie, totals)
+        #expect(trend.dates.count > 2)
+        expectCumulative(trend, pie, total: totals.total)
+    }
+
+    @Test("A searched muscle's Weight over time piles each lift up to the page's total")
+    func weightMovedOverTimeByExercise() throws {
+        let log = history([("row", "Back", 800, 10), ("pulldown", "Back", 1200, 8), ("row", "Back", 900, 8),
+                           ("shrug", "Back", 2000, 10), ("bench", "Chest", 1850, 5)])
+        let options = StudyOptions(range: .yearToDate, muscles: [.back])
+        let opened = try #require(log.weightMovedSlice(for: "Back", options: options))
+        let trend = try #require(opened.weightTrend)
+        #expect(opened.pie.slices.map(\.name) == ["shrug", "row", "pulldown"])
+        expectCumulative(trend, opened.pie, total: Int(opened.pie.total))
+        #expect(opened.pie.total == Double(800 * 10 + 1200 * 8 + 900 * 8 + 2000 * 10))
     }
 
     @Test("By default the pies split by muscle group, with the top group's share on the tile")
