@@ -4,7 +4,6 @@ import Foundation
 /// chart that was removed simply drops out of saved favorites and views.
 enum TrainingStudy: Int, CaseIterable, Identifiable {
     // Gallery order. Raw values are saved on device: never reuse a retired one.
-    case strength = 7
     /// Set Volume. Kept under its first name so saved favorites and views still open it.
     case weeklySets = 1
     case repRanges = 5
@@ -12,22 +11,20 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     case totalLifted = 41
     case changes = 6
     case muscleVolume = 2
-    // Retired: 8 (Records), 36 (Bands).
+    // Retired: 7 (Estimated 1RM), 8 (Records), 36 (Bands).
 
     var id: Self { self }
 
-    /// The charts listed under All charts. Estimated 1RM stays out: the Strength card and the
-    /// Exercises tile lead to each lift's page instead, and searches and favorites can still bring it up.
+    /// The charts listed under All charts.
     /// Reps by Muscle (`repRanges`) now shows what Changes and Muscle Volume did, so those two stay out too.
     /// Weight Moved stays out because the Data home's Weight Moved card already opens it.
     static var galleryTiles: [TrainingStudy] {
-        allCases.filter { ![.strength, .totalLifted, .changes, .muscleVolume].contains($0) }
+        allCases.filter { ![.totalLifted, .changes, .muscleVolume].contains($0) }
     }
 
     /// The chart's plain name.
     var caption: String {
         switch self {
-        case .strength: "Estimated 1RM"
         case .weeklySets: "Set Volume"
         case .repRanges: "Reps by Muscle"
         case .workouts: "Workout Time"
@@ -43,7 +40,6 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     /// One plain sentence on what the chart shows, counting each `grain`, such as "day".
     func explanation(each grain: String) -> String {
         switch self {
-        case .strength: "Whether each lift is getting stronger: the line is your best estimated one-rep max over the last 4 weeks."
         case .weeklySets: "Each muscle's working sets per week on average, with half a set for each muscle a lift assists."
         case .repRanges: "Each muscle's share of your reps, the change from the period before, and how its sets split between rep ranges."
         case .workouts: "How many workouts you finished each \(grain)."
@@ -68,29 +64,8 @@ struct StudySeries: Equatable {
     let name: String
     var points: [StudyPoint]
     var style: Style = .line
-    /// The one lift this series shows, when it is a lift's own graph.
-    var exerciseKey: String?
     /// Values are seconds, shown as time such as 0:45: a hold's longest set.
     var seconds = false
-    /// A lift panel's all-time best and its change over the range, shown above its graph.
-    var best: StudyBest?
-}
-
-/// A lift's all-time best, read at a glance, and how its trend moved in the chart's range.
-struct StudyBest: Equatable {
-    struct Change: Equatable {
-        /// Such as "+12 lb · Last 3 months".
-        let text: String
-        /// Above zero is a gain.
-        let delta: Double
-    }
-
-    let lift: String
-    /// Such as "245 lb".
-    let value: String
-    /// Such as "Best est. 1RM · 225 × 5 · Mar 3, 26".
-    let label: String
-    let change: Change?
 }
 
 struct StudyBar: Equatable {
@@ -118,7 +93,6 @@ struct StudyCount: Equatable {
 
 enum StudyFigure: Equatable {
     case traces([StudySeries], dates: Bool)
-    case liftPanels([StudySeries])
     case comparison([StudyCategoryPoint], connected: Bool)
     case attempts([StudyCount])
     case bars([StudyBar])

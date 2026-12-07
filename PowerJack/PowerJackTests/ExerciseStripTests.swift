@@ -99,9 +99,12 @@ struct ExerciseStripTests {
         defer { router.popToRoot(); screen.close() }
         router.showCurrentExercise(of: program)
         let strip = try #require(await stripScrollView(in: screen))
+        let pager = try #require(screen.horizontalScrollViews.first { $0 !== strip })
         #expect(await screen.waitUntil { isCardCentered(card, in: strip, screen: screen) })
+        // Review is a page with no unfinished superset, so going there leaves the set due next alone.
+        // The strip hides its cards on Review, so the pager shows where the lifter is.
         #expect(await screen.tap("Review"))
-        #expect(await screen.waitUntil { isCardCentered("Review", in: strip, screen: screen) })
+        #expect(await screen.waitUntil { pagerPage(pager) == exercises.count })
         router.showCurrentExercise(of: program)
         #expect(await screen.waitUntil { isCardCentered(card, in: strip, screen: screen) })
     }
