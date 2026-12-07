@@ -217,18 +217,19 @@ enum LeastSquares {
     }
 }
 
-/// One muscle's history for its page: working sets each week and the lifts behind them.
+/// One muscle's history for its page: working sets each week and the lifts behind them. A lift that
+/// assists the muscle counts in part, the same as everywhere else on the Data tab.
 struct MuscleSummary {
     struct Week: Identifiable, Equatable {
         let start: Date
-        let sets: Int
+        let sets: Double
         var id: Date { start }
     }
 
     struct LiftSets: Identifiable, Equatable {
         let key: String
         let name: String
-        let sets: Int
+        let sets: Double
         var id: String { key }
     }
 
@@ -242,24 +243,24 @@ struct MuscleSummary {
         let trainingWeeks = TrainingWeeks(calendar: calendar)
         let trained = all.filter { !$0.done.isEmpty && $0.date <= today }
         let start = range.interval(today: today, calendar: calendar)?.start ?? trained.first?.date ?? today
-        let inRange = trained.filter { $0.date >= start && $0.primary == muscle }
-        var perWeek: [Date: Int] = [:]
-        for session in inRange { perWeek[trainingWeeks.start(of: session.date), default: 0] += session.done.count }
+        let inRange = trained.filter { $0.date >= start && $0.setCredit(for: muscle) > 0 }
+        var perWeek: [Date: Double] = [:]
+        for session in inRange { perWeek[trainingWeeks.start(of: session.date), default: 0] += session.sets(for: [muscle]) }
         self.muscle = muscle
         weeks = trainingWeeks.starts(from: start, through: today).map { Week(start: $0, sets: perWeek[$0] ?? 0) }
 
         let thisWeek = trainingWeeks.start(of: today)
         let earlier = trained.filter { $0.date < thisWeek }
         let active = Array(Set(earlier.map { trainingWeeks.start(of: $0.date) }).sorted().suffix(Usual.weeks))
-        var usualWeeks: [Date: Int] = [:]
-        for session in earlier where session.primary == muscle {
+        var usualWeeks: [Date: Double] = [:]
+        for session in earlier where session.setCredit(for: muscle) > 0 {
             let week = trainingWeeks.start(of: session.date)
-            if active.contains(week) { usualWeeks[week, default: 0] += session.done.count }
+            if active.contains(week) { usualWeeks[week, default: 0] += session.sets(for: [muscle]) }
         }
-        usual = Usual.median(active.map { Double(usualWeeks[$0] ?? 0) })
+        usual = Usual.median(active.map { usualWeeks[$0] ?? 0 })
 
         lifts = Dictionary(grouping: inRange, by: \.key).map { key, sessions in
-            LiftSets(key: key, name: sessions.last?.name ?? key, sets: sessions.reduce(0) { $0 + $1.done.count })
+            LiftSets(key: key, name: sessions.last?.name ?? key, sets: sessions.reduce(0) { $0 + $1.sets(for: [muscle]) })
         }
         .sorted { ($0.sets, $1.name) > ($1.sets, $0.name) }
     }
