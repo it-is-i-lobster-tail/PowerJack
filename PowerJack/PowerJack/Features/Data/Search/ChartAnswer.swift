@@ -8,16 +8,21 @@ enum AnswerMetric: String, Codable, CaseIterable {
     case peakEstimate, latestEstimate, workoutCount, workoutMinutes, averageMinutes, averageRIR
     case lastTrained, sessionsPerWeek
 
-    /// The chart a reader opens to see where the number comes from.
-    var study: TrainingStudy {
+    /// The chart a reader opens to see where the number comes from. Nil for a lift's best or latest set,
+    /// which opens the lift's own page, or the Exercises page for several lifts.
+    var study: TrainingStudy? {
         switch self {
         case .workingSets, .lastTrained: .weeklySets
         case .totalReps, .averageReps: .muscleVolume
         case .volumeLoad: .totalLifted
-        case .maximumLoad, .maximumReps, .peakEstimate, .latestEstimate, .averageRIR: .strength
+        case .maximumLoad, .maximumReps, .peakEstimate, .latestEstimate, .averageRIR: nil
         case .workoutCount, .sessionsPerWeek, .workoutMinutes, .averageMinutes: .workouts
         }
     }
+
+    /// The chart the answer is filed under. An answer that opens a lift's page has no chart of its own,
+    /// so it files under Weight Moved, the other chart of lifts' weights.
+    var resultStudy: TrainingStudy { study ?? .totalLifted }
 
     func label(_ unit: String) -> String {
         switch self {
@@ -111,7 +116,7 @@ enum ChartAnswer {
 
     static func result(_ metric: AnswerMetric, for query: ChartQuery, history h: StudyHistory) -> StudyResult {
         guard let exact = query.exactSetFilter, canApply(exact, to: metric) else {
-            var result = StudyResult(id: metric.study, scope: "Recorded history")
+            var result = StudyResult(id: metric.resultStudy, scope: "Recorded history")
             result.emptyReason = "This measure cannot use the requested set filter."
             result.summary = result.emptyReason ?? ""
             result.question = query.text
@@ -182,7 +187,7 @@ enum ChartAnswer {
         }
         let table = StudyTable(columns: ["Subject", "Period", heading, "Observations"],
                                rows: rows.map { [$0.subject, $0.period, text($0), String($0.count)] })
-        var result = StudyResult(id: metric.study, scope: (qualifiers + [periods.map(\.label).joined(separator: " and ")])
+        var result = StudyResult(id: metric.resultStudy, scope: (qualifiers + [periods.map(\.label).joined(separator: " and ")])
             .joined(separator: " · "))
         if rows.count == 1, let row = rows.first {
             result.summary = "\(row.subject): \(text(row))."
