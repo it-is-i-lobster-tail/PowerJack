@@ -96,7 +96,8 @@ extension CustomGraph {
             let leaders = categoryTotals.compactMap { $0.value == leader.value ? $0.key : nil }.sorted()
             if leaders.count == 1 {
                 let share = (leader.value / measuredValue).formatted(.percent.precision(.fractionLength(0)))
-                let scope = settings.axis == .muscle ? "assigned to a primary muscle" : "logged"
+                let scope = settings.axis != .muscle ? "logged"
+                    : settings.metric == .sets ? "counted by muscle" : "assigned to a primary muscle"
                 return "\(leader.key) accounts for \(share) of the \(valueText(measuredValue)) \(scope)."
             }
             let names = leaders.count <= 3 ? leaders.formatted(.list(type: .and))
