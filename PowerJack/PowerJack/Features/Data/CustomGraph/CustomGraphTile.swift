@@ -58,7 +58,7 @@ struct SavedGraphTile: View {
         let config = saved.config
         let graph = CustomGraph(sets: GraphSet.sets(in: history), settings: config.settings,
                                 interval: config.interval(today: history.today, calendar: history.calendar),
-                                unit: history.unit, calendar: history.calendar)
+                                unit: history.unit, calendar: history.calendar, today: history.today)
         NavigationLink(value: DataRoute.customGraph(saved.id)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(saved.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)

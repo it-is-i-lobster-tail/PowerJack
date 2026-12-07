@@ -75,6 +75,12 @@ struct YourDataSettingsView: View {
                 } label: {
                     SettingsRowLabel(.importedData)
                 }
+
+                NavigationLink {
+                    ArchivedProgramsView()
+                } label: {
+                    Label("Archived Programs", systemImage: "archivebox")
+                }
             }
 
             // Only the Data tab's prebuilt charts: the next open builds them again from the workouts.

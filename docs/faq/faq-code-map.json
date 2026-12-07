@@ -218,10 +218,14 @@
         "file": "PowerJack/PowerJack/Features/Data/TimeAxisZoom.swift"
       }
     ],
-    "fingerprint": "3e67fc5e8a8a32e0"
+    "fingerprint": "4b4c57359d7ec846"
   },
   "How do I find a chart?": {
     "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/ChartSearch.swift",
+        "lines": "standardStudies|showAnswer|generated:"
+      },
       {
         "file": "PowerJack/PowerJack/Features/Data/Search/SearchIdeas.swift"
       },
@@ -229,18 +233,15 @@
         "file": "PowerJack/PowerJack/Features/Data/Search/ChartAnswer.swift"
       }
     ],
-    "fingerprint": "823ef686705a76d1"
+    "fingerprint": "0dc74c5df83bc30a"
   },
   "Can I keep my favorite charts?": {
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Data/FavoriteCharts.swift"
-      },
-      {
-        "file": "PowerJack/PowerJack/Features/Data/GraphFavoriteButton.swift"
       }
     ],
-    "fingerprint": "dca3ce37ac9e4553"
+    "fingerprint": "e1b8a14ef6532c98"
   },
   "Can I bring in my history from another app?": {
     "code": [
@@ -446,7 +447,7 @@
         "lines": "[Pp]aused?"
       }
     ],
-    "fingerprint": "59034adad993b898"
+    "fingerprint": "78afd7385b721d86"
   },
   "Can I add or remove a set?": {
     "code": [
@@ -651,7 +652,7 @@
         "lines": "Customize"
       }
     ],
-    "fingerprint": "0ad327eb412fdd96"
+    "fingerprint": "7dfe91b286f1f116"
   },
   "Can I keep the view a search gives me?": {
     "code": [
@@ -660,32 +661,53 @@
         "lines": "[Ss]aveSearchView|Default View"
       }
     ],
-    "fingerprint": "214fb019cbad6bd4"
+    "fingerprint": "33de307d5abb1dee"
+  },
+  "How do I graph a question in Data?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/ProgramDataView.swift",
+        "lines": "Standard charts|More standard charts|SearchGraphCard"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraph.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/GraphReadout.swift"
+      }
+    ],
+    "fingerprint": "83af870faa8bda92"
+  },
+  "How do I see the numbers behind a search graph?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/GraphReadout.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraphFigure.swift"
+      }
+    ],
+    "fingerprint": "37a2abb1cf9b08b6"
   },
   "What is Custom Graph?": {
     "code": [
       {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraph.swift"
+      },
+      {
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraphPage.swift"
       }
     ],
-    "fingerprint": "e62f50d4b9a14a71"
-  },
-  "Can I pick which exercises Estimated 1RM shows?": {
-    "code": [
-      {
-        "file": "PowerJack/PowerJack/Features/Data/GraphExercisesSheet.swift"
-      }
-    ],
-    "fingerprint": "e7282cefe9df62e4"
+    "fingerprint": "9a62b40447994144"
   },
   "How do the pie charts work?": {
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Data/StudyPieView.swift",
-        "lines": "///"
+        "lines": "///|WeightMovedBreakdown|pie.isPicked\\(series.slice"
       }
     ],
-    "fingerprint": "546682906c7e651d"
+    "fingerprint": "75dcf19a4281cdb3"
   },
   "What do the charts show?": {
     "code": [
@@ -694,7 +716,7 @@
         "lines": "case \\.|galleryTiles"
       }
     ],
-    "fingerprint": "0532ddbea6737d95"
+    "fingerprint": "7d7f9c451dc8bedc"
   },
   "Can I remove a recent search?": {
     "code": [
@@ -854,5 +876,78 @@
       }
     ],
     "fingerprint": "5b6fc2f3dd019a40"
+  },
+  "How do I change what a search graph measures?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraphControls.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraphStoryView.swift"
+      }
+    ],
+    "fingerprint": "21363081ef051f13"
+  },
+  "How do I graph sets at an exact weight or rep count?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/CustomGraph/ExactSetFilter.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/ChartQuery.swift"
+      }
+    ],
+    "fingerprint": "24316ccc3d8bc6de"
+  },
+  "Why does one search show several custom graphs?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraphStory.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraphStoryView.swift"
+      }
+    ],
+    "fingerprint": "eed1fa52a67e1b29"
+  },
+  "How do I find the workouts I logged on a day?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/WorkoutWeek.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/DataSummary.swift",
+        "lines": "usualWorkouts|weight = 53|firstWeekday = 2|total /|total > 0"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/ProgramDataView.swift",
+        "lines": "plannedPerWeek: programs.active"
+      }
+    ],
+    "fingerprint": "bb39db8452eba451"
+  },
+  "How do timed holds earn records?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/TrainingMath.swift",
+        "lines": "LiftRecord|setLabel|countByLoad|loadByCount"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/DataHome.swift",
+        "lines": "RecentRecordsLink|record.setLabel"
+      }
+    ],
+    "fingerprint": "a05fc72b8625f605"
+  },
+  "How do I archive, restore, or delete a program?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/ArchivedProgramsView.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramListView.swift"
+      }
+    ],
+    "fingerprint": "1bcbb75290fd6494"
   }
 }

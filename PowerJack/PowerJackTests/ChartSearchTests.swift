@@ -21,10 +21,17 @@ struct ChartSearchTests {
         #expect(results.answer == nil)
     }
 
-    @Test("A lift search ranks strength first and keeps every chart on that lift")
+    @Test("Push lists the estimated maxes of every matching loaded lift in gallery order")
+    func pushEstimatedMaxes() throws {
+        let filter = try #require(search("push").exerciseFilter)
+        let summary = DataSummary(sessions: history.sessions, today: history.today, calendar: history.calendar)
+        #expect(summary.exercises.filter(filter.matches).map(\.key) == [F.bench.key, F.incline.key])
+        #expect(search("push this month").exerciseFilter == nil)
+    }
+
+    @Test("A lift search keeps every chart on that lift")
     func liftSearch() throws {
         let results = search("bench progress")
-        #expect(results.cards.first?.id.study == .strength)
         #expect(!results.cards.isEmpty)
         for card in results.cards {
             #expect(card.options.exerciseKeys == [F.bench.key], "\(card.id.study)")
@@ -34,15 +41,11 @@ struct ChartSearchTests {
     @Test("A filter with no intent narrows every chart that can show it")
     func scopeOnly() throws {
         let results = search("arms October")
-        #expect(results.cards.count > 6)
+        #expect(Set(results.cards.map(\.id.study)) == Set(TrainingStudy.allCases.filter(\.hasMuscleFocus)))
         for card in results.cards {
             // October snaps to the smallest range that reaches back to it.
             #expect(card.options.range(for: card.id.study) == .threeMonths, "\(card.id.study)")
-            if card.id.study.hasMuscleFocus {
-                #expect(card.options.muscles == [.biceps, .triceps])
-            } else {
-                #expect(card.options.exerciseKeys == [F.curl.key], "the most-logged arm lift")
-            }
+            #expect(card.options.muscles == [.biceps, .triceps])
         }
     }
 
@@ -53,19 +56,19 @@ struct ChartSearchTests {
         #expect(figures == figures.sorted { $0 && !$1 })
     }
 
-    @Test("A bodyweight lift skips charts that need weight, and Strength shows its reps")
+    @Test("A bodyweight lift skips charts that need weight")
     func bodyweight() {
         let studies = search("push ups").cards.map(\.id.study)
-        #expect(!studies.contains(.records) && !studies.contains(.totalLifted))
-        #expect(studies.contains(.strength))
+        #expect(!studies.isEmpty)
+        #expect(!studies.contains(.totalLifted))
     }
 
     @Test("The model's charts lead, but the scope stays the user's")
     func planReorders() throws {
-        let plan = ChartSearchPlan(charts: [.repRecords, .estimatedMaxTrend], total: nil)
+        let plan = ChartSearchPlan(charts: [.totalWeightLifted, .repChanges], total: nil)
         let results = search("How did my bench sessions go in October?", plan: plan)
         let withData = results.cards.filter { $0.result.figure != nil }.map(\.id.study)
-        #expect(Array(withData.prefix(2)) == [.records, .strength])
+        #expect(Array(withData.prefix(2)) == [.totalLifted, .changes])
         for card in results.cards {
             #expect(card.options.exerciseKeys == [F.bench.key])
             #expect(card.options.range(for: card.id.study) == .threeMonths)
@@ -91,6 +94,23 @@ struct ChartSearchTests {
         #expect(table.rows.first?[2] == "6")
         #expect(answer.id.isAnswer)
         #expect(search("squat October", plan: plan).answer == nil)
+    }
+
+    @Test("A lift's best or estimated max opens the lift's page, or the Exercises page for several lifts")
+    func liftAnswersOpenLiftPages() throws {
+        let bench = try #require(search("best bench").answer)
+        #expect(bench.route == .lift(F.bench.key))
+        #expect(bench.result.figure != nil, "the number still shows")
+
+        let push = try #require(search("push estimated max").answer)
+        guard case .exercises(let filter) = push.route else {
+            Issue.record("Several lifts open the Exercises page")
+            return
+        }
+        #expect(filter?.muscles.isEmpty == false)
+
+        let sets = try #require(search("How many bench sets did I do in October?").answer)
+        #expect(sets.route == nil, "a count opens its chart")
     }
 
     @Test("A local answer wins over the model's number")

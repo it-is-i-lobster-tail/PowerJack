@@ -63,8 +63,6 @@ struct StudyWorkout: Codable, Equatable {
 
 struct StudyHistory {
     var options = StudyOptions()
-    /// How much the lifter looks at each lift, by key. A page of lift graphs shows the highest first.
-    var liftRank: [String: Double] = [:]
     private(set) var range = ChartRange.all
     /// The range's days, or nil for all history.
     private(set) var selectedRange: DateInterval?
@@ -138,8 +136,16 @@ struct StudyHistory {
         for session in self.sessions {
             hasher.combine(session.date)
             hasher.combine(session.key)
+            hasher.combine(session.workout)
+            hasher.combine(session.name)
+            hasher.combine(session.primary)
+            hasher.combine(session.loaded)
+            hasher.combine(session.usesBands)
+            hasher.combine(session.repsOnly)
+            hasher.combine(session.twoDumbbells)
             hasher.combine(session.timed)
             for set in session.sets + session.warmups {
+                hasher.combine(set.seconds)
                 hasher.combine(set.reps)
                 hasher.combine(set.load)
                 hasher.combine(set.status)

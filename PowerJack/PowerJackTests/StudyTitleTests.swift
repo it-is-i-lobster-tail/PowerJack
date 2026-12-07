@@ -9,10 +9,10 @@ struct StudyTitleTests {
         StudyHistory(programs: [], archive: [], logs: [], unit: unit)
     }
 
-    @Test("The gallery has 8 charts with short plain names")
+    @Test("The gallery has 6 charts with short plain names")
     func genericNames() {
         let names = TrainingStudy.allCases.map(\.genericName)
-        #expect(names == ["Estimated 1RM", "Set Volume", "Records", "Reps by Muscle", "Workout Time", "Weight Moved", "Changes",
+        #expect(names == ["Set Volume", "Reps by Muscle", "Workout Time", "Weight Moved", "Changes",
                           "Muscle Volume"])
         for id in TrainingStudy.allCases {
             #expect(!id.explanation.isEmpty && id.explanation.hasSuffix("."))
@@ -94,13 +94,13 @@ struct StudyTitleTests {
         // The earlier gallery stored the same chart IDs and options in a single JSON dictionary.
         let previouslySaved = try JSONEncoder().encode(["25": comparison])
         var data = try SavedStudyViews(data: previouslySaved).saving(reps, for: .muscleVolume)
-        data = try SavedStudyViews(data: data).saving(record, for: .records)
+        data = try SavedStudyViews(data: data).saving(record, for: .weeklySets)
         let restored = SavedStudyViews(data: data)
         #expect(restored[.muscleVolume] == reps)
-        #expect(restored[.records] == record)
+        #expect(restored[.weeklySets] == record)
         #expect(restored[.workouts] == StudyOptions())
         let reset = SavedStudyViews(data: try restored.saving(StudyOptions(), for: .muscleVolume))
-        #expect(reset[.records] == record)
+        #expect(reset[.weeklySets] == record)
         #expect(reset[.muscleVolume] == StudyOptions())
     }
 
@@ -108,9 +108,9 @@ struct StudyTitleTests {
     func preservesUnrecognizedChart() throws {
         let incompatible = Data(#"{"2":{"period":{"futureRange":{}}},"5":false}"#.utf8)
         let chart = StudyOptions(range: .week)
-        let data = try SavedStudyViews(data: incompatible).saving(chart, for: .records)
+        let data = try SavedStudyViews(data: incompatible).saving(chart, for: .weeklySets)
         let reopened = SavedStudyViews(data: data)
-        #expect(reopened[.records] == chart)
+        #expect(reopened[.weeklySets] == chart)
         #expect(reopened[.muscleVolume] == StudyOptions())
         #expect(reopened[.repRanges] == StudyOptions())
         let entries = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -120,7 +120,7 @@ struct StudyTitleTests {
     @Test("A date range with no records keeps remembered chart and axis choices")
     func emptyViewRetainsDisplay() {
         let options = StudyOptions(range: .week, presentation: .line)
-        let source = history().result(for: .strength, options: options)
+        let source = history().result(for: .totalLifted, options: options)
         #expect(source.availablePresentations.contains(.line))
         let view = source.presented(as: options.presentation, transpose: options.transpose)
         #expect(view.figure == nil && view.presentation == .line)

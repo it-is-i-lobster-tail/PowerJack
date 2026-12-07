@@ -5,11 +5,16 @@ struct ExercisesTile: View {
     let exercises: [DataSummary.Lift]
     let unit: WeightUnit
 
+    var filter: ExerciseListFilter?
+    /// A search's tile names its page, as the page's own title does.
+    private var title: String { filter.map { "Exercises · \($0.name)" } ?? "Exercises" }
+    private var subtitle: String { filter == nil ? "Est. max for each" : "Most trained first" }
+
     var body: some View {
-        NavigationLink(value: DataRoute.exercises) {
+        NavigationLink(value: DataRoute.exercises(filter)) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Exercises").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                Text("Est. max for each").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 VStack(spacing: 6) {
                     ForEach(exercises.prefix(5)) { lift in
                         HStack(spacing: 6) {
@@ -31,8 +36,8 @@ struct ExercisesTile: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Exercises")
-        .accessibilityHint("Opens every exercise's estimated max.")
+        .accessibilityLabel(title)
+        .accessibilityHint("Shows estimated maxes for the listed exercises.")
         .accessibilityIdentifier("data.exercises.tile")
     }
 }
@@ -44,6 +49,7 @@ struct ExercisesPage: View {
     let unit: WeightUnit
     let today: Date
     let calendar: Calendar
+    var scopeName: String?
 
     var body: some View {
         List {
@@ -55,7 +61,7 @@ struct ExercisesPage: View {
                 Text("Change over \(DataSummary.range.phrase).")
             }
         }
-        .navigationTitle("Exercises")
+        .navigationTitle(scopeName.map { "Exercises · \($0)" } ?? "Exercises")
         .navigationSubtitle("Most trained first")
     }
 

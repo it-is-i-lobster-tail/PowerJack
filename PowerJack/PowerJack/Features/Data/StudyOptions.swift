@@ -156,16 +156,16 @@ extension TrainingStudy {
     /// Charts that can show one muscle or a group of muscles.
     var hasMuscleFocus: Bool {
         switch self {
-        case .strength, .weeklySets, .repRanges, .totalLifted, .changes, .muscleVolume: true
-        case .records, .workouts: false
+        case .weeklySets, .repRanges, .totalLifted, .changes, .muscleVolume: true
+        case .workouts: false
         }
     }
 
     /// Charts that show several lifts at once.
     var multipleExercises: Bool {
         switch self {
-        case .strength, .repRanges, .totalLifted, .changes, .muscleVolume: true
-        case .weeklySets, .records, .workouts: false
+        case .repRanges, .totalLifted, .changes, .muscleVolume: true
+        case .weeklySets, .workouts: false
         }
     }
 
@@ -174,7 +174,6 @@ extension TrainingStudy {
     /// The range a chart shows until the lifter picks another.
     var defaultRange: ChartRange {
         switch self {
-        case .strength, .records: .all
         case .weeklySets, .repRanges, .workouts: .threeMonths
         case .totalLifted, .muscleVolume: .yearToDate
         case .changes: .month
@@ -184,11 +183,5 @@ extension TrainingStudy {
     /// Changes compares with the span before, and all history has nothing before it.
     var ranges: [ChartRange] { self == .changes ? ChartRange.allCases.filter { $0 != .all } : ChartRange.allCases }
 
-    var defaultExerciseLabel: String {
-        switch self {
-        case .strength: "Your most-trained lifts"
-        case .records: "Your most-trained lift"
-        default: "All matching exercises"
-        }
-    }
+    var defaultExerciseLabel: String { "All matching exercises" }
 }

@@ -282,7 +282,8 @@ extension FAQ {
             Entry(
                 question: "What does the Data tab show?",
                 answer: [
-                    "Charts of your training: how strong each exercise is getting, new records, sets by muscle, how often you train and more. Tap a card or chart to open it. Use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
+                    "Charts of your training: how strong each exercise is getting, new records, sets by muscle, how often you train and more. Tap This week to see your workouts on a calendar. Open a chart and use the bar at the top to pick 1W, 1M, 3M, YTD or All, and the sliders button to see it another way.",
+                    "For each exercise and rep count, you see your heaviest record if you set it in the last 30 days. For timed exercises, you can also see when you held the same weight for longer.",
                     "Each graph has its own expand button to see it full screen and share it. Pinch a graph to zoom in on fewer days, and drag sideways to move along time.",
                 ]
             ),
@@ -290,13 +291,15 @@ extension FAQ {
                 question: "How do I find a chart?",
                 answer: [
                     "Search the way you'd ask, like \"bench last 3 months\", \"squat vs deadlift\" or \"rear delt sets\". Tap a quick search under the field, or one of your recent or suggested searches.",
+                    "Try “bench weight vs reps”. The custom graph plots the weights and reps you logged together. You can open, change and save it.",
+                    "Ask for one number, like “bench estimated max”, and tap the answer to open that exercise's page.",
                     "If nothing matches, PowerJack says why and suggests what you might have meant.",
                 ]
             ),
             Entry(
                 question: "Can I keep my favorite charts?",
                 answer: [
-                    "Yes. Tap the star on a chart to add it to Favorites at the top of the Data tab. It keeps the dates and view you picked. On a page with several graphs, each graph has its own star.",
+                    "Yes. Tap the star on a chart to add it to Favorites at the top of the Data tab. It keeps the dates and view you picked.",
                 ]
             ),
             Entry(
@@ -643,6 +646,14 @@ extension FAQ {
         ]),
         Topic(title: "Charts", entries: [
             Entry(
+                question: "How do I find the workouts I logged on a day?",
+                answer: [
+                    "In Data, tap This week. Use the arrows to change months, then tap a date to see its workouts below the calendar. A check means one workout. A number means you logged more than one. Tap a workout to see its sets.",
+                    .screenshot(.init(image: "FAQ/workout-calendar", description: "Workout history, with a logged day circled and its workout below.")),
+                    "Goal is your active program’s workouts per week. Without a program, Usually is your weekly average, rounded to a whole workout. It looks back up to 52 finished weeks, starting with your first logged week. Weeks off count, and each newer week carries a little more weight. You’ll see just the workout count until there’s history in that window.",
+                ]
+            ),
+            Entry(
                 question: "How do I change a chart's dates?",
                 answer: [
                     "Tap a range on the bar at the top of the chart: 1W is the last week, 1M the last month, 3M the last three months, YTD this year so far, and All your whole history.",
@@ -660,8 +671,48 @@ extension FAQ {
             Entry(
                 question: "Can I keep the view a search gives me?",
                 answer: [
-                    "Yes. When a search opens a chart, tap the pin and choose Save as Default View. That chart opens the same way from now on, even from the Data tab.",
+                    "Yes. On a chart page with a pin, tap it and choose Save as Default View. That chart opens the same way from now on, even from the Data tab.",
                     .screenshot(.init(image: "FAQ/default-view", description: "A chart opened from search, with the pin circled.")),
+                ]
+            ),
+            Entry(
+                question: "How do I graph a question in Data?",
+                answer: [
+                    "Type what you want to measure and how to group it. Try “bench reps by week”, “sets by exercise” or “bench weight vs reps”. Each dot on the weight and reps chart comes from sets logged at that combination.",
+                    .screenshot(.init(image: "FAQ/search-interpretation", description: "A search graph with its interpretation controls.")),
+                    "Matching standard charts appear above the custom graph. Each standard chart shows its own date range. The custom graph uses the dates and exact set filters in your search. Tap a dot to inspect a set, or a date to compare exercises. Tap Open in Custom Graph to change or save it.",
+                ]
+            ),
+            Entry(
+                question: "How do I change what a search graph measures?",
+                answer: [
+                    "Tap Edit interpretation next to Custom graph. Choose what to measure, the exercises or muscles to include, the dates, and how to group the results. Try changing bench volume from Total Sets to Weight Moved.",
+                    .screenshot(.init(image: "FAQ/search-interpretation", description: "The controls for changing a search graph, with Measure circled.")),
+                    "Your edits apply to the custom graphs in this search. Tap Reset to search to restore the original choices. Open a graph in Custom Graph to save it.",
+                ]
+            ),
+            Entry(
+                question: "How do I graph sets at an exact weight or rep count?",
+                answer: [
+                    "Include the number in your search. Try “Which exercise had the most reps at 225 lb?” to compare the best single set from each matching exercise. You can also filter by reps or combine weight and reps. Both must match the same set.",
+                    .screenshot(.init(image: "FAQ/search-exact-sets", description: "An exact-weight search with the weight filter circled.")),
+                    "Use Plotted values to inspect the result. You can also change the exact weight and reps in the graph’s exercise and muscle filters.",
+                ]
+            ),
+            Entry(
+                question: "Why does one search show several custom graphs?",
+                answer: [
+                    "Try “Training overview last month”. When your log supports it, the first graph shows when you trained, the next breaks down that work by primary muscle, and the last shows which exercises contributed to a muscle.",
+                    .screenshot(.init(image: "FAQ/search-story", description: "The training breakdown with the muscle selector circled.")),
+                    "Choose another muscle to see which exercises or loads contributed. For an exercise progress search, you may see performance over time, working sets, and how load varied with reps. A short log can give you just one graph. Each graph has its own plotted values and can be opened and saved.",
+                ]
+            ),
+            Entry(
+                question: "How do I see the numbers behind a search graph?",
+                answer: [
+                    "Tap Plotted values below the graph. Each row matches a point or bar and shows its value in your units. For a workout comparison, the row also shows the workout date.",
+                    .screenshot(.init(image: "FAQ/search-graph-values", description: "A search graph with Plotted values circled.")),
+                    "When a chart compares several exercises or muscles, use Series in the table to read one at a time. Tap Done to return to the graph.",
                 ]
             ),
             Entry(
@@ -669,15 +720,9 @@ extension FAQ {
                 answer: [
                     "A graph you put together yourself. Pick what goes up the side and along the bottom, the dates, the colors and the chart type, and the graph redraws as you go.",
                     .screenshot(.init(image: "FAQ/custom-graph", description: "The Custom Graph page, with its choices circled.")),
+                    "Choose Interval to group dates by day, week or month. Filter lets you include several exercises or primary muscles and choose an exact weight or rep count. For rep progress, compare Most Reps in a Set or Average Reps per Set over time.",
+                    "The chart types depend on what you measure. A scatter plot pairs measurements from the same set or workout. A pie shows how a total divides into parts. Plotted values opens the numbers behind either view.",
                     "Save it to keep it in the Data tab. The page becomes your saved graph, which keeps every change you make to it, and Custom Graph starts fresh next time. Star a saved graph to keep it in Favorites.",
-                ]
-            ),
-            Entry(
-                question: "Can I pick which exercises Estimated 1RM shows?",
-                answer: [
-                    "Yes. Open Estimated 1RM and tap Add or Remove Exercises. Search for one and tap it to add or remove it. Exercises with no data yet are marked No Data, and you can still pick them.",
-                    .screenshot(.init(image: "FAQ/graph-exercises", description: "The Estimated 1RM page, with Add or Remove Exercises circled.")),
-                    "The exercises you open most move to the top.",
                 ]
             ),
             Entry(
@@ -685,15 +730,25 @@ extension FAQ {
                 answer: [
                     "Tap a slice, or its row in the table, to see its share in the middle. Tap it again to open it, like a muscle into its exercises. Tap empty space to clear it.",
                     .screenshot(.init(image: "FAQ/pie", description: "A pie chart, with one slice picked and circled.")),
-                    "Drag around the pie to spin it. Tap the expand button to see it full screen.",
+                    "When you open a Weight Moved result from a muscle search, tap an exercise in the pie or list to highlight its matching band in the weight chart above. The top of the chart still shows the total weight moved over time.",
+                    "Drag around the pie to pick the slice at twelve o’clock. Release slowly to leave it there, or flick to let it coast. Each divider slows the spin a little as it passes the top. Touch the ring to stop it. Tap the expand button to see it full screen.",
                 ]
             ),
             Entry(
                 question: "What do the charts show?",
                 answer: [
-                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. New records from the last 30 days are on the Strength card at the top of the Data tab.",
+                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. Tap the new records count near the top of the Data tab to see records earned in the last 30 days.",
                     .screenshot(.init(image: "FAQ/chart-gallery", description: "The Data tab's chart tiles, circled.")),
+                    "Search for a muscle and volume, like “back volume,” to see which exercises contributed the most reps and sets per week. Tap either preview for the full breakdown. Tap Weight Moved for Back to see how much weight each exercise contributed over the selected dates.",
                     "Open any chart to see it bigger, change its dates, or star it to keep it in Favorites.",
+                ]
+            ),
+            Entry(
+                question: "How do timed holds earn records?",
+                answer: [
+                    "Your longest completed hold in your first workout sets the time to beat. A longer hold in a later workout earns a record at that weight. Holding more weight for the same time can also earn a record.",
+                    .screenshot(.init(image: "FAQ/hold-records", description: "The Records list with a timed hold and its added weight circled.")),
+                    "Tap the new records count on the Data tab to see the last 30 days. PowerJack compares each hold with your whole history. Tap a record to open the exercise.",
                 ]
             ),
             Entry(
@@ -785,6 +840,15 @@ extension FAQ {
                 answer: [
                     "Yes. Turn on Save to Apple Health in Settings > Your Data. Each finished workout goes to Health with its time, heart rate and calories, so it shows in Fitness. Your sets and weights stay in PowerJack.",
                     .screenshot(.init(image: "FAQ/apple-health", description: "Settings, Your Data, with Save to Apple Health circled.")),
+                ]
+            ),
+            Entry(
+                question: "How do I archive, restore, or delete a program?",
+                answer: [
+                    "In Programs, swipe left on a program and choose Archive or Delete. Stop an active program first. Archive hides it from Programs and keeps its workouts in Data.",
+                    "In Settings > Your Data > Archived Programs, select one or more programs and tap Restore or Delete above the list. Older deleted programs may appear as History only. You can delete their saved workouts.",
+                    .screenshot(.init(image: "FAQ/archived-programs", description: "Archived Programs with the selection and actions circled.")),
+                    "Delete permanently removes the program’s workout data from PowerJack, including its synced copies. Workouts already saved to Apple Health can be managed there.",
                 ]
             ),
             Entry(

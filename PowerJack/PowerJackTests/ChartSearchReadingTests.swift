@@ -40,9 +40,8 @@ struct ChartSearchReadingTests {
     static let sampleReadings: [Reading] = [
         // Typos, joined words and half-typed words.
         Reading(text: "burpies", lifts: [], unlogged: "Burpee"),
-        Reading(text: "benhc progress", lifts: ["Barbell Bench Press"], top: .strength),
-        Reading(text: "stregth", top: .strength),
-        Reading(text: "bench prog", lifts: ["Barbell Bench Press"], top: .strength),
+        Reading(text: "benhc progress", lifts: ["Barbell Bench Press"]),
+        Reading(text: "bench prog", lifts: ["Barbell Bench Press"]),
         Reading(text: "pushups", lifts: ["Push Up"]),
         Reading(text: "pullups", lifts: [], unlogged: "Pull Up"),
         // Every word counts.
@@ -75,13 +74,12 @@ struct ChartSearchReadingTests {
         // Numbers only when asked.
         Reading(text: "is my bench going up", answer: .noAnswer),
         Reading(text: "best bench", answer: .says(["Barbell Bench Press: "])),
-        Reading(text: "bench pb", top: .records, answer: .any),
+        Reading(text: "bench pb", answer: .says(["Barbell Bench Press: "])),
         Reading(text: "when did i last squat", answer: .says(["days ago"])),
         Reading(text: "how often do i bench", answer: .says(["Barbell Bench Press: "])),
         // The chart that answers first.
         Reading(text: "bench tonnage", top: .totalLifted),
         Reading(text: "workouts per week", top: .workouts),
-        Reading(text: "bench 1rm", top: .strength),
     ]
 
     /// Lifts logged in FitNotes under their own names.
@@ -214,15 +212,6 @@ struct ChartSearchReadingTests {
         #expect(incline.note == "No logged sets for Incline Bench Press.")
         #expect(incline.suggestion?.name == "Barbell Bench Press")
         #expect(search("bench progress").suggestion == nil, "a search with charts needs no suggestion")
-    }
-
-    @Test("A family lift on a one-lift chart is one card, on the most trained lift")
-    func oneCardPerLift() throws {
-        let squat = try #require(sample.sessions.first { $0.name == "Barbell Back Squat" }?.key)
-        let cards = search("squat").cards.filter { !$0.id.study.multipleExercises }
-        #expect(!cards.isEmpty)
-        #expect(Dictionary(grouping: cards, by: \.id.study).values.allSatisfy { $0.count == 1 })
-        #expect(cards.allSatisfy { $0.options.exerciseKeys == [squat] })
     }
 
     @Test("Chips show what search read, and offer other lifts or removing each")

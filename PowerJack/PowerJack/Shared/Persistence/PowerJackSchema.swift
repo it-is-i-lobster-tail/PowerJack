@@ -12,6 +12,7 @@ import SwiftData
 enum PowerJackSchema {
     static let modelTypes: [any PersistentModel.Type] = [
         Program.self,
+        ProgramDeletion.self,
         ProgramWeek.self,
         Trip.self,
         ExerciseNote.self,

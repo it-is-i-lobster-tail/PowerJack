@@ -41,9 +41,7 @@ struct ChartSearchSampleHistoryTests {
     }
 
     @Test("Searches lifters type lead with the chart that answers them, filled with their data", arguments: [
-        ("bench progress", TrainingStudy.strength), ("is my squat going up", .strength), ("squat PRs", .records),
-        ("heaviest bench for 5 reps", .records), ("bench tonnage", .totalLifted), ("push up progress", .strength),
-        ("how often do I train", .workouts), ("weekly sets for legs", .weeklySets),
+        ("bench tonnage", TrainingStudy.totalLifted), ("how often do I train", .workouts), ("weekly sets for legs", .weeklySets),
     ])
     func leadingChart(text: String, chart: TrainingStudy) throws {
         let cards = search(text).cards
@@ -98,9 +96,9 @@ struct ChartSearchSampleHistoryTests {
     @Test("The model's chart order leads without changing the lift")
     func planOrder() throws {
         let bench = try key("Barbell Bench Press")
-        let plan = ChartSearchPlan(charts: [.repRecords, .estimatedMaxTrend], total: nil)
+        let plan = ChartSearchPlan(charts: [.totalWeightLifted, .repChanges], total: nil)
         let cards = search("How is my bench doing lately?", plan: plan).cards
-        #expect(cards.prefix(2).map(\.id.study) == [.records, .strength])
+        #expect(cards.prefix(2).map(\.id.study) == [.totalLifted, .changes])
         #expect(cards.allSatisfy { $0.options.exerciseKeys == [bench] })
     }
 
@@ -141,7 +139,7 @@ struct ChartSearchSampleHistoryTests {
     @Test("The model's plan arriving reorders charts without recomputing them")
     func planLatency() {
         let question = "How is my bench doing lately?"
-        let plan = ChartSearchPlan(charts: [.estimatedMaxTrend, .repRecords], total: nil)
+        let plan = ChartSearchPlan(charts: [.repChanges, .totalWeightLifted], total: nil)
         let fastest = (1...3).map { _ in
             let cache = ChartResultCache()
             _ = search(question, cache: cache)
