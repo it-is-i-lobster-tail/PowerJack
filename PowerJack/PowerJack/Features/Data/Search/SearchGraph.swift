@@ -14,9 +14,8 @@ struct SearchGraph {
         let related: [TrainingStudy] = switch config.settings.metric {
         case .sets: [.weeklySets, .repRanges]
         case .reps, .averageReps: [.repRanges, .muscleVolume]
-        case .estimatedMax, .maximumReps: [.strength]
+        case .estimatedMax, .maximumReps, .heaviest: []
         case .weightMoved: [.totalLifted, .weeklySets]
-        case .heaviest: [.strength]
         case .workouts, .setTime: [.workouts]
         }
         return [namedStudy].compactMap { $0 } + related
@@ -108,7 +107,6 @@ private extension TrainingStudy {
         let perLift: GraphGrouping = filter.exercises.count == 1 ? .none : .lift
         var settings: GraphSettings
         switch self {
-        case .strength: settings = GraphSettings(metric: .estimatedMax, grouping: perLift, style: .line)
         case .weeklySets: settings = GraphSettings(metric: .sets, grouping: .muscle, dateInterval: .week)
         case .repRanges, .muscleVolume: settings = GraphSettings(metric: .reps, axis: .muscle)
         case .totalLifted: settings = GraphSettings(metric: .weightMoved, axis: .lift)

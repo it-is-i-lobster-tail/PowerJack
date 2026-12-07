@@ -7,12 +7,12 @@ import Testing
 
 @MainActor
 struct TrainingStudyTests {
-    @Test("All 7 charts have short unique names and respect missing data")
+    @Test("All 6 charts have short unique names and respect missing data")
     func emptyGallery() {
         let history = StudyHistory(programs: [], archive: [], logs: [], unit: .pounds)
         let studies = TrainingStudy.allCases
-        #expect(studies.count == 7)
-        #expect(Set(studies.map(\.caption)).count == 7)
+        #expect(studies.count == 6)
+        #expect(Set(studies.map(\.caption)).count == 6)
         for study in studies {
             #expect((1...3).contains(study.caption.split(separator: " ").count))
             #expect(history.result(for: study).figure == nil)
@@ -173,13 +173,9 @@ struct TrainingStudyTests {
             }
         }
         let history = StudyHistory(programs: [], archive: records.map(\.archived), logs: [], unit: .pounds, today: now)
-        var options = StudyOptions()
-        options.exerciseKeys = ["pull-up-0"]
-        let reps = history.result(for: .strength, options: options)
-        #expect(reps.figure != nil)
-        #expect(reps.yLabel == "Best set reps")
-        options.exerciseKeys = ["pull-up-1"]
-        #expect(history.result(for: .strength, options: options).figure == nil)
+        let session = { (key: String) in history.sessions.first { $0.key == key } }
+        #expect(session("pull-up-0")?.repsOnly == true)
+        #expect(session("pull-up-1")?.repsOnly == false)
     }
 
     @Test("Archived sets supply literal reps once and omit unsupported assisting credits")

@@ -80,7 +80,7 @@ struct GallerySearchJournalTests {
     @Test func clearingForgetsRecentSearchesButKeepsSavedPlans() async throws {
         let journal = GallerySearchJournal(inMemory: true)
         for word in ["Bench", "Rows"] { journal.record(word) }
-        let plan = ChartSearchPlan(charts: [.estimatedMaxTrend], total: nil)
+        let plan = ChartSearchPlan(charts: [.totalWeightLifted], total: nil)
         _ = await journal.resolve("Bench") { plan }
         journal.clearRecent()
         #expect(journal.suggestions(for: "").isEmpty)
@@ -90,7 +90,7 @@ struct GallerySearchJournalTests {
     @Test func removingOneRecentKeepsTheOthersAndItsSavedPlan() async throws {
         let journal = GallerySearchJournal(inMemory: true)
         for word in ["Bench", "Rows", "Squat"] { journal.record(word) }
-        let plan = ChartSearchPlan(charts: [.estimatedMaxTrend], total: nil)
+        let plan = ChartSearchPlan(charts: [.totalWeightLifted], total: nil)
         _ = await journal.resolve("Bench") { plan }
         journal.removeRecent("  bench ")
         journal.removeRecent("Rows")

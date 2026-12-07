@@ -24,15 +24,15 @@ struct StudyFullscreenTests {
         #expect(screen.contains("44, 1"))
     }
 
-    @Test("A full-screen lift panel shows that one lift with its tap readout")
-    func singlePanel() async throws {
+    @Test("A full-screen date chart shows its title and tap readout")
+    func singleTrace() async throws {
         let day = 86_400.0
-        let squat = StudySeries(name: "Front Squat", points: (0..<20).map { .init(1_750_000_000 + Double($0) * 7 * day, 100 + Double($0)) })
-        var panel = StudyResult(id: .strength, scope: "Legs", figure: .liftPanels([squat]), xLabel: "Date", yLabel: "Estimated max")
-        panel.summary = "Summary text"
-        let screen = try await HostedView(StudyFullscreenView(study: panel, title: "Front Squat · Estimated max"))
+        let workouts = StudySeries(name: "Workouts", points: (0..<20).map { .init(1_750_000_000 + Double($0) * 7 * day, 3 + Double($0 % 3)) })
+        var chart = StudyResult(id: .workouts, scope: "All lifts", figure: .traces([workouts], dates: true), xLabel: "Date", yLabel: "Workouts")
+        chart.summary = "Summary text"
+        let screen = try await HostedView(StudyFullscreenView(study: chart, title: "Workouts · Last 6 months"))
         defer { screen.close() }
-        #expect(screen.contains("Front Squat · Estimated max"))
+        #expect(screen.contains("Workouts · Last 6 months"))
         #expect(screen.contains("Selected workout"))
         #expect(!screen.contains("Summary text"))
     }

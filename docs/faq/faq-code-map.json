@@ -233,18 +233,15 @@
         "file": "PowerJack/PowerJack/Features/Data/Search/ChartAnswer.swift"
       }
     ],
-    "fingerprint": "c0b6a875134a3ac9"
+    "fingerprint": "0dc74c5df83bc30a"
   },
   "Can I keep my favorite charts?": {
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Data/FavoriteCharts.swift"
-      },
-      {
-        "file": "PowerJack/PowerJack/Features/Data/GraphFavoriteButton.swift"
       }
     ],
-    "fingerprint": "dca3ce37ac9e4553"
+    "fingerprint": "e1b8a14ef6532c98"
   },
   "Can I bring in my history from another app?": {
     "code": [
@@ -655,7 +652,7 @@
         "lines": "Customize"
       }
     ],
-    "fingerprint": "0ad327eb412fdd96"
+    "fingerprint": "7dfe91b286f1f116"
   },
   "Can I keep the view a search gives me?": {
     "code": [
@@ -664,7 +661,7 @@
         "lines": "[Ss]aveSearchView|Default View"
       }
     ],
-    "fingerprint": "1e0f5ee717499a9c"
+    "fingerprint": "33de307d5abb1dee"
   },
   "How do I graph a question in Data?": {
     "code": [
@@ -679,7 +676,7 @@
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/GraphReadout.swift"
       }
     ],
-    "fingerprint": "32df00ef85872a39"
+    "fingerprint": "83af870faa8bda92"
   },
   "How do I see the numbers behind a search graph?": {
     "code": [
@@ -703,14 +700,6 @@
     ],
     "fingerprint": "9a62b40447994144"
   },
-  "Can I pick which exercises Estimated 1RM shows?": {
-    "code": [
-      {
-        "file": "PowerJack/PowerJack/Features/Data/GraphExercisesSheet.swift"
-      }
-    ],
-    "fingerprint": "e7282cefe9df62e4"
-  },
   "How do the pie charts work?": {
     "code": [
       {
@@ -727,7 +716,7 @@
         "lines": "case \\.|galleryTiles"
       }
     ],
-    "fingerprint": "e77b8f0d8622e0e5"
+    "fingerprint": "7d7f9c451dc8bedc"
   },
   "Can I remove a recent search?": {
     "code": [
