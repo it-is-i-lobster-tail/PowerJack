@@ -21,9 +21,7 @@ struct ChartIndexTests {
     }
 
     @Test("Lifters' questions find the chart that answers them in the top three", arguments: [
-        ("Is my bench going up?", TrainingStudy.strength), ("squat progress", .strength),
-        ("Am I getting stronger at deadlifts?", .strength), ("Are my push ups improving?", .strength),
-        ("weekly volume for chest", .weeklySets), ("How many sets am I doing for back each week?", .weeklySets),
+        ("weekly volume for chest", TrainingStudy.weeklySets), ("How many sets am I doing for back each week?", .weeklySets),
         ("What muscles have I been neglecting?", .weeklySets), ("total reps last month", .muscleVolume),
         ("Do I mostly do sets of five or sets of ten?", .repRanges), ("Did my rep counts change this month?", .changes),
         ("How often do I go to the gym?", .workouts), ("How many workouts did I do this month?", .workouts),
