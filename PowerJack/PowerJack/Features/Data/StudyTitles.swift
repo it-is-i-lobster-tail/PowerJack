@@ -49,9 +49,7 @@ extension String {
 extension StudyHistory {
     /// One name for the query, shared by the gallery, draft preview, detail and full-screen chart.
     func chartTitle(for id: TrainingStudy) -> StudyTitle? {
-        // A page of several lift graphs names each graph, so its title doesn't list them all.
-        let listsGraphs = id == .strength && options.exerciseKeys.count > 2
-        let exerciseNames = listsGraphs ? [] : options.exerciseKeys.map(exerciseName(for:))
+        let exerciseNames = options.exerciseKeys.map(exerciseName(for:))
         let muscles = options.muscles.map(\.rawValue)
         // The chart's own default range goes unsaid.
         let dates = range == id.defaultRange ? nil : rangeLabel
@@ -138,9 +136,7 @@ extension TrainingStudy {
     /// The chart's measure, its short form, and what it shows when nothing is chosen.
     fileprivate var titleMetric: (full: String, short: String, subject: String) {
         switch self {
-        case .strength: ("Estimated 1RM", "est. 1RM", "")
         case .weeklySets: ("Set volume", "set volume", "all muscles")
-        case .records: ("Records", "records", "")
         case .repRanges: ("Reps by muscle", "reps by muscle", "all muscles")
         case .workouts: ("Workouts per week", "workouts", "")
         case .totalLifted: ("Weight moved", "weight moved", "all lifts")

@@ -10,14 +10,17 @@ enum GraphMeaning {
 
 /// What the Custom Graph measures. Saved by its raw value.
 enum GraphMetric: String, Codable, CaseIterable, Identifiable {
-    case sets, reps, weightMoved, heaviest, estimatedMax, setTime
+    case sets, reps, maximumReps, averageReps, weightMoved, heaviest, estimatedMax, setTime, workouts
 
     var id: Self { self }
 
     var label: String {
         switch self {
+        case .workouts: "Workouts Logged"
         case .sets: "Total Sets"
         case .reps: "Total Reps"
+        case .maximumReps: "Most Reps in a Set"
+        case .averageReps: "Average Reps per Set"
         case .weightMoved: "Weight Moved"
         case .heaviest: "Heaviest Set"
         case .estimatedMax: "Est. Max"
@@ -28,8 +31,11 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
     /// What the metric means, as its menu subtitle.
     var meaning: String {
         switch self {
+        case .workouts: "With a matching set"
         case .sets: "Every completed set"
         case .reps: "Every rep of every set"
+        case .maximumReps: "Highest reps in one set"
+        case .averageReps: "Mean reps per logged set"
         case .weightMoved: "Weight × reps, added up"
         case .heaviest: "Most weight in one set"
         case .estimatedMax: "Best 1RM from your sets"
@@ -40,8 +46,9 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
     /// The menu icon.
     var symbol: String {
         switch self {
+        case .workouts: "calendar"
         case .sets: "square.stack.3d.up"
-        case .reps: "repeat"
+        case .reps, .maximumReps, .averageReps: "repeat"
         case .weightMoved: "scalemass"
         case .heaviest: "dumbbell"
         case .estimatedMax: "trophy"
@@ -51,6 +58,9 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
 
     /// Values that add up, so bars of them stack. The others are a best, so their bars stand side by side.
     var adds: Bool { self == .sets || self == .reps || self == .weightMoved }
+
+    /// A period without eligible sets has zero logged activity for totals and no strength or average measurement.
+    var countsActivity: Bool { adds || self == .workouts }
 
     /// Values in tenths of a pound, shown in the lifter's unit.
     var isWeight: Bool { self == .weightMoved || self == .heaviest || self == .estimatedMax }
@@ -64,10 +74,10 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
     /// Whether a set counts toward this metric: a weight metric needs a weighed set.
     func counts(_ set: GraphSet) -> Bool {
         switch self {
-        case .sets: true
-        case .reps: set.reps != nil
+        case .sets, .workouts: true
+        case .reps, .maximumReps, .averageReps: set.reps != nil
         case .weightMoved: set.moved > 0
-        case .heaviest: set.load != nil
+        case .heaviest: set.liftedLoad != nil
         case .estimatedMax: set.estimate != nil
         case .setTime: set.seconds != nil
         }
@@ -76,10 +86,15 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
     /// The metric over some sets, raw: a count, tenths of a pound, or an average in seconds.
     func value(_ sets: [GraphSet]) -> Double {
         switch self {
+        case .workouts: return Double(Set(sets.map(\.workout)).count)
         case .sets: return Double(sets.count)
         case .reps: return Double(sets.reduce(0) { $0 + ($1.reps ?? 0) })
+        case .maximumReps: return Double(sets.compactMap(\.reps).max() ?? 0)
+        case .averageReps:
+            let reps = sets.compactMap(\.reps)
+            return reps.isEmpty ? 0 : Double(reps.reduce(0, +)) / Double(reps.count)
         case .weightMoved: return Double(sets.reduce(0) { $0 + $1.moved })
-        case .heaviest: return Double(sets.compactMap(\.load).max() ?? 0)
+        case .heaviest: return Double(sets.compactMap(\.liftedLoad).max() ?? 0)
         case .estimatedMax: return Double(sets.compactMap(\.estimate).max() ?? 0)
         case .setTime:
             let seconds = sets.compactMap(\.seconds)
@@ -95,9 +110,9 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
 
 /// What the Custom Graph lays out along the bottom. Saved by its raw value.
 enum GraphAxis: String, Codable, CaseIterable, Identifiable {
-    case date, weekday, lift, muscle, reps, weight
+    case date, weekday, lift, muscle, reps, weight, eachSetReps
     /// Any metric along the bottom too, one point per workout, so anything can plot against anything.
-    case workoutSets, workoutReps, workoutMoved, workoutHeaviest, workoutMax, workoutSetTime
+    case workoutSets, workoutReps, workoutMaximumReps, workoutAverageReps, workoutMoved, workoutHeaviest, workoutMax, workoutSetTime
 
     var id: Self { self }
 
@@ -108,6 +123,7 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         case .lift: "Exercise"
         case .muscle: "Muscle"
         case .reps: "Reps per Set"
+        case .eachSetReps: "Logged Reps"
         case .weight: "Set Weight"
         default: "Workout " + (metric?.label ?? "")
         }
@@ -122,6 +138,7 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         case .lift: "One row per exercise"
         case .muscle: "By main muscle worked"
         case .reps: "Sets grouped by reps"
+        case .eachSetReps: "One value per set"
         case .weight: "Sets grouped by weight"
         default: metric?.meaning ?? ""
         }
@@ -137,7 +154,7 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         case .weekday: "calendar.day.timeline.left"
         case .lift: "figure.strengthtraining.traditional"
         case .muscle: "figure.arms.open"
-        case .reps: "number"
+        case .reps, .eachSetReps: "number"
         case .weight: "scalemass"
         default: metric?.symbol ?? "chart.xyaxis.line"
         }
@@ -148,6 +165,8 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .workoutSets: .sets
         case .workoutReps: .reps
+        case .workoutMaximumReps: .maximumReps
+        case .workoutAverageReps: .averageReps
         case .workoutMoved: .weightMoved
         case .workoutHeaviest: .heaviest
         case .workoutMax: .estimatedMax
@@ -157,14 +176,14 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
     }
 
     /// The axes that read each set, then the metrics that read each workout.
-    static let perSet: [GraphAxis] = [.date, .weekday, .lift, .muscle, .reps, .weight]
-    static let perWorkout: [GraphAxis] = [.workoutSets, .workoutReps, .workoutMoved, .workoutHeaviest, .workoutMax,
-                                          .workoutSetTime]
+    static let perSet: [GraphAxis] = [.date, .weekday, .lift, .muscle, .reps, .weight, .eachSetReps]
+    static let perWorkout: [GraphAxis] = [.workoutSets, .workoutReps, .workoutMaximumReps, .workoutAverageReps,
+                                          .workoutMoved, .workoutHeaviest, .workoutMax, .workoutSetTime]
 
     /// Lifts and muscles are names with no order, so they draw as rows sorted by size.
     var isCategory: Bool { self == .lift || self == .muscle }
     /// Plotted as numbers.
-    var isNumber: Bool { self == .reps || self == .weight || metric != nil }
+    var isNumber: Bool { self == .reps || self == .eachSetReps || self == .weight || metric != nil }
     /// Whether the numbers along the bottom are weights, shown in the lifter's unit.
     var isWeight: Bool { self == .weight || metric?.isWeight == true }
 }
@@ -207,7 +226,7 @@ enum GraphGrouping: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// How the Custom Graph draws. Every style works with every axis and metric: it's a sandbox.
+/// How the Custom Graph draws.
 enum GraphStyle: String, Codable, CaseIterable, Identifiable {
     case bar, line, scatter, pie
 
@@ -232,36 +251,67 @@ enum GraphStyle: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// Which sets the Custom Graph counts. Saved as a string, such as "muscle:chest".
-enum GraphFilter: Hashable, Codable {
-    case all
-    case muscle(Muscle)
-    case lift(String)
+/// Exercises or primary muscles included in the graph. A single choice retains its original storage format.
+struct GraphFilter: Hashable, Codable {
+    var exercises: Set<String> = []
+    var muscles: Set<Muscle> = []
+
+    init(exercises: Set<String> = [], muscles: Set<Muscle> = []) {
+        self.exercises = exercises
+        self.muscles = muscles
+    }
+
+    static let all = GraphFilter()
+    static func lift(_ key: String) -> Self { Self(exercises: [key]) }
+    static func muscle(_ muscle: Muscle) -> Self { Self(muscles: [muscle]) }
 
     init(saved: String) {
         let parts = saved.split(separator: ":", maxSplits: 1).map(String.init)
-        switch (parts.first, parts.count) {
-        case ("muscle", 2): self = Muscle(rawValue: parts[1]).map(GraphFilter.muscle) ?? .all
-        case ("lift", 2): self = .lift(parts[1])
-        default: self = .all
+        if parts.count == 2 {
+            if parts[0] == "lift" { exercises.insert(parts[1]) }
+            if parts[0] == "muscle", let muscle = Muscle(rawValue: parts[1]) { muscles.insert(muscle) }
         }
     }
 
-    var saved: String {
-        switch self {
-        case .all: "all"
-        case .muscle(let muscle): "muscle:\(muscle.rawValue)"
-        case .lift(let key): "lift:\(key)"
-        }
+    func contains(_ set: GraphSet) -> Bool {
+        self == .all || exercises.contains(set.key) || set.muscle.map(muscles.contains) == true
+    }
+
+    private var choices: [String] {
+        exercises.sorted().map { "lift:" + $0 } + muscles.map { "muscle:" + $0.rawValue }.sorted()
     }
 
     init(from decoder: Decoder) throws {
-        self.init(saved: try decoder.singleValueContainer().decode(String.self))
+        let container = try decoder.singleValueContainer()
+        if let choice = try? container.decode(String.self) {
+            self.init(saved: choice)
+        } else {
+            self.init()
+            for choice in try container.decode([String].self) {
+                let filter = Self(saved: choice)
+                exercises.formUnion(filter.exercises)
+                muscles.formUnion(filter.muscles)
+            }
+        }
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(saved)
+        let choices = choices
+        if choices.count < 2 { try container.encode(choices.first ?? "all") }
+        else { try container.encode(choices) }
+    }
+}
+
+enum GraphInterval: String, CaseIterable, Codable {
+    case day, week, month
+
+    var component: Calendar.Component {
+        switch self {
+        case .day: .day
+        case .week: .weekOfYear
+        case .month: .month
+        }
     }
 }
 
@@ -289,6 +339,8 @@ struct GraphSet: Equatable {
     let reps: Int?
     /// Tenths of a pound. Nil for sets without a weight, such as bodyweight, bands and holds.
     let load: Int?
+    /// A recorded load counts as lifted once at least one rep was completed.
+    var liftedLoad: Int? { (reps ?? 0) > 0 ? load : nil }
     /// Weight × reps in tenths of a pound, doubled for a pair of dumbbells.
     let moved: Int
     /// Estimated one-rep max in tenths of a pound, when the set allows one.
@@ -297,11 +349,34 @@ struct GraphSet: Equatable {
     var seconds: Double? = nil
 
     static func sets(from sessions: [StudySession]) -> [GraphSet] {
-        sessions.flatMap { session in
+        // Archived sessions keep their original exercise name. Use the latest name per stable key
+        // across all dates so a rename doesn't split one exercise, and same-name exercises stay distinct.
+        let latest = Dictionary(sessions.map { ($0.key, $0) }, uniquingKeysWith: { first, second in
+            (first.date, first.workout, first.slot) > (second.date, second.workout, second.slot) ? first : second
+        })
+        let byName = Dictionary(grouping: latest.values, by: \.name)
+        var names = latest.mapValues(\.name)
+        var taken = Set(names.values)
+        for name in byName.keys.sorted() {
+            guard let exercises = byName[name], exercises.count > 1 else { continue }
+            let byMuscle = Dictionary(grouping: exercises, by: \.primary)
+            var index = 1
+            for exercise in exercises.sorted(by: { $0.key < $1.key }) {
+                let muscle = byMuscle[exercise.primary]?.count == 1 ? exercise.primary?.rawValue.capitalized : nil
+                var label = muscle.map { "\(name) (\($0))" } ?? name
+                while taken.contains(label) {
+                    label = "\(name) (\(index))"
+                    index += 1
+                }
+                taken.insert(label)
+                names[exercise.key] = label
+            }
+        }
+        return sessions.flatMap { session in
             let weighed = EstimatedMax.estimates(session)
             return session.done.map { set in
                 GraphSet(
-                    date: session.date, workout: session.workout, key: session.key, lift: session.name,
+                    date: session.date, workout: session.workout, key: session.key, lift: names[session.key] ?? session.name,
                     muscle: session.primary, reps: session.timed ? nil : set.reps,
                     load: weighed ? set.load.flatMap { $0 > 0 ? $0 : nil } : nil,
                     moved: weighed ? TotalLifted.tenths(set) * (session.twoDumbbells ? 2 : 1) : 0,
@@ -328,30 +403,50 @@ struct GraphSet: Equatable {
 }
 
 /// Everything the lifter picked on the Custom Graph page.
-struct GraphSettings: Equatable, Codable {
+struct GraphSettings: Hashable, Codable {
     var metric = GraphMetric.sets
     var axis = GraphAxis.date
     var grouping = GraphGrouping.none
     var style = GraphStyle.bar
     var filter = GraphFilter.all
+    /// Nil follows the date range automatically, including for previously saved charts.
+    var dateInterval: GraphInterval?
+    /// Optional so previously saved graph settings continue to decode.
+    var setFilter: ExactSetFilter?
+
+    var measureLabel: String { axis == .eachSetReps && metric == .heaviest ? "Set weight" : metric.label }
+
+    static func perSetAxes(for metric: GraphMetric) -> [GraphAxis] {
+        GraphAxis.perSet.filter { axis in
+            axis != .eachSetReps || metric.isWeight || metric.isTime
+        }
+    }
 
     /// The workout metrics that can run along the bottom: any but the one up the side, which would only draw a diagonal.
     static func perWorkoutAxes(for metric: GraphMetric) -> [GraphAxis] {
-        GraphAxis.perWorkout.filter { $0.metric != metric }
+        metric == .workouts ? [] : GraphAxis.perWorkout.filter { $0.metric != metric }
     }
 
-    /// What's actually drawn: dates along the bottom instead of the metric up the side, and no coloring
-    /// for a pie or when it repeats the axis.
+    /// Pies need mutually exclusive contributions to a total. Each workout can include several lifts or muscles.
+    var availableStyles: [GraphStyle] {
+        if axis == .eachSetReps || axis.metric != nil { return [.scatter] }
+        let allowsPie = metric.adds || (metric == .workouts && (axis == .date || axis == .weekday))
+        return GraphStyle.allCases.filter { ($0 != .pie || allowsPie) && ($0 != .line || !axis.isCategory) }
+    }
+
+    /// Resolve older saved combinations as well as choices made in the editor.
     var resolved: GraphSettings {
         var settings = self
-        if axis.metric == metric { settings.axis = .date }
-        if style == .pie || !GraphGrouping.choices(for: settings.axis).contains(grouping) { settings.grouping = .none }
+        if axis.metric != nil && !Self.perWorkoutAxes(for: metric).contains(axis) { settings.axis = .date }
+        if axis == .eachSetReps && !Self.perSetAxes(for: metric).contains(axis) { settings.axis = .reps }
+        if !settings.availableStyles.contains(style) { settings.style = settings.availableStyles.first ?? .bar }
+        if settings.style == .pie || !GraphGrouping.choices(for: settings.axis).contains(grouping) { settings.grouping = .none }
         return settings
     }
 }
 
 /// A whole Custom Graph: what it shows and over which dates.
-struct GraphConfig: Equatable, Codable {
+struct GraphConfig: Hashable, Codable {
     var settings = GraphSettings()
     var span = GraphSpan.threeMonths
     /// The fixed dates, when `span` is `.dates`. Nil starts three months back, or ends today.
@@ -376,7 +471,10 @@ struct GraphConfig: Equatable, Codable {
     func spanName(today: Date, calendar: Calendar) -> String {
         if let range = span.range { return range.label }
         let (first, last) = dates(today: today, calendar: calendar)
-        return "\(first.formatted(date: .abbreviated, time: .omitted)) – \(last.formatted(date: .abbreviated, time: .omitted))"
+        var format = Date.FormatStyle(date: .abbreviated, time: .omitted)
+        format.calendar = calendar
+        format.timeZone = calendar.timeZone
+        return "\(min(first, last).formatted(format)) – \(max(first, last).formatted(format))"
     }
 }
 
@@ -413,9 +511,15 @@ enum CustomGraphStore {
     /// Keeps the graph as a new saved chart and clears the unsaved one, so Custom Graph starts blank next
     /// time. The same graph can be saved more than once. Returns the new chart's id.
     static func save(_ config: GraphConfig, named name: String, saved: inout Data, scratch: inout Data) -> UUID {
+        let id = save(config, named: name, saved: &saved)
+        scratch = encode(GraphConfig())
+        return id
+    }
+
+    /// A search draft belongs to its result, so saving it only updates the gallery.
+    static func save(_ config: GraphConfig, named name: String, saved: inout Data) -> UUID {
         let graph = SavedGraph(name: name, config: config)
         saved = encode(Self.saved(saved) + [graph])
-        scratch = encode(GraphConfig())
         return graph.id
     }
 
@@ -432,6 +536,12 @@ enum CustomGraphStore {
 struct CustomGraph: Equatable {
     /// One value at one place along the bottom, in one colored series.
     struct Point: Identifiable, Equatable {
+        var observations = 0
+        /// A new line segment begins after a calendar bucket with no measurement.
+        var segment = 0
+        var partialPeriod = false
+        /// A workout point’s date, kept separately from its numeric position.
+        var workoutDate: Date?
         /// The bucket's first day, for a date axis.
         var date: Date?
         /// The number along the bottom, raw: reps, a set weight, or a workout's metric.
@@ -446,7 +556,7 @@ struct CustomGraph: Equatable {
         let value: Double
 
         var id: String {
-            "\(date?.timeIntervalSinceReferenceDate ?? number ?? 0)|\(name ?? "")|\(workout ?? "")|\(group)"
+            "\(date?.timeIntervalSinceReferenceDate ?? number ?? 0)|\(name ?? "")|\(workout ?? "")|\(group)|\(value)"
         }
     }
 
@@ -463,63 +573,123 @@ struct CustomGraph: Equatable {
     let names: [String]
     /// The bucket a date axis counts by.
     let bucket: Calendar.Component
+    /// Edges of the calendar buckets displayed, including requested periods before or after the recorded sets.
+    let dateDomain: ClosedRange<Date>?
     /// Sets left out, one line each, such as "Top 6 exercises colored."
     let notes: [String]
+    let categoryTotals: [String: Double]
+    var categoryCount: Int { categoryTotals.count }
+    let categoryLimitNote: String?
+    let measuredValue: Double
+    let peakObservations: Int
+    let matchingSets: Int
+    let scopedSetCount: Int
+    let matchingWorkouts: Int
     let unit: WeightUnit
+    let calendar: Calendar
 
     var isEmpty: Bool { points.isEmpty }
 
     init(sets all: [GraphSet], settings requested: GraphSettings, interval: DateInterval?,
-         unit: WeightUnit, calendar: Calendar) {
+         unit: WeightUnit, calendar: Calendar, today: Date = .now) {
         let settings = requested.resolved
         self.settings = settings
         self.unit = unit
+        self.calendar = calendar
         let metric = settings.metric
         let axis = settings.axis
 
-        let sets = all.filter { set in
+        var scopedCount = 0
+        let scoped = all.filter { set in
             if let interval, !interval.contains(set.date) || set.date == interval.end { return false }
-            switch settings.filter {
-            case .all: break
-            case .muscle(let muscle): if set.muscle != muscle { return false }
-            case .lift(let key): if set.key != key { return false }
-            }
-            guard metric.counts(set), axis.metric?.counts(set) ?? true else { return false }
+            guard settings.filter.contains(set) else { return false }
+            guard settings.setFilter?.matches(load: set.load, reps: set.reps) != false else { return false }
+            scopedCount += 1
+
             switch axis {
-            case .reps: return set.reps != nil
+            case .reps, .eachSetReps: return set.reps != nil
             case .weight: return set.load != nil
             case .muscle: return set.muscle != nil
             default: return true
             }
         }
+        scopedSetCount = scopedCount
 
-        // Dates count by day over a month, by week up to about half a year, then by month.
-        let first = interval?.start ?? sets.map(\.date).min() ?? .now
-        let last = interval?.end ?? sets.map(\.date).max() ?? .now
-        let days = last.timeIntervalSince(first) / 86_400
-        let bucket: Calendar.Component = days <= 31 ? .day : days <= 190 ? .weekOfYear : .month
-        self.bucket = bucket
-
-        let step = unit == .pounds ? 5.0 : 2.5
-        let weekdays = calendar.shortWeekdaySymbols
-        func muscleName(_ muscle: Muscle?) -> String { muscle?.rawValue.capitalized ?? "" }
         func groupName(_ set: GraphSet) -> String {
             switch settings.grouping {
             case .none: ""
             case .lift: set.lift
-            case .muscle: muscleName(set.muscle)
+            case .muscle: set.muscle?.rawValue.capitalized ?? "Unspecified"
             }
         }
-
-        var notes: [String] = []
-        // Keep the largest series and rows, so colors and rows stay readable.
-        func largest(_ key: (GraphSet) -> String, limit: Int) -> [String] {
-            Dictionary(grouping: sets, by: key).map { ($0.key, metric.value($0.value)) }
-                .sorted { ($0.1, $1.0) > ($1.1, $0.0) }.prefix(limit).map(\.0)
+        let sets: [GraphSet]
+        if let along = axis.metric {
+            // Both measurements belong to the same workout and series. Each gets its own eligible sets.
+            struct PairKey: Hashable {
+                let workout: String
+                let group: String
+            }
+            let workouts = Dictionary(grouping: scoped) { PairKey(workout: $0.workout, group: groupName($0)) }
+            sets = workouts.values.flatMap { rows -> [GraphSet] in
+                guard rows.contains(where: along.counts), rows.contains(where: metric.counts) else { return [] }
+                return rows.filter { along.counts($0) || metric.counts($0) }
+            }
+        } else {
+            sets = scoped.filter(metric.counts)
         }
-        let groups = settings.grouping == .none ? [""] : largest(groupName, limit: Self.groupLimit)
-        if settings.grouping != .none, Set(sets.map(groupName)).count > groups.count {
-            notes.append("Top \(groups.count) \(settings.grouping == .lift ? "exercises" : "muscles") colored.")
+        measuredValue = metric.value(sets)
+        matchingSets = sets.count
+        matchingWorkouts = Set(sets.map(\.workout)).count
+
+        // Dates count by day over a month, by week up to about half a year, then by month.
+        let todayStart = calendar.startOfDay(for: today)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: todayStart) ?? today
+        let first = interval?.start ?? sets.map(\.date).min() ?? today
+        // The input interval has an exclusive end. Retain genuine future-dated records without inventing future zeros.
+        let lastObservation = sets.map(\.date).max() ?? first
+        let last = interval.map { max(min($0.end, tomorrow).addingTimeInterval(-0.001), lastObservation) } ?? lastObservation
+        let days = last.timeIntervalSince(first) / 86_400
+        let bucket = settings.dateInterval?.component ?? (days <= 31 ? .day : days <= 190 ? .weekOfYear : Calendar.Component.month)
+        self.bucket = bucket
+        if axis == .date, !sets.isEmpty, first <= last,
+           let start = calendar.dateInterval(of: bucket, for: first)?.start,
+           let end = calendar.dateInterval(of: bucket, for: last)?.end {
+            dateDomain = start...end
+        } else {
+            dateDomain = nil
+        }
+        let weekdays = calendar.shortWeekdaySymbols
+        func muscleName(_ muscle: Muscle?) -> String { muscle?.rawValue.capitalized ?? "" }
+        var notes: [String] = []
+        if axis == .muscle || settings.grouping == .muscle || !settings.filter.muscles.isEmpty {
+            notes.append("Sets are assigned to each exercise’s primary muscle.")
+        }
+        if metric == .workouts { notes.append("A workout counts once if it has a matching completed working set, even while in progress.") }
+        if lastObservation >= tomorrow, !sets.isEmpty { notes.append("Includes future-dated working sets.") }
+        let groupTotals = settings.grouping == .none ? [:] : Dictionary(grouping: sets, by: groupName).mapValues(metric.value)
+        let rankedGroups = groupTotals.keys.sorted { lhs, rhs in
+            (groupTotals[lhs, default: 0], rhs) > (groupTotals[rhs, default: 0], lhs)
+        }
+        let groupNoun = settings.grouping == .lift ? "exercises" : "muscles"
+        var groups = settings.grouping == .none ? [""] : Array(rankedGroups.prefix(Self.groupLimit))
+        var remainder: String?
+        if rankedGroups.count > Self.groupLimit {
+            if axis.isCategory && metric.adds {
+                // Every eligible set contributes to its category even when its series has no dedicated color.
+                groups.removeLast()
+                let base = "Other \(groupNoun)"
+                var label = base
+                var suffix = 1
+                while groupTotals[label] != nil {
+                    label = suffix == 1 ? "\(base) (combined)" : "\(base) (combined \(suffix))"
+                    suffix += 1
+                }
+                remainder = label
+                notes.append("The remaining \(rankedGroups.count - groups.count) \(groupNoun) are grouped as “\(label)”.")
+                groups.append(label)
+            } else {
+                notes.append("Top \(groups.count) \(groupNoun) colored.")
+            }
         }
         self.groups = settings.grouping == .none ? [] : groups
 
@@ -532,32 +702,49 @@ struct CustomGraph: Equatable {
             }
         }
         var names: [String] = []
+        let totals = axis.isCategory ? Dictionary(grouping: sets, by: nameKey).mapValues(metric.value) : [:]
+        categoryTotals = totals
+        let limitNote: String?
         if axis == .weekday {
             names = (0..<7).map { weekdays[(calendar.firstWeekday - 1 + $0) % 7] }
+            limitNote = nil
         } else if axis.isCategory {
-            names = largest(nameKey, limit: Self.categoryLimit)
-            if Set(sets.map(nameKey)).count > names.count {
-                notes.append("Top \(names.count) \(axis == .lift ? "exercises" : "muscles") shown.")
+            // The pie computes its own smaller slices and needs every category for the denominator.
+            let ordered = totals.keys.sorted { lhs, rhs in
+                (totals[lhs, default: 0], rhs) > (totals[rhs, default: 0], lhs)
             }
+            names = settings.style == .pie ? ordered : Array(ordered.prefix(Self.categoryLimit))
+            limitNote = names.count < totals.count
+                ? "Top \(names.count) of \(totals.count) \(axis == .lift ? "exercises" : "muscles") shown." : nil
+        } else {
+            limitNote = nil
         }
+        categoryLimitNote = limitNote
+        if let limitNote { notes.append(limitNote) }
         self.names = names
-        self.notes = notes
 
         let keptGroups = Set(groups)
         let keptNames = Set(names)
-        struct Spot: Hashable { var date: Date?; var number: Double?; var name: String?; var workout: String?; var group: String }
+        struct Spot: Hashable {
+            var date: Date?
+            var number: Double?
+            var name: String?
+            var workout: String?
+            let group: String
+            var observedValue: Double?
+        }
         var buckets: [Spot: [GraphSet]] = [:]
         for set in sets {
-            let group = groupName(set)
-            guard keptGroups.contains(group) else { continue }
+            let name = groupName(set)
+            guard let group = keptGroups.contains(name) ? name : remainder else { continue }
             var spot = Spot(group: group)
             switch axis {
             case .date: spot.date = calendar.dateInterval(of: bucket, for: set.date)?.start ?? set.date
-            case .reps: spot.number = Double(set.reps ?? 0)
+            case .reps, .eachSetReps:
+                spot.number = Double(set.reps ?? 0)
+                if axis == .eachSetReps { spot.observedValue = metric.value([set]) }
             case .weight:
-                // Rounded to a plate step in the lifter's unit, then kept raw like every weight.
-                let shown = (unit.value(fromTenthsPounds: set.load ?? 0) / step).rounded() * step
-                spot.number = Double(unit.tenthsPounds(from: shown))
+                spot.number = set.load.map(Double.init)
             case .weekday, .lift, .muscle:
                 let name = nameKey(set)
                 guard keptNames.contains(name) else { continue }
@@ -568,18 +755,58 @@ struct CustomGraph: Equatable {
             }
             buckets[spot, default: []].append(set)
         }
-        points = buckets.map { spot, sets in
-            var point = Point(date: spot.date, number: spot.number, name: spot.name, workout: spot.workout,
-                              group: spot.group, value: metric.value(sets))
+        // A zero is meaningful only for a logged count or total. Keep measurements like max strength absent.
+        // Long explicit daily ranges retain their exact observations and spacing without materializing years of blanks.
+        if metric.countsActivity, let domain = dateDomain {
+            let limit = StudyAxisPlan.maximumMarks / max(groups.count, 1)
+            var dates: [Date] = []
+            var date = domain.lowerBound
+            let fillEnd = min(domain.upperBound, tomorrow)
+            while date < fillEnd, dates.count <= limit {
+                dates.append(date)
+                guard let next = calendar.date(byAdding: bucket, value: 1, to: date), next > date else { break }
+                date = next
+            }
+            if date >= fillEnd, dates.count <= limit {
+                for date in dates {
+                    for group in groups {
+                        let spot = Spot(date: date, group: group)
+                        if buckets[spot] == nil { buckets[spot] = [] }
+                    }
+                }
+            } else {
+                notes.append("Only periods with logged sets are plotted across this range.")
+            }
+        }
+        self.notes = notes
+        peakObservations = buckets.values.map(\.count).max() ?? 0
+        var points = buckets.map { spot, sets in
+            var point = Point(observations: sets.count, workoutDate: spot.workout == nil ? nil : sets.first?.date,
+                              date: spot.date, number: spot.number, name: spot.name, workout: spot.workout,
+                              group: spot.group, value: spot.observedValue ?? metric.value(sets))
             if let along = axis.metric { point.number = along.value(sets) }
             return point
         }
-        .filter { $0.value > 0 }
         .sorted { a, b in
             let order = { (point: Point) in names.firstIndex(of: point.name ?? "") ?? 0 }
-            return (a.date ?? .distantPast, a.number ?? 0, order(a), groups.firstIndex(of: a.group) ?? 0, a.workout ?? "")
-                < (b.date ?? .distantPast, b.number ?? 0, order(b), groups.firstIndex(of: b.group) ?? 0, b.workout ?? "")
+            return (a.date ?? .distantPast, a.number ?? 0, order(a), groups.firstIndex(of: a.group) ?? 0, a.workout ?? "", a.value)
+                < (b.date ?? .distantPast, b.number ?? 0, order(b), groups.firstIndex(of: b.group) ?? 0, b.workout ?? "", b.value)
         }
+        if axis == .date {
+            var previous: [String: (end: Date, segment: Int)] = [:]
+            for index in points.indices {
+                let point = points[index]
+                guard let date = point.date, let period = calendar.dateInterval(of: bucket, for: date) else { continue }
+                let prior = previous[point.group]
+                let segment = prior.map { $0.end == date ? $0.segment : $0.segment + 1 } ?? 0
+                points[index].segment = segment
+                points[index].partialPeriod = (period.start <= todayStart && period.end > todayStart) || (interval.map {
+                    period.start < $0.start || period.end > $0.end
+                } ?? false)
+                previous[point.group] = (period.end, segment)
+            }
+        }
+        self.points = points
     }
 
     /// A raw value up the side in the units the graph shows.
@@ -591,16 +818,23 @@ struct CustomGraph: Equatable {
         return settings.axis.isWeight ? unit.value(fromTenthsPounds: Int(raw)) : raw
     }
 
-    /// The place along the bottom as words, for pie slices: "Mon", "Squat", "Oct 6" or "225 lb".
+    /// Use the calendar that assigned the bucket, including its time zone and year.
+    func periodLabel(_ date: Date) -> String {
+        var format = bucket == .month ? Date.FormatStyle().month(.abbreviated).year()
+            : Date.FormatStyle(date: .abbreviated, time: .omitted)
+        format.calendar = calendar
+        format.timeZone = calendar.timeZone
+        return (bucket == .weekOfYear ? "Week of " : "") + date.formatted(format)
+    }
+
+    /// The place along the bottom as words, for pie slices and exact values.
     func label(_ point: Point) -> String {
         if let name = point.name { return name }
-        if let date = point.date {
-            switch bucket {
-            case .month: return date.formatted(.dateTime.month(.abbreviated).year(.twoDigits))
-            default: return date.formatted(.dateTime.month(.abbreviated).day())
-            }
-        }
-        let number = shownAlong(point.number ?? 0).studyNumber
+        if let date = point.date { return periodLabel(date) }
+        let value = shownAlong(point.number ?? 0)
+        // The store keeps tenths of a pound. Two kg decimals distinguish neighboring logged loads.
+        let number = settings.axis.isWeight && unit == .kilograms
+            ? value.formatted(.number.precision(.fractionLength(0...2))) : value.studyNumber
         return settings.axis.isWeight ? "\(number) \(unit.symbol)" : number
     }
 
@@ -625,6 +859,7 @@ struct CustomGraph: Equatable {
 
     /// "Reps by Week", or "Reps vs Weight Moved" when a workout's metric runs along the bottom.
     var title: String {
+        if settings.axis == .eachSetReps && settings.metric == .heaviest { return "Set Weight vs Reps" }
         if settings.axis.metric != nil { return "\(settings.metric.label) vs \(settings.axis.label)" }
         let along: String
         switch settings.axis {

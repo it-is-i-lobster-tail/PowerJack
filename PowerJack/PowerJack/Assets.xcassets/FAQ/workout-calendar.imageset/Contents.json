@@ -1,7 +1,7 @@
 {
   "images": [
     {
-      "filename": "graph-exercises-light.png",
+      "filename": "workout-calendar-light.png",
       "idiom": "universal"
     },
     {
@@ -11,7 +11,7 @@
           "value": "dark"
         }
       ],
-      "filename": "graph-exercises-dark.png",
+      "filename": "workout-calendar-dark.png",
       "idiom": "universal"
     }
   ],

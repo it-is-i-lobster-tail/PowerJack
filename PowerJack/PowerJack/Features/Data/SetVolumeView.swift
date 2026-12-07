@@ -29,7 +29,10 @@ struct SetVolumeView: View {
         } else {
             FocusedSetVolume(bars: rows.map(bar), pie: pie, slice: { id in rows.first { $0.muscle.rawValue == id }?.group },
                              namesAbove: false, open: { opened = $0 })
-                .navigationDestination(item: $opened) { SetVolumeGroupPage(lifts: liftPie(for: $0), weeks: weeks).navigationTitle($0.name) }
+                .navigationDestination(item: $opened) { group in
+                    ChartPage(range: nil) { SetVolumeLiftBreakdown(lifts: liftPie(for: group), weeks: weeks) }
+                        .navigationTitle(group.name)
+                }
         }
     }
 
@@ -50,15 +53,13 @@ struct SetVolumeView: View {
 }
 
 /// One group's lifts: each lift's sets per week as a bar in its slice's color, then the pie of its lifts.
-private struct SetVolumeGroupPage: View {
+struct SetVolumeLiftBreakdown: View {
     let lifts: StudyPie
     let weeks: Double
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ChartPage(range: nil) {
-            FocusedSetVolume(bars: lifts.slices.map(bar), pie: lifts, slice: { $0 }, namesAbove: true, open: nil)
-        }
+        FocusedSetVolume(bars: lifts.slices.map(bar), pie: lifts, slice: { $0 }, namesAbove: true, open: nil)
     }
 
     private func bar(_ lift: StudyPie.Slice) -> MuscleBar {
@@ -78,12 +79,13 @@ private struct FocusedSetVolume: View {
     let namesAbove: Bool
     let open: ((StudyPie.Slice) -> Void)?
     @State private var focus: String?
+    @State private var barPicks = 0
     @Environment(\.chartPageEmptyTaps) private var emptyTaps
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Sets per week").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Text("Average sets per week").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 MuscleBarChart(
                     bars: bars.map(faded),
                     fractionDigits: 1,
@@ -91,6 +93,7 @@ private struct FocusedSetVolume: View {
                     tap: { id in
                         guard let name = slice(id) else { return }
                         if focus != name {
+                            barPicks += 1
                             focus = name
                         } else if let open, let picked = pie.slice(named: name) {
                             open(picked)
@@ -101,6 +104,7 @@ private struct FocusedSetVolume: View {
                     stacksAtLargeText: true,
                     namesAbove: namesAbove
                 )
+                .sensoryFeedback(.selection, trigger: barPicks)
             }
             StudyPieSection(pie: pie, selected: $focus) { picked in
                 if let open { open(picked) } else { focus = nil }

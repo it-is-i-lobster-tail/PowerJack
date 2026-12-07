@@ -7,12 +7,12 @@ import Testing
 
 @MainActor
 struct TrainingStudyTests {
-    @Test("All 8 charts have short unique names and respect missing data")
+    @Test("All 6 charts have short unique names and respect missing data")
     func emptyGallery() {
         let history = StudyHistory(programs: [], archive: [], logs: [], unit: .pounds)
         let studies = TrainingStudy.allCases
-        #expect(studies.count == 8)
-        #expect(Set(studies.map(\.caption)).count == 8)
+        #expect(studies.count == 6)
+        #expect(Set(studies.map(\.caption)).count == 6)
         for study in studies {
             #expect((1...3).contains(study.caption.split(separator: " ").count))
             #expect(history.result(for: study).figure == nil)
@@ -20,7 +20,7 @@ struct TrainingStudyTests {
     }
 
     #if DEBUG && targetEnvironment(simulator)
-        @Test("The sample history supplies all 8 charts through real model rows")
+        @Test("The sample history supplies all 7 charts through real model rows")
         func populatedGallery() throws {
             let store = PowerJackStore(inMemory: true)
             let context = store.container!.mainContext
@@ -115,16 +115,6 @@ struct TrainingStudyTests {
         selection.exerciseKeys = [StudyHistory.curl]
         let curls = try #require(history.result(for: .muscleVolume, options: selection).pie("Reps"))
         #expect(curls.total == 12)
-
-        selection.muscles = []
-        selection.exerciseKeys = [StudyHistory.squat]
-        selection.range = .all
-        guard case .bars(let records) = history.result(for: .records, options: selection).figure else {
-            Issue.record("Expected squat records")
-            return
-        }
-        #expect(records.map(\.label) == ["5", "10"])
-        #expect(records.map { history.unit.tenthsPounds(from: $0.value) } == [2450, 1950])
     }
 
     @Test("A range starts exactly at midnight and runs through the last fractional second of today")
@@ -146,7 +136,8 @@ struct TrainingStudyTests {
             row.equipment = "Barbell"
             row.setType = "Working"
             row.setStatus = "Complete"
-            row.reps = 5
+            row.primaryMuscle = "Quads"
+            row.reps = index == 0 ? 5 : 10
             row.weightTenthsPounds = index == 0 ? 1850 : 2050
             return HistoryRecord(row, batchID: batch, savedAt: end, programStarted: end, order: index)
         }
@@ -154,11 +145,8 @@ struct TrainingStudyTests {
                                    today: end.addingTimeInterval(-0.1), calendar: calendar)
         var options = StudyOptions(range: .week)
         options.exerciseKeys = [StudyHistory.squat]
-        guard case .bars(let records) = history.result(for: .records, options: options).figure else {
-            Issue.record("Missing the workout late today")
-            return
-        }
-        #expect(records.map { history.unit.tenthsPounds(from: $0.value) } == [1850])
+        let volume = try #require(history.result(for: .muscleVolume, options: options).pie("Reps"))
+        #expect(volume.total == 5)
     }
 
     @Test("Reps-only comparisons preserve the difference between bodyweight and added resistance")
@@ -185,13 +173,9 @@ struct TrainingStudyTests {
             }
         }
         let history = StudyHistory(programs: [], archive: records.map(\.archived), logs: [], unit: .pounds, today: now)
-        var options = StudyOptions()
-        options.exerciseKeys = ["pull-up-0"]
-        let reps = history.result(for: .strength, options: options)
-        #expect(reps.figure != nil)
-        #expect(reps.yLabel == "Best set reps")
-        options.exerciseKeys = ["pull-up-1"]
-        #expect(history.result(for: .strength, options: options).figure == nil)
+        let session = { (key: String) in history.sessions.first { $0.key == key } }
+        #expect(session("pull-up-0")?.repsOnly == true)
+        #expect(session("pull-up-1")?.repsOnly == false)
     }
 
     @Test("Archived sets supply literal reps once and omit unsupported assisting credits")

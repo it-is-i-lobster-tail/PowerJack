@@ -12,6 +12,9 @@ struct DataHome: View {
         VStack(alignment: .leading, spacing: 16) {
             if let top = summary.lifts.first {
                 StrengthCard(top: top, others: Array(summary.lifts.dropFirst()), records: summary.records.count, unit: unit)
+            } else if !summary.records.isEmpty {
+                RecentRecordsLink(count: summary.records.count)
+                    .powerJackGroupedCard()
             }
             if !summary.muscles.isEmpty {
                 MuscleWeekCard(muscles: summary.muscles)
@@ -140,21 +143,7 @@ private struct StrengthCard: View {
             }
             if records > 0 {
                 Divider().padding(.leading, 16)
-                NavigationLink(value: DataRoute.records) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "trophy.fill").foregroundStyle(.orange)
-                        Text("\(records) new \(records == 1 ? "record" : "records") in the last \(DataSummary.recordDays) days")
-                            .font(.subheadline)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens recent records.")
-                .accessibilityIdentifier("data.home.records")
+                RecentRecordsLink(count: records)
             }
         }
         .powerJackGroupedCard()
@@ -165,6 +154,28 @@ private struct StrengthCard: View {
             }
             plannedMaxes = found
         }
+    }
+}
+
+private struct RecentRecordsLink: View {
+    let count: Int
+
+    var body: some View {
+        NavigationLink(value: DataRoute.records) {
+            HStack(spacing: 8) {
+                Image(systemName: "trophy.fill").foregroundStyle(.orange)
+                Text("\(count) new \(count == 1 ? "record" : "records") in the last \(DataSummary.recordDays) days")
+                    .font(.subheadline)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens recent records.")
+        .accessibilityIdentifier("data.home.records")
     }
 }
 
@@ -255,36 +266,7 @@ struct TierLegend: View {
     }
 }
 
-private struct WorkoutWeekCard: View {
-    let workouts: DataSummary.Workouts
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        DataCard(caption: "This week", chevron: false) {
-            VStack(alignment: .leading, spacing: 8) {
-                BigNumber(value: "\(workouts.done)", unit: workouts.goal.map { "of \($0)" } ?? "")
-                Text(workouts.done == 1 && workouts.goal == nil ? "workout" : "workouts")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                let top = Double(Swift.max(workouts.weeks.max() ?? 1, 1))
-                HStack(spacing: 3) {
-                    ForEach(Array(workouts.weeks.enumerated()), id: \.offset) { _, count in
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(count == 0 ? AnyShapeStyle(.quaternary)
-                                  : AnyShapeStyle(ChartPalette.primary(scheme).opacity(0.3 + 0.7 * Double(count) / top)))
-                            .aspectRatio(1, contentMode: .fit)
-                    }
-                }
-                Text("Last 12 weeks").font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("This week, \(workouts.done)" + (workouts.goal.map { " of \($0)" } ?? "") + " workouts")
-        .accessibilityValue("Last 12 weeks: " + workouts.weeks.map(String.init).joined(separator: ", "))
-        .accessibilityIdentifier("data.home.week")
-    }
-}
-
-/// Every record from the last 30 days, newest first.
+/// Standing records from the last 30 days across all exercises.
 struct RecordsPage: View {
     let records: [LiftRecord]
     let unit: WeightUnit
@@ -298,14 +280,14 @@ struct RecordsPage: View {
                     NavigationLink(value: DataRoute.lift(record.key)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(record.name)
-                            Text("\(record.reps) × \(DataFormat.load(record.load, unit)) \(unit.symbol) · "
+                            Text(record.setLabel(unit: unit) + " · "
                                  + DataFormat.relativeDay(record.date, today: today, calendar: calendar).capitalizedFirst)
                                 .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                         }
                     }
                 }
             } footer: {
-                Text("A record is a heavier weight than ever before for that many reps.")
+                Text("Records track heavier weights at each rep count or hold duration, and longer holds at the same weight.")
             }
         }
         .navigationTitle("Records")

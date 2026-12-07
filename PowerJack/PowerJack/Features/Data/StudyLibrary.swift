@@ -4,7 +4,7 @@ extension StudyHistory {
     func result(for id: TrainingStudy, options: StudyOptions = StudyOptions()) -> StudyResult {
         let history = configured(for: options, study: id)
         var result = history.makeResult(for: id)
-        result.title = history.chartTitle(for: id)
+        result.title = result.title ?? history.chartTitle(for: id)
         result.xRange = history.chartRange
         if let timeline = result.timeline, timeline.unit != .weekOfYear,
            [.weeklySets, .workouts].contains(id) {
@@ -26,13 +26,17 @@ extension StudyHistory {
     }
 
     private func makeResult(for id: TrainingStudy) -> StudyResult {
-        switch id {
+        if let focus = options.searchFocus, focus.byExercise == true, focus.describes(options),
+           id == .weeklySets || id == .muscleVolume {
+            return exerciseVolume(id, focus: focus)
+        }
+        return switch id {
         case .weeklySets: weeklySets(id)
         case .repRanges: repRanges(id)
         case .workouts: workoutsPerWeek(id)
         case .changes: repChanges(id)
         case .muscleVolume: muscleVolume(id)
-        case .strength, .records, .totalLifted: strength(id)
+        case .totalLifted: totalLifted(id)
         }
     }
 
@@ -80,6 +84,27 @@ extension StudyHistory {
 }
 
 extension StudyHistory {
+    private func exerciseVolume(_ id: TrainingStudy, focus: StudySearchFocus) -> StudyResult {
+        let sets = id == .weeklySets
+        let matches = sessions.filter { session in
+            includes(session.date) && session.date <= today && session.primary.map(focus.muscles.contains) == true
+        }
+        let pie = liftPie(matches, title: sets ? "Total sets" : "Reps") { session in
+            if sets { return session.done.count }
+            return session.timed ? 0 : session.done.compactMap(\.reps).reduce(0, +)
+        }
+        let title = focus.name + (sets ? " sets per week by exercise" : " reps by exercise")
+        var result = StudyResult(id: id, scope: rangeLabel, figure: pie.slices.isEmpty ? nil : .pies([pie], note: nil))
+        result.title = StudyTitle(full: title, caption: title)
+        result.groupsVolumeByExercise = true
+        result.setVolumeWeeks = volumeWeeks
+        result.subject = rangeLabel
+        result.headline = sets ? "\((pie.total / volumeWeeks).studyNumber) sets/week" : "\(pie.totalText) reps"
+        return result
+    }
+
+    private var volumeWeeks: Double { max(1, Double(days(span.start, span.end)) / 7) }
+
     /// Each muscle's working sets per week, averaged over the chosen dates, and the sets' split between
     /// main muscles. Each set counts once, for its lift's main muscle.
     fileprivate func weeklySets(_ id: TrainingStudy) -> StudyResult {
@@ -90,7 +115,7 @@ extension StudyHistory {
         }
         let pie = mainMusclePie("Total sets", .count, matches) { $0.done.count }
         // A history shorter than a week still counts as one week, so a first workout isn't multiplied up.
-        let weeks = max(1, Double(days(span.start, span.end)) / 7)
+        let weeks = volumeWeeks
         let rows = DataSummary.setsByMuscle(matches).compactMap { muscle, sets -> SetVolumeRow? in
             guard let group = parts.first(where: { $0.muscles.contains(muscle) })?.name else { return nil }
             return SetVolumeRow(muscle: muscle, perWeek: Double(sets) / weeks, group: group)
@@ -240,6 +265,41 @@ extension StudyHistory {
         return pie.total > 0 ? pie : nil
     }
 
+    func weightMovedSlice(for name: String, options: StudyOptions) -> OpenedSlice? {
+        let scoped = configured(for: options, study: .totalLifted)
+        let totals = scoped.liftedTotals()
+        let breakdown = scoped.musclePie("By exercise", .weight(unit), parts: [(name, options.muscles)],
+                                         straightToLifts: true, totals.sessions) { TotalLifted.tenths($0) }
+        guard let slice = breakdown.slices.first else { return nil }
+        // Historical exercise IDs can share a displayed name. Give each name one row and band.
+        let exercises = Dictionary(grouping: slice.parts, by: \.name).map { name, slices in
+            let value = slices.reduce(0) { $0 + $1.value }
+            return StudyPie.Slice(name: name, value: value, text: breakdown.measure.exact(value))
+        }.sorted { ($0.value, $0.name) > ($1.value, $1.name) }
+        let pie = StudyPie(title: breakdown.title, slices: exercises.enumerated().map { index, exercise in
+            var exercise = exercise
+            exercise.color = index
+            return exercise
+        }, measure: breakdown.measure)
+        let grain = StudyTimeline.unit(forWeekly: totals.range, series: pie.drawn.count)
+        let timeline = StudyTimeline(range: totals.range, unit: grain, calendar: calendar)
+        let sessions = totals.sessions.filter { $0.primary.map(options.muscles.contains) == true }
+        let lifts = Dictionary(grouping: sessions, by: \.key)
+        let sessionsByName = Dictionary(grouping: lifts.values) { $0[0].name }
+        let series = pie.drawn.map { slice in
+            let names = slice.parts.isEmpty ? [slice.name] : slice.parts.map(\.name)
+            let sessions = names.flatMap { sessionsByName[$0, default: []].flatMap { $0 } }
+            let byBucket = Dictionary(grouping: sessions) { timeline.bucket(containing: $0.date)?.interval.start }
+            return WeightMovedTrend.Series(slice: slice, values: timeline.buckets.map { bucket in
+                let tenths = byBucket[bucket.interval.start, default: []].reduce(0) { $0 + TotalLifted.tenths($1) }
+                return unit.value(fromTenthsPounds: tenths)
+            })
+        }
+        return OpenedSlice(name: name, pie: pie, weightTrend: WeightMovedTrend(
+            dates: timeline.buckets.map { $0.interval.start.addingTimeInterval($0.interval.duration / 2) },
+            range: timeline.range, unit: unit, series: series))
+    }
+
     /// Reps in the chosen dates, split between muscle groups, or between the chosen muscles.
     /// Each set counts once, for its lift's main muscle. Set Volume splits the sets.
     fileprivate func muscleVolume(_ id: TrainingStudy) -> StudyResult {
@@ -263,13 +323,13 @@ extension StudyHistory {
     }
 
     /// One total split between lifts, largest first, each lift with its own color, titled by the group it splits.
-    func liftPie(_ sessions: [StudySession], value: (StudySession) -> Int) -> StudyPie {
+    func liftPie(_ sessions: [StudySession], title: String = "Total sets", value: (StudySession) -> Int) -> StudyPie {
         let lifts = Dictionary(grouping: sessions, by: \.key).values.compactMap { lift -> StudyPie.Slice? in
             let total = Double(lift.reduce(0) { $0 + value($1) })
             return total > 0 ? StudyPie.Slice(name: lift[0].name, value: total, text: StudyPie.Measure.count.exact(total)) : nil
         }
         let sorted = lifts.sorted { ($0.value, $1.name) > ($1.value, $0.name) }
-        return StudyPie(title: "Total sets", slices: sorted.enumerated().map { index, lift in
+        return StudyPie(title: title, slices: sorted.enumerated().map { index, lift in
             var lift = lift
             lift.color = index
             return lift

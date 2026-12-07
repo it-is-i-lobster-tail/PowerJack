@@ -57,10 +57,6 @@ struct ChartDefaults {
     /// The plain options when they already show data, or when nothing else does. `plain` is the plain
     /// chart's result when the caller already has it.
     func options(for study: TrainingStudy, plain: StudyResult? = nil) -> StudyOptions {
-        // Records show one lift: the one the lifter looks at most, or trains most.
-        if study == .records, let lift = lifts.first(where: \.loaded) {
-            return StudyOptions(exerciseKeys: [lift.key])
-        }
         guard (plain ?? history.result(for: study)).figure == nil else { return StudyOptions() }
         return candidates(for: study).first { history.result(for: study, options: $0).figure != nil } ?? StudyOptions()
     }

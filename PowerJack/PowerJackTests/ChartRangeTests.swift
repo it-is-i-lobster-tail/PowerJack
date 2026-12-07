@@ -107,7 +107,7 @@ struct ChartRangeTests {
     @Test("Each chart opens on its own default range, and picking it again clears the choice")
     func defaults() {
         let expected: [TrainingStudy: ChartRange] = [
-            .strength: .all, .weeklySets: .threeMonths, .records: .all, .repRanges: .threeMonths,
+            .weeklySets: .threeMonths, .repRanges: .threeMonths,
             .workouts: .threeMonths, .totalLifted: .yearToDate, .changes: .month, .muscleVolume: .yearToDate,
         ]
         for study in TrainingStudy.allCases {
@@ -167,7 +167,7 @@ struct ChartRangeTests {
     }
 
     @Test("Favorites from earlier versions keep every choice, with the old dates mapped to a range",
-          arguments: [TrainingStudy.strength, .muscleVolume])
+          arguments: [TrainingStudy.totalLifted, .muscleVolume])
     func oldFavorites(_ study: TrainingStudy) {
         for (period, range) in Self.oldPeriods {
             let json = #"{"version":1,"charts":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","study":\#(study.rawValue),"name":"Legs","#
@@ -225,10 +225,6 @@ struct ChartRangeTests {
             let sets = history.result(for: .weeklySets, options: StudyOptions(range: range))
             if range != TrainingStudy.weeklySets.defaultRange {
                 #expect(sets.displayTitle.hasSuffix(range.label.chartTitleCased), "\(sets.displayTitle)")
-            }
-            let goal = history.result(for: .strength, options: StudyOptions(range: range))
-            if case .traces(let series, true) = goal.figure {
-                #expect(goal.dateDomain(for: series) == chosen)
             }
         }
         // A chart on its own default range keeps its plain name.

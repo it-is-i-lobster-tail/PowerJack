@@ -8,11 +8,29 @@
 import Foundation
 
 extension Workout {
+    /// Choose a lift without completing or skipping any of the exercises before it.
+    func focusExercise(_ exercise: WorkoutExercise) {
+        guard status == .active, exercise.workoutValue === self,
+              currentSet?.workoutExercise !== exercise,
+              exercise.nextSetForFocus != nil
+        else { return }
+        if exercise.syncID == nil { exercise.assignSyncIDs() }
+        focusedExerciseID = exercise.syncID
+        lastCompletionAtFocus = latestCompletedSet?.completedAt
+        TraceLog.record(.workout, "Selected exercise \(exercise.order) in \(traceDescription)")
+    }
+
     /// The set to do next: the rest of the exercise or superset in progress first, then the first one with sets
     /// waiting. A superset takes one set of each exercise in turn (see `roundOrder(of:)`).
     var currentSet: (workoutExercise: WorkoutExercise, workoutSet: WorkoutSet)? {
         guard status == .active else { return nil }
-        let inProgress = latestCompletedSet.map { [group(of: $0.workoutExercise)] } ?? []
+        let latest = latestCompletedSet
+        if let focusedExerciseID, latest?.completedAt == lastCompletionAtFocus,
+           let exercise = workoutExercises.first(where: { $0.syncID == focusedExerciseID }),
+           let set = exercise.nextSetForFocus {
+            return (exercise, set)
+        }
+        let inProgress = latest.map { [group(of: $0.workoutExercise)] } ?? []
 
         for group in inProgress + exerciseGroups {
             // Once its working sets are done, an exercise's leftover warmups aren't waiting.
@@ -110,5 +128,12 @@ extension WorkoutExercise {
     /// Every program uses this one rule, so the timer always matches the exercise's Rest Between Sets.
     var restDuration: Duration {
         shownExercise?.restDuration ?? .zero
+    }
+}
+
+private extension WorkoutExercise {
+    var nextSetForFocus: WorkoutSet? {
+        guard status == .active, !allSetsDone() else { return nil }
+        return workoutSets.first { $0.status == .active }
     }
 }
