@@ -6,13 +6,15 @@ struct ExercisesTile: View {
     let unit: WeightUnit
 
     var filter: ExerciseListFilter?
-    private var title: String { filter.map { "Estimated 1RM for \($0.name)" } ?? "Exercises" }
+    /// A search's tile names its page, as the page's own title does.
+    private var title: String { filter.map { "Exercises · \($0.name)" } ?? "Exercises" }
+    private var subtitle: String { filter == nil ? "Est. max for each" : "Most trained first" }
 
     var body: some View {
         NavigationLink(value: DataRoute.exercises(filter)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                Text("Est. max for each").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 VStack(spacing: 6) {
                     ForEach(exercises.prefix(5)) { lift in
                         HStack(spacing: 6) {
