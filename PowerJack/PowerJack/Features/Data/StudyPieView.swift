@@ -9,6 +9,8 @@ struct StudyPiesView: View {
     let compact: Bool
     /// A short explanation behind an info button beside the title. Opened pages leave it out.
     var info: String?
+    /// The page a slice opens to, when it isn't just the slice's own pie, such as Weight Moved's muscle with its chart.
+    var page: ((StudyPie.Slice) -> OpenedSlice?)?
     @State private var opened: OpenedSlice?
     /// Each pie's picked slice, by pie title.
     @State private var picked: [String: String] = [:]
@@ -20,7 +22,7 @@ struct StudyPiesView: View {
             VStack(alignment: .leading, spacing: 28) {
                 ForEach(pies, id: \.title) { pie in
                     StudyPieSection(pie: pie, selected: $picked[pie.title], info: info) {
-                        opened = OpenedSlice(name: $0.name, pie: pie.drilled(into: $0))
+                        opened = page?($0) ?? OpenedSlice(name: $0.name, pie: pie.drilled(into: $0))
                     }
                 }
                 if let note {

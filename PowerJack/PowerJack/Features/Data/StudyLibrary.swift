@@ -288,6 +288,16 @@ extension StudyHistory {
         return OpenedSlice(name: name, pie: pie, weightTrend: trend)
     }
 
+    /// The page a "By muscle" slice opens to: the muscle's lifts with their weight over time, as a search for it shows.
+    /// Nil for "Other", which opens to its muscles.
+    func weightMovedSlice(opening slice: StudyPie.Slice, options: StudyOptions) -> OpenedSlice? {
+        let parts = configured(for: options, study: .totalLifted).mainMuscleParts
+        guard let part = parts.first(where: { $0.name == slice.name }) else { return nil }
+        var options = options
+        options.muscles = part.muscles
+        return weightMovedSlice(for: slice.name, options: options)
+    }
+
     /// Weight Moved's "By muscle" pie piling up over the range, one band per drawn muscle.
     func liftedByMuscleTrend(_ pie: StudyPie, _ totals: LiftedTotals) -> WeightMovedTrend {
         let muscles = Dictionary(mainMuscleParts.map { ($0.name, $0.muscles) }) { first, _ in first }

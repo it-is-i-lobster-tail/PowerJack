@@ -188,6 +188,25 @@ struct MuscleVolumeTests {
         #expect(opened.pie.total == Double(800 * 10 + 1200 * 8 + 900 * 8 + 2000 * 10))
     }
 
+    @Test("Opening a By muscle slice shows that muscle's lifts piling up to the slice's total")
+    func weightMovedMuscleOpensBreakdown() throws {
+        let log = history([("row", "Back", 800, 10), ("pulldown", "Back", 1200, 8), ("bench", "Chest", 1850, 5),
+                           ("calf raise", "Calves", 100, 2), ("wrist curl", "Forearms", 100, 2)])
+        let options = StudyOptions(range: .yearToDate)
+        let history = log.configured(for: options, study: .totalLifted)
+        let pie = try #require(history.liftedByMuscle(history.liftedTotals().sessions))
+        let back = try #require(pie.slice(named: "Back"))
+        let opened = try #require(log.weightMovedSlice(opening: back, options: options))
+        #expect(opened.name == "Back")
+        #expect(opened.pie.title == "By exercise")
+        #expect(opened.pie.total == back.value)
+        expectCumulative(try #require(opened.weightTrend), opened.pie, total: Int(back.value))
+        // The same page a search for the muscle opens.
+        #expect(opened == log.weightMovedSlice(for: "Back", options: StudyOptions(range: .yearToDate, muscles: [.back])))
+        // "Other" keeps opening to the muscles it holds.
+        #expect(log.weightMovedSlice(opening: try #require(pie.drawn.first { $0.name == StudyPie.other }), options: options) == nil)
+    }
+
     @Test("By default the pies split by muscle group, with the top group's share on the tile")
     func defaultGroups() throws {
         let result = mixed.result(for: .muscleVolume)
