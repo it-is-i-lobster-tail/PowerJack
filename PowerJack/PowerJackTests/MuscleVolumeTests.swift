@@ -119,7 +119,7 @@ struct MuscleVolumeTests {
         #expect(result.setVolumeRows.count == 7)
         // With nothing chosen, the headline is every muscle's sets together.
         #expect(result.headline == "\((8 / result.setVolumeWeeks).studyNumber) sets a week")
-        #expect(result.subject?.hasPrefix("All muscles · ") == true)
+        #expect(result.subject?.hasPrefix("Average · ") == true)
         // Each muscle's page lists its lifts. Abs and obliques share Core.
         #expect(result.setVolumeLifts["Quads"]?.slices.map(\.name) == ["squat"])
         #expect(result.setVolumeLifts["Core"]?.slices.map(\.name) == ["plank"])

@@ -141,7 +141,7 @@ extension StudyHistory {
                 let perWeek = (pie.total / weeks).studyNumber
                 result.headline = "\(perWeek) \(perWeek == "1" ? "set" : "sets") a week"
             }
-            result.subject = "All muscles · \(rangeLabel)"
+            result.subject = "Average · \(rangeLabel)"
         }
         return result
     }
