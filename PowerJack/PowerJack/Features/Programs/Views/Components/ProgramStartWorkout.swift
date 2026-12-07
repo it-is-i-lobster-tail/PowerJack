@@ -27,23 +27,28 @@ struct ProgramStartWorkout: View {
 
     private func startWorkout() {
         guard !isOpening else { return }
+        isOpening = true
+        Task {
+            await Self.open(workout, in: program, context: modelContext, router: router)
+            isOpening = false
+        }
+    }
+
+    /// Starts `workout` if it hasn't started, then opens it, here and on the watch.
+    static func open(_ workout: Workout, in program: Program, context: ModelContext, router: ProgramsRouter) async {
         let isStarting = workout.status == .planned && workout.locked
         if isStarting {
             HintOccasion.workoutStarted(weekNumber: program.weekNumber(containing: workout), workout: workout)
             program.prepareToStart(workout)
             workout.startAndCascade()
-            modelContext.saveTraced("workout started")
+            context.saveTraced("workout started")
         }
-        isOpening = true
-        Task {
-            // Health asks here, the first time, rather than in the middle of a set.
-            if isStarting, HealthAccess.isAvailable {
-                try? await HealthAccess.request()
-                await LiftingLevel.refreshFromHealth()
-            }
-            WorkoutMirroring.shared.openOnWatch()
-            router.showSession(program)
-            isOpening = false
+        // Health asks here, the first time, rather than in the middle of a set.
+        if isStarting, HealthAccess.isAvailable {
+            try? await HealthAccess.request()
+            await LiftingLevel.refreshFromHealth()
         }
+        WorkoutMirroring.shared.openOnWatch()
+        router.showSession(program)
     }
 }

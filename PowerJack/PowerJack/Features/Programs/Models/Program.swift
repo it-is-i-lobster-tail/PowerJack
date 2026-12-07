@@ -189,7 +189,7 @@ extension Program {
         ownWeek(containing: workout) ?? travelProgram(holding: workout)?.ownWeek(containing: workout)
     }
 
-    private func ownWeek(containing workout: Workout) -> ProgramWeek? {
+    func ownWeek(containing workout: Workout) -> ProgramWeek? {
         programWeeks.first { week in week.workouts.contains { $0 === workout } }
     }
 
