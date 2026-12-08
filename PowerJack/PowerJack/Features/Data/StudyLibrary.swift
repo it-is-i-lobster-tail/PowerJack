@@ -36,7 +36,7 @@ extension StudyHistory {
         case .workouts: workoutsPerWeek(id)
         case .changes: repChanges(id)
         case .muscleVolume: muscleVolume(id)
-        case .strength, .totalLifted: strength(id)
+        case .totalLifted: totalLifted(id)
         }
     }
 
@@ -86,12 +86,14 @@ extension StudyHistory {
 extension StudyHistory {
     private func exerciseVolume(_ id: TrainingStudy, focus: StudySearchFocus) -> StudyResult {
         let sets = id == .weeklySets
+        // Sets count the lifts that assist the muscle too, at their share. Reps count main-muscle lifts only.
         let matches = sessions.filter { session in
-            includes(session.date) && session.date <= today && session.primary.map(focus.muscles.contains) == true
+            includes(session.date) && session.date <= today
+                && (sets ? session.sets(for: focus.muscles) > 0 : session.primary.map(focus.muscles.contains) == true)
         }
         let pie = liftPie(matches, title: sets ? "Total sets" : "Reps") { session in
-            if sets { return session.done.count }
-            return session.timed ? 0 : session.done.compactMap(\.reps).reduce(0, +)
+            if sets { return session.sets(for: focus.muscles) }
+            return session.timed ? 0 : Double(session.done.compactMap(\.reps).reduce(0, +))
         }
         let title = focus.name + (sets ? " sets per week by exercise" : " reps by exercise")
         var result = StudyResult(id: id, scope: rangeLabel, figure: pie.slices.isEmpty ? nil : .pies([pie], note: nil))
@@ -106,34 +108,44 @@ extension StudyHistory {
     private var volumeWeeks: Double { max(1, Double(days(span.start, span.end)) / 7) }
 
     /// Each muscle's working sets per week, averaged over the chosen dates, and the sets' split between
-    /// main muscles. Each set counts once, for its lift's main muscle.
+    /// muscles. A set counts whole for its lift's main muscle and in part for each muscle it assists.
     fileprivate func weeklySets(_ id: TrainingStudy) -> StudyResult {
         let parts = mainMuscleParts
+        let muscles = parts.flatMap(\.muscles)
         let matches = sessions.filter {
-            includes($0.date) && $0.date <= today && exerciseMatches($0) && !$0.done.isEmpty
-                && $0.primary.map { muscle in parts.contains { $0.muscles.contains(muscle) } } == true
+            includes($0.date) && $0.date <= today && exerciseMatches($0) && $0.sets(for: muscles) > 0
         }
-        let pie = mainMusclePie("Total sets", .count, matches) { $0.done.count }
+        let pie = musclePie("Total sets", .count, parts: parts, straightToLifts: true, matches,
+                            credit: { $0.sets(for: $1) })
         // A history shorter than a week still counts as one week, so a first workout isn't multiplied up.
         let weeks = volumeWeeks
         let rows = DataSummary.setsByMuscle(matches).compactMap { muscle, sets -> SetVolumeRow? in
             guard let group = parts.first(where: { $0.muscles.contains(muscle) })?.name else { return nil }
-            return SetVolumeRow(muscle: muscle, perWeek: Double(sets) / weeks, group: group)
+            return SetVolumeRow(muscle: muscle, perWeek: sets / weeks, group: group)
         }
         .sorted { ($0.perWeek, $1.muscle.rawValue) > ($1.perWeek, $0.muscle.rawValue) }
 
-        let name = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty ? muscleLabel(Muscle.allCases, "") : "All muscles"
+        let filtered = !options.muscles.isEmpty || !options.exerciseKeys.isEmpty
+        let name = filtered ? muscleLabel(Muscle.allCases, "") : "All muscles"
         var result = StudyResult(id: id, scope: "\(name) · \(rangeLabel)", figure: rows.isEmpty ? nil : .pies([pie], note: nil))
         result.setVolumeRows = rows
         result.setVolumeWeeks = weeks
         result.setVolumeLifts = Dictionary(uniqueKeysWithValues: parts.map { part in
-            (part.name, liftPie(matches.filter { $0.primary.map(part.muscles.contains) == true }) { $0.done.count })
+            (part.name, liftPie(matches.filter { $0.sets(for: part.muscles) > 0 }) { $0.sets(for: part.muscles) })
         })
         result.summary = "\(pie.totalText) working sets, \((pie.total / weeks).studyNumber) a week."
-        if let top = rows.first {
-            result.headline = "\(top.muscle.rawValue.capitalized) \(top.perWeek.studyNumber) a week"
+        if filtered {
+            if let top = rows.first {
+                result.headline = "\(top.muscle.rawValue.capitalized) \(top.perWeek.studyNumber) a week"
+            }
+            result.subject = "Most sets · \(rangeLabel)"
+        } else {
+            if !rows.isEmpty {
+                let perWeek = (pie.total / weeks).studyNumber
+                result.headline = "\(perWeek) \(perWeek == "1" ? "set" : "sets") a week"
+            }
+            result.subject = "Average · \(rangeLabel)"
         }
-        result.subject = "Most sets · \(rangeLabel)"
         return result
     }
 
@@ -349,9 +361,9 @@ extension StudyHistory {
     }
 
     /// One total split between lifts, largest first, each lift with its own color, titled by the group it splits.
-    func liftPie(_ sessions: [StudySession], title: String = "Total sets", value: (StudySession) -> Int) -> StudyPie {
+    func liftPie(_ sessions: [StudySession], title: String = "Total sets", value: (StudySession) -> Double) -> StudyPie {
         let lifts = Dictionary(grouping: sessions, by: \.key).values.compactMap { lift -> StudyPie.Slice? in
-            let total = Double(lift.reduce(0) { $0 + value($1) })
+            let total = lift.reduce(0) { $0 + value($1) }
             return total > 0 ? StudyPie.Slice(name: lift[0].name, value: total, text: StudyPie.Measure.count.exact(total)) : nil
         }
         let sorted = lifts.sorted { ($0.value, $1.name) > ($1.value, $0.name) }
@@ -364,13 +376,22 @@ extension StudyHistory {
 
     /// One total split between `parts`, each part split into its muscles and then its lifts, largest first.
     /// With `straightToLifts`, each part splits into its lifts alone, even a part that holds one lift.
-    /// A part keeps its color in every donut.
+    /// A part keeps its color in every donut. Each session's value goes to its lift's main muscle.
     func musclePie(_ title: String, _ measure: StudyPie.Measure, parts: [(name: String, muscles: [Muscle])],
                    straightToLifts: Bool = false,
                    _ sessions: [StudySession], value: (StudySession) -> Int) -> StudyPie {
-        func slice(_ name: String, _ sessions: [StudySession], color: Int?, parts: [StudyPie.Slice],
+        musclePie(title, measure, parts: parts, straightToLifts: straightToLifts, sessions, credit: { session, muscles in
+            session.primary.map(muscles.contains) == true ? Double(value(session)) : 0
+        })
+    }
+
+    /// The same split, where `credit` says how much of a session goes to the given muscles.
+    func musclePie(_ title: String, _ measure: StudyPie.Measure, parts: [(name: String, muscles: [Muscle])],
+                   straightToLifts: Bool = false, _ sessions: [StudySession],
+                   credit: (StudySession, [Muscle]) -> Double) -> StudyPie {
+        func slice(_ name: String, _ sessions: [StudySession], muscles: [Muscle], color: Int?, parts: [StudyPie.Slice],
                    skipsLoneSplit: Bool = true) -> StudyPie.Slice? {
-            let total = Double(sessions.reduce(0) { $0 + value($1) })
+            let total = sessions.reduce(0) { $0 + credit($1, muscles) }
             guard total > 0 else { return nil }
             // A split into one slice says nothing, so skip to the level under it: Chest goes straight to its lifts.
             return StudyPie.Slice(name: name, value: total, text: measure.exact(total), color: color,
@@ -379,8 +400,10 @@ extension StudyHistory {
         func largestFirst(_ slices: [StudyPie.Slice]) -> [StudyPie.Slice] {
             slices.sorted { ($0.value, $1.name) > ($1.value, $0.name) }
         }
-        func lifts(_ sessions: [StudySession]) -> [StudyPie.Slice] {
-            let lifts = Dictionary(grouping: sessions, by: \.key).values.compactMap { slice($0[0].name, $0, color: nil, parts: []) }
+        func lifts(_ sessions: [StudySession], _ muscles: [Muscle]) -> [StudyPie.Slice] {
+            let lifts = Dictionary(grouping: sessions, by: \.key).values.compactMap {
+                slice($0[0].name, $0, muscles: muscles, color: nil, parts: [])
+            }
             return largestFirst(lifts).enumerated().map { index, lift in
                 var lift = lift
                 lift.color = index
@@ -388,13 +411,16 @@ extension StudyHistory {
             }
         }
         let slices = parts.enumerated().compactMap { index, part in
-            let own = sessions.filter { $0.primary.map(part.muscles.contains) == true }
-            if straightToLifts { return slice(part.name, own, color: index, parts: lifts(own), skipsLoneSplit: false) }
-            let split = part.muscles.count == 1 ? lifts(own) : part.muscles.enumerated().compactMap { index, muscle in
-                let mine = own.filter { $0.primary == muscle }
-                return slice(muscle.rawValue.capitalized, mine, color: index, parts: lifts(mine))
+            let own = sessions.filter { credit($0, part.muscles) > 0 }
+            if straightToLifts {
+                return slice(part.name, own, muscles: part.muscles, color: index, parts: lifts(own, part.muscles),
+                             skipsLoneSplit: false)
             }
-            return slice(part.name, own, color: index, parts: largestFirst(split))
+            let split = part.muscles.count == 1 ? lifts(own, part.muscles) : part.muscles.enumerated().compactMap { index, muscle in
+                let mine = own.filter { credit($0, [muscle]) > 0 }
+                return slice(muscle.rawValue.capitalized, mine, muscles: [muscle], color: index, parts: lifts(mine, [muscle]))
+            }
+            return slice(part.name, own, muscles: part.muscles, color: index, parts: largestFirst(split))
         }
         return StudyPie(title: title, slices: largestFirst(slices), measure: measure)
     }
