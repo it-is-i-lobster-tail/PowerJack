@@ -507,7 +507,7 @@ struct MusclePage: View {
             if !summary.lifts.isEmpty { lifts(summary) }
         }
         .navigationTitle(DataFormat.muscle(muscle))
-        .navigationSubtitle("Sets where it's the main muscle")
+        .navigationSubtitle("Includes lifts that assist it")
         .accessibilityIdentifier("data.muscle")
     }
 
@@ -520,13 +520,13 @@ struct MusclePage: View {
     @ViewBuilder private func header(_ summary: MuscleSummary) -> some View {
         if let week = reading(summary) {
             VStack(alignment: .leading, spacing: 2) {
-                BigNumber(value: "\(week.sets)", unit: week.sets == 1 ? "set" : "sets")
+                BigNumber(value: week.sets.studyNumber, unit: week.sets == 1 ? "set" : "sets")
                 Text("Week of \(week.start.formatted(.dateTime.month(.abbreviated).day().year()))")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         } else if let week = summary.weeks.last {
             VStack(alignment: .leading, spacing: 2) {
-                BigNumber(value: "\(week.sets)", unit: week.sets == 1 ? "set this week" : "sets this week")
+                BigNumber(value: week.sets.studyNumber, unit: week.sets == 1 ? "set this week" : "sets this week")
                 if let usual = summary.usual {
                     Text("Usual week \(usual.studyNumber)").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -574,7 +574,7 @@ struct MusclePage: View {
                         HStack {
                             Text(lift.name).multilineTextAlignment(.leading)
                             Spacer()
-                            Text("\(lift.sets) \(lift.sets == 1 ? "set" : "sets")").foregroundStyle(.secondary).monospacedDigit()
+                            Text("\(lift.sets.studyNumber) \(lift.sets == 1 ? "set" : "sets")").foregroundStyle(.secondary).monospacedDigit()
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                         }
                         .frame(minHeight: 44)
