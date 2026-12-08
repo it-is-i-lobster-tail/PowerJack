@@ -9,6 +9,8 @@ struct StudyPiesView: View {
     let compact: Bool
     /// A short explanation behind an info button beside the title. Opened pages leave it out.
     var info: String?
+    /// The page a slice opens to, when it isn't just the slice's own pie, such as Weight Moved's muscle with its chart.
+    var page: ((StudyPie.Slice) -> OpenedSlice?)?
     @State private var opened: OpenedSlice?
     /// Each pie's picked slice, by pie title.
     @State private var picked: [String: String] = [:]
@@ -20,7 +22,7 @@ struct StudyPiesView: View {
             VStack(alignment: .leading, spacing: 28) {
                 ForEach(pies, id: \.title) { pie in
                     StudyPieSection(pie: pie, selected: $picked[pie.title], info: info) {
-                        opened = OpenedSlice(name: $0.name, pie: pie.drilled(into: $0))
+                        opened = page?($0) ?? OpenedSlice(name: $0.name, pie: pie.drilled(into: $0))
                     }
                 }
                 if let note {
@@ -58,9 +60,11 @@ struct OpenedSlice: Hashable {
     }
 }
 
+/// Weight moved piling up over a range, one band per pie slice. Each band only rises, and the stack ends on the pie's total.
 struct WeightMovedTrend: Hashable {
     struct Series: Hashable {
         let slice: StudyPie.Slice
+        /// Running totals, one per date.
         let values: [Double]
     }
 
@@ -68,6 +72,9 @@ struct WeightMovedTrend: Hashable {
     let range: DateInterval
     let unit: WeightUnit
     let series: [Series]
+
+    /// The top of the stack on the last date.
+    var total: Double { series.reduce(0) { $0 + ($1.values.last ?? 0) } }
 }
 
 private struct WeightMovedBreakdown: View {
@@ -76,8 +83,6 @@ private struct WeightMovedBreakdown: View {
     let trend: WeightMovedTrend
     @State private var selected: String?
     @State private var opened: OpenedSlice?
-    @Environment(\.colorScheme) private var scheme
-    @ScaledMetric(relativeTo: .caption) private var chartHeight = 155.0
 
     var body: some View {
         ScrollView {
@@ -85,7 +90,7 @@ private struct WeightMovedBreakdown: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Weight over time").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                     Text(pie.measure.exact(pie.total)).font(.title2.bold())
-                    weightChart
+                    WeightMovedChart(trend: trend, pie: pie, selected: selected)
                 }
                 Divider()
                 StudyPieSection(pie: pie, selected: $selected) { slice in
@@ -105,31 +110,38 @@ private struct WeightMovedBreakdown: View {
             .navigationBarTitleDisplayMode(.inline)
         }
     }
+}
 
-    private var weightChart: some View {
+/// The stacked "Weight over time" chart: each band a pie slice in its color, rising to the pie's total.
+struct WeightMovedChart: View {
+    let trend: WeightMovedTrend
+    let pie: StudyPie
+    /// The pie's picked slice. The other bands fade.
+    var selected: String?
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .caption) private var chartHeight = 155.0
+
+    var body: some View {
         Chart {
             ForEach(trend.series.indices, id: \.self) { index in
                 let series = trend.series[index]
                 let ink = pie.ink(series.slice, scheme)
                 let opacity = selected == nil || pie.isPicked(series.slice, by: selected) ? 1.0 : 0.22
                 ForEach(trend.dates.indices, id: \.self) { point in
-                    if trend.dates.count == 1 {
-                        BarMark(x: .value("Date", trend.dates[point]),
-                                y: .value("Weight", series.values[point]), width: .ratio(0.55))
-                            .foregroundStyle(ink).opacity(opacity)
-                    } else {
-                        AreaMark(x: .value("Date", trend.dates[point]),
-                                 y: .value("Weight", series.values[point]),
-                                 series: .value("Exercise", index), stacking: .standard)
-                            .interpolationMethod(.monotone)
-                            .foregroundStyle(ink).opacity(opacity)
-                            .accessibilityLabel(series.slice.name)
-                    }
+                    AreaMark(x: .value("Date", trend.dates[point]),
+                             y: .value("Weight", series.values[point]),
+                             series: .value("Exercise", index), stacking: .standard)
+                        // Monotone never swings below a point, so the running totals only rise.
+                        .interpolationMethod(.monotone)
+                        .foregroundStyle(ink).opacity(opacity)
+                        .accessibilityLabel(series.slice.name)
                 }
             }
         }
         .chartLegend(.hidden)
         .chartXScale(domain: trend.range.start...trend.range.end)
+        // Headroom over the total, so the top of the stack never touches the edge.
+        .chartYScale(domain: 0...max(1, trend.total * 1.1))
         .chartYAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { tick in
                 AxisGridLine()

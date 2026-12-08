@@ -746,14 +746,14 @@ extension FAQ {
                 answer: [
                     "Tap a slice, or its row in the table, to see its share in the middle. Tap it again to open it, like a muscle into its exercises. Tap empty space to clear it.",
                     .screenshot(.init(image: "FAQ/pie", description: "A pie chart, with one slice picked and circled.")),
-                    "When you open a Weight Moved result from a muscle search, tap an exercise in the pie or list to highlight its matching band in the weight chart above. The top of the chart still shows the total weight moved over time.",
+                    "On Weight Moved, tap a muscle twice, or search for one, to open its exercises. Tap an exercise in the pie or list to highlight its band in the weight chart above. The chart adds up as the dates go by, so it ends on the total weight moved.",
                     "Drag around the pie to pick the slice at twelve o’clock. Release slowly to leave it there, or flick to let it coast. Each divider slows the spin a little as it passes the top. Touch the ring to stop it. Tap the expand button to see it full screen.",
                 ]
             ),
             Entry(
                 question: "What do the charts show?",
                 answer: [
-                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. A set counts fully for the muscle it mainly works and as half a set for each muscle it also works. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. Tap the new records count near the top of the Data tab to see records earned in the last 30 days.",
+                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. A set counts fully for the muscle it mainly works and as half a set for each muscle it also works. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved, split by muscle, and how it added up over the dates. Tap the new records count near the top of the Data tab to see records earned in the last 30 days.",
                     .screenshot(.init(image: "FAQ/chart-gallery", description: "The Data tab's chart tiles, circled.")),
                     "Search for a muscle and volume, like “back volume,” to see which exercises contributed the most reps and sets per week. Tap either preview for the full breakdown. Tap Weight Moved for Back to see how much weight each exercise contributed over the selected dates.",
                     "Open any chart to see it bigger, change its dates, or star it to keep it in Favorites.",
