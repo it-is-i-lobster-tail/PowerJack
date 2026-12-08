@@ -293,23 +293,49 @@ extension StudyHistory {
             exercise.color = index
             return exercise
         }, measure: breakdown.measure)
-        let grain = StudyTimeline.unit(forWeekly: totals.range, series: pie.drawn.count)
-        let timeline = StudyTimeline(range: totals.range, unit: grain, calendar: calendar)
         let sessions = totals.sessions.filter { $0.primary.map(options.muscles.contains) == true }
-        let lifts = Dictionary(grouping: sessions, by: \.key)
-        let sessionsByName = Dictionary(grouping: lifts.values) { $0[0].name }
-        let series = pie.drawn.map { slice in
-            let names = slice.parts.isEmpty ? [slice.name] : slice.parts.map(\.name)
-            let sessions = names.flatMap { sessionsByName[$0, default: []].flatMap { $0 } }
-            let byBucket = Dictionary(grouping: sessions) { timeline.bucket(containing: $0.date)?.interval.start }
-            return WeightMovedTrend.Series(slice: slice, values: timeline.buckets.map { bucket in
-                let tenths = byBucket[bucket.interval.start, default: []].reduce(0) { $0 + TotalLifted.tenths($1) }
-                return unit.value(fromTenthsPounds: tenths)
-            })
+        // A lift's slice is named after its first set, so group the same way.
+        let sessionsByName = Dictionary(grouping: Dictionary(grouping: sessions, by: \.key).values) { $0[0].name }
+        let trend = weightMovedTrend(pie, range: totals.range) { sessionsByName[$0.name, default: []].flatMap { $0 } }
+        return OpenedSlice(name: name, pie: pie, weightTrend: trend)
+    }
+
+    /// The page a "By muscle" slice opens to: the muscle's lifts with their weight over time, as a search for it shows.
+    /// Nil for "Other", which opens to its muscles.
+    func weightMovedSlice(opening slice: StudyPie.Slice, options: StudyOptions) -> OpenedSlice? {
+        let parts = configured(for: options, study: .totalLifted).mainMuscleParts
+        guard let part = parts.first(where: { $0.name == slice.name }) else { return nil }
+        var options = options
+        options.muscles = part.muscles
+        return weightMovedSlice(for: slice.name, options: options)
+    }
+
+    /// Weight Moved's "By muscle" pie piling up over the range, one band per drawn muscle.
+    func liftedByMuscleTrend(_ pie: StudyPie, _ totals: LiftedTotals) -> WeightMovedTrend {
+        let muscles = Dictionary(mainMuscleParts.map { ($0.name, $0.muscles) }) { first, _ in first }
+        return weightMovedTrend(pie, range: totals.range) { slice in
+            totals.sessions.filter { $0.primary.map(muscles[slice.name, default: []].contains) == true }
         }
-        return OpenedSlice(name: name, pie: pie, weightTrend: WeightMovedTrend(
-            dates: timeline.buckets.map { $0.interval.start.addingTimeInterval($0.interval.duration / 2) },
-            range: timeline.range, unit: unit, series: series))
+    }
+
+    /// Each drawn slice's weight added up over `range`, so the stack rises to the pie's total on the last date.
+    /// The line starts at zero on the range's first day, and each later point is everything lifted before its bucket ends.
+    /// `sessions` gives one slice's sets; "Other" gathers the slices it holds.
+    func weightMovedTrend(_ pie: StudyPie, range: DateInterval,
+                          sessions: (StudyPie.Slice) -> [StudySession]) -> WeightMovedTrend {
+        let grain = StudyTimeline.unit(forWeekly: range, series: pie.drawn.count)
+        let ends = StudyTimeline(range: range, unit: grain, calendar: calendar).buckets.map { min($0.interval.end, range.end) }
+        let series = pie.drawn.map { slice in
+            let leaves = slice.name == StudyPie.other ? slice.parts : [slice]
+            let sets = leaves.flatMap(sessions)
+            let values = ends.indices.map { index in
+                // The last point takes every set, so the stack always ends on the total.
+                let counted = index == ends.count - 1 ? sets : sets.filter { $0.date < ends[index] }
+                return unit.value(fromTenthsPounds: counted.reduce(0) { $0 + TotalLifted.tenths($1) })
+            }
+            return WeightMovedTrend.Series(slice: slice, values: [0] + values)
+        }
+        return WeightMovedTrend(dates: [range.start] + ends, range: range, unit: unit, series: series)
     }
 
     /// Reps in the chosen dates, split between muscle groups, or between the chosen muscles.
