@@ -32,7 +32,7 @@ struct DataSummary {
 
     struct MuscleWeek: Identifiable {
         let muscle: Muscle
-        let sets: Int
+        let sets: Double
         let usual: Double
         /// Under half the usual sets on the week's last day.
         let isBehind: Bool
@@ -189,26 +189,27 @@ struct DataSummary {
     private static func muscles(window: [StudySession], thisWeek: [StudySession], activeWeeks: [Date],
                                 recentStart: Date, all: [StudySession], behind: Bool,
                                 weeks: TrainingWeeks) -> [MuscleWeek] {
-        let trainedLately = Set(all.filter { $0.date >= recentStart }.compactMap(\.primary))
+        let trainedLately = Set(all.filter { $0.date >= recentStart }.flatMap(\.creditedMuscles))
         let now = setsByMuscle(thisWeek)
-        var perWeek: [Muscle: [Date: Int]] = [:]
+        var perWeek: [Muscle: [Date: Double]] = [:]
         for session in window {
-            guard let muscle = session.primary else { continue }
-            perWeek[muscle, default: [:]][weeks.start(of: session.date), default: 0] += session.done.count
+            for muscle in session.creditedMuscles {
+                perWeek[muscle, default: [:]][weeks.start(of: session.date), default: 0] += session.sets(for: [muscle])
+            }
         }
         let rows = trainedLately.map { muscle -> MuscleWeek in
-            let usual = Usual.median(activeWeeks.map { Double(perWeek[muscle]?[$0] ?? 0) }) ?? 0
+            let usual = Usual.median(activeWeeks.map { perWeek[muscle]?[$0] ?? 0 }) ?? 0
             let sets = now[muscle] ?? 0
-            return MuscleWeek(muscle: muscle, sets: sets, usual: usual, isBehind: behind && Double(sets) < usual / 2)
+            return MuscleWeek(muscle: muscle, sets: sets, usual: usual, isBehind: behind && sets < usual / 2)
         }
         return Array(rows.sorted { ($0.usual, $0.sets, $1.muscle.rawValue) > ($1.usual, $1.sets, $0.muscle.rawValue) }
             .prefix(maxMuscles))
     }
 
-    /// Completed working sets, each counted once for its lift's primary muscle.
-    static func setsByMuscle(_ sessions: [StudySession]) -> [Muscle: Int] {
+    /// Completed working sets per muscle: whole for each lift's main muscle, in part for each muscle it assists.
+    static func setsByMuscle(_ sessions: [StudySession]) -> [Muscle: Double] {
         sessions.reduce(into: [:]) { counts, session in
-            if let muscle = session.primary { counts[muscle, default: 0] += session.done.count }
+            for muscle in session.creditedMuscles { counts[muscle, default: 0] += session.sets(for: [muscle]) }
         }
     }
 }

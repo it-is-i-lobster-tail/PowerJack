@@ -40,7 +40,7 @@ enum TrainingStudy: Int, CaseIterable, Identifiable {
     /// One plain sentence on what the chart shows, counting each `grain`, such as "day".
     func explanation(each grain: String) -> String {
         switch self {
-        case .weeklySets: "Each muscle's working sets per week on average, counted once for each lift's main muscle."
+        case .weeklySets: "Each muscle's working sets per week on average, with half a set for each muscle a lift assists."
         case .repRanges: "Each muscle's share of your reps, the change from the period before, and how its sets split between rep ranges."
         case .workouts: "How many workouts you finished each \(grain)."
         case .totalLifted: "All the weight you moved in working sets: weight × reps, added up."
@@ -122,10 +122,10 @@ struct StudyPie: Hashable {
         /// Seconds, shown as "1h 5m".
         case time
 
-        /// "1,240" or "38,500 lb".
+        /// "1,240", "11.5" or "38,500 lb".
         func exact(_ value: Double) -> String {
             switch self {
-            case .count: Int(value).formatted()
+            case .count: value.studyNumber
             case .weight(let unit): TotalLifted.exact(Int(value), unit)
             case .time: WorkoutTime.text(minutes: value / 60)
             }
@@ -134,7 +134,7 @@ struct StudyPie: Hashable {
         /// Short enough for the middle of the donut: "1,240" or "86K lb".
         func short(_ value: Double) -> String {
             switch self {
-            case .count: Int(value).formatted()
+            case .count: value.studyNumber
             case .weight(let unit): TotalLifted.compact(Int(value), unit)
             case .time: WorkoutTime.text(minutes: value / 60)
             }
