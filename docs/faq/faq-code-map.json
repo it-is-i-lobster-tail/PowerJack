@@ -50,7 +50,7 @@
         "lines": "strength focus|hypertrophy focus|2nd, 4th"
       }
     ],
-    "fingerprint": "2ec48249ddb8e59c"
+    "fingerprint": "acc79a4a65db454d"
   },
   "What's the difference between a template and a program?": {
     "code": [
@@ -76,7 +76,7 @@
         "file": "PowerJack/PowerJack/Features/Templates/Views/Components/SupersetBuilder.swift"
       }
     ],
-    "fingerprint": "b6d0f570845e82cd"
+    "fingerprint": "6569b95afbbb3daf"
   },
   "What happens during a workout?": {
     "code": [
@@ -362,7 +362,7 @@
         "lines": "struct PowerJackChart|Flow"
       }
     ],
-    "fingerprint": "9471a8a1e4611b36"
+    "fingerprint": "2c3f4771193da07c"
   },
   "When will my Hypertrophy lift gain weight instead of reps?": {
     "code": [
@@ -481,7 +481,7 @@
         "lines": "Note"
       }
     ],
-    "fingerprint": "23f33f6eb16c6897"
+    "fingerprint": "1f7fee1146948064"
   },
   "Can I change an exercise's rep range or rest?": {
     "code": [
@@ -590,7 +590,39 @@
         "lines": "Edit Days"
       }
     ],
-    "fingerprint": "8870cb4d33df4552"
+    "fingerprint": "3e896d468d188ece"
+  },
+  "How do I swap two days?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/SwapDayMenu.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/Drafts/TemplateProgramDraft.swift",
+        "lines": "swapTemplateWorkouts"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramLayoutView.swift",
+        "lines": "unswappableDays"
+      }
+    ],
+    "fingerprint": "cfeb893aef2629e4"
+  },
+  "Can I do a later day's workout early?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Program+DoNow.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/Components/ProgramDaySummary.swift",
+        "lines": "Do Workout Now|Swap Days for Good|Just This Week|alert"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/ProgramWeek.swift",
+        "lines": "daysInHomeOrder|returnDaysHome"
+      }
+    ],
+    "fingerprint": "b6692e0cdbdcf38a"
   },
   "Can PowerJack build a template for me?": {
     "code": [

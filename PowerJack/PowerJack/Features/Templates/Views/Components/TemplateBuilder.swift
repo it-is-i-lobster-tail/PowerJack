@@ -22,6 +22,8 @@ struct TemplateBuilder: View {
     private let loggedExercises: Set<UUID>
     /// A running program's days each keep at least one exercise, since a workout can't run empty.
     private let keepsOneExercisePerDay: Bool
+    /// Days that can't be swapped, with why, like a running program's day with logged sets.
+    private let unswappableDays: [Int: String]
     @State private var options: [BrowserOption]
     @State private var selection: BrowserOption
     @State private var isShowingWorkoutExerciseSheet = false
@@ -40,6 +42,7 @@ struct TemplateBuilder: View {
         dayNotes: [Int: String] = [:],
         loggedExercises: Set<UUID> = [],
         keepsOneExercisePerDay: Bool = false,
+        unswappableDays: [Int: String] = [:],
         firstDay: Int = 0
     ) {
         let dayCount = draft.wrappedValue.workoutsPerWeek ?? 3
@@ -56,6 +59,7 @@ struct TemplateBuilder: View {
         self.dayNotes = dayNotes
         self.loggedExercises = loggedExercises
         self.keepsOneExercisePerDay = keepsOneExercisePerDay
+        self.unswappableDays = unswappableDays
         _options = State(initialValue: initialOptions)
         // The day it opens on, like the first one Fill the Rest built.
         _selection = State(initialValue: initialOptions.indices.contains(firstDay) ? initialOptions[firstDay] : initialOptions[0])
@@ -162,6 +166,17 @@ struct TemplateBuilder: View {
             }
         }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                SwapDayMenu(
+                    options: options.filter { lockedDays[$0.index] == nil },
+                    selection: $selection,
+                    draft: $draft,
+                    fixedDays: unswappableDays
+                )
+            }
+
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+
             ToolbarItem(placement: .topBarTrailing) {
                 CopyDayMenu(
                     options: options.filter { lockedDays[$0.index] == nil },

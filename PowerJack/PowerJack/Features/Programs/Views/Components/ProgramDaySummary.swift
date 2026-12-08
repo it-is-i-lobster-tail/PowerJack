@@ -33,6 +33,7 @@ struct ProgramDaySummary: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.Key.weightUnit) private var unit = WeightUnit.deviceDefault
     @State private var pace = SetPace.defaults
+    @State private var isAskingToDoNow = false
 
     private struct Row: Identifiable {
         let id: Int
@@ -41,6 +42,13 @@ struct ProgramDaySummary: View {
     }
 
     private var isDone: Bool { day.workout?.status == .complete }
+
+    /// The workout up next, when this day is a later one this week that can be done now instead.
+    private var upNext: Workout? { day.workout.flatMap(program.upNext(before:)) }
+
+    private func dayNumber(of workout: Workout) -> Int {
+        (program.ownWeek(containing: workout)?.workouts.firstIndex { $0 === workout } ?? 0) + 1
+    }
 
     var body: some View {
         NavigationStack {
@@ -90,11 +98,44 @@ struct ProgramDaySummary: View {
                     }
                     .buttonStyle(.glass)
                     .padding(LayoutMetrics.sectionSpacing)
+                } else if let next = upNext, let workout = day.workout {
+                    Button {
+                        isAskingToDoNow = true
+                    } label: {
+                        Text("Do Workout Now")
+                            .font(.title3)
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .padding(LayoutMetrics.sectionSpacing)
+                    // An alert sits in the middle of the screen, so it reads the same at any sheet height.
+                    .alert("Do Day \(day.dayIndex + 1) now?", isPresented: $isAskingToDoNow) {
+                        Button("Swap Days for Good") {
+                            open(program.swapForGood(workout))
+                        }
+                        Button("Just This Week") {
+                            open(program.swapForThisWeek(workout))
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Day \(dayNumber(of: next)) is up next.")
+                    }
                 }
             }
         }
         .presentationDetents([.medium, .large])
+        // A swipe scrolls the list at the medium height too, so its last row can clear the button bar.
+        .presentationContentInteraction(.scrolls)
         .task { pace = SetPace(learningFrom: modelContext) }
+    }
+
+    /// Closes the sheet and starts `workout` the way Start Workout does.
+    private func open(_ workout: Workout?) {
+        guard let workout else { return }
+        dismiss()
+        Task {
+            await ProgramStartWorkout.open(workout, in: program, context: modelContext, router: router)
+        }
     }
 
     /// "Done · Mon, Nov 30 · 52 min", "Up next · About 50 min", or "Planned".
