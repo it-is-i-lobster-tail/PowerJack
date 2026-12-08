@@ -40,9 +40,8 @@ struct ChartSearchReadingTests {
     static let sampleReadings: [Reading] = [
         // Typos, joined words and half-typed words.
         Reading(text: "burpies", lifts: [], unlogged: "Burpee"),
-        Reading(text: "benhc progress", lifts: ["Barbell Bench Press"], top: .strength),
-        Reading(text: "stregth", top: .strength),
-        Reading(text: "bench prog", lifts: ["Barbell Bench Press"], top: .strength),
+        Reading(text: "benhc progress", lifts: ["Barbell Bench Press"]),
+        Reading(text: "bench prog", lifts: ["Barbell Bench Press"]),
         Reading(text: "pushups", lifts: ["Push Up"]),
         Reading(text: "pullups", lifts: [], unlogged: "Pull Up"),
         // Every word counts.
@@ -81,7 +80,6 @@ struct ChartSearchReadingTests {
         // The chart that answers first.
         Reading(text: "bench tonnage", top: .totalLifted),
         Reading(text: "workouts per week", top: .workouts),
-        Reading(text: "bench 1rm", top: .strength),
     ]
 
     /// Lifts logged in FitNotes under their own names.

@@ -43,6 +43,31 @@ struct StudySession: Codable, Equatable {
     var importedNames: [String] = []
 
     var done: [StudySet] { sets.filter { $0.status == .complete } }
+
+    /// What each working set counts for a muscle the lift assists, in every Data tab set count.
+    static let assistingSetCredit = ProgressionEngine.secondaryMuscleSetCredit
+
+    /// What each working set counts for `muscle`: a whole set for the main muscle, `assistingSetCredit`
+    /// for a muscle the lift assists, and nothing for any other.
+    func setCredit(for muscle: Muscle) -> Double {
+        if primary == muscle { return 1 }
+        return assisting?.contains(muscle) == true ? Self.assistingSetCredit : 0
+    }
+
+    /// What each working set counts for `muscles` together.
+    func setCredit(for muscles: [Muscle]) -> Double { muscles.reduce(0) { $0 + setCredit(for: $1) } }
+
+    /// Working sets credited to `muscles`, such as 1.5 for 3 sets that assist the triceps.
+    func sets(for muscles: [Muscle]) -> Double { Double(done.count) * setCredit(for: muscles) }
+
+    /// The main muscle, then each muscle the lift assists: every muscle its sets count for.
+    var creditedMuscles: [Muscle] {
+        guard let primary else { return [] }
+        var muscles = [primary]
+        for muscle in assisting ?? [] where !muscles.contains(muscle) { muscles.append(muscle) }
+        return muscles
+    }
+
     var opening: StudySet? { sets.first.flatMap { $0.status == .complete ? $0 : nil } }
     var best: ProgramExerciseHistory.MaxEstimate? {
         guard loaded, !timed else { return nil }
@@ -63,8 +88,6 @@ struct StudyWorkout: Codable, Equatable {
 
 struct StudyHistory {
     var options = StudyOptions()
-    /// How much the lifter looks at each lift, by key. A page of lift graphs shows the highest first.
-    var liftRank: [String: Double] = [:]
     private(set) var range = ChartRange.all
     /// The range's days, or nil for all history.
     private(set) var selectedRange: DateInterval?
