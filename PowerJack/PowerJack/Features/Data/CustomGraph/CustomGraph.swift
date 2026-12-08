@@ -73,7 +73,9 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
 
     /// Whether a set counts toward this metric: a weight metric needs a weighed set.
     func counts(_ set: GraphSet) -> Bool {
-        switch self {
+        // A set counts under a muscle it assists only toward sets.
+        if set.assists && self != .sets { return false }
+        return switch self {
         case .sets, .workouts: true
         case .reps, .maximumReps, .averageReps: set.reps != nil
         case .weightMoved: set.moved > 0
@@ -87,7 +89,7 @@ enum GraphMetric: String, Codable, CaseIterable, Identifiable {
     func value(_ sets: [GraphSet]) -> Double {
         switch self {
         case .workouts: return Double(Set(sets.map(\.workout)).count)
-        case .sets: return Double(sets.count)
+        case .sets: return sets.reduce(0) { $0 + $1.setCredit }
         case .reps: return Double(sets.reduce(0) { $0 + ($1.reps ?? 0) })
         case .maximumReps: return Double(sets.compactMap(\.reps).max() ?? 0)
         case .averageReps:
@@ -136,7 +138,7 @@ enum GraphAxis: String, Codable, CaseIterable, Identifiable {
         case .date: "By day, week or month"
         case .weekday: "Totals for each weekday"
         case .lift: "One row per exercise"
-        case .muscle: "By main muscle worked"
+        case .muscle: "By muscle worked"
         case .reps: "Sets grouped by reps"
         case .eachSetReps: "One value per set"
         case .weight: "Sets grouped by weight"
@@ -274,7 +276,7 @@ struct GraphFilter: Hashable, Codable {
     }
 
     func contains(_ set: GraphSet) -> Bool {
-        self == .all || exercises.contains(set.key) || set.muscle.map(muscles.contains) == true
+        self == .all || (!set.assists && exercises.contains(set.key)) || set.muscle.map(muscles.contains) == true
     }
 
     private var choices: [String] {
@@ -334,7 +336,8 @@ struct GraphSet: Equatable {
     let workout: String
     let key: String
     let lift: String
-    let muscle: Muscle?
+    /// The exercise's main muscle, or for an assisting copy the muscle it assists.
+    var muscle: Muscle?
     /// Nil for holds, whose reps are seconds.
     let reps: Int?
     /// Tenths of a pound. Nil for sets without a weight, such as bodyweight, bands and holds.
@@ -347,6 +350,33 @@ struct GraphSet: Equatable {
     let estimate: Int?
     /// Seconds on the set clock, rest included. Nil for sets logged without one, such as imports.
     var seconds: Double? = nil
+    /// The muscles the exercise assists, besides its main muscle.
+    var assisting: [Muscle] = []
+    /// For a copy of the set under a muscle its exercise assists, the exercise's main muscle.
+    var assistedFrom: Muscle?
+    /// A copy that stands for the set under a muscle it assists. It counts only toward sets.
+    var assists: Bool { assistedFrom != nil }
+    /// What the set adds to a set count.
+    var setCredit: Double { assists ? StudySession.assistingSetCredit : 1 }
+
+    /// The set again under each muscle it assists, so set counts by muscle credit them too.
+    var assistingCopies: [GraphSet] {
+        assisting.filter { $0 != muscle }.map { assisted in
+            var copy = self
+            copy.muscle = assisted
+            copy.assistedFrom = muscle
+            return copy
+        }
+    }
+
+    /// The logged set a copy stands for.
+    var original: GraphSet {
+        guard let assistedFrom else { return self }
+        var set = self
+        set.muscle = assistedFrom
+        set.assistedFrom = nil
+        return set
+    }
 
     static func sets(from sessions: [StudySession]) -> [GraphSet] {
         // Archived sessions keep their original exercise name. Use the latest name per stable key
@@ -383,7 +413,8 @@ struct GraphSet: Equatable {
                     estimate: weighed
                         ? ProgramExerciseHistory.estimate(load: set.load, reps: set.reps, rating: set.rating)?.tenthsPounds
                         : nil,
-                    seconds: set.seconds.flatMap { $0 > 0 && $0 <= Self.longestSet ? $0 : nil })
+                    seconds: set.seconds.flatMap { $0 > 0 && $0 <= Self.longestSet ? $0 : nil },
+                    assisting: session.assisting ?? [])
             }
         }
     }
@@ -415,6 +446,12 @@ struct GraphSettings: Hashable, Codable {
     var setFilter: ExactSetFilter?
 
     var measureLabel: String { axis == .eachSetReps && metric == .heaviest ? "Set weight" : metric.label }
+
+    /// The graph sorts sets by muscle: split, grouped or filtered by one.
+    var byMuscle: Bool { axis == .muscle || grouping == .muscle || !filter.muscles.isEmpty }
+
+    /// Set counts by muscle also credit each muscle a set's exercise assists. Other measures don't.
+    var creditsAssistingSets: Bool { byMuscle && (metric == .sets || axis.metric == .sets) }
 
     static func perSetAxes(for metric: GraphMetric) -> [GraphAxis] {
         GraphAxis.perSet.filter { axis in
@@ -599,12 +636,19 @@ struct CustomGraph: Equatable {
         let metric = settings.metric
         let axis = settings.axis
 
+        let candidates = settings.creditsAssistingSets ? all + all.flatMap(\.assistingCopies) : all
+        let filter = settings.filter
+        // A logged set counts once in the set totals: as itself, or else as its first copy the filter keeps.
+        func isLogged(_ set: GraphSet) -> Bool {
+            !set.assists || (!filter.contains(set.original)
+                && set.assisting.first { $0 != set.assistedFrom && filter.muscles.contains($0) } == set.muscle)
+        }
         var scopedCount = 0
-        let scoped = all.filter { set in
+        let scoped = candidates.filter { set in
             if let interval, !interval.contains(set.date) || set.date == interval.end { return false }
             guard settings.filter.contains(set) else { return false }
             guard settings.setFilter?.matches(load: set.load, reps: set.reps) != false else { return false }
-            scopedCount += 1
+            if isLogged(set) { scopedCount += 1 }
 
             switch axis {
             case .reps, .eachSetReps: return set.reps != nil
@@ -638,7 +682,7 @@ struct CustomGraph: Equatable {
             sets = scoped.filter(metric.counts)
         }
         measuredValue = metric.value(sets)
-        matchingSets = sets.count
+        matchingSets = sets.filter(isLogged).count
         matchingWorkouts = Set(sets.map(\.workout)).count
 
         // Dates count by day over a month, by week up to about half a year, then by month.
@@ -661,8 +705,10 @@ struct CustomGraph: Equatable {
         let weekdays = calendar.shortWeekdaySymbols
         func muscleName(_ muscle: Muscle?) -> String { muscle?.rawValue.capitalized ?? "" }
         var notes: [String] = []
-        if axis == .muscle || settings.grouping == .muscle || !settings.filter.muscles.isEmpty {
-            notes.append("Sets are assigned to each exercise’s primary muscle.")
+        if settings.byMuscle {
+            notes.append(settings.creditsAssistingSets
+                ? "Sets count for each exercise’s primary muscle, and half for each muscle it assists."
+                : "Sets are assigned to each exercise’s primary muscle.")
         }
         if metric == .workouts { notes.append("A workout counts once if it has a matching completed working set, even while in progress.") }
         if lastObservation >= tomorrow, !sets.isEmpty { notes.append("Includes future-dated working sets.") }
