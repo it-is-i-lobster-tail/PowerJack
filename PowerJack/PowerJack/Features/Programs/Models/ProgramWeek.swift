@@ -44,6 +44,9 @@ extension ProgramWeek {
     var order: Int { orderValue }
     // Workouts
     var workouts: [Workout] { (workoutsValue ?? []).sorted(byOrder: \.order) }
+    /// The days in their own places, ignoring a move for this week only. Progression reads this, so a day done
+    /// early plans as it would have on its own day.
+    var daysInHomeOrder: [Workout] { workouts.sorted { $0.homeOrder < $1.homeOrder } }
     // Lock
     var locked: Bool { self.lockedValue }
     // Status
@@ -85,6 +88,10 @@ extension ProgramWeek {
         returnBandValue = 0
     }
 
+    /// Puts back every day moved for this week only, so later weeks are built day by day as usual.
+    func returnDaysHome() {
+        for workout in workouts { workout.returnHome() }
+    }
     func complete() { end(as: .complete) }
     func stop() { end(as: .stopped) }
     func skip() { end(as: .skipped) }

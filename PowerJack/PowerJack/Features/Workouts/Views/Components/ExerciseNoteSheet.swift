@@ -30,7 +30,7 @@ struct ExerciseNoteSheet: View {
 
     /// "Shows on Day 2 every week."
     private var footer: String {
-        let day = (workoutExercise.workoutValue?.order ?? 0) + 1
+        let day = (workoutExercise.workoutValue?.homeOrder ?? 0) + 1
         return "Shows on Day \(day) every week."
     }
 

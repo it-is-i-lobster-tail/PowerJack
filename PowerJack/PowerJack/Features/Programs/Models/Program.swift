@@ -189,7 +189,7 @@ extension Program {
         ownWeek(containing: workout) ?? travelProgram(holding: workout)?.ownWeek(containing: workout)
     }
 
-    private func ownWeek(containing workout: Workout) -> ProgramWeek? {
+    func ownWeek(containing workout: Workout) -> ProgramWeek? {
         programWeeks.first { week in week.workouts.contains { $0 === workout } }
     }
 
@@ -225,8 +225,9 @@ extension Program {
             return
         }
         // What was trained in the week left partway through still counts toward its planner's records.
-        if status == .active,
-           let week = ownNextWorkout.flatMap(ownWeek(containing:)),
+        let currentWeek = ownNextWorkout.flatMap(ownWeek(containing:))
+        currentWeek?.returnDaysHome()
+        if status == .active, let week = currentWeek,
            week.workouts.contains(where: { $0.completedWorkingSets > 0 }) {
             templateType.weekPlanner.close(week, in: self)
         }
@@ -330,6 +331,7 @@ extension Program {
     private func advance(after workout: Workout) -> Workout? {
         if let week = programWeek(containing: workout),
            week.workouts.allSatisfy(\.isFinished) {
+            week.returnDaysHome()
             week.complete()
             if let nextWeek = programWeeks.first(where: { $0.order == week.order + 1 }) {
                 if nextWeek.workouts.isEmpty {
