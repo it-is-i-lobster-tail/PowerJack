@@ -61,6 +61,8 @@ struct WorkoutState: Codable, Equatable {
 
     var syncID: UUID
     var order: Int
+    /// The day's own place while it's moved for this week only. Optional, so older versions still decode.
+    var homeOrder: Int? = nil
     var status: Status
     var locked: Bool
     var startedAt: Date?
