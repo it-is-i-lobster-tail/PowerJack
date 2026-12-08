@@ -181,7 +181,7 @@ extension FAQ {
                 question: "Can I build my own template?",
                 answer: [
                     "Yes. In Templates, tap + and give it a name, how many days a week you'll train, and up to four focus muscles: the ones you most want to grow. Hypertrophy and PowerJack programs give focus muscles extra sets.",
-                    "Then build each day by adding exercises. Swipe an exercise either way for Superset, Edit, Change and Trash. Change swaps in another exercise in the same spot. The first Superset starts superset A, and later ones add to it or start the next one. You do one set of each in turn and then rest. Swipe a superset to unstack it. Tap a superset to change its order, or to take out or change one exercise. Touch and hold to move an exercise or a whole superset. You can also copy a whole day to another day.",
+                    "Then build each day by adding exercises. Swipe an exercise either way for Superset, Edit, Change and Trash. Change swaps in another exercise in the same spot. The first Superset starts superset A, and later ones add to it or start the next one. You do one set of each in turn and then rest. Swipe a superset to unstack it. Tap a superset to change its order, or to take out or change one exercise. Touch and hold to move an exercise or a whole superset. You can also copy a whole day to another day, or tap Swap Day at the top to trade two days.",
                     "Everything saves as you go.",
                 ]
             ),
@@ -607,6 +607,22 @@ extension FAQ {
                     "Days you haven't done yet change right away, and anything you've logged stays. Days you've already done this week change from next week. Your template stays as it was.",
                 ]
             ),
+            Entry(
+                question: "How do I swap two days?",
+                answer: [
+                    "Open the day you want to move, in a template or in your program's Edit Days, and tap Swap Day (the two arrows) at the top. Pick the other day. Everything on the first day moves to the other day as it's written, and everything on the other day moves back.",
+                    "To undo it, swap the same two days again. In a program you've started, a day with logged sets this week can't be swapped.",
+                ]
+            ),
+            Entry(
+                question: "Can I do a later day's workout early?",
+                answer: [
+                    "Yes. In your program, tap a later day this week in the Progress grid, then tap Do Workout Now. You get two choices.",
+                    "Swap Days for Good trades that day with the day that's up next, for this week and every week after.",
+                    "Just This Week does that day now and moves the day that was up next into its place. Next week your days are back in their usual order.",
+                    "Either way, your progress is tracked as if you'd done the days in order, so each exercise's weights and reps build from the same day the week before.",
+                ]
+            ),
         ]),
         Topic(title: "Templates and Exercises", entries: [
             Entry(
@@ -720,7 +736,7 @@ extension FAQ {
                 answer: [
                     "A graph you put together yourself. Pick what goes up the side and along the bottom, the dates, the colors and the chart type, and the graph redraws as you go.",
                     .screenshot(.init(image: "FAQ/custom-graph", description: "The Custom Graph page, with its choices circled.")),
-                    "Choose Interval to group dates by day, week or month. Filter lets you include several exercises or muscles and choose an exact weight or rep count. For rep progress, compare Most Reps in a Set or Average Reps per Set over time.",
+                    "Choose Interval to group dates by day, week or month. Filter lets you include several exercises or muscles and choose an exact weight or rep count. When you count sets by muscle, each set also counts as half a set for every muscle it also works. For rep progress, compare Most Reps in a Set or Average Reps per Set over time.",
                     "The chart types depend on what you measure. A scatter plot pairs measurements from the same set or workout. A pie shows how a total divides into parts. Plotted values opens the numbers behind either view.",
                     "Save it to keep it in the Data tab. The page becomes your saved graph, which keeps every change you make to it, and Custom Graph starts fresh next time. Star a saved graph to keep it in Favorites.",
                 ]
@@ -737,7 +753,7 @@ extension FAQ {
             Entry(
                 question: "What do the charts show?",
                 answer: [
-                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. Tap the new records count near the top of the Data tab to see records earned in the last 30 days.",
+                    "Exercises: every exercise with an estimated max, most trained first. Tap one to see its estimated max over time, its new records, its sets, reps and time, and its best sets. Set Volume: how many working sets each muscle gets a week. A set counts fully for the muscle it mainly works and as half a set for each muscle it also works. Reps by Muscle: each muscle's share of your reps, how that changed, and which rep ranges its sets used. Workout Time: how often and how long you train. Weight Moved, opened from its card at the top of the Data tab: all the weight you've moved. Tap the new records count near the top of the Data tab to see records earned in the last 30 days.",
                     .screenshot(.init(image: "FAQ/chart-gallery", description: "The Data tab's chart tiles, circled.")),
                     "Search for a muscle and volume, like “back volume,” to see which exercises contributed the most reps and sets per week. Tap either preview for the full breakdown. Tap Weight Moved for Back to see how much weight each exercise contributed over the selected dates.",
                     "Open any chart to see it bigger, change its dates, or star it to keep it in Favorites.",

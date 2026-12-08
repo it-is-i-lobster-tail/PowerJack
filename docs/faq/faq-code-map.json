@@ -50,7 +50,7 @@
         "lines": "strength focus|hypertrophy focus|2nd, 4th"
       }
     ],
-    "fingerprint": "2ec48249ddb8e59c"
+    "fingerprint": "acc79a4a65db454d"
   },
   "What's the difference between a template and a program?": {
     "code": [
@@ -76,7 +76,7 @@
         "file": "PowerJack/PowerJack/Features/Templates/Views/Components/SupersetBuilder.swift"
       }
     ],
-    "fingerprint": "b6d0f570845e82cd"
+    "fingerprint": "6569b95afbbb3daf"
   },
   "What happens during a workout?": {
     "code": [
@@ -218,7 +218,7 @@
         "file": "PowerJack/PowerJack/Features/Data/TimeAxisZoom.swift"
       }
     ],
-    "fingerprint": "4b4c57359d7ec846"
+    "fingerprint": "99ab365ec6ccad14"
   },
   "How do I find a chart?": {
     "code": [
@@ -233,7 +233,7 @@
         "file": "PowerJack/PowerJack/Features/Data/Search/ChartAnswer.swift"
       }
     ],
-    "fingerprint": "0dc74c5df83bc30a"
+    "fingerprint": "1a7233d999f13ede"
   },
   "Can I keep my favorite charts?": {
     "code": [
@@ -362,7 +362,7 @@
         "lines": "struct PowerJackChart|Flow"
       }
     ],
-    "fingerprint": "9471a8a1e4611b36"
+    "fingerprint": "2c3f4771193da07c"
   },
   "When will my Hypertrophy lift gain weight instead of reps?": {
     "code": [
@@ -481,7 +481,7 @@
         "lines": "Note"
       }
     ],
-    "fingerprint": "23f33f6eb16c6897"
+    "fingerprint": "1f7fee1146948064"
   },
   "Can I change an exercise's rep range or rest?": {
     "code": [
@@ -590,7 +590,39 @@
         "lines": "Edit Days"
       }
     ],
-    "fingerprint": "8870cb4d33df4552"
+    "fingerprint": "3e896d468d188ece"
+  },
+  "How do I swap two days?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/SwapDayMenu.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Templates/Views/Components/Drafts/TemplateProgramDraft.swift",
+        "lines": "swapTemplateWorkouts"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/ProgramLayoutView.swift",
+        "lines": "unswappableDays"
+      }
+    ],
+    "fingerprint": "cfeb893aef2629e4"
+  },
+  "Can I do a later day's workout early?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Program+DoNow.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/Components/ProgramDaySummary.swift",
+        "lines": "Do Workout Now|Swap Days for Good|Just This Week|alert"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/ProgramWeek.swift",
+        "lines": "daysInHomeOrder|returnDaysHome"
+      }
+    ],
+    "fingerprint": "b6692e0cdbdcf38a"
   },
   "Can PowerJack build a template for me?": {
     "code": [
@@ -676,7 +708,7 @@
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/GraphReadout.swift"
       }
     ],
-    "fingerprint": "83af870faa8bda92"
+    "fingerprint": "62c4367f3f308a78"
   },
   "How do I see the numbers behind a search graph?": {
     "code": [
@@ -687,7 +719,7 @@
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraphFigure.swift"
       }
     ],
-    "fingerprint": "37a2abb1cf9b08b6"
+    "fingerprint": "b6da01459b29c2f1"
   },
   "What is Custom Graph?": {
     "code": [
@@ -698,7 +730,7 @@
         "file": "PowerJack/PowerJack/Features/Data/CustomGraph/CustomGraphPage.swift"
       }
     ],
-    "fingerprint": "9a62b40447994144"
+    "fingerprint": "22a84ea98752f5cc"
   },
   "How do the pie charts work?": {
     "code": [
@@ -716,7 +748,7 @@
         "lines": "case \\.|galleryTiles"
       }
     ],
-    "fingerprint": "7d7f9c451dc8bedc"
+    "fingerprint": "9df2c67a3ef97a18"
   },
   "Can I remove a recent search?": {
     "code": [
@@ -908,7 +940,7 @@
         "file": "PowerJack/PowerJack/Features/Data/Search/SearchGraphStoryView.swift"
       }
     ],
-    "fingerprint": "eed1fa52a67e1b29"
+    "fingerprint": "1ed73c2477c76d64"
   },
   "How do I find the workouts I logged on a day?": {
     "code": [
