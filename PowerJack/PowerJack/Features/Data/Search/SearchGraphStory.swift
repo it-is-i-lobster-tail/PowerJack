@@ -76,7 +76,9 @@ struct SearchGraphStory {
             && measured.allSatisfy { $0.muscle != nil }
         let category: GraphAxis = canSplitMuscles ? .muscle : .lift
         let metric = settings.metric
-        let ranking = category == .muscle ? "How was the work split by primary muscle?" : "Which exercises contributed?"
+        let ranking = category == .muscle
+            ? (metric == .sets ? "How were the sets split by muscle?" : "How was the work split by primary muscle?")
+            : "Which exercises contributed?"
         if dates.count < 2 {
             if lifts.count >= 2 {
                 let split = scope.panel(ranking, metric: metric, axis: category)

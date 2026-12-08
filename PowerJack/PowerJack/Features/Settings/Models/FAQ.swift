@@ -702,7 +702,7 @@ extension FAQ {
             Entry(
                 question: "Why does one search show several custom graphs?",
                 answer: [
-                    "Try “Training overview last month”. When your log supports it, the first graph shows when you trained, the next breaks down that work by primary muscle, and the last shows which exercises contributed to a muscle.",
+                    "Try “Training overview last month”. When your log supports it, the first graph shows when you trained, the next breaks down that work by muscle, and the last shows which exercises contributed to a muscle.",
                     .screenshot(.init(image: "FAQ/search-story", description: "The training breakdown with the muscle selector circled.")),
                     "Choose another muscle to see which exercises or loads contributed. For an exercise progress search, you may see performance over time, working sets, and how load varied with reps. A short log can give you just one graph. Each graph has its own plotted values and can be opened and saved.",
                 ]
@@ -720,7 +720,7 @@ extension FAQ {
                 answer: [
                     "A graph you put together yourself. Pick what goes up the side and along the bottom, the dates, the colors and the chart type, and the graph redraws as you go.",
                     .screenshot(.init(image: "FAQ/custom-graph", description: "The Custom Graph page, with its choices circled.")),
-                    "Choose Interval to group dates by day, week or month. Filter lets you include several exercises or primary muscles and choose an exact weight or rep count. For rep progress, compare Most Reps in a Set or Average Reps per Set over time.",
+                    "Choose Interval to group dates by day, week or month. Filter lets you include several exercises or muscles and choose an exact weight or rep count. For rep progress, compare Most Reps in a Set or Average Reps per Set over time.",
                     "The chart types depend on what you measure. A scatter plot pairs measurements from the same set or workout. A pie shows how a total divides into parts. Plotted values opens the numbers behind either view.",
                     "Save it to keep it in the Data tab. The page becomes your saved graph, which keeps every change you make to it, and Custom Graph starts fresh next time. Star a saved graph to keep it in Favorites.",
                 ]
