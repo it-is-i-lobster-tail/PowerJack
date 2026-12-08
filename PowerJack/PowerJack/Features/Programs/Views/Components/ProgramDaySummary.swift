@@ -108,11 +108,8 @@ struct ProgramDaySummary: View {
                     }
                     .buttonStyle(.glassProminent)
                     .padding(LayoutMetrics.sectionSpacing)
-                    .confirmationDialog(
-                        "Do Day \(day.dayIndex + 1) now?",
-                        isPresented: $isAskingToDoNow,
-                        titleVisibility: .visible
-                    ) {
+                    // An alert sits in the middle of the screen, so it reads the same at any sheet height.
+                    .alert("Do Day \(day.dayIndex + 1) now?", isPresented: $isAskingToDoNow) {
                         Button("Swap Days for Good") {
                             open(program.swapForGood(workout))
                         }
