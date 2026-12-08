@@ -227,6 +227,7 @@ private struct MuscleWeekCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 MuscleBarChart(
                     bars: muscles.map(bar),
+                    fractionDigits: 1,
                     spokenUnit: { $0 == 1 ? "set this week" : "sets this week" },
                     link: { DataRoute.muscle($0) },
                     stacksAtLargeText: true
@@ -244,8 +245,8 @@ private struct MuscleWeekCard: View {
         let spoken = [usual.map { "usual week \($0)" }, row.isBehind ? "behind" : nil].compactMap { $0 }
         return MuscleBar(
             muscle: row.muscle,
-            value: Double(row.sets),
-            color: VolumeTier(weeklySets: Double(row.sets)).color,
+            value: row.sets,
+            color: VolumeTier(weeklySets: row.sets).color,
             valueColor: row.isBehind ? Self.behind : nil,
             note: usual.map { "usual \($0)" },
             accessibilityNote: spoken.isEmpty ? nil : spoken.joined(separator: ", ")
