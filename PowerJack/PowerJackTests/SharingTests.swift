@@ -242,4 +242,19 @@ struct SharingTests {
             try SharedLink.file(from: #require(URL(string: "https://links.example.com/i")), host: host)
         }
     }
+
+    @Test("A link or file too big to be a real share is refused without unpacking it all")
+    func oversizedShares() throws {
+        let host = "links.example.com"
+        let huge = Data(repeating: 0x20, count: SharedFile.maximumBytes + 1)
+        let compressed = try (huge as NSData).compressed(using: .zlib) as Data
+        let url = try #require(URL(string: "https://\(host)/i#\(compressed.base64URLEncodedString())"))
+        #expect(SharedLink.inflated(compressed, limit: SharedFile.maximumBytes) == nil)
+        #expect(throws: SharedFileError.unreadable) { try SharedLink.file(from: url, host: host) }
+        #expect(throws: SharedFileError.unreadable) { try SharedFile.decode(huge) }
+
+        let small = Data("hello".utf8)
+        let packed = try (small as NSData).compressed(using: .zlib) as Data
+        #expect(SharedLink.inflated(packed, limit: SharedFile.maximumBytes) == small)
+    }
 }

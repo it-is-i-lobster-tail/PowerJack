@@ -6,6 +6,7 @@
 //  which browsers never send to the server, so nothing shared is stored or seen there.
 //
 
+import Compression
 import Foundation
 
 nonisolated enum SharedLink {
@@ -38,10 +39,28 @@ nonisolated enum SharedLink {
         guard isShareLink(url, host: host) else { return nil }
         guard let fragment = URLComponents(url: url, resolvingAgainstBaseURL: false)?.fragment,
               let compressed = Data(base64URLEncoded: fragment),
-              let data = try? (compressed as NSData).decompressed(using: .zlib) as Data else {
+              let data = inflated(compressed, limit: SharedFile.maximumBytes) else {
             throw SharedFileError.unreadable
         }
         return try SharedFile.decode(data)
+    }
+
+    /// Unpacks the link, stopping as soon as it grows past `limit`, so a crafted link
+    /// that unpacks to gigabytes can't use up the phone's memory.
+    static func inflated(_ compressed: Data, limit: Int) -> Data? {
+        var data = Data()
+        do {
+            let filter = try OutputFilter(.decompress, using: .zlib) { chunk in
+                guard let chunk else { return }
+                data.append(chunk)
+                if data.count > limit { throw SharedFileError.unreadable }
+            }
+            try filter.write(compressed)
+            try filter.finalize()
+        } catch {
+            return nil
+        }
+        return data
     }
 
     static func isShareLink(_ url: URL, host: String? = SharedLink.host) -> Bool {
