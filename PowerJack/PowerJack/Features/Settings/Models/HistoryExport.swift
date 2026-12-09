@@ -216,12 +216,21 @@ enum HistoryExport {
     }
 
     /// Quotes a field only when it holds a comma, quote or line break, doubling any quotes inside.
-    private static func row(_ fields: [String]) -> String {
+    static func row(_ fields: [String]) -> String {
         fields.map { field in
+            let field = textOnly(field)
             guard field.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else { return field }
             return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         .joined(separator: ",")
+    }
+
+    /// Spreadsheet apps run a cell that starts with = + - @ as a formula, so a shared exercise
+    /// named "=HYPERLINK(…)" could turn into a live link. A leading ' keeps such a name plain text.
+    /// Numbers, like a negative weight, stay as they are.
+    private static func textOnly(_ field: String) -> String {
+        guard let first = field.first, "=+-@\t\r".contains(first), Double(field) == nil else { return field }
+        return "'" + field
     }
 }
 

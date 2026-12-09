@@ -18,6 +18,8 @@ extension UTType {
 nonisolated struct SharedFile: Codable, Equatable, Sendable {
     /// Raised when the format changes in a way older versions can't read.
     static let currentVersion = 1
+    /// Far more than the biggest template needs. Anything larger is refused unread.
+    static let maximumBytes = 1_000_000
 
     var version = SharedFile.currentVersion
     var template: SharedTemplate?
@@ -122,6 +124,7 @@ extension SharedFile {
     }
 
     static func decode(_ data: Data) throws -> SharedFile {
+        guard data.count <= maximumBytes else { throw SharedFileError.unreadable }
         // Read the version first, so a newer file says so instead of failing to decode.
         struct Version: Decodable { var version: Int }
         guard let version = try? JSONDecoder().decode(Version.self, from: data).version else {
