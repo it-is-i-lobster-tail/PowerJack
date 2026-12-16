@@ -75,6 +75,12 @@ struct HistoryExportTests {
         #expect(!times.isEmpty && times.allSatisfy { $0.hasSuffix("Z") })
     }
 
+    @Test("A name that looks like a spreadsheet formula is kept as plain text")
+    func formulaNamesStayText() {
+        let line = HistoryExport.row(["=HYPERLINK(\"x\")", "+1+2", "@SUM(A1)", "-2+3", "-12.5", "Bench"])
+        #expect(line == #""'=HYPERLINK(""x"")",'+1+2,'@SUM(A1),'-2+3,-12.5,Bench"#)
+    }
+
     @Test("The file is written and named for today")
     func file() throws {
         _ = try makeLoggedWorkout()

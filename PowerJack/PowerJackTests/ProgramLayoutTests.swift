@@ -361,6 +361,201 @@ struct ProgramLayoutTests {
         #expect(dayOne.workoutExercises.map(ObjectIdentifier.init) == before)
     }
 
+    @Test("Swapping two planned days moves their exercises, sets exactly as written, and deletes nothing")
+    func swapPlannedDays() throws {
+        let (container, template) = try makeTemplate("Full Body")
+        let program = try startProgram(template, in: container)
+        let week = try #require(program.programWeeks.first)
+        let (dayOne, dayTwo) = (week.workouts[0], week.workouts[1])
+        func written(_ workout: Workout) -> [[String]] {
+            workout.workoutExercises.map { exercise in
+                exercise.workoutSets.map { "\($0.repsPlanned ?? -1)x\($0.weightTenthsPlannedPounds ?? -1)" }
+            }
+        }
+        let oneRows = dayOne.workoutExercises.map(\.persistentModelID)
+        let twoRows = dayTwo.workoutExercises.map(\.persistentModelID)
+        let (oneSets, twoSets) = (written(dayOne), written(dayTwo))
+        let rowCount = try container.mainContext.fetchCount(FetchDescriptor<WorkoutExercise>())
+
+        var draft = ProgramLayoutDraft(program: program)
+        #expect(draft.daysWithLoggedSets.isEmpty)
+        draft.days.swapTemplateWorkouts(0, 1)
+        draft.apply()
+        try container.mainContext.save()
+
+        #expect(dayOne.workoutExercises.map(\.persistentModelID) == twoRows)
+        #expect(dayTwo.workoutExercises.map(\.persistentModelID) == oneRows)
+        #expect(written(dayOne) == twoSets)
+        #expect(written(dayTwo) == oneSets)
+        #expect(dayTwo.workoutExercises.allSatisfy { $0.status == .planned && $0.workoutValue === dayTwo })
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<WorkoutExercise>()) == rowCount)
+
+        // Swapping back puts every exercise home again.
+        draft.days.swapTemplateWorkouts(0, 1)
+        draft.apply()
+        #expect(dayOne.workoutExercises.map(\.persistentModelID) == oneRows)
+        #expect(dayTwo.workoutExercises.map(\.persistentModelID) == twoRows)
+        #expect(written(dayOne) == oneSets)
+    }
+
+    @Test("A day in progress with logged sets can't be swapped, and its logged sets never leave it")
+    func loggedDayStays() throws {
+        let (container, template) = try makeTemplate("Full Body")
+        let program = try startProgram(template, in: container)
+        let dayOne = try startNextWorkout(of: program)
+        let logged = try #require(dayOne.workoutExercises.first)
+        try logSets(of: logged)
+        let dayTwo = try #require(program.programWeeks.first?.workouts[1])
+        let twoRows = dayTwo.workoutExercises.map(\.persistentModelID)
+
+        var draft = ProgramLayoutDraft(program: program)
+        #expect(draft.daysWithLoggedSets == [0])
+
+        // Even if a swap got through, the logged exercise stays on day 1 and day 2's planned ones join it.
+        draft.days.swapTemplateWorkouts(0, 1)
+        draft.apply()
+        try container.mainContext.save()
+
+        #expect(dayOne.workoutExercises.contains { $0.persistentModelID == logged.persistentModelID })
+        #expect(logged.completedWorkingSets == logged.workingSets.count)
+        #expect(!dayTwo.workoutExercises.contains { $0.persistentModelID == logged.persistentModelID })
+        #expect(twoRows.allSatisfy { row in dayOne.workoutExercises.contains { $0.persistentModelID == row } })
+        #expect(dayOne.workoutExercises.allSatisfy { $0.status == .active || $0.hasLoggedWork })
+        #expect(!dayTwo.workoutExercises.isEmpty)
+        #expect(dayTwo.workoutExercises.allSatisfy { $0.status == .planned })
+    }
+
+    // MARK: Do Workout Now
+
+    @Test("Only a later planned day of this week can be done now, and only while no workout is underway")
+    func whichDaysCanBeDoneNow() throws {
+        let (container, template) = try makeTemplate("Full Body")
+        let program = try startProgram(template, in: container)
+        let week = try #require(program.programWeeks.first)
+        #expect(program.upNext(before: week.workouts[0]) == nil, "Day 1 is already up next")
+        #expect(program.upNext(before: week.workouts[2]) === week.workouts[0])
+
+        _ = try startNextWorkout(of: program)
+        #expect(program.upNext(before: week.workouts[2]) == nil, "Day 1 is in progress")
+        #expect(program.swapForGood(week.workouts[2]) == nil)
+    }
+
+    @Test("Just this week: day 3 runs in day 1's place, day 1 in day 3's, and next week is back to normal with the same plan",
+          arguments: ["Full Body", "Big Three", "Power Full Body"])
+    func doDayNowJustThisWeek(templateName: String) throws {
+        let (container, template) = try makeTemplate(templateName)
+        let program = try startProgram(template, in: container)
+        let week = try #require(program.programWeeks.first)
+        let (dayOne, dayTwo, dayThree) = (week.workouts[0], week.workouts[1], week.workouts[2])
+        let weekOne = week.workouts.map(Self.plan)
+
+        let started = try #require(program.swapForThisWeek(dayThree))
+        try container.mainContext.save()
+        #expect(started.persistentModelID == dayThree.persistentModelID)
+        #expect(week.workouts.map(\.persistentModelID) == [dayThree, dayTwo, dayOne].map(\.persistentModelID))
+        #expect(week.workouts.map(\.homeOrder) == [2, 1, 0])
+        #expect(week.workouts.map(Self.plan).map(\.names) == [weekOne[2].names, weekOne[1].names, weekOne[0].names],
+                "Each workout keeps its own exercises and sets")
+        #expect(week.workouts.map(Self.plan).map(\.sets) == [weekOne[2].sets, weekOne[1].sets, weekOne[0].sets])
+        // Edit Days still shows each day's own exercises.
+        #expect(ProgramLayoutDraft(program: program).days.templateWorkoutDraftsValue[0].templateExerciseDrafts
+            .map(\.exercise.exerciseName) == weekOne[0].names)
+
+        // This week runs day 3, then day 2, then day 1.
+        var done: [Workout] = []
+        var lifted: [Int: DayPlan] = [:]
+        while let workout = program.nextWorkout, program.programWeek(containing: workout) === week {
+            done.append(workout)
+            lifted[workout.homeOrder] = try finishNextWorkout(of: program)
+        }
+        #expect(done.map(\.persistentModelID) == [dayThree, dayTwo, dayOne].map(\.persistentModelID))
+        // Once the week is done every day is back in its own place.
+        #expect(week.workouts.map(\.persistentModelID) == [dayOne, dayTwo, dayThree].map(\.persistentModelID))
+        #expect(week.workouts.allSatisfy { $0.homeOrder == $0.order })
+
+        let control = try playWeekOne(templateName)
+        // Day 1 and day 2 lift what they would have in order. Day 3 is lifted first, so it can only differ where a
+        // lift it shares with an earlier day would have built on that day's session.
+        #expect(lifted[0]?.sets == control.lifted[0].sets, "Day 1, done last, plans as if done first")
+        #expect(lifted[1]?.sets == control.lifted[1].sets)
+        let nextWeek = try #require(program.programWeeks.dropFirst().first).workouts.map(Self.plan)
+        #expect(nextWeek.map(\.names) == control.nextWeek.map(\.names), "Next week is back to normal")
+        #expect(nextWeek.allSatisfy { $0.sets.allSatisfy { !$0.isEmpty } })
+        #expect(nextWeek.map(\.sets) == control.nextWeek.map(\.sets), "Each day progresses from its own session")
+    }
+
+    @Test("Stopping a program mid-week puts days moved for this week back in their own place")
+    func stoppingReturnsDaysHome() throws {
+        let (container, template) = try makeTemplate("Full Body")
+        let program = try startProgram(template, in: container)
+        let week = try #require(program.programWeeks.first)
+        let dayOne = week.workouts[0]
+        program.swapForThisWeek(week.workouts[2])
+        try finishNextWorkout(of: program)
+        program.stop()
+        #expect(week.workouts.first?.persistentModelID == dayOne.persistentModelID)
+        #expect(week.workouts.allSatisfy { $0.homeOrder == $0.order })
+    }
+
+    @Test("Swap for good: day 3's exercises move to day 1 with their sets and run now, and later weeks keep the swap",
+          arguments: ["Full Body", "Big Three", "Power Full Body"])
+    func doDayNowForGood(templateName: String) throws {
+        let (container, template) = try makeTemplate(templateName)
+        let program = try startProgram(template, in: container)
+        let week = try #require(program.programWeeks.first)
+        let (dayOne, dayThree) = (week.workouts[0], week.workouts[2])
+        let oneRows = dayOne.workoutExercises.map(\.persistentModelID)
+        let threeRows = dayThree.workoutExercises.map(\.persistentModelID)
+        let before = week.workouts.map(Self.plan)
+
+        let started = try #require(program.swapForGood(dayThree))
+        try container.mainContext.save()
+
+        #expect(started.persistentModelID == dayOne.persistentModelID)
+        #expect(dayOne.workoutExercises.map(\.persistentModelID) == threeRows)
+        #expect(dayThree.workoutExercises.map(\.persistentModelID) == oneRows)
+        #expect(Self.plan(dayOne).sets == before[2].sets && Self.plan(dayThree).sets == before[0].sets)
+        #expect(program.nextWorkout === dayOne)
+
+        let control = try playWeekOne(templateName)
+        for _ in 0..<3 { try finishNextWorkout(of: program) }
+        let nextWeek = try #require(program.programWeeks.dropFirst().first).workouts.map(Self.plan)
+        #expect(nextWeek.map(\.names) == [control.nextWeek[2].names, control.nextWeek[1].names, control.nextWeek[0].names])
+        // PowerJack plans each day by its place in the week, so a day moved to Day 1 takes Day 1's lift roles.
+        guard templateName != "Power Full Body" else { return }
+        #expect(nextWeek.map(\.sets) == [control.nextWeek[2].sets, control.nextWeek[1].sets, control.nextWeek[0].sets],
+                "The moved days progress as they would have on their old days")
+    }
+
+    private struct DayPlan {
+        var names: [String]
+        var sets: [[String]]
+    }
+
+    private static func plan(_ workout: Workout) -> DayPlan {
+        DayPlan(
+            names: workout.workoutExercises.compactMap(\.exercise?.exerciseName),
+            sets: workout.workoutExercises.map { exercise in
+                exercise.workingSets.map { "\($0.repsPlanned ?? -1)x\($0.weightTenthsPlannedPounds ?? -1)" }
+            }
+        )
+    }
+
+    /// Plays week one in order, logging every set at its target, and returns both weeks' plans.
+    private func playWeekOne(_ templateName: String) throws -> (weekOne: [DayPlan], lifted: [DayPlan], nextWeek: [DayPlan]) {
+        let (container, template) = try makeTemplate(templateName)
+        let program = try startProgram(template, in: container)
+        let week = try #require(program.programWeeks.first)
+        let weekOne = week.workouts.map(Self.plan)
+        var lifted: [DayPlan] = []
+        for _ in week.workouts {
+            lifted.append(try finishNextWorkout(of: program))
+        }
+        try container.mainContext.save()
+        let nextWeek = try #require(program.programWeeks.dropFirst().first)
+        return (weekOne, lifted, nextWeek.workouts.map(Self.plan))
+    }
+
     // MARK: Helpers
 
     private func makeTemplate(_ name: String) throws -> (ModelContainer, TemplateProgram) {
@@ -407,12 +602,16 @@ struct ProgramLayoutTests {
     }
 
     /// Logs every set of the next workout at its target, rates each exercise, and finishes it.
-    private func finishNextWorkout(of program: Program) throws {
+    /// Returns the plan the workout had once started, which is what was lifted.
+    @discardableResult
+    private func finishNextWorkout(of program: Program) throws -> DayPlan {
         let workout = try startNextWorkout(of: program)
+        let started = Self.plan(workout)
         for workoutExercise in workout.workoutExercises {
             try logSets(of: workoutExercise)
         }
         program.finishWorkout(workout)
         try program.modelContext?.save()
+        return started
     }
 }
