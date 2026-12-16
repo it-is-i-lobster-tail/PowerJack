@@ -326,10 +326,10 @@ enum StrengthPlanner: WeekPlanner {
     /// Every exercise of the week with its role. A priority lift's slots alternate heavy and moderate
     /// in workout order (5.3).
     static func slotsByExercise(in week: ProgramWeek) -> [ObjectIdentifier: Slot] {
-        let priorityKeys = StrengthLifts.priorityKeys(in: week.workouts.map { $0.liftExercises.compactMap(\.exercise) })
+        let priorityKeys = StrengthLifts.priorityKeys(in: week.daysInHomeOrder.map { $0.liftExercises.compactMap(\.exercise) })
         var slots: [ObjectIdentifier: Slot] = [:]
         var liftSlots: [String: Int] = [:]
-        for workout in week.workouts {
+        for workout in week.daysInHomeOrder {
             var occurrences: [String: Int] = [:]
             for workoutExercise in workout.liftExercises {
                 guard let exercise = workoutExercise.exercise else { continue }
@@ -354,7 +354,7 @@ enum StrengthPlanner: WeekPlanner {
         slots slot: Slot
     ) -> [StrengthSession] {
         weeks.compactMap { week in
-            guard let earlierWorkout = week.workouts.first(where: { $0.order == workout.order }) else { return nil }
+            guard let earlierWorkout = week.workouts.first(where: { $0.homeOrder == workout.homeOrder }) else { return nil }
             let matches = earlierWorkout.liftExercises.filter { $0.exercise === workoutExercise.exercise }
             guard matches.indices.contains(slot.occurrence) else { return nil }
             return session(of: matches[slot.occurrence], role: slot.role)
@@ -392,7 +392,7 @@ enum StrengthPlanner: WeekPlanner {
         }
         return StrengthClosedWeek(
             entries: entries,
-            priorityKeys: StrengthLifts.priorityKeys(in: week.workouts.map { $0.liftExercises.compactMap(\.exercise) }),
+            priorityKeys: StrengthLifts.priorityKeys(in: week.daysInHomeOrder.map { $0.liftExercises.compactMap(\.exercise) }),
             kind: week.weekKind ?? .build,
             closedAt: now
         )

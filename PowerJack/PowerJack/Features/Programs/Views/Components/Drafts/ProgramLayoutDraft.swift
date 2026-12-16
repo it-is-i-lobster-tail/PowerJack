@@ -26,7 +26,8 @@ struct ProgramLayoutDraft {
     init(program: Program) {
         let week = program.nextWorkout.flatMap(program.programWeek(containing:))
         let isLastWeek = week?.order == program.programLengthWeeks - 1
-        workouts = week?.workouts ?? []
+        // Each day's own workout, even one moved for this week only: edits here are for good.
+        workouts = (week?.workouts ?? []).sorted { $0.homeOrder < $1.homeOrder }
         days = TemplateProgramDraft(templateType: program.templateType)
         days.workoutsPerWeek = workouts.count
 
@@ -77,9 +78,17 @@ struct ProgramLayoutDraft {
         return Set(shown.filter { sources[$0.id]?.hasLoggedWork == true }.map(\.id))
     }
 
+    /// Days in progress with sets logged. Logged sets stay on their day, so these can't be swapped.
+    var daysWithLoggedSets: Set<Int> {
+        Set(workouts.indices.filter { index in
+            workouts[index].status.isOpen && workouts[index].workoutExercises.contains(where: \.hasLoggedWork)
+        })
+    }
+
     /// Writes each day's exercises: to this week's workout when it hasn't started or is in progress,
     /// or else to next week's.
     mutating func apply() {
+        moveSwappedExercises()
         for (index, workout) in workouts.enumerated() where lockedDays[index] == nil {
             let drafts = days.templateWorkoutDraftsValue[index].templateExerciseDrafts
             // A workout can't run empty, so a day keeps its exercises until it has another.
@@ -110,6 +119,22 @@ struct ProgramLayoutDraft {
             } else {
                 // A logged exercise was put back, so the day shows what the workout has.
                 reload(day: index, from: applied)
+            }
+        }
+    }
+
+    /// After a day swap, an exercise can sit on a different day than the workout it came from. A planned one
+    /// moves to its new day's workout with its sets exactly as written. One that can't move (it's started, its
+    /// new day is done, or its old day would be left empty) is let go: its new day gets a fresh one instead.
+    private mutating func moveSwappedExercises() {
+        for (index, workout) in workouts.enumerated() where lockedDays[index] == nil {
+            for draft in days.templateWorkoutDraftsValue[index].templateExerciseDrafts {
+                guard let source = sources[draft.id], source.workoutValue !== workout else { continue }
+                let oldDay = workouts.firstIndex { $0 === source.workoutValue }
+                let leavesOldDayEmpty = oldDay.map { days.templateWorkoutDraftsValue[$0].templateExerciseDrafts.isEmpty } ?? true
+                if leavesOldDayEmpty || !workout.adopt(source) {
+                    sources[draft.id] = nil
+                }
             }
         }
     }

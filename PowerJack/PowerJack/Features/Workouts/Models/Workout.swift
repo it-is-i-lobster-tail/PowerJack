@@ -12,6 +12,9 @@ import OSLog
 @Model
 final class Workout {
     private var orderValue: Int = 0
+    // The day's own place in its week while Do Workout Now has it in another day's place for this week only.
+    // Nil the rest of the time. The week puts every day back before the next week is built from it.
+    private var homeOrderValue: Int?
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workoutValue)
     private var workoutExercisesValue: [WorkoutExercise]? = []
     private var statusValue: Status = Status.planned
@@ -62,6 +65,8 @@ final class Workout {
 extension Workout {
     // Order
     var order: Int { orderValue}
+    // Home Order: the day's own place in the week, even while it's in another day's place for this week.
+    var homeOrder: Int { homeOrderValue ?? orderValue }
     // Workout Exercises
     var workoutExercises: [WorkoutExercise] { (workoutExercisesValue ?? []).sorted(byOrder: \.order) }
     // Status
@@ -381,6 +386,38 @@ extension Workout {
         added.suggestStartingWeights()
         return added
     }
+    /// Puts this day in another day's place for this week only. It remembers its own place to go back to.
+    func moveForThisWeek(to order: Int) {
+        if homeOrderValue == nil { homeOrderValue = orderValue }
+        orderValue = order
+        if homeOrderValue == order { homeOrderValue = nil }
+        TraceLog.record(.workout, "Moved \(traceDescription) to day \(order + 1) for this week, home day \(homeOrder + 1)")
+    }
+    /// Puts a day moved for this week back in its own place.
+    func returnHome() {
+        guard let homeOrderValue else { return }
+        orderValue = homeOrderValue
+        self.homeOrderValue = nil
+    }
+    /// Takes a planned exercise, sets and all, from another planned or in-progress workout, like when two days
+    /// are swapped. Refuses an exercise that's started or has anything logged. Place it with `applyLayout`.
+    @discardableResult
+    func adopt(_ workoutExercise: WorkoutExercise) -> Bool {
+        guard let from = workoutExercise.workoutValue, from !== self,
+              status.isOpen, from.status.isOpen,
+              workoutExercise.status == .planned, !workoutExercise.hasLoggedWork
+        else {
+            Logger.workout.warning("Can only move a planned WorkoutExercise between open Workouts.")
+            return false
+        }
+        from.workoutExercisesValue?.removeAll { $0 === workoutExercise }
+        workoutExercisesValue = (workoutExercisesValue ?? []) + [workoutExercise]
+        if status == .active {
+            workoutExercise.startAndCascade()
+        }
+        TraceLog.record(.workout, "Moved \(workoutExercise.traceDescription) from \(from.traceDescription) to \(traceDescription)")
+        return true
+    }
     /// The day's exercises from next week on, when it was edited after it started. Nil when no edit is waiting.
     var nextWeekLayout: [TemplateExercise]? {
         hasNextWeekLayoutValue ? (nextWeekExercisesValue ?? []).sorted(byOrder: \.order) : nil
@@ -458,6 +495,7 @@ extension Workout {
         return WorkoutState(
             syncID: syncIDValue,
             order: orderValue,
+            homeOrder: homeOrderValue,
             status: statusValue,
             locked: lockedValue,
             startedAt: startedAtValue,
@@ -485,6 +523,7 @@ extension Workout {
     func apply(_ state: WorkoutState, exercises: [String: Exercise]) {
         set(\.syncIDValue, state.syncID)
         set(\.orderValue, state.order)
+        set(\.homeOrderValue, state.homeOrder)
         set(\.statusValue, state.status)
         set(\.lockedValue, state.locked)
         set(\.startedAtValue, state.startedAt)
