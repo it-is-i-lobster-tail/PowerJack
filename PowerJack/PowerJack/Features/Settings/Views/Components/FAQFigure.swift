@@ -15,7 +15,7 @@ struct FAQFigure: View {
     var body: some View {
         switch figure {
         case .repSteps:
-            ExampleBars(title: "Working reps at 100 lb", unit: "reps", rows: [
+            ExampleBars(title: "Two sets at 100 lb • Range of 8–12 reps", unit: "reps", rows: [
                 ("Week 1 · set 1", 8), ("Week 1 · set 2", 9),
                 ("Week 2 · set 1", 9), ("Week 2 · set 2", 10),
                 ("Week 3 · set 1", 10), ("Week 3 · set 2", 11),
@@ -72,52 +72,43 @@ private struct ExampleBars: View {
 private struct WeeklyLoopChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowStep(number: 1, title: "Lift your sets", detail: "Each set is filled in with its target. Change it if you did something different, then tap the circle.")
+            FlowStep(number: 1, title: "Log each set", detail: "Enter the reps and weight you actually lifted, then tap the circle.")
             FlowArrow()
-            FlowStep(number: 2, title: "Rate each exercise", detail: "How many more good reps you had left, and whether anything hurt.")
+            FlowStep(number: 2, title: "Rate each lift", detail: "How many good reps were left on your last set? Did anything hurt?")
             FlowArrow()
-            FlowStep(number: 3, title: "Finish the week", detail: "Then, for each exercise:")
+            FlowStep(number: 3, title: "After the last workout", detail: "When you finish or skip it, PowerJack plans the next week automatically.")
             FlowArrow()
             FlowQuestion(title: "Did it hurt?")
-            FlowOutcome(tone: .easeOff, when: "Moderate or worse", title: "Back off", detail: "No increases until it settles, and lighter if it's bad.")
+            FlowOutcome(tone: .easeOff, when: "Moderate or worse", title: "Progress slows", detail: "Your strength max can’t rise. Hypertrophy lifts gain no weight or sets. A scheduled lighter week still applies.")
             FlowArrow(label: "None, mild or noticeable")
-            FlowQuestion(title: "Lighter week due?", detail: "At the end of each block")
-            FlowOutcome(tone: .easeOff, when: "Yes", title: "Lighter week", detail: "About half the sets, at about 90% of the weight.")
+            FlowQuestion(title: "Is a lighter week due?", detail: "Only Strength and PowerJack programs schedule them.")
+            FlowOutcome(tone: .easeOff, when: "Yes", title: "Lighter week", detail: "Strength lifts get 3 sets of 5 at about 70% of your max. Hypertrophy lifts drop up to 2 sets.")
             FlowArrow(label: "No")
-            FlowQuestion(title: "How did it feel?", detail: "Compared with its aim")
-            FlowOutcome(tone: .hold, when: "Harder than the aim", title: "Hold", detail: "The same target again, or a little lighter if you fell well short.")
-            FlowOutcome(tone: .stepUp, when: "Right on the aim", title: "Step up", detail: "One more rep, or a little more weight.")
-            FlowOutcome(tone: .stepUp, when: "Easier than the aim", title: "Bigger step", detail: "More reps or weight, to catch up with you.")
+            FlowQuestion(title: "Which rule fits this lift?", detail: "A single workout can include both kinds of lifts.")
+            FlowOutcome(tone: .hold, when: "Strength", title: "Follow the planned reps", detail: "Your weights come from your estimated max. Rate reps left afterward.")
+            FlowOutcome(tone: .stepUp, when: "Hypertrophy with weights", title: "Stop with about 2 good reps left", detail: "PowerJack uses each set you logged to adjust the rep estimate or weight.")
+            FlowOutcome(tone: .stepUp, when: "Reps only", title: "Stop with about 2 good reps left", detail: "For push-ups, finishing with 2 reps left on the last set adds 1 rep to each estimate, up to the top of your range.")
             FlowArrow()
-            FlowStep(number: 4, title: "Next week's plan", detail: "Your new targets are filled in for your next workout. Then the loop starts again.")
+            FlowStep(number: 4, title: "Next workout", detail: "Check the new plan before you start. Strength weights use your latest max.")
         }
     }
 }
 
-/// A block from a 10-week program: each hard week leaves fewer reps in the tank, then the lighter week backs off.
+/// Working sets for one strength lift in the first block of a 10-week program.
 private struct BlockChart: View {
     private struct Week {
-        /// Reps to leave in the tank, or nil for the lighter week.
-        let repsLeft: Int?
-        /// How hard the week is, as a share of the hardest.
-        let effort: CGFloat
+        let sets: Int
+        let deload: Bool
 
-        var label: String {
-            repsLeft.map { "\($0) left" } ?? "Lighter"
-        }
-
-        var spokenLabel: String {
-            repsLeft.map { "\($0) reps left" } ?? "lighter week"
-        }
+        var label: String { "\(sets) sets" }
+        var spokenLabel: String { deload ? "\(label), lighter week" : label }
     }
 
-    private let weeks = [
-        Week(repsLeft: 3, effort: 0.45),
-        Week(repsLeft: 2, effort: 0.7),
-        Week(repsLeft: 2, effort: 0.7),
-        Week(repsLeft: 1, effort: 1),
-        Week(repsLeft: nil, effort: 0.25),
-    ]
+    private let weeks = ProgramBlocks.layout(weeks: 10, carry: 0).prefix(5).enumerated().map { index, kind in
+        let day = LiftDay(block: 1, week: index + 1, deload: kind == .deload)
+        let scheme = LiftRules.scheme(at: day)
+        return Week(sets: scheme.fives + scheme.threes, deload: day.deload)
+    }
 
     @ScaledMetric private var barHeight: CGFloat = 96
 
@@ -130,8 +121,8 @@ private struct BlockChart: View {
                         Text(week.label)
                             .font(.caption2.weight(.semibold))
                         UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6)
-                            .fill(week.repsLeft == nil ? FlowTone.easeOff.color : .blue)
-                            .frame(height: barHeight * week.effort)
+                            .fill(week.deload ? FlowTone.easeOff.color : .blue)
+                            .frame(height: barHeight * CGFloat(week.sets) / 5)
                         Text("Week \(index + 1)")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -144,7 +135,7 @@ private struct BlockChart: View {
                 }
             }
 
-            Text("Reps left in the tank on your last set")
+            Text("Each bar shows working sets of 5 reps. Week 5 uses lighter weights.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -232,16 +223,16 @@ private extension WeekKind {
 private struct HypertrophyChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowQuestion(title: "How did it go?")
-            FlowOutcome(tone: .hold, when: "Moderate pain or worse, 0 reps left, or under the range", title: "Same again", detail: "Each set repeats what you did. A set under the range comes back at the bottom of it.")
+            FlowQuestion(title: "What did you log on your working sets?")
+            FlowOutcome(tone: .hold, when: "Moderate pain or worse, 0 reps left or below the range", title: "No weight increase", detail: "For a set below the range, the next estimate usually starts at the bottom of the range.")
             FlowArrow(label: "Otherwise")
-            FlowQuestion(title: "2 or more reps left two weeks running?", detail: "One week is enough for muscles you're focusing on.")
-            FlowOutcome(tone: .stepUp, when: "Yes", title: "Add a set", detail: "At the same weight, 3 reps lower, on top of the step below. Up to 25 sets a week for each muscle.")
+            FlowQuestion(title: "At least 2 reps left for two weeks in a row?", detail: "One week is enough for a focus muscle.")
+            FlowOutcome(tone: .stepUp, when: "Yes", title: "Extra set within the limits", detail: "The new set uses your last weight and up to 3 fewer reps. The app checks the 5-set exercise limit and the weekly limit per muscle.")
             FlowArrow(label: "Either way")
-            FlowQuestion(title: "Ready for more weight?", detail: "Any set near the top of the range, or every set at or above its middle. From 200 lb, every set at or above its middle.")
-            FlowOutcome(tone: .stepUp, when: "Yes", title: "Add weight", detail: "The next weight you can load, at least 5\u{00A0}lb more. Same reps, or fewer after a big jump.")
-            FlowOutcome(tone: .stepUp, when: "Not yet", title: "Add a rep", detail: "One more on every set, never past the top of the range. From 200 lb, one more on the set with the fewest reps.")
-            FlowOutcome(tone: .stepUp, when: "Bodyweight", title: "Add reps", detail: "Half the reps you had left, saved up until they make a whole rep.", isLast: true)
+            FlowQuestion(title: "Ready for more weight?", detail: "For 8–12 reps, every set needs at least 10. Below 200 lb (about 91 kg), one set of 11 or more also counts.")
+            FlowOutcome(tone: .stepUp, when: "Yes", title: "Add weight", detail: "PowerJack looks for the next weight at least 5 lb heavier. A big jump can lower the rep estimate or delay the increase.")
+            FlowOutcome(tone: .stepUp, when: "Not yet", title: "Raise the estimate", detail: "Each set gets 1 more rep, up to the top of the range. At 200 lb or more, only the set with the fewest reps gains 1.")
+            FlowOutcome(tone: .stepUp, when: "Reps only", title: "Half a rep per rep left", detail: "Say your range is 8–12 push-ups. Log 8 with 1 left two weeks in a row. The two halves add up to 1 extra rep, so your next estimate is 9.", isLast: true)
         }
     }
 }
@@ -250,14 +241,14 @@ private struct HypertrophyChart: View {
 private struct StrengthChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max. Odd blocks add a set of 5 a week up to 5; even blocks add a set of 3 at 90%, up to 2.")
+            FlowStep(title: "Do the planned reps", detail: "Start with sets of 5 at about 85% of your max after warmups. Stop at 5 even if you have extra reps left.")
             FlowArrow()
-            FlowQuestion(title: "Reps left on your last set?", detail: "Counted as extra reps on every set, up to 3")
-            FlowOutcome(tone: .hold, when: "0", title: "Same weight", detail: "Every rep done holds your max.")
-            FlowOutcome(tone: .stepUp, when: "1 or more", title: "Heavier soon", detail: "Your max goes up, by at most 1–3% a week for your lifting level, so the weight climbs steadily.")
-            FlowOutcome(tone: .easeOff, when: "Reps short", title: "Lighter next week", detail: "Your max comes down with them.")
+            FlowQuestion(title: "How did the working sets go?", detail: "Report reps left on your last set. The app counts up to 3 extra reps on each set when it estimates your max.")
+            FlowOutcome(tone: .hold, when: "Met every weight and rep target", title: "Your max won’t drop", detail: "PowerJack keeps at least your previous max.")
+            FlowOutcome(tone: .stepUp, when: "Estimate above your max", title: "Limited increase", detail: "Your level caps the increase at 1%, 2% or 3% per strength session.")
+            FlowOutcome(tone: .easeOff, when: "Missed a target", title: "Your max can drop", detail: "It drops when the average estimate from your sets is below your previous max.")
             FlowArrow()
-            FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, and the weight is 85% of it. Lighter weeks run 3 × 5 at 70% and don't change it.")
+            FlowStep(title: "Next strength workout", detail: "PowerJack uses the latest max and rounds weights to fit your equipment. A lighter week leaves the max unchanged.")
         }
     }
 }
@@ -266,12 +257,12 @@ private struct StrengthChart: View {
 private struct PowerJackChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowQuestion(title: "Is it a main lift?", detail: "Up to four big lifts, like squats, deadlifts and presses")
-            FlowOutcome(tone: .info, when: "No", title: "Reps first, then weight", detail: "Like in Hypertrophy programs. Big lifts like rows add sets faster than smaller ones.")
+            FlowQuestion(title: "Is this a main lift?", detail: "PowerJack picks up to 4 from your plan, one per movement. Examples include squats, deadlifts, chest presses and overhead presses.")
+            FlowOutcome(tone: .info, when: "No", title: "Hypertrophy", detail: "The rep count is a guide. Stop when you reach the goal for reps left.")
             FlowArrow(label: "Yes")
-            FlowStep(title: "3 warmups, then sets of 5", detail: "At 85% of your max, building through the block. Your 1st, 3rd and 5th time training it in a week are strength days. The times in between build muscle instead.")
+            FlowStep(title: "Check the weekly schedule", detail: "The first workout for that lift trains strength, the second trains muscle, then they alternate. When the lift appears twice in one workout, strength comes first.")
             FlowArrow()
-            FlowStep(title: "Next week", detail: "Your new max is the average of your working sets, with the reps you had left counted on each, rising at most 1–3% per strength day for your lifting level.")
+            FlowStep(title: "Follow the rule for this lift", detail: "“Next” under Working Sets marks a strength lift. Follow the planned reps. For hypertrophy, stop with about 2 good reps left in a regular week.")
         }
     }
 }
@@ -280,12 +271,12 @@ private struct PowerJackChart: View {
 private struct PainChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowStep(title: "Rate any pain", detail: "After each exercise, along with your reps left.")
+            FlowStep(title: "Stop if you feel pain", detail: "Log the pain rating for that exercise.")
             FlowArrow()
-            FlowQuestion(title: "How much did it hurt?")
-            FlowOutcome(tone: .stepUp, when: "None, mild or noticeable", title: "Carry on", detail: "Training progresses as usual. If noticeable pain keeps coming back or gets worse, increases pause.")
-            FlowOutcome(tone: .hold, when: "Moderate", title: "Hold back", detail: "No increases while it lasts, and the weight may come down about 10%.")
-            FlowOutcome(tone: .easeOff, when: "Severe or extreme", title: "Ease off", detail: "Lighter weight and fewer sets. Before you train it again, PowerJack checks in, so you can carry on lighter or skip it that day.", isLast: true)
+            FlowQuestion(title: "What does the app change?")
+            FlowOutcome(tone: .stepUp, when: "None, mild or noticeable", title: "Usual planning rules", detail: "The rating alone doesn’t block increases.")
+            FlowOutcome(tone: .hold, when: "Moderate", title: "Increases pause", detail: "Strength max increases stop. Hypertrophy lifts get no extra weight or sets.")
+            FlowOutcome(tone: .easeOff, when: "Severe or extreme", title: "Increases pause too", detail: "For hypertrophy, the app also asks you to check in before repeating the exercise in a regular training week.", isLast: true)
         }
     }
 }
@@ -294,11 +285,11 @@ private struct PainChart: View {
 private struct BreaksChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowQuestion(title: "How long since you last trained?")
-            FlowOutcome(tone: .stepUp, when: "Under 2 weeks", title: "Carry on", detail: "Your next workout picks up where you left off.")
-            FlowOutcome(tone: .hold, when: "2 weeks or more", title: "Fresh block", detail: "The hard weeks build up again from the start.")
-            FlowOutcome(tone: .easeOff, when: "About a month or more", title: "Ease back in", detail: "A fresh block with weights up to about 10% lighter, and an easier first week back.")
-            FlowOutcome(tone: .easeOff, when: "About 3 months or more", title: "Rebuild", detail: "A fresh block with weights up to about 20% lighter, and easier weeks to get back up to speed.", isLast: true)
+            FlowQuestion(title: "What happens to the next workout?")
+            FlowOutcome(tone: .stepUp, when: "Time off between workouts", title: "Same place in the program", detail: "PowerJack keeps your next workout on the schedule.")
+            FlowOutcome(tone: .hold, when: "Skipped workout", title: "Next workout in order", detail: "Skipping the last workout of a week ends that week.")
+            FlowOutcome(tone: .easeOff, when: "No working sets logged", title: "Hypertrophy", detail: "The plan carries the previous sets forward.")
+            FlowOutcome(tone: .easeOff, when: "Returning to a strength lift", title: "Latest max", detail: "PowerJack checks your max again when the workout starts. Time off alone doesn’t cut it by a fixed percentage.", isLast: true)
         }
     }
 }

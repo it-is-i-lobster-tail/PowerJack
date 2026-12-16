@@ -278,64 +278,141 @@
   "How does PowerJack plan my next week?": {
     "code": [
       {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Program.swift",
+        "lines": "advance\\(after|weekPlanner|week.workouts.allSatisfy"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionRules.swift",
+        "lines": "weekPlanner|progressionRules|prepareToStart"
+      },
+      {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "prepareToStart|planStrength|levelOfPain"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
+        "lines": "WeeklyLoopChart|FlowStep\\(number:"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Models/Exercise.swift",
+        "lines": "var repsOnly"
       }
     ],
-    "fingerprint": "080aa4a8d35a0ec4"
+    "fingerprint": "05e7fb3e5d28e065"
   },
   "What does \"reps left\" mean?": {
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/Feedback.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift",
+        "lines": "cleanWeekRepsInReserve"
       }
     ],
-    "fingerprint": "a4610e588acb62ef"
+    "fingerprint": "dd9f480dfeb6b391"
   },
   "Why do some weeks feel harder than others?": {
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgramBlocks.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
+        "lines": "BlockChart|scheme|week.sets"
       }
     ],
-    "fingerprint": "deb282b1ed671686"
+    "fingerprint": "e2d8a557de86976b"
   },
   "How long is a block?": {
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgramBlocks.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "ProgramBlocks.layout"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
+        "lines": "ProgramLengthsChart|let lengths"
       }
     ],
-    "fingerprint": "deb282b1ed671686"
+    "fingerprint": "3cc339c21184840b"
   },
   "Where do my starting weights come from?": {
     "code": [
       {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/StartingWeights.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "current\\(for|importedBest|entered\\(|historyDays|strengthPlan"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/ConfirmMaxSheet.swift"
       }
     ],
-    "fingerprint": "0c2de450af72ccd1"
+    "fingerprint": "e20b12b502f3507c"
   },
   "How do Hypertrophy programs progress?": {
     "code": [
       {
-        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionRules.swift"
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionRules.swift",
+        "lines": "weekPlanner|progressionRules|prepareToStart"
       },
       {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionPlanner.swift",
+        "lines": "focusMuscles|repCarryHalves|week.clearBlock"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
+        "lines": "HypertrophyChart|focus muscle|200 lb|half a rep"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "rirTarget"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Models/Exercise.swift",
+        "lines": "var repsOnly"
       }
     ],
-    "fingerprint": "1a50988e05b6a328"
+    "fingerprint": "58e7a4c0e9137d4b"
   },
   "How do Strength programs progress?": {
     "code": [
       {
-        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Strength/StrengthRules.swift"
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
       },
       {
-        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Strength/StrengthLifts.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "StrengthLifts|strengthPlan|planStrength"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
+        "lines": "StrengthChart|working sets go|estimate above|Missed a target"
       }
     ],
-    "fingerprint": "1fa6a1a2dece3c33"
+    "fingerprint": "1c331ebe9678e078"
   },
   "How fast does my max go up?": {
     "code": [
@@ -344,9 +421,17 @@
       },
       {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "LiftRules.nextMax|levelOfPain|metPlan"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "liftingLevel"
       }
     ],
-    "fingerprint": "8b782ebb20bb6ac3"
+    "fingerprint": "02bf22cac4dab6f2"
   },
   "How do PowerJack programs progress?": {
     "code": [
@@ -358,54 +443,133 @@
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/PowerJack/PowerJackRoles.swift"
       },
       {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/WorkoutExercise+Lift.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/WorkoutExerciseView.swift",
+        "lines": "liftNextSetText"
+      },
+      {
         "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
         "lines": "struct PowerJackChart|Flow"
       }
     ],
-    "fingerprint": "2c3f4771193da07c"
+    "fingerprint": "052211fb730940ce"
   },
   "When will my Hypertrophy lift gain weight instead of reps?": {
     "code": [
       {
-        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionRules.swift"
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Strength/StrengthRules.swift",
+        "lines": "maxStepShare"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
+        "lines": "repSteps|Week [123] · set"
       }
     ],
-    "fingerprint": "f1642adae16e0b5b"
+    "fingerprint": "75784e29cb198629"
   },
   "What changes in a lighter week?": {
     "code": [
       {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "deload|buildWeeks|scheme"
+      },
+      {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgramBlocks.swift"
       }
     ],
-    "fingerprint": "deb282b1ed671686"
+    "fingerprint": "4e6765f52da9d523"
   },
   "What happens if something hurts?": {
     "code": [
       {
-        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Strength/StrengthPain.swift"
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift",
+        "lines": "pain|Pain"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionPlanner.swift",
+        "lines": "checkIn|CheckIn"
       },
       {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
-        "lines": "[Pp]ain"
+        "lines": "levelOfPain|nextMax"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Models/ExerciseFeedback.swift",
+        "lines": "LevelOfPain"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
+        "lines": "PainChart|pain|Severe or extreme"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Models/WorkoutExercise.swift",
+        "lines": "needsFeedback|completedWorkingSets > 0|func skipRemainingSets"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/WorkoutActionsMenu.swift",
+        "lines": "Skip Exercise|ellipsis"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/WorkoutDetailView.swift",
+        "lines": "needsFeedback|handleSetsDone"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "buildWeeks|if deload"
       }
     ],
-    "fingerprint": "51b90ed5a78b9997"
+    "fingerprint": "37752e9ae1eb0df7"
   },
   "What if I miss workouts or take a break?": {
     "code": [
       {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Program.swift",
+        "lines": "advance\\(after|weekPlanner|week.workouts.allSatisfy"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionRules.swift",
+        "lines": "weekPlanner|progressionRules|prepareToStart"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "prepareToStart|current\\(for|historyDays"
+      },
+      {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift",
-        "lines": "[Bb]reak|missed"
+        "lines": "carryForward|skipped"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
+        "lines": "BreaksChart|Time off|Skipped workout|No working sets|Returning to a strength lift"
       }
     ],
-    "fingerprint": "ecab77e500476f36"
+    "fingerprint": "91b7d4da2c0f0741"
   },
   "How often should I train?": {
     "noCode": "General training advice."
   },
   "How hard should I push?": {
-    "noCode": "General training advice."
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionEngine.swift",
+        "lines": "cleanWeekRepsInReserve"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/Feedback.swift"
+      }
+    ],
+    "fingerprint": "125cb6a00675ecf3"
   },
   "How do I get my ratings right?": {
     "code": [
@@ -416,10 +580,33 @@
     "fingerprint": "a4610e588acb62ef"
   },
   "Should I skip the lighter weeks?": {
-    "noCode": "General training advice."
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftRules.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftPlanner.swift",
+        "lines": "deload|buildWeeks"
+      }
+    ],
+    "fingerprint": "de95cb3ef0ecfb72"
   },
   "Can I change the plan?": {
-    "noCode": "General training advice."
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/WorkoutActionsMenu.swift",
+        "lines": "[Ss]ubstitute|editExercise"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Exercises/Views/Components/ExerciseForm.swift",
+        "lines": "restTime"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgressionPlanner.swift",
+        "lines": "history\\("
+      }
+    ],
+    "fingerprint": "42f87c2342ce6738"
   },
   "What about food and sleep?": {
     "noCode": "General training advice."
