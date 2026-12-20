@@ -45,7 +45,8 @@ struct WatchLiftReturnTests {
         #expect(phoneWorkout.status == .active)
         let factor = LiftReturn.factor(after: gap, level: LiftingLevel.current(in: devices.phoneContext, now: back))
         #expect(abs((phoneStrength.liftMaxPounds ?? 0) - max * factor) < 0.001)
-        let watchCopy = try #require(try devices.watchProgram.workout(at: try #require(RowPath(phoneWorkout))))
+        let path = try #require(RowPath(phoneWorkout))
+        let watchCopy = try #require(try devices.watchProgram.workout(at: path))
         #expect(weights(of: watchCopy) == weights(of: phoneWorkout))
     }
 
@@ -79,7 +80,8 @@ struct WatchLiftReturnTests {
         while let workout = try devices.phoneProgram.nextWorkout, try devices.phoneProgram.programWeek(containing: workout) === firstWeek {
             try devices.sendProgram()
             let watchProgram = try devices.watchProgram
-            let watchWorkout = try #require(watchProgram.workout(at: try #require(RowPath(workout))))
+            let path = try #require(RowPath(workout))
+            let watchWorkout = try #require(watchProgram.workout(at: path))
             devices.onWatch { actions in
                 for workoutExercise in watchWorkout.workoutExercises where workoutExercise.needsLiftMaxConfirmation {
                     actions.confirmMax(of: workoutExercise, pounds: workoutExercise.liftMaxPounds)
@@ -96,7 +98,8 @@ struct WatchLiftReturnTests {
     private func nextWorkout(on devices: TwoDevices) throws -> (phone: Workout, watch: Workout) {
         let phoneWorkout = try #require(try devices.phoneProgram.nextWorkout)
         try devices.sendProgram()
-        let watchWorkout = try #require(try devices.watchProgram.workout(at: try #require(RowPath(phoneWorkout))))
+        let path = try #require(RowPath(phoneWorkout))
+        let watchWorkout = try #require(try devices.watchProgram.workout(at: path))
         return (phoneWorkout, watchWorkout)
     }
 
