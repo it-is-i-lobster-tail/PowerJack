@@ -88,6 +88,9 @@ struct WatchChange: Codable, Equatable, Identifiable {
         /// The max in pounds, or nil for "I Don't Know": the lifter works up by feel.
         var pounds: Double?
     }
+    /// True when the lifter chose on the watch to adjust a workout's weights for a long gap as it started (see
+    /// `LiftReturn`). Sent with `startWorkout`; older iPhones read the rest and start it as planned.
+    var adjustedForReturn: Bool? = nil
 
     /// Counts up on each watch install, so the iPhone applies each change once and in order.
     var id: Int

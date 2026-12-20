@@ -79,7 +79,7 @@ final class WatchReplica {
 
     /// Keeps a change made on the watch until the iPhone has it.
     @discardableResult
-    func record(_ action: WatchChange.Action, at row: RowPath?, together: Bool, date: Date = .now, exerciseEdit: WatchChange.ExerciseEdit? = nil, skippedWorkout: Bool? = nil, enteredBand: UUID? = nil, hold: WatchChange.HoldChange? = nil, liftingSince: Date? = nil, confirmedMax: WatchChange.ConfirmedMax? = nil, replacingLast: Bool = false) -> WatchChange? {
+    func record(_ action: WatchChange.Action, at row: RowPath?, together: Bool, date: Date = .now, exerciseEdit: WatchChange.ExerciseEdit? = nil, skippedWorkout: Bool? = nil, enteredBand: UUID? = nil, hold: WatchChange.HoldChange? = nil, liftingSince: Date? = nil, confirmedMax: WatchChange.ConfirmedMax? = nil, adjustedForReturn: Bool? = nil, replacingLast: Bool = false) -> WatchChange? {
         guard let row else {
             Logger.sync.warning("A watch change has no row to name")
             return nil
@@ -87,7 +87,7 @@ final class WatchReplica {
         lastApplied = nil
         let id = defaults.integer(forKey: Key.lastChangeID) + 1
         defaults.set(id, forKey: Key.lastChangeID)
-        let change = WatchChange(skippedWorkout: skippedWorkout, enteredBand: enteredBand, exerciseEdit: exerciseEdit, hold: hold, liftingSince: liftingSince, confirmedMax: confirmedMax, id: id, install: install, date: date, together: together, row: row, action: action)
+        let change = WatchChange(skippedWorkout: skippedWorkout, enteredBand: enteredBand, exerciseEdit: exerciseEdit, hold: hold, liftingSince: liftingSince, confirmedMax: confirmedMax, adjustedForReturn: adjustedForReturn, id: id, install: install, date: date, together: together, row: row, action: action)
         // One write, even when the change takes the place of the last one.
         var pending = pending
         if replacingLast { pending.removeLast() }

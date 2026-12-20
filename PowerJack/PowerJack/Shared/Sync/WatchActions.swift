@@ -15,11 +15,14 @@ struct WatchActions {
     /// Whether the watch can reach the iPhone right now.
     let together: Bool
 
-    func start(_ workout: Workout, in program: Program, at date: Date = .now) {
+    /// `adjustingForReturn` plans lifts back after a long gap for the time away, as Yes does on the iPhone.
+    func start(_ workout: Workout, in program: Program, at date: Date = .now, adjustingForReturn: Bool = false) {
         guard workout.status == .planned && workout.locked else { return }
-        program.prepareToStart(workout, at: date)
+        LiftReturn.$adjusting.withValue(adjustingForReturn) {
+            program.prepareToStart(workout, at: date)
+        }
         workout.startAndCascade(at: date)
-        replica.record(.startWorkout, at: RowPath(workout), together: together, date: date)
+        replica.record(.startWorkout, at: RowPath(workout), together: together, date: date, adjustedForReturn: adjustingForReturn ? true : nil)
     }
 
     func log(_ entry: SetEntry, on workoutSet: WorkoutSet, of workoutExercise: WorkoutExercise, at date: Date = .now) {

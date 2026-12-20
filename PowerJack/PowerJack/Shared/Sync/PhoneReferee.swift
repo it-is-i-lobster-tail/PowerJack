@@ -98,7 +98,10 @@ extension WatchChange {
         case .startWorkout:
             guard let workout = program.workout(at: row) else { return false }
             if workout.status == .planned && workout.locked {
-                program.prepareToStart(workout, at: date)
+                // Planned as the watch planned it: at its start time, and for the gap when the lifter said yes there.
+                LiftReturn.$adjusting.withValue(adjustedForReturn == true) {
+                    program.prepareToStart(workout, at: date)
+                }
                 workout.startAndCascade(at: date, on: SyncDevice.watch)
             }
         case .logSet(let log):

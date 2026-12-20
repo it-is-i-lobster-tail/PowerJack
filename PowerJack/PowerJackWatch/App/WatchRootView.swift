@@ -50,6 +50,7 @@ private struct ProgramHomeView: View {
     @State private var openedWorkout: Workout?
     @State private var openedWorkoutID: UUID?
     @State private var previewsExercises = false
+    @State private var returnPrompt: ReturnWeightsPrompt?
 
     /// The workout on screen. Syncing can swap the watch's copy of it for the iPhone's own,
     /// which is then found by its sync ID.
@@ -129,7 +130,7 @@ private struct ProgramHomeView: View {
                     .padding(.top, -8)
 
                     Button {
-                        start(workout)
+                        askOrStart(workout)
                     } label: {
                         Text(workout.status == .active ? "Resume" : "Start Workout")
                             .font(.subheadline.weight(.semibold))
@@ -159,6 +160,9 @@ private struct ProgramHomeView: View {
                 ContentUnavailableView("Program complete", systemImage: "checkmark.seal")
             }
         }
+        .returnWeightsAlert($returnPrompt) { workout, adjusting in
+            start(workout, adjustingForReturn: adjusting)
+        }
         .onChange(of: WorkoutLaunch.shared.opensActiveWorkout, initial: true) { openActiveWorkoutIfAsked() }
         .onChange(of: program.nextWorkout?.status, initial: true) { openActiveWorkoutIfAsked() }
         .navigationDestination(item: shownWorkout) { workout in
@@ -184,9 +188,18 @@ private struct ProgramHomeView: View {
         }
     }
 
+    /// Back after a long gap, asks first whether the weights should allow for it, as the iPhone does.
+    private func askOrStart(_ workout: Workout) {
+        if let prompt = ReturnWeightsPrompt(for: workout) {
+            returnPrompt = prompt
+            return
+        }
+        start(workout, adjustingForReturn: false)
+    }
+
     /// Starts the workout the same way the iPhone does, then opens it.
-    private func start(_ workout: Workout) {
-        sync.perform { $0.start(workout, in: program) }
+    private func start(_ workout: Workout, adjustingForReturn: Bool) {
+        sync.perform { $0.start(workout, in: program, adjustingForReturn: adjustingForReturn) }
         shownWorkout.wrappedValue = workout
     }
 }
