@@ -41,7 +41,9 @@ enum LiftPlanner: WeekPlanner {
     }
 
     static func prepareToStart(_ workout: Workout, in program: Program, at date: Date) {
-        // Strength lifts plan from the newest max, so a second session in the week follows the first.
+        if LiftReturn.adjusting { adjustForReturn(workout, in: program, at: date) }
+        // Strength lifts plan from the newest max, so a second session in the week follows the first. Back after
+        // a gap, with the lifter's yes, that max moves for the gap (see `LiftReturn`).
         for workoutExercise in workout.liftExercises where workoutExercise.liftKind == .strength && workoutExercise.status == .planned {
             let ask = workoutExercise.progressionCode == WorkoutExercise.LiftCode.ask
             workoutExercise.clearPlannedProgression()
@@ -83,6 +85,51 @@ enum LiftPlanner: WeekPlanner {
             }
         }
         Logger.program.info("Replanned \(workouts.count) lift workouts of week 1")
+    }
+
+    // MARK: Back after a gap
+
+    /// The hypertrophy lifts of `workout` back after 14 days or more: each is planned again as its week planned
+    /// it, then its weights move by the return's share, so starting the same plan again never takes it twice.
+    /// Lifts changed by hand stay as they are. Strength lifts move their max in `planStrength`.
+    private static func adjustForReturn(_ workout: Workout, in program: Program, at date: Date) {
+        guard let week = workout.programWeekValue, let index = program.programWeeks.firstIndex(where: { $0 === week }) else { return }
+        let level = LiftingLevel.current(in: program.modelContext, now: date)
+        WorkoutExercise.$keepingHandChanges.withValue(true) {
+            for workoutExercise in workout.liftExercises
+            where workoutExercise.liftKind != nil && workoutExercise.liftKind != .strength && !workoutExercise.keepsHandChanges {
+                guard
+                    let gap = LiftReturn.gap(for: workoutExercise, at: date),
+                    replanForReturn(workoutExercise, in: workout, weekIndex: index, program: program)
+                else { continue }
+                workoutExercise.scalePlannedWeights(by: LiftReturn.factor(after: gap, level: level))
+                TraceLog.record(.workout, "Adjusted \(workoutExercise.traceDescription) for \(gap.weeks) weeks away")
+            }
+        }
+    }
+
+    /// Plans a hypertrophy lift of `workout` again as `replan` would. False when there's nothing to plan it from.
+    private static func replanForReturn(_ workoutExercise: WorkoutExercise, in workout: Workout, weekIndex index: Int, program: Program) -> Bool {
+        let weeks = program.programWeeks
+        if index > 0,
+           let sourceWorkout = weeks[index - 1].workouts.first(where: { $0.homeOrder == workout.homeOrder }),
+           let sourceExercise = workout.slotPairs(with: sourceWorkout).first(where: { $0.0 === workoutExercise })?.1,
+           let kind = kinds(in: weeks[index - 1], of: program)[ObjectIdentifier(sourceExercise)], kind != .strength {
+            workoutExercise.clearPlannedProgression()
+            plan(workoutExercise, as: kind, like: sourceExercise, in: sourceWorkout, weekIndex: index, program: program)
+            return true
+        }
+        if index == 0, let kind = kinds(in: weeks[0], of: program)[ObjectIdentifier(workoutExercise)], kind != .strength {
+            workoutExercise.clearPlannedProgression()
+            planFirstWeek(workoutExercise, as: kind, in: program)
+            return true
+        }
+        // A lift new to the week takes its suggested weights again.
+        if workoutExercise.progressionNote == StartingWeights.estimatedNote {
+            workoutExercise.suggestStartingWeights()
+            return true
+        }
+        return false
     }
 
     // MARK: Kinds
@@ -189,7 +236,7 @@ enum LiftPlanner: WeekPlanner {
         guard let exercise = workoutExercise.exercise else { return }
         let day = position(of: workoutExercise.programWeek, in: program)
         let deload = day.deload
-        let max = LiftMax.current(for: exercise, excluding: workoutExercise, now: date)
+        let max = LiftReturn.startingMax(LiftMax.current(for: exercise, excluding: workoutExercise, now: date), for: workoutExercise, at: date)
         let settled = ask == false || program.programWeeks
             .flatMap(\.workouts)
             .flatMap(\.liftExercises)

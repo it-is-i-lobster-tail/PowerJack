@@ -15,6 +15,7 @@ struct ProgramStartWorkout: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(ProgramsRouter.self) private var router
     @State private var isOpening = false
+    @State private var returnPrompt: ReturnWeightsPrompt?
 
     var body: some View {
         Button(action: startWorkout) {
@@ -23,23 +24,39 @@ struct ProgramStartWorkout: View {
                 .frame(maxWidth: .infinity, minHeight: 40)
         }
         .buttonStyle(.glassProminent)
+        .returnWeightsAlert($returnPrompt) { workout, adjusting in
+            open(workout, adjustingForReturn: adjusting)
+        }
     }
 
     private func startWorkout() {
         guard !isOpening else { return }
+        // Back after a long gap: ask first whether the weights should allow for it.
+        if let prompt = ReturnWeightsPrompt(for: workout) {
+            returnPrompt = prompt
+            return
+        }
+        open(workout, adjustingForReturn: false)
+    }
+
+    private func open(_ workout: Workout, adjustingForReturn: Bool) {
+        guard !isOpening else { return }
         isOpening = true
         Task {
-            await Self.open(workout, in: program, context: modelContext, router: router)
+            await Self.open(workout, in: program, context: modelContext, router: router, adjustingForReturn: adjustingForReturn)
             isOpening = false
         }
     }
 
-    /// Starts `workout` if it hasn't started, then opens it, here and on the watch.
-    static func open(_ workout: Workout, in program: Program, context: ModelContext, router: ProgramsRouter) async {
+    /// Starts `workout` if it hasn't started, then opens it, here and on the watch. `adjustingForReturn` plans
+    /// lifts back after a long gap for the time away (see `LiftReturn`).
+    static func open(_ workout: Workout, in program: Program, context: ModelContext, router: ProgramsRouter, adjustingForReturn: Bool = false) async {
         let isStarting = workout.status == .planned && workout.locked
         if isStarting {
             HintOccasion.workoutStarted(weekNumber: program.weekNumber(containing: workout), workout: workout)
-            program.prepareToStart(workout)
+            LiftReturn.$adjusting.withValue(adjustingForReturn) {
+                program.prepareToStart(workout)
+            }
             workout.startAndCascade()
             context.saveTraced("workout started")
         }

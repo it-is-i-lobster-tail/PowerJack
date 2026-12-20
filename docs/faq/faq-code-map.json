@@ -301,7 +301,7 @@
         "lines": "var repsOnly"
       }
     ],
-    "fingerprint": "05e7fb3e5d28e065"
+    "fingerprint": "36e2466ebb0af77e"
   },
   "What does \"reps left\" mean?": {
     "code": [
@@ -365,7 +365,7 @@
         "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/ConfirmMaxSheet.swift"
       }
     ],
-    "fingerprint": "e20b12b502f3507c"
+    "fingerprint": "587044d408e2ad68"
   },
   "How do Hypertrophy programs progress?": {
     "code": [
@@ -412,7 +412,7 @@
         "lines": "StrengthChart|working sets go|estimate above|Missed a target"
       }
     ],
-    "fingerprint": "1c331ebe9678e078"
+    "fingerprint": "b18ebc553c266c10"
   },
   "How fast does my max go up?": {
     "code": [
@@ -454,7 +454,7 @@
         "lines": "struct PowerJackChart|Flow"
       }
     ],
-    "fingerprint": "052211fb730940ce"
+    "fingerprint": "786d01bb1c929b4b"
   },
   "When will my Hypertrophy lift gain weight instead of reps?": {
     "code": [
@@ -485,7 +485,7 @@
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/ProgramBlocks.swift"
       }
     ],
-    "fingerprint": "4e6765f52da9d523"
+    "fingerprint": "241db99dcf433611"
   },
   "What happens if something hurts?": {
     "code": [
@@ -548,10 +548,16 @@
       },
       {
         "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
-        "lines": "BreaksChart|Time off|Skipped workout|No working sets|Returning to a strength lift"
+        "lines": "BreaksChart|Time off|Skipped workout|No working sets|Back after 2 weeks"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftReturn.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/Components/ReturnWeightsAlert.swift"
       }
     ],
-    "fingerprint": "91b7d4da2c0f0741"
+    "fingerprint": "a24c5697f2c5cf6d"
   },
   "How often should I train?": {
     "noCode": "General training advice."
@@ -589,7 +595,7 @@
         "lines": "deload|buildWeeks"
       }
     ],
-    "fingerprint": "de95cb3ef0ecfb72"
+    "fingerprint": "9601495c3b21a88c"
   },
   "Can I change the plan?": {
     "code": [
@@ -809,7 +815,7 @@
         "lines": "daysInHomeOrder|returnDaysHome"
       }
     ],
-    "fingerprint": "b6692e0cdbdcf38a"
+    "fingerprint": "cdc78cb290be6ddc"
   },
   "Can PowerJack build a template for me?": {
     "code": [

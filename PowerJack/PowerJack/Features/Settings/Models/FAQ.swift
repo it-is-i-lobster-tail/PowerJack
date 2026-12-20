@@ -365,6 +365,7 @@ extension FAQ {
                 question: "Where do my starting weights come from?",
                 answer: [
                     "PowerJack uses your one-rep max, the most you can lift once. It uses a max you entered or your latest strength session. Without either, it looks for your best set from the past 12 weeks, including imported sets.",
+                    "Back after 2 weeks or more without a lift? Start asks whether to adjust your weights for the gap.",
                     "For hypertrophy, PowerJack suggests a starting weight from that max. When the weight is blank, choose one that leaves 2 or 3 good reps.",
                     "For strength, confirm your max when asked. Unsure? Tap I Don't Know, then Work Up by Feel. Do sets of 5, adding weight until you have about 1 good rep left after 5. Use that weight for your working sets of 5.",
                 ]
@@ -431,7 +432,8 @@ extension FAQ {
             Entry(
                 question: "What if I miss workouts or take a break?",
                 answer: [
-                    "A day off leaves your next workout in place. Skipping a workout moves the program forward. A long break alone doesn’t restart the block or automatically lower your weights.",
+                    "A day off leaves your next workout in place. Skipping a workout moves the program forward. A long break doesn’t restart the block.",
+                    "If it’s been 2 weeks or more since you last did a lift, Start asks whether to adjust your weights for the gap. Yes lowers them a little, more the longer you were away. No keeps them as planned. Your records stay the same either way.",
                     .figure(.breaks),
                 ]
             ),
