@@ -10,6 +10,7 @@
 //
 
 import Foundation
+import SwiftData
 
 enum LiftReturn {
     /// Days without direct work that make a return. Exactly 14 counts.
