@@ -209,6 +209,10 @@
   "What does the Data tab show?": {
     "code": [
       {
+        "file": "PowerJack/PowerJack/Features/Data/Summary/TrainingMath.swift",
+        "lines": "session.timed|session.usesBands|guard let count|loadByCount"
+      },
+      {
         "file": "PowerJack/PowerJack/Features/Data/Summary/DataHome.swift"
       },
       {
@@ -218,7 +222,7 @@
         "file": "PowerJack/PowerJack/Features/Data/TimeAxisZoom.swift"
       }
     ],
-    "fingerprint": "99ab365ec6ccad14"
+    "fingerprint": "2b6a3fda2ccabafd"
   },
   "How do I find a chart?": {
     "code": [
@@ -1156,7 +1160,7 @@
         "lines": "RecentRecordsLink|record.setLabel"
       }
     ],
-    "fingerprint": "a05fc72b8625f605"
+    "fingerprint": "59717b4ef762028f"
   },
   "How do I archive, restore, or delete a program?": {
     "code": [

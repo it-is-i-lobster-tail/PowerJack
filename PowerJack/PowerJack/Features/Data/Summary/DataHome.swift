@@ -288,7 +288,7 @@ struct RecordsPage: View {
                     }
                 }
             } footer: {
-                Text("Records track heavier weights at each rep count or hold duration, and longer holds at the same weight.")
+                Text("Records track heavier weights for the same reps or hold time, and more reps or longer holds at the same weight.")
             }
         }
         .navigationTitle("Records")
