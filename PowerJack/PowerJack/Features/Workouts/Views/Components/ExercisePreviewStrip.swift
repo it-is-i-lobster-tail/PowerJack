@@ -11,11 +11,24 @@ import SwiftUI
 /// The active scroller publishes a fractional exercise index for both scrollers and the header.
 @Observable
 final class ExercisePageScroll {
-    var position: CGFloat = 0
+    var position: CGFloat
+    private(set) var jumpCount = 0
     var isDrivenByStrip = false
     var stripPhase: ScrollPhase = .idle
     /// The page the finger left, retained through deceleration so a reversed drag can unwind the reveal.
     var swipeStartPage: Int?
+
+    init(position: CGFloat = 0) {
+        self.position = position
+    }
+
+    /// A timer can reopen an existing pager, even while a strip tap is still animating.
+    func jump(to index: Int) {
+        isDrivenByStrip = false
+        swipeStartPage = nil
+        position = CGFloat(index)
+        jumpCount += 1
+    }
 
     func swipeOffset(lastPage: Int) -> CGFloat {
         guard let swipeStartPage else { return 0 }

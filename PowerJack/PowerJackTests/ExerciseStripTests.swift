@@ -104,9 +104,55 @@ struct ExerciseStripTests {
         // Review is a page with no unfinished superset, so going there leaves the set due next alone.
         // The strip hides its cards on Review, so the pager shows where the lifter is.
         #expect(await screen.tap("Review"))
-        #expect(await screen.waitUntil { pagerPage(pager) == exercises.count })
+        let start = CGFloat(exercises.count) * pager.bounds.width
+        try #require(await screen.waitUntil { abs(pager.contentOffset.x - start) < 1 })
+        // Observe every offset so a short animation cannot finish between waitUntil polls.
+        let target = CGFloat(workout.currentExerciseIndex) * pager.bounds.width
+        var crossedOtherPages = false
+        let observation = pager.observe(\.contentOffset, options: .new) { _, change in
+            guard let x = change.newValue?.x else { return }
+            if abs(x - start) > 1 && abs(x - target) > 1 { crossedOtherPages = true }
+        }
+        defer { observation.invalidate() }
         router.showCurrentExercise(of: program)
         #expect(await screen.waitUntil { isCardCentered(card, in: strip, screen: screen) })
+        #expect(await screen.waitUntil { abs(pager.contentOffset.x - target) < 1 })
+        #expect(!crossedOtherPages, "Returning from the timer should jump directly to the exercise")
+    }
+
+    @Test("A rest previews the timer exercise without losing the page for an ordinary resume",
+          arguments: [false, true])
+    func timerPreview(openTimer: Bool) async throws {
+        let (program, workout) = try makeStartedWorkout()
+        let exercises = workout.workoutExercises
+        exercises[0].skipRemainingSets()
+        let pull = exercises[2]
+        pull.completeSet(try #require(pull.warmupSets.first))
+        let rest = try #require(workout.currentRest)
+        let phase = TestScenePhase()
+        router.restore(activeProgram: program)
+        let screen = try await HostedView(ProgramStack(router: router, phase: phase).modelContainer(container))
+        defer { router.popToRoot(); screen.close() }
+        let strip = try #require(await stripScrollView(in: screen))
+        let pager = try #require(screen.horizontalScrollViews.first { $0 !== strip })
+        func showing(_ index: Int) -> Bool {
+            abs(pager.contentOffset.x - CGFloat(index) * pager.bounds.width) < 1 &&
+                isCardCentered(index, in: strip, screen: screen)
+        }
+        try #require(await screen.tap("Lift 1"))
+        try #require(await screen.waitUntil { showing(0) })
+        phase.value = .background
+        #expect(await screen.waitUntil { showing(2) })
+        #expect(workout.currentRest == rest)
+        phase.value = .inactive
+        await screen.settle()
+        #expect(showing(2))
+        if openTimer { router.showCurrentExercise(of: program) }
+        phase.value = .active
+        #expect(await screen.waitUntil { showing(openTimer ? 2 : 0) })
+        await screen.settle()
+        #expect(showing(openTimer ? 2 : 0))
+        #expect(workout.currentRest == rest)
     }
 
     @Test("Tapping strip cards quickly leaves the pager and the strip on the last tap")
@@ -410,8 +456,15 @@ struct ExerciseStripTests {
     }
 }
 
+@Observable
+private final class TestScenePhase {
+    var value: ScenePhase = .active
+}
+
 private struct ProgramStack: View {
+
     @Bindable var router: ProgramsRouter
+    var phase = TestScenePhase()
 
     var body: some View {
         NavigationStack(path: $router.path) {
@@ -419,6 +472,7 @@ private struct ProgramStack: View {
                 .programRouteDestinations()
         }
         .environment(router)
+        .environment(\.scenePhase, phase.value)
     }
 }
 

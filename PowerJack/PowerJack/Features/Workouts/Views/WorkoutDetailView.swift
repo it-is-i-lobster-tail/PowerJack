@@ -50,6 +50,9 @@ extension EnvironmentValues {
 }
 
 struct WorkoutDetailView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(AppSettings.Key.restLiveActivity)
+    private var showsLiveActivity = AppSettings.Default.restLiveActivity
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
@@ -70,6 +73,8 @@ struct WorkoutDetailView: View {
 
     @FocusState private var focusedSetField: FocusedSetField?
     @State private var selectedExerciseIndex: Int?
+    /// Only the displayed page changes for the app switcher. Keep the lifter's selection for ordinary resumes.
+    @State private var previewIndex: Int?
     @State private var isShowingWorkoutExerciseSheet = false
     @State private var repMaxExercise: Exercise?
     @State private var presentedSheet: WorkoutSheet?
@@ -79,7 +84,7 @@ struct WorkoutDetailView: View {
     /// Finish Workout is asking partly logged exercises for feedback, one at a time, before it finishes.
     @State private var finishesAfterFeedback = false
     /// Where the pages are scrolled to. The strip and the header follow it.
-    @State private var pageScroll = ExercisePageScroll()
+    @State private var pageScroll: ExercisePageScroll
     /// "Before You Lift", asked once over the first live workout. Other sheets wait until it's acknowledged.
     @State private var isShowingSafetyDisclaimer = false
 
@@ -98,7 +103,9 @@ struct WorkoutDetailView: View {
         self.onSkipWorkout = onSkipWorkout
         self.isReadOnly = isReadOnly
         // A finished workout opens on its first exercise; a live one on where the user left off.
-        _selectedExerciseIndex = State(initialValue: isReadOnly ? 0 : initialExerciseIndex ?? Self.nextIndex(in: workout))
+        let index = isReadOnly ? 0 : initialExerciseIndex ?? Self.nextIndex(in: workout)
+        _selectedExerciseIndex = State(initialValue: index)
+        _pageScroll = State(initialValue: ExercisePageScroll(position: CGFloat(index)))
     }
 
     /// The first exercise still waiting, or the Review page once every exercise is done.
@@ -166,8 +173,9 @@ struct WorkoutDetailView: View {
                     topInset: geometry.safeAreaInsets.top,
                     workoutExercises: exercises,
                     selectedExerciseIndex: Binding(
-                        get: { selectedExerciseIndex },
+                        get: { previewIndex ?? selectedExerciseIndex },
                         set: { index in
+                            guard previewIndex == nil else { return }
                             selectedExerciseIndex = index
                             focusSelectedExercise()
                         }
@@ -341,6 +349,17 @@ struct WorkoutDetailView: View {
             .onChange(of: presentedSheet?.isAnswered == true) { _, isAnswered in
                 if isAnswered { closeAnsweredSheet() }
             }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background {
+                    prepareTimerPreview()
+                } else if phase == .active, previewIndex != nil {
+                    showRequestedExercise()
+                    if previewIndex != nil, let selectedExerciseIndex {
+                        previewIndex = nil
+                        pageScroll.jump(to: selectedExerciseIndex)
+                    }
+                }
+            }
             .onChange(of: router?.currentExerciseRequest) {
                 showRequestedExercise()
             }
@@ -381,11 +400,24 @@ struct WorkoutDetailView: View {
         exerciseToEdit = exercise
     }
 
+    private func prepareTimerPreview() {
+        guard !isReadOnly, showsLiveActivity, focusedSetField == nil,
+              let rest = workout.currentRest, !rest.isExpired(at: .now),
+              let next = workout.currentSet?.workoutExercise,
+              let index = workout.workoutExercises.firstIndex(of: next),
+              index != selectedExerciseIndex else { return }
+        previewIndex = index
+        pageScroll.jump(to: index)
+    }
+
     /// A timer tap follows the same set as the countdown, even when earlier exercises are unfinished.
     private func showRequestedExercise() {
         guard !isReadOnly, let router, let index = router.requestedExerciseIndex(in: workout) else { return }
         router.didShowRequestedExercise()
-        selectExercise(index)
+        previewIndex = nil
+        selectedExerciseIndex = index
+        pageScroll.jump(to: index)
+        focusSelectedExercise()
     }
 
     /// Shows the exercise opened from the ••• menu. A Bool binding rather than `item:`, because the compiler can
