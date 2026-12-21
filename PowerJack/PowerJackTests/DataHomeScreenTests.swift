@@ -82,6 +82,75 @@ struct DataHomeScreenTests {
         #expect(await screen.waitUntil { screen.label(startingWith: "Monday strength") != nil }, "\(screen.labels)")
     }
 
+    @Test("One more bench rep after a weight PR appears on the summary, Data and bench page")
+    func benchRepRecord() async throws {
+        let directory = URL.temporaryDirectory.appending(path: "BenchPR-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let configuration = ModelConfiguration(schema: PowerJackSchema.schema,
+                                               url: directory.appending(path: "Bench.store"), cloudKitDatabase: .none)
+        let container = try ModelContainer(for: PowerJackSchema.schema, configurations: [configuration])
+        let context = container.mainContext
+        let bench = Exercise(exerciseName: "Bench", exerciseEquipment: .barbell, primaryMuscleFocus: .chest)
+        bench.assignSyncID()
+        context.insert(bench)
+        let template = TemplateProgram(templateName: "Bench", workoutsPerWeek: 3, templateMuscleFocus: [.chest])
+        template.templateWorkoutsValue = (0..<3).map { order in
+            let workout = TemplateWorkout(order: order)
+            workout.templateExercisesValue = [TemplateExercise(exercise: bench, order: 0)]
+            return workout
+        }
+        context.insert(template)
+        let program = Program(programLengthWeeks: 4, templateProgram: template)
+        try context.insertAndSave(program)
+        program.start()
+        let week = try #require(program.programWeeks.first)
+        let today = Date.now
+        for (index, workout) in week.workouts.enumerated() {
+            let end = today.addingTimeInterval(Double(index - 2) * 86_400)
+            workout.startAndCascade(at: end.addingTimeInterval(-300))
+            let slot = try #require(workout.workoutExercises.first)
+            for set in slot.workingSets where set.status == .active {
+                set.reps = index == 2 ? 6 : 5
+                set.weightTenthsPounds = index == 0 ? 1850 : 1900
+                slot.completeSet(set, at: end)
+            }
+            program.finishWorkout(workout)
+            // Finishing uses the wall clock. Put the earlier workouts on their own days.
+            workout.assignSyncIDs()
+            var state = try #require(workout.syncState)
+            state.endedAt = end
+            workout.apply(state, exercises: [:])
+            try context.save()
+        }
+
+        let last = try #require(week.workouts.last)
+        let history = StudyHistory(context: ModelContext(container), unit: .pounds)
+        let key = HistoryParts.workoutKey(last, in: week, of: program)
+        let records = WorkoutSummaryRecords(workout: key, history: history)
+        #expect(records.entries.map(\.improvement) == [.count(1)])
+        let summary = try await HostedView(NavigationStack {
+            ExerciseSummaryView(setCounts: last.completedSetsByMuscle, records: records, onContinue: {})
+        })
+        #expect(summary.labels.contains { $0.contains("190 lb × 6 reps") }, "\(summary.labels)")
+        #expect(summary.labels.contains { $0.contains("+1 rep") })
+        summary.close()
+
+        let reopened = try ModelContainer(for: PowerJackSchema.schema, configurations: [configuration])
+        StudyHistory.forget()
+        let screen = try await HostedView(ProgramDataView().modelContainer(reopened))
+        defer { screen.close() }
+        let link = "2 new records in the last 30 days"
+        try #require(await screen.waitUntil { screen.contains(link) }, "\(screen.labels)")
+        try #require(await screen.tap(link))
+        let label = try #require(records.entries.first).setLabel(unit: .current)
+        try #require(await screen.waitUntil { screen.labels.contains { $0.contains(label) } }, "\(screen.labels)")
+        let row = try #require(screen.labels.first { $0.contains(label) })
+        try #require(await screen.tap(row))
+        #expect(await screen.waitUntil { screen.contains("New records") && screen.labels.contains { $0.hasPrefix(label) } },
+                "\(screen.labels)")
+    }
+
     @Test("A timed-only history opens its record from Data and from the Records list")
     func timedRecordNavigation() async throws {
         let store = PowerJackStore(inMemory: true)

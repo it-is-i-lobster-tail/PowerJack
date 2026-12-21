@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import SwiftUI
 import Testing
 
 @testable import PowerJack
@@ -83,6 +84,87 @@ struct DataSummaryTests {
         #expect(records.map { $0.reps } == [5])
         #expect(records.first?.load == 2450)
         #expect(records.first?.date == Self.date(9, 8))
+    }
+
+    @Test("Consecutive heavier squats show each day's PR and keep the latest in Data", arguments: [5, 15])
+    func consecutiveWeightRecords(reps: Int) throws {
+        let baseline = Self.session(Self.daysAgo(2), [(reps, 95)])
+        let first = Self.session(Self.daysAgo(1), [(reps, 100)])
+        let second = Self.session(Self.today, [(reps, 105)])
+        var parts = HistoryParts()
+        parts.imported = [second, baseline, first]
+        let history = StudyHistory(parts: parts, unit: .pounds, today: Self.today, calendar: Self.calendar)
+        let dayOne = WorkoutSummaryRecords(workout: first.workout, history: history)
+        let dayTwo = WorkoutSummaryRecords(workout: second.workout, history: history)
+        #expect(dayOne.entries.map(\.load) == [1000])
+        #expect(dayTwo.entries.map(\.load) == [1050])
+        let record = try #require(dayTwo.entries.first)
+        #expect(record.setLabel(unit: .pounds) == "105 lb × \(reps) reps")
+        #expect(record.improvementLabel(unit: .pounds) == "+5 lb")
+        let data = DataSummary(sessions: history.sessions, today: Self.today, calendar: Self.calendar)
+        #expect(data.records == [record])
+    }
+
+    @Test("Weighted pull-ups compare added weight even without a strength estimate")
+    func addedWeightRecords() {
+        func pullUp(_ days: Int, _ pounds: Int) -> StudySession {
+            var session = Self.lift("pull-up", Self.daysAgo(days), [(6, pounds)])
+            session.loaded = false
+            return session
+        }
+        var parts = HistoryParts()
+        parts.imported = [pullUp(2, 10), pullUp(1, 15), pullUp(0, 20)]
+        let history = StudyHistory(parts: parts, unit: .pounds, today: Self.today, calendar: Self.calendar)
+        let summary = WorkoutSummaryRecords(workout: parts.imported[2].workout, history: history)
+        let data = DataSummary(sessions: history.sessions, today: Self.today, calendar: Self.calendar)
+        #expect(summary.entries.map(\.improvement) == [.load(50)])
+        #expect(data.records.map(\.load) == [200])
+        #expect(data.records == summary.entries)
+        #expect(data.lifts.isEmpty)
+    }
+
+    @Test("The workout summary and Data records page display the heavier set")
+    func weightRecordScreens() async throws {
+        var parts = HistoryParts()
+        parts.imported = [
+            Self.session(Self.daysAgo(2), [(15, 95)]),
+            Self.session(Self.daysAgo(1), [(15, 100)]),
+            Self.session(Self.today, workout: "today", [(15, 105)]),
+        ]
+        let history = StudyHistory(parts: parts, unit: .pounds, today: Self.today, calendar: Self.calendar)
+        let records = WorkoutSummaryRecords(workout: "today", history: history)
+        let summary = try await HostedView(NavigationStack {
+            ExerciseSummaryView(setCounts: [MuscleSetCount(muscle: .quads, sets: 1)],
+                                records: records, onContinue: {})
+        })
+        defer { summary.close() }
+        #expect(summary.labels.contains { $0.contains("105 lb × 15 reps") })
+        #expect(summary.labels.contains { $0.contains("+5 lb") })
+
+        let data = DataSummary(sessions: history.sessions, today: Self.today, calendar: Self.calendar)
+        let page = try await HostedView(NavigationStack {
+            RecordsPage(records: data.records, unit: .pounds, today: Self.today, calendar: Self.calendar)
+        })
+        defer { page.close() }
+        #expect(page.labels.contains { $0.contains("105 lb × 15 reps") })
+    }
+
+    @Test("Standing rep records update at the same load without duplicating a weight PR")
+    func standingRepRecords() {
+        let baseline = Self.session(Self.daysAgo(40), [(5, 190), (7, 185)])
+        let extra = Self.session(Self.daysAgo(3), [(6, 190)])
+        let both = Self.session(Self.daysAgo(2), [(7, 190)])
+        let tie = Self.session(Self.daysAgo(1), [(7, 190)])
+        let heavier = Self.session(Self.today, [(7, 195)])
+        func standing(_ sessions: [StudySession]) -> [LiftRecord] {
+            LiftRecord.recent(in: sessions, today: Self.today, calendar: Self.calendar)
+        }
+        #expect(standing([baseline, extra]).map(\.improvement) == [.count(1)])
+        let history = [baseline, extra, both, tie]
+        #expect(standing(history).map(\.workout) == [both.workout])
+        #expect(LiftRecord.all(in: history).map(\.workout) == [extra.workout, both.workout])
+        // Seven reps at 190 still stands even after the seven-rep weight record moves to 195.
+        #expect(standing(history + [heavier]).map(\.load) == [1900, 1950])
     }
 
     @Test("Timed holds compare the same duration or weight, including bodyweight holds")

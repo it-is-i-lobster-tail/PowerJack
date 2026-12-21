@@ -287,7 +287,7 @@ extension FAQ {
                 question: "What does the Data tab show?",
                 answer: [
                     "Data shows your strength, recent records, sets per muscle and workout history. Tap This week to open your workout calendar.",
-                    "Tap the new records count to see records from the last 30 days that still stand. For lifts with weights, PowerJack tracks your heaviest sets for 1 to 12 reps. For timed holds, it also tracks your longest hold at each weight.",
+                    "Tap the new records count to see records from the last 30 days that still stand. PowerJack tracks your heaviest weight at each rep count and your most reps at each weight. This includes weight you add to bodyweight exercises. For timed holds, it also tracks your longest hold at each weight.",
                     "Open a chart and use the bar at the top to change the dates. On a graph with dates, spread two fingers to zoom in and drag sideways to see other dates. Tap the expand button for a full-screen view.",
                 ]
             ),

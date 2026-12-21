@@ -122,9 +122,6 @@ struct LiftRecord: Equatable, Identifiable {
         }
     }
 
-    /// Loaded rep records count for 1 to 12 reps. Timed holds use the full logged duration.
-    static let reps = 1...12
-
     private struct SessionKey: Hashable {
         let workout: String
         let exercise: String
@@ -140,36 +137,46 @@ struct LiftRecord: Equatable, Identifiable {
     static func recent(in sessions: [StudySession], today: Date, calendar: Calendar) -> [LiftRecord] {
         let since = calendar.date(byAdding: .day, value: -DataSummary.recordDays, to: today) ?? today
         var byCount: [String: [Int: LiftRecord]] = [:]
-        var holdsByLoad: [String: [Int: LiftRecord]] = [:]
-        for record in all(in: sessions.filter { $0.date <= today }) where record.date >= since {
+        var byLoad: [String: [Int: LiftRecord]] = [:]
+        let history = sessions.filter { $0.date <= today }
+        for record in improvements(in: history) where record.date >= since {
             switch record.improvement {
             case .load:
                 byCount[record.key, default: [:]][record.reps] = record
-            case .count where record.timed:
-                holdsByLoad[record.key, default: [:]][record.load] = record
             case .count:
-                break
+                byLoad[record.key, default: [:]][record.load] = record
             }
         }
-        let standing = byCount.values.flatMap(\.values) + holdsByLoad.values.flatMap(\.values)
-        return standing.sorted { ($0.reps, $0.name, $0.key, $0.load) < ($1.reps, $1.name, $1.key, $1.load) }
+        // A single set can hold both records. Either one can be beaten independently.
+        let standing = byCount.values.flatMap(\.values) + byLoad.values.flatMap(\.values)
+        return uniqueSets(standing).sorted { ($0.reps, $0.name, $0.key, $0.load) < ($1.reps, $1.name, $1.key, $1.load) }
     }
 
     /// First efforts establish a baseline. Repeated slots in a workout share that workout's bests.
     static func all(in sessions: [StudySession]) -> [LiftRecord] {
+        uniqueSets(improvements(in: sessions))
+    }
+
+    private static func uniqueSets(_ records: [LiftRecord]) -> [LiftRecord] {
+        var seen = Set<String>()
+        return records.filter { seen.insert($0.id).inserted }
+    }
+
+    private static func improvements(in sessions: [StudySession]) -> [LiftRecord] {
         let groups = Dictionary(grouping: sessions) {
             SessionKey(workout: $0.workout, exercise: $0.key, date: $0.date)
         }
         var previous: [String: Bests] = [:]
         var records: [LiftRecord] = []
         for key in groups.keys.sorted(by: { ($0.date, $0.workout, $0.exercise) < ($1.date, $1.workout, $1.exercise) }) {
-            guard let slots = groups[key], let session = slots.first,
-                  session.timed ? !session.usesBands : EstimatedMax.estimates(session) else { continue }
+            // Records compare logged loads directly, including added weight on bodyweight lifts.
+            guard let slots = groups[key], let session = slots.first, !session.usesBands,
+                  session.timed || !session.repsOnly else { continue }
             var current = Bests()
             for set in slots.flatMap(\.done) {
                 guard let count = set.reps, count > 0 else { continue }
                 let load = set.load ?? 0
-                guard session.timed ? load >= 0 : load > 0 && reps.contains(count) else { continue }
+                guard session.timed ? load >= 0 : load > 0 else { continue }
                 current.loadByCount[count] = max(current.loadByCount[count] ?? load, load)
                 current.countByLoad[load] = max(current.countByLoad[load] ?? count, count)
             }
@@ -186,8 +193,7 @@ struct LiftRecord: Equatable, Identifiable {
                 best.loadByCount[count] = max(best.loadByCount[count] ?? load, load)
             }
             for (load, count) in current.countByLoad {
-                if let prior = best.countByLoad[load], count > prior,
-                   !sessionRecords.contains(where: { $0.reps == count && $0.load == load }) {
+                if let prior = best.countByLoad[load], count > prior {
                     sessionRecords.append(record(count: count, load: load, improvement: .count(count - prior)))
                 }
                 best.countByLoad[load] = max(best.countByLoad[load] ?? count, count)
