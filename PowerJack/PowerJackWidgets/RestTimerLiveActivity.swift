@@ -51,33 +51,86 @@ struct RestTimerLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                VStack(alignment: .leading, spacing: 0) {
-                    CompactRestStatus(phase: phase)
-                    if let bpm = state.heartRateBPM {
-                        HeartRate(bpm: bpm)
-                            .font(.system(size: 10, weight: .medium))
-                    }
-                }
-                .padding(.leading, 7)
+                CompactLeading(phase: phase, state: state)
             } compactTrailing: {
-                VStack(alignment: .trailing, spacing: 0) {
-                    CompactExerciseName(name: state.exerciseName)
-                    Text(state.compactSetText)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                .padding(.trailing, 7)
+                CompactTrailing(phase: phase, state: state)
             } minimal: {
-                // With another Live Activity running, such as Apple's workout, iOS shows only this.
                 ActivityBadge(phase: phase, bpm: state.heartRateBPM)
             }
             .widgetURL(RestActivityAttributes.currentExerciseURL)
+            .contentMargins(.all, state.heartRateBPM == nil ? 7 : 4.5, for: .minimal)
             .keylineTint(RestPalette.tint(for: phase))
         }
         // Its own layout in the Apple Watch Smart Stack, instead of the Dynamic Island's compact one.
         .supplementalActivityFamilies([.small])
+    }
+}
+
+// A reduced-width compact Island still has two sides. The minimal presentation
+// has only one slot, even when it appears attached to the camera.
+private struct CompactLeading: View {
+    @Environment(\.isDynamicIslandLimitedInWidth) private var limited
+    let phase: RestPhase
+    let state: WorkoutActivityState
+
+    var body: some View {
+        if limited, state.heartRateBPM != nil {
+            if phase.isResting {
+                RestStatus(phase: phase)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: 26)
+            } else {
+                ActivityBadge(phase: phase)
+                    .frame(width: 18, height: 18)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                CompactRestStatus(phase: phase)
+                if state.heartRateBPM != nil {
+                    CompactSetLabel(state: state)
+                }
+            }
+            .padding(.leading, 7)
+        }
+    }
+}
+
+private struct CompactTrailing: View {
+    let phase: RestPhase
+    @Environment(\.isDynamicIslandLimitedInWidth) private var limited
+    let state: WorkoutActivityState
+
+    var body: some View {
+        if limited, let bpm = state.heartRateBPM {
+            IslandHeartRate(bpm: bpm, resting: phase.isResting)
+        } else {
+            VStack(alignment: .trailing, spacing: 0) {
+                CompactExerciseName(name: state.exerciseName)
+                if let bpm = state.heartRateBPM {
+                    HeartRate(bpm: bpm, showsUnit: phase.isResting)
+                        .font(.system(size: phase.isResting ? 10 : 13, weight: .semibold))
+                        .fixedSize()
+                        .layoutPriority(1)
+                } else {
+                    CompactSetLabel(state: state)
+                }
+            }
+            .padding(.trailing, 7)
+        }
+    }
+}
+
+private struct CompactSetLabel: View {
+    let state: WorkoutActivityState
+
+    var body: some View {
+        Text(state.compactSetText)
+            .font(.system(size: 10))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
     }
 }
 
@@ -90,6 +143,11 @@ private enum RestPhase: Equatable {
     case ready
     /// Every set is done; the workout waits on Review.
     case done
+
+    var isResting: Bool {
+        if case .resting = self { return true }
+        return false
+    }
 
     init(_ context: ActivityViewContext<RestActivityAttributes>) {
         if context.state.allSetsDone == true {
@@ -180,7 +238,7 @@ private struct WorkoutLockScreenView: View {
                 ActivityBadge(phase: phase)
                     .frame(width: 44, height: 44)
 
-                SetHeading(state: state, showsHeartRate: true)
+                SetHeading(state: state)
 
                 Spacer(minLength: 8)
 
@@ -219,6 +277,8 @@ private struct CompactRestStatus: View {
                     .accessibilityHidden(true)
                     RestStatus(phase: phase)
                         .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .frame(width: 34)
                 }
                 ready
@@ -293,10 +353,9 @@ private struct CompactExerciseName: View {
     }
 }
 
-/// The exercise, then the set ("Warmup 1 of 2") and, on the Lock Screen, the live heart rate.
+/// The exercise, then the set ("Warmup 1 of 2") and the live heart rate.
 private struct SetHeading: View {
     let state: WorkoutActivityState
-    var showsHeartRate = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -306,7 +365,7 @@ private struct SetHeading: View {
             HStack(spacing: 8) {
                 Text(state.setText)
                     .foregroundStyle(.secondary)
-                if showsHeartRate, let bpm = state.heartRateBPM {
+                if let bpm = state.heartRateBPM {
                     // Just the number, so it fits beside a running rest countdown.
                     HeartRate(bpm: bpm, showsUnit: false)
                         .fixedSize()
@@ -505,21 +564,7 @@ private struct ActivityBadge: View {
         }
         .overlay {
             if let bpm {
-                VStack(spacing: 0) {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 7, weight: .bold))
-                        .foregroundStyle(.pink)
-                    // Sized for three digits, so the number never moves as it changes.
-                    Text("888")
-                        .hidden()
-                        .overlay { Text("\(bpm)") }
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.6)
-                }
-                .foregroundStyle(.white)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Heart rate, \(bpm) beats per minute")
+                IslandHeartRate(bpm: bpm, resting: phase.isResting, inCircle: true)
             } else if phase == .done {
                 Image(systemName: "checkmark")
                     .font(.system(size: 18, weight: .bold))
@@ -530,6 +575,34 @@ private struct ActivityBadge: View {
                     .scaleEffect(0.5)
             }
         }
+    }
+}
+
+private struct IslandHeartRate: View {
+    let bpm: Int
+    let resting: Bool
+    var inCircle = false
+
+    // Leave clearance for the outer digits where the circle narrows below the heart.
+    private var digitSize: CGFloat {
+        if inCircle { return resting ? 8 : 10 }
+        return resting ? 9 : 12
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(systemName: "heart.fill")
+                .font(.system(size: resting ? 6 : 8, weight: .bold))
+                .foregroundStyle(.pink)
+            Text("\(bpm)")
+                .font(.system(size: digitSize, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(.white)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Heart rate, \(bpm) beats per minute")
     }
 }
 
@@ -557,7 +630,13 @@ private extension WorkoutActivityState {
 
     static let restingWithHeartRate: WorkoutActivityState = {
         var state = resting
-        state.heartRateBPM = 128
+        state.heartRateBPM = 145
+        return state
+    }()
+
+    static let liftingWithHeartRate: WorkoutActivityState = {
+        var state = restingWithHeartRate
+        state.rest = nil
         return state
     }()
 
@@ -583,6 +662,7 @@ private extension WorkoutActivityState {
 } contentStates: {
     WorkoutActivityState.resting
     WorkoutActivityState.restingWithHeartRate
+    WorkoutActivityState.liftingWithHeartRate
     WorkoutActivityState.firstWeek
     WorkoutActivityState.allSetsDone
 }
@@ -592,6 +672,7 @@ private extension WorkoutActivityState {
 } contentStates: {
     WorkoutActivityState.resting
     WorkoutActivityState.restingWithHeartRate
+    WorkoutActivityState.liftingWithHeartRate
     WorkoutActivityState.firstWeek
     WorkoutActivityState.allSetsDone
 }
@@ -601,6 +682,7 @@ private extension WorkoutActivityState {
 } contentStates: {
     WorkoutActivityState.resting
     WorkoutActivityState.restingWithHeartRate
+    WorkoutActivityState.liftingWithHeartRate
     WorkoutActivityState.firstWeek
     WorkoutActivityState.allSetsDone
 }
@@ -610,6 +692,7 @@ private extension WorkoutActivityState {
 } contentStates: {
     WorkoutActivityState.resting
     WorkoutActivityState.restingWithHeartRate
+    WorkoutActivityState.liftingWithHeartRate
     WorkoutActivityState.firstWeek
     WorkoutActivityState.allSetsDone
 }
