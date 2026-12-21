@@ -26,6 +26,11 @@ struct WorkoutExercisePager: View {
     @State private var scrollPhase: ScrollPhase = .idle
     @State private var pagerPosition = ScrollPosition()
 
+    private struct Selection: Equatable {
+        let index: Int?
+        let jumpCount: Int
+    }
+
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 0) {
@@ -77,7 +82,9 @@ struct WorkoutExercisePager: View {
                 pagerPosition.scrollTo(x: pageScroll.position * screenWidth)
             }
         }
-        .onChange(of: selectedExerciseIndex) { scrollToSelection(animated: true) }
+        .onChange(of: Selection(index: selectedExerciseIndex, jumpCount: pageScroll.jumpCount)) { old, new in
+            scrollToSelection(animated: old.jumpCount == new.jumpCount)
+        }
         .onChange(of: pageRequests) { scrollToSelection(animated: true) }
         .onAppear { scrollToSelection(animated: false) }
         .onScrollGeometryChange(for: [CGFloat].self, of: Self.layoutKey) { _, _ in
