@@ -50,6 +50,7 @@ private struct ProgramHomeView: View {
     @State private var openedWorkout: Workout?
     @State private var openedWorkoutID: UUID?
     @State private var previewsExercises = false
+    @State private var returnPrompt: WorkoutReturnPrompt?
 
     /// The workout on screen. Syncing can swap the watch's copy of it for the iPhone's own,
     /// which is then found by its sync ID.
@@ -129,7 +130,8 @@ private struct ProgramHomeView: View {
                     .padding(.top, -8)
 
                     Button {
-                        start(workout)
+                        returnPrompt = WorkoutReturnPrompt(for: workout, in: program)
+                        if returnPrompt == nil { start(workout, adjustForBreak: true) }
                     } label: {
                         Text(workout.status == .active ? "Resume" : "Start Workout")
                             .font(.subheadline.weight(.semibold))
@@ -159,6 +161,7 @@ private struct ProgramHomeView: View {
                 ContentUnavailableView("Program complete", systemImage: "checkmark.seal")
             }
         }
+        .workoutReturnAlert($returnPrompt, in: program, start: start)
         .onChange(of: WorkoutLaunch.shared.opensActiveWorkout, initial: true) { openActiveWorkoutIfAsked() }
         .onChange(of: program.nextWorkout?.status, initial: true) { openActiveWorkoutIfAsked() }
         .navigationDestination(item: shownWorkout) { workout in
@@ -185,8 +188,8 @@ private struct ProgramHomeView: View {
     }
 
     /// Starts the workout the same way the iPhone does, then opens it.
-    private func start(_ workout: Workout) {
-        sync.perform { $0.start(workout, in: program) }
+    private func start(_ workout: Workout, adjustForBreak: Bool) {
+        sync.perform { $0.start(workout, in: program, adjustForBreak: adjustForBreak) }
         shownWorkout.wrappedValue = workout
     }
 }

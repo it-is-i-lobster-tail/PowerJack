@@ -69,6 +69,11 @@ final class WorkoutExercise {
     var powerJackLoadTargetValue: Double?
     var powerJackTopLoadTargetValue: Double?
     var powerJackCalibratingValue: Bool = false
+    // The planned weight × reps when it started. Nil on rows from before it existed.
+    var originalWorkingVolumeValue: Int?
+    // True when it started 3 weeks or more after the lift was last trained, so its first set can make the later
+    // ones lighter (see `PlanReview`).
+    var backFromBreakValue: Bool?
     var workoutValue: Workout?
     // The same on the iPhone and the watch (see `SyncState`). Nil on rows saved before it existed.
     var syncIDValue: UUID?
@@ -296,6 +301,7 @@ extension WorkoutExercise {
             Logger.workoutExercise.warning("Can only start a WorkoutExercise that is in the planned state.")
             return
         }
+        originalWorkingVolumeValue = prescribedVolume
         statusValue = Status.active
         Logger.workoutExercise.debug("WorkoutExercise started")
     }
@@ -492,8 +498,8 @@ extension WorkoutExercise {
         workoutSet.complete(at: date, startedAt: workoutValue?.setClockStart(loggedAt: date))
         if workoutSet.status == .complete {
             modelContext?.insert(SetReceipt(for: workoutSet, device: device))
+            easeLaterSets(after: workoutSet, was: nil, now: workoutSet.reps)
         }
-        StrengthPlanner.didComplete(workoutSet, in: self)
         guard
             !workoutSet.isWarmup,
             workoutSet.status == .complete,
@@ -644,6 +650,8 @@ extension WorkoutExercise {
     var keepsHandChanges: Bool { changedByHandValue && Self.keepingHandChanges }
     /// Forgets what a planner wrote for this slot: its effort target, reason line, and Strengthen and PowerJack targets.
     private func clearPlan() {
+        originalWorkingVolumeValue = nil
+        backFromBreakValue = nil
         rirTargetValue = nil
         progressionCodeValue = nil
         progressionNoteValue = nil
@@ -674,6 +682,7 @@ extension WorkoutExercise {
             TraceLog.record(.workout, "Refused new sets for \(traceDescription): not planned")
             return
         }
+        backFromBreakValue = nil
         let before = workingSets.map { TraceLog.load(tenthsPounds: $0.weightTenthsPlannedPounds, reps: $0.repsPlanned) }
         let after = sets.map { TraceLog.load(tenthsPounds: $0.weightTenthsPounds, reps: $0.reps) }
         TraceLog.record(.workout, "Replanned \(traceDescription): \(before.joined(separator: ", ")) → \(after.joined(separator: ", "))")
@@ -823,7 +832,8 @@ extension WorkoutExercise {
             return false
         }
         if let topSet, topSets > 0 {
-            rateTopSets(topSet)
+            // Keep the rating from an older companion, without replanning any sets.
+            powerJackTopRIRValue = topSet.rawValue
         }
         addFeedback(feedback: feedback)
         TraceLog.record(.workout, "Answered feedback for \(traceDescription)")
@@ -876,6 +886,8 @@ extension WorkoutExercise {
             powerJackLoadTarget: powerJackLoadTargetValue,
             powerJackTopLoadTarget: powerJackTopLoadTargetValue,
             powerJackCalibrating: powerJackCalibratingValue,
+            originalWorkingVolume: originalWorkingVolumeValue,
+            backFromBreak: backFromBreakValue,
             sets: workoutSets.compactMap(\.syncState)
         )
     }
@@ -923,6 +935,8 @@ extension WorkoutExercise {
         set(\.powerJackLoadTargetValue, state.powerJackLoadTarget)
         set(\.powerJackTopLoadTargetValue, state.powerJackTopLoadTarget)
         set(\.powerJackCalibratingValue, state.powerJackCalibrating)
+        set(\.originalWorkingVolumeValue, state.originalWorkingVolume)
+        set(\.backFromBreakValue, state.backFromBreak)
     }
 
     func attach(_ workoutSet: WorkoutSet) {
@@ -947,6 +961,8 @@ extension WorkoutExercise {
         if checkInValue == .pending, other.checkInValue == .resolved {
             checkInValue = .resolved
         }
+        if originalWorkingVolumeValue == nil { originalWorkingVolumeValue = other.originalWorkingVolumeValue }
+        if backFromBreakValue == nil { backFromBreakValue = other.backFromBreakValue }
         if powerJackTopRIRValue == nil {
             powerJackTopRIRValue = other.powerJackTopRIRValue
         }

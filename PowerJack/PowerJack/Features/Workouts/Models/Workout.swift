@@ -596,6 +596,16 @@ extension Workout {
         workoutExercises.flatMap(\.workoutSets).compactMap { $0.log?.completedAt }.max()
     }
 
+    /// Up to `limit` workouts that ended, from any program, the latest first.
+    static func latestEnded(limit: Int, in context: ModelContext) -> [Workout] {
+        var descriptor = FetchDescriptor<Workout>(
+            predicate: #Predicate { $0.endedAtValue != nil },
+            sortBy: [SortDescriptor(\.endedAtValue, order: .reverse)]
+        )
+        descriptor.fetchLimit = limit
+        return (try? context.fetch(descriptor)) ?? []
+    }
+
     static func fromSnapshot(in context: ModelContext) throws -> [Workout] {
         try context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.fromSnapshotValue }))
     }

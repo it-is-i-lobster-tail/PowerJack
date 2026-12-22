@@ -77,13 +77,13 @@ extension WorkoutExercise {
         let plan = LiftPlanner.strengthPlan(maxPounds: pounds, at: day, exercise: exercise)
         setConfirmedLiftPlan(maxPounds: pounds, code: pounds == nil ? LiftCode.feel : LiftCode.strength, note: plan.note)
         exercise.enterMax(pounds: pounds)
-        let planned = status == .planned
         for (workoutSet, set) in zip(warmupSets, plan.warmups) {
-            if planned { workoutSet.weightTenthsPlannedPounds = set.weightTenthsPounds } else { workoutSet.weightTenthsPounds = set.weightTenthsPounds }
+            workoutSet.confirmWeight(set.weightTenthsPounds)
         }
         for (workoutSet, set) in zip(workingSets, plan.working) {
-            if planned { workoutSet.weightTenthsPlannedPounds = set.weightTenthsPounds } else { workoutSet.weightTenthsPounds = set.weightTenthsPounds }
+            workoutSet.confirmWeight(set.weightTenthsPounds)
         }
+        if status == .active { originalWorkingVolumeValue = prescribedVolume }
     }
 }
 

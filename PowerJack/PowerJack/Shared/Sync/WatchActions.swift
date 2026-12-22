@@ -15,11 +15,12 @@ struct WatchActions {
     /// Whether the watch can reach the iPhone right now.
     let together: Bool
 
-    func start(_ workout: Workout, in program: Program, at date: Date = .now) {
+    func start(_ workout: Workout, in program: Program, at date: Date = .now, adjustForBreak: Bool = true) {
         guard workout.status == .planned && workout.locked else { return }
-        program.prepareToStart(workout, at: date)
+        let decision = Program.reviewsBreaks(defaults: replica.defaults) ? adjustForBreak : nil
+        program.prepareToStart(workout, at: date, adjustForBreak: decision, defaults: replica.defaults)
         workout.startAndCascade(at: date)
-        replica.record(.startWorkout, at: RowPath(workout), together: together, date: date)
+        replica.record(.startWorkout, at: RowPath(workout), together: together, date: date, adjustForBreak: decision)
     }
 
     func log(_ entry: SetEntry, on workoutSet: WorkoutSet, of workoutExercise: WorkoutExercise, at date: Date = .now) {

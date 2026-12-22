@@ -50,6 +50,8 @@ final class Program {
     // The rules version (`ProgressionRulesVersion`) its planned workouts were written with.
     // Nil on rows saved before it existed, which read as version 1.
     var rulesVersionValue: Int? = nil
+    // What the iPhone sent a Watch about lifts done outside this program. Always nil on the iPhone.
+    @Transient var watchHistory: BreakHistory?
 
     private static let programWeekValueMax = 12
 
@@ -251,11 +253,15 @@ extension Program {
         Logger.program.debug("Started Program")
         TraceLog.record(.workout, "Started \(traceDescription)")
     }
-    /// Lets the program's planner adjust `workout` right before it starts, such as after a long break.
-    func prepareToStart(_ workout: Workout, at date: Date = .now) {
-        if let travel = travelProgram(holding: workout) { return travel.prepareToStart(workout, at: date) }
+    /// A nil decision replays a Watch start without break review (including older app versions).
+    /// Only an explicit No disables future break reviews.
+    func prepareToStart(_ workout: Workout, at date: Date = .now, adjustForBreak: Bool? = true, defaults: UserDefaults = .standard) {
+        if let travel = travelProgram(holding: workout) { return travel.prepareToStart(workout, at: date, adjustForBreak: adjustForBreak, defaults: defaults) }
         guard status == .active, workout.status == .planned else { return }
+        restoreWatchHistory(defaults: defaults)
+        if adjustForBreak == false { defaults.set(false, forKey: AppSettings.Key.adjustAfterBreaks) }
         templateType.weekPlanner.prepareToStart(workout, in: self, at: date)
+        PlanReview.review(workout, in: self, at: date, adjustForBreak: adjustForBreak == true && Self.reviewsBreaks(defaults: defaults))
     }
     /// Completes `workout` and moves the program forward.
     /// - Returns: The next workout, already started, or `nil` when the program is finished.

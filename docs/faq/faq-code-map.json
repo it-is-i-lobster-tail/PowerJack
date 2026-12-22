@@ -50,7 +50,7 @@
         "lines": "strength focus|hypertrophy focus|2nd, 4th"
       }
     ],
-    "fingerprint": "acc79a4a65db454d"
+    "fingerprint": "60c659c0f9629b63"
   },
   "What's the difference between a template and a program?": {
     "code": [
@@ -89,7 +89,7 @@
         "lines": "keepScreenOn"
       }
     ],
-    "fingerprint": "6dd813fb86593ac0"
+    "fingerprint": "5d5ee19899629b8a"
   },
   "What if I can't do an exercise today?": {
     "code": [
@@ -136,7 +136,7 @@
         "lines": "workoutReminders|eveningReminder"
       }
     ],
-    "fingerprint": "0dc1294816804e9a"
+    "fingerprint": "69fe916ead41e34e"
   },
   "Does it work on Apple Watch?": {
     "code": [
@@ -144,7 +144,7 @@
         "file": "PowerJack/PowerJack/Shared/Sync/WatchActions.swift"
       }
     ],
-    "fingerprint": "9e3fdb0facb2465f"
+    "fingerprint": "d15744d75f02e7ae"
   },
   "What can I change in Settings?": {
     "code": [
@@ -305,7 +305,7 @@
         "lines": "var repsOnly"
       }
     ],
-    "fingerprint": "05e7fb3e5d28e065"
+    "fingerprint": "493a4eea30f9a4dc"
   },
   "What does \"reps left\" mean?": {
     "code": [
@@ -320,7 +320,7 @@
         "lines": "cleanWeekRepsInReserve"
       }
     ],
-    "fingerprint": "dd9f480dfeb6b391"
+    "fingerprint": "e0439bf4e8490362"
   },
   "Why do some weeks feel harder than others?": {
     "code": [
@@ -356,6 +356,10 @@
   "Where do my starting weights come from?": {
     "code": [
       {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/PlanReview.swift",
+        "lines": "LiftMax.beforeBreak|StartingWeights.plan"
+      },
+      {
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/StartingWeights.swift"
       },
       {
@@ -369,7 +373,7 @@
         "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/ConfirmMaxSheet.swift"
       }
     ],
-    "fingerprint": "e20b12b502f3507c"
+    "fingerprint": "484e40b16d8eaf0a"
   },
   "How do Hypertrophy programs progress?": {
     "code": [
@@ -397,7 +401,7 @@
         "lines": "var repsOnly"
       }
     ],
-    "fingerprint": "58e7a4c0e9137d4b"
+    "fingerprint": "c388b815a9c110ad"
   },
   "How do Strength programs progress?": {
     "code": [
@@ -435,7 +439,7 @@
         "lines": "liftingLevel"
       }
     ],
-    "fingerprint": "02bf22cac4dab6f2"
+    "fingerprint": "85dabf3d42354517"
   },
   "How do PowerJack programs progress?": {
     "code": [
@@ -458,7 +462,7 @@
         "lines": "struct PowerJackChart|Flow"
       }
     ],
-    "fingerprint": "052211fb730940ce"
+    "fingerprint": "972f7ef6505c0f69"
   },
   "When will my Hypertrophy lift gain weight instead of reps?": {
     "code": [
@@ -552,10 +556,36 @@
       },
       {
         "file": "PowerJack/PowerJack/Features/Settings/Views/Components/FAQFigure.swift",
-        "lines": "BreaksChart|Time off|Skipped workout|No working sets|Returning to a strength lift"
+        "lines": "BreaksChart|Time off|Skipped workout|No working sets|14 days away"
       }
     ],
-    "fingerprint": "91b7d4da2c0f0741"
+    "fingerprint": "b441df2479985cf7"
+  },
+  "Should I adjust my weights after a break?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/Components/WorkoutReturnPrompt.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/PlanReview.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/BreakHistory.swift"
+      }
+    ],
+    "fingerprint": "e0c43afebefea49c"
+  },
+  "What if I keep missing my target on one lift?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/PlanReview.swift"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/SetGroupHeader.swift",
+        "lines": "Add Set|Working Sets"
+      }
+    ],
+    "fingerprint": "871701fcfcbe49f1"
   },
   "How often should I train?": {
     "noCode": "General training advice."
@@ -573,7 +603,7 @@
         "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/Feedback.swift"
       }
     ],
-    "fingerprint": "125cb6a00675ecf3"
+    "fingerprint": "0a8b943c54a03725"
   },
   "How do I get my ratings right?": {
     "code": [
@@ -581,7 +611,7 @@
         "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/Feedback.swift"
       }
     ],
-    "fingerprint": "a4610e588acb62ef"
+    "fingerprint": "0d650e77620d80cd"
   },
   "Should I skip the lighter weeks?": {
     "code": [
@@ -970,7 +1000,7 @@
         "lines": "fadeIdleControls"
       }
     ],
-    "fingerprint": "f06657463bd7d825"
+    "fingerprint": "8bb537677a45465f"
   },
   "Can I keep my screen on during a workout?": {
     "code": [
@@ -983,7 +1013,7 @@
         "lines": "keepScreenOn"
       }
     ],
-    "fingerprint": "6c163f5478722f75"
+    "fingerprint": "379d75d7098051b5"
   },
   "Can I use kg instead of lb?": {
     "code": [
@@ -992,7 +1022,23 @@
         "lines": "weightUnit"
       }
     ],
-    "fingerprint": "b84c798dc0a32bb3"
+    "fingerprint": "2dc09ae60d57f23d"
+  },
+  "How do I turn weight adjustments after breaks back on?": {
+    "code": [
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Models/Setting.swift",
+        "lines": "adjustAfterBreaks"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Settings/Views/PersonalizationSettingsView.swift",
+        "lines": "adjustAfterBreaks"
+      },
+      {
+        "file": "PowerJack/PowerJack/Features/Programs/Views/Components/WorkoutReturnPrompt.swift"
+      }
+    ],
+    "fingerprint": "5857fa7667fa4b04"
   },
   "What is Lifting Level?": {
     "code": [
@@ -1004,7 +1050,7 @@
         "file": "PowerJack/PowerJack/Features/Programs/Models/Progression/Lift/LiftingLevel.swift"
       }
     ],
-    "fingerprint": "431768f835c5b261"
+    "fingerprint": "ec38b09d0217c137"
   },
   "Where does the rest timer show?": {
     "code": [
@@ -1017,7 +1063,7 @@
         "lines": "inAppRestTimer|restLiveActivity"
       }
     ],
-    "fingerprint": "199a9c4af3491a3a"
+    "fingerprint": "8eeccb48704f42f5"
   },
   "Can my iPhone or Apple Watch buzz when rest ends?": {
     "code": [
@@ -1029,7 +1075,7 @@
         "lines": "haptics|headsUp|liftPattern"
       }
     ],
-    "fingerprint": "90d715a75459687b"
+    "fingerprint": "ba3631b709d53596"
   },
   "Can PowerJack say my next set out loud?": {
     "code": [
@@ -1038,7 +1084,7 @@
         "lines": "voice"
       }
     ],
-    "fingerprint": "4f65141a20179787"
+    "fingerprint": "2ac96ec3f91a2feb"
   },
   "How do I turn off hints?": {
     "code": [
@@ -1047,7 +1093,7 @@
         "lines": "hints"
       }
     ],
-    "fingerprint": "309d77a9fe3de609"
+    "fingerprint": "9945e3c232a168ac"
   },
   "What does iCloud Backup keep?": {
     "code": [

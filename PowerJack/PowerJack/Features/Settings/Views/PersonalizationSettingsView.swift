@@ -17,6 +17,7 @@ struct PersonalizationSettingsView: View {
 
     /// Read so the level redraws when it's chosen here or on the watch's copy of the settings.
     @AppStorage(AppSettings.Key.liftingSince) private var liftingSince: Double?
+    @AppStorage(AppSettings.Key.adjustAfterBreaks) private var adjustAfterBreaks = true
 
     @AppStorage(AppSettings.Key.inAppRestTimer)
     private var showsInAppRestTimer = AppSettings.Default.inAppRestTimer
@@ -61,6 +62,12 @@ struct PersonalizationSettingsView: View {
                 Text(Setting.liftingLevel.title)
             } footer: {
                 Text(Setting.liftingLevel.detail)
+            }
+
+            Section {
+                Toggle(isOn: $adjustAfterBreaks) {
+                    SettingsRowLabel(.adjustAfterBreaks)
+                }
             }
 
             Section {

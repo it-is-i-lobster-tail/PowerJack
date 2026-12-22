@@ -102,6 +102,15 @@ extension WorkoutSet {
             }
         }
     }
+    /// The initial max can be confirmed after Start, before logging the first set.
+    func confirmWeight(_ weight: Int?) {
+        if status == .planned {
+            weightTenthsPlannedPounds = weight
+        } else if status == .active {
+            weightTenthsPounds = weight
+            weightTenthsPoundsPlannedValue = weightTenthsPounds
+        }
+    }
     // Weight Planned
     var weightTenthsPlannedPounds: Int? {
         get { self.weightTenthsPoundsPlannedValue }
@@ -362,6 +371,7 @@ extension WorkoutSet {
             return
         }
 
+        if status == .complete { workoutExerciseValue?.easeLaterSets(after: self, was: reps, now: nil) }
         let wasPlanned = status == .planned
         statusValue = Status.active
         completedAtValue = nil
@@ -409,6 +419,7 @@ extension WorkoutSet {
             return false
         }
         guard reps != repsValue else { return false }
+        workoutExerciseValue?.easeLaterSets(after: self, was: repsValue, now: reps)
         repsValue = reps
         return true
     }

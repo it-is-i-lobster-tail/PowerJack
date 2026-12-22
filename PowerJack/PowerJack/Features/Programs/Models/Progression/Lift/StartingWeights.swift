@@ -60,7 +60,10 @@ extension WorkoutExercise {
     /// With no history it leaves the weights empty and only says how to pick them.
     func suggestStartingWeights(now: Date = .now) {
         guard takesStartingWeights, !isFinished, let exercise, StartingWeights.canSuggest(for: exercise) else { return }
-        let plan = StartingWeights.plan(for: exercise, excluding: self, now: now)
+        useStartingWeights(StartingWeights.plan(for: exercise, excluding: self, now: now))
+    }
+
+    func useStartingWeights(_ plan: (warmups: [Int?], working: Int)?) {
         if let plan {
             for (workoutSet, weight) in zip(warmupSets, plan.warmups) { workoutSet.suggestWeight(weight) }
             for workoutSet in workingSets { workoutSet.suggestWeight(plan.working) }

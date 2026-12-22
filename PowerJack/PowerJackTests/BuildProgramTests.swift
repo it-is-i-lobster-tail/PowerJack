@@ -80,18 +80,27 @@ struct BuildProgramTests {
         #expect(program.status == .complete)
     }
 
-    @Test("A long break leaves the next week as planned")
-    func breakKeepsWeek() throws {
+    @Test("After a long break the next week's loads stay as planned, and only Yes lets the first set change them", arguments: [true, false])
+    func breakKeepsWeek(accept: Bool) throws {
+        let name = "BuildProgramTests.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
         let program = try makeProgram(weeks: 2, exercise: bench())
         let weekOne = try #require(program.nextWorkout)
         log(weekOne, reps: [10, 10], weightTenthsPounds: 1000, repsLeft: .three)
         let weekTwo = try #require(program.finishWorkout(weekOne))
-        let before = weekTwo.workoutExercises.first?.workingSets.map(\.weightTenthsPlannedPounds)
+        let row = try #require(weekTwo.workoutExercises.first)
+        let before = row.workingSets.map(\.weightTenthsPlannedPounds)
+        let reps = row.workingSets.map(\.repsPlanned)
 
-        program.prepareToStart(weekTwo, at: .now.addingTimeInterval(30 * 86_400))
+        let date = Date.now.addingTimeInterval(30 * 86_400)
+        #expect(program.returnPrompt(for: weekTwo, at: date, defaults: defaults) != nil)
+        program.prepareToStart(weekTwo, at: date, adjustForBreak: accept, defaults: defaults)
 
         #expect(program.programWeek(containing: weekTwo)?.weekKind == nil)
-        #expect(weekTwo.workoutExercises.first?.workingSets.map(\.weightTenthsPlannedPounds) == before)
+        #expect(row.workingSets.map(\.repsPlanned) == reps)
+        #expect((row.backFromBreakValue != nil) == accept)
+        #expect(row.workingSets.map(\.weightTenthsPlannedPounds) == before)
     }
 
     @Test("RIR-01: Build feedback asks for reps left and saves them on the version 2 scale")

@@ -148,7 +148,7 @@ struct SetEntry: Equatable {
 
 extension WorkoutExercise {
     /// Logs `entry` on `workoutSet` and completes it. As when typing it on the phone, the weight carries
-    /// to the later sets still to do, except from a TOP set, which is heavier than the BACK sets after it.
+    /// to the later sets still holding the old weight.
     func log(_ entry: SetEntry, on workoutSet: WorkoutSet, at date: Date = .now) {
         guard let reps = entry.reps else { return }
         log(weightTenthsPounds: entry.weightTenthsPounds, reps: reps, bandID: entry.band, on: workoutSet, at: date)
@@ -166,7 +166,7 @@ extension WorkoutExercise {
     }
 
     /// Enters weight and reps on a set still to do without logging it, as typing them on the iPhone
-    /// does: the weight carries to the later sets still holding the old one, except from a TOP set.
+    /// does: the weight carries to the later sets still holding the old one.
     /// Nil leaves that value as it is. The iPhone runs this too for what was dialed in on the watch.
     func enter(weightTenthsPounds: Int?, reps: Int?, bandID: UUID? = nil, on workoutSet: WorkoutSet) {
         guard workoutSet.status == .active, !workoutSet.locked else { return }
@@ -179,9 +179,7 @@ extension WorkoutExercise {
         guard let weightTenthsPounds, !(shownExercise?.repsOnly ?? false) else { return }
         let previousWeight = workoutSet.weightTenthsPounds
         workoutSet.weightTenthsPounds = weightTenthsPounds
-        if !isTopSet(workoutSet) {
-            applyWeight(workoutSet.weightTenthsPounds, after: workoutSet, replacing: previousWeight)
-        }
+        applyWeight(workoutSet.weightTenthsPounds, after: workoutSet, replacing: previousWeight)
     }
 
     /// The set to log next on this exercise. Once every working set is done, leftover warmups aren't waiting.

@@ -8,6 +8,7 @@
 
 enum AppSettings {
     enum Key {
+        static let adjustAfterBreaks = "settings.adjustAfterBreaks"
         static let inAppRestTimer = "settings.restTimer.inApp"
         static let restLiveActivity = "settings.restTimer.liveActivity"
         static let restVoice = "settings.restTimer.voice"

@@ -39,6 +39,8 @@ struct ProgramSnapshot: Codable, Equatable {
     /// without asking when the iPhone wouldn't. Optional, so a watch on an older version reads the rest.
     var firstLifted: Date? = nil
     var deletedPrograms: [DeletedProgram]? = nil
+    /// Sent while a workout is waiting to start, the only time the watch needs it.
+    var breakHistory: BreakHistory? = nil
 }
 
 extension ProgramSnapshot {
@@ -85,7 +87,11 @@ extension ProgramSnapshot {
             madeAt: .now,
             ended: ended?.syncState,
             firstLifted: LiftingLevel.firstLifted(in: context),
-            deletedPrograms: try DeletedProgram.saved(in: context)
+            deletedPrograms: try DeletedProgram.saved(in: context),
+            breakHistory: running.flatMap { program in
+                guard program.nextWorkout?.status == .planned else { return nil }
+                return BreakHistory(for: travel ?? program)
+            }
         )
     }
 
@@ -125,6 +131,7 @@ extension ProgramSnapshot {
                 context.insert(copy)
                 return copy
             }()
+            if travel == nil, let breakHistory { local.watchHistory = breakHistory }
             local.apply(state)
             applyWeeks(state.weeks, to: local, exercises: exercises, in: context)
             // The iPhone referees, so its program, and the travel plan it trains on, are the ones running.
@@ -143,6 +150,7 @@ extension ProgramSnapshot {
                 return copy
             }()
             local.apply(travel)
+            if let breakHistory { local.watchHistory = breakHistory }
             applyWeeks(travel.weeks, to: local, exercises: exercises, in: context)
         }
 

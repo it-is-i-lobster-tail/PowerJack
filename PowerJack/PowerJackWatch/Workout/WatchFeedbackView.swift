@@ -43,9 +43,7 @@ struct WatchFeedbackView: View {
     }
 
     @ViewBuilder private var questions: some View {
-        if draft.asksTopSet && draft.topSetRepsInReserve == nil {
-            question("Top set: reps left?", selection: $draft.topSetRepsInReserve)
-        } else if draft.ratesRepsInReserve && draft.repsInReserve == nil {
+        if draft.ratesRepsInReserve && draft.repsInReserve == nil {
             question("Last set: reps left?", selection: $draft.repsInReserve)
         } else if !draft.ratesRepsInReserve && draft.levelOfEffort == nil {
             question("How hard was it?", selection: $draft.levelOfEffort)
@@ -56,18 +54,13 @@ struct WatchFeedbackView: View {
 
     /// Whether a question came before this one, so Back can return to it.
     private var canGoBack: Bool {
-        draft.topSetRepsInReserve != nil || draft.repsInReserve != nil || draft.levelOfEffort != nil
+        draft.repsInReserve != nil || draft.levelOfEffort != nil
     }
 
     /// Clears the last answer given, which brings its question back.
     private func goBack() {
-        if draft.ratesRepsInReserve, draft.repsInReserve != nil {
-            draft.repsInReserve = nil
-        } else if !draft.ratesRepsInReserve, draft.levelOfEffort != nil {
-            draft.levelOfEffort = nil
-        } else {
-            draft.topSetRepsInReserve = nil
-        }
+        draft.repsInReserve = nil
+        draft.levelOfEffort = nil
     }
 
     private func question<Option: ScaleSelectorOption & Identifiable>(
@@ -100,7 +93,7 @@ struct WatchFeedbackView: View {
 
     private func save() {
         guard let feedback = draft.makeFeedback() else { return }
-        sync.perform { $0.rate(workoutExercise, feedback: feedback, topSet: draft.topSetRepsInReserve) }
+        sync.perform { $0.rate(workoutExercise, feedback: feedback, topSet: nil) }
         onFinished()
     }
 }

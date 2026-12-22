@@ -179,7 +179,7 @@ extension WatchActions {
                 let feedback = workoutExercise.templateType?.ratesRepsInReserve == true
                     ? ExerciseFeedback(repsInReserve: .two, levelOfPain: .none)
                     : ExerciseFeedback(levelOfEffort: .challenge, levelOfPain: .none)
-                rate(workoutExercise, feedback: feedback, topSet: workoutExercise.topSetsNeedRating ? .two : nil)
+                rate(workoutExercise, feedback: feedback, topSet: nil)
             }
         }
         finish(workout, in: program)

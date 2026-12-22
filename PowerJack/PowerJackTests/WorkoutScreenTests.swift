@@ -76,14 +76,18 @@ struct WorkoutScreenTests {
         #expect(program.weekNumber(containing: next) == 2)
     }
 
-    @Test("Feedback saves the moment both questions are answered, and the current set says it's not done")
-    func feedbackSavesRightAway() async throws {
+    @Test("New and resumed legacy workouts ask for last-set reps left and pain only", arguments: [false, true])
+    func feedbackSavesRightAway(legacy: Bool) async throws {
         let program = try makeStartedProgram(weeks: 2)
         let workout = try #require(program.nextWorkout)
+        let exercise = try #require(workout.workoutExercises.first)
+        if legacy {
+            exercise.setStrengthTargets(role: .primary, reps: 5, repOffset: nil, intendedLoadKg: nil, topSets: 1)
+            exercise.setProgression(rirTarget: 2, code: "legacy", note: "Top set first, then back-offs.")
+        }
         workout.startAndCascade()
         let screen = try await HostedView(session(program))
         defer { screen.close() }
-        let exercise = try #require(workout.workoutExercises.first)
         exercise.warmupSets.forEach { $0.complete() }
         for number in 1...2 {
             #expect(await screen.type("100", into: "Set \(number) weight"))
@@ -92,7 +96,10 @@ struct WorkoutScreenTests {
         #expect(screen.value(of: "Set 1") == "Not done")
         await screen.tap("Set 1")
         #expect(screen.value(of: "Set 1") == "Done")
+        #expect(!hasLabel(containing: "Top set", in: screen))
+        #expect(!hasLabel(containing: "your top set", in: screen))
         await screen.tap("Set 2", settleFor: .milliseconds(800))
+        #expect(!screen.contains("Top Set"))
 
         // One answer isn't enough, so the questions stay up.
         await screen.tap(scaleLabel(RepsInReserve.two))
@@ -103,6 +110,7 @@ struct WorkoutScreenTests {
         await screen.tap(scaleLabel(LevelOfPain.mild))
         #expect(exercise.feedback?.repsInReserve == .two)
         #expect(exercise.feedback?.levelOfPain == .mild)
+        #expect(exercise.topSetRepsInReserve == nil)
         #expect(!screen.contains("Undo"), "\(screen.labels)")
         await screen.settle(.milliseconds(800))
         #expect(!screen.contains("Level of Pain"), "\(screen.labels)")

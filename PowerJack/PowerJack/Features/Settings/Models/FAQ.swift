@@ -235,7 +235,7 @@ extension FAQ {
                 answer: [
                     "In Appearance, choose Light or Dark. System follows your iPhone's setting. Keep Screen On keeps your iPhone lit during a workout while PowerJack is open.",
                     "In My Gym, choose pounds or kilograms, set up equipment and manage your exercises.",
-                    "In Personalization, choose your lifting level, rest times, timer alerts, workout reminders and hints. You can show the timer on your Lock Screen and in the Dynamic Island.",
+                    "In Personalization, choose your lifting level, weight adjustments after breaks, rest times, timer alerts, workout reminders and hints. You can show the timer on your Lock Screen and in the Dynamic Island.",
                     "In Your Data, manage iCloud Backup, save workouts to Apple Health or import past workouts. To save a copy of your history, tap Export Workout History, then Export.",
                 ]
             ),
@@ -365,6 +365,7 @@ extension FAQ {
                 question: "Where do my starting weights come from?",
                 answer: [
                     "PowerJack uses your one-rep max, the most you can lift once. It uses a max you entered or your latest strength session. Without either, it looks for your best set from the past 12 weeks, including imported sets.",
+                    "After a break, PowerJack can also use older sets of that lift to estimate a weight for your return.",
                     "For hypertrophy, PowerJack suggests a starting weight from that max. When the weight is blank, choose one that leaves 2 or 3 good reps.",
                     "For strength, confirm your max when asked. Unsure? Tap I Don't Know, then Work Up by Feel. Do sets of 5, adding weight until you have about 1 good rep left after 5. Use that weight for your working sets of 5.",
                 ]
@@ -431,8 +432,26 @@ extension FAQ {
             Entry(
                 question: "What if I miss workouts or take a break?",
                 answer: [
-                    "A day off leaves your next workout in place. Skipping a workout moves the program forward. A long break alone doesn’t restart the block or automatically lower your weights.",
+                    "A day off leaves your next workout in place. Skipping a workout moves the program forward. Even after a long break, you can pick up where you left off.",
                     .figure(.breaks),
+                ]
+            ),
+            Entry(
+                question: "Should I adjust my weights after a break?",
+                answer: [
+                    "Start with the weights in your plan. After 3 weeks without a workout, PowerJack asks if the next sets should get lighter when your first set falls short. Choosing No turns this off until you turn it back on in Settings.",
+                    .screenshot(.init(image: "FAQ/return-weights", description: "Yes and No when PowerJack offers to adjust your weights after a break.")),
+                    "Your first set stays as planned. If you miss its target by 2 reps or more, the sets after it get lighter to match what you did. If you get closer than that, nothing changes. For example, 5 reps at 185 lb with a target of 8 makes the next sets 170 lb.",
+                    "It also works for a single exercise. If you keep training but go 3 weeks without a working set of one exercise, its first set back decides the rest. You keep the planned sets and reps, and you can always type a different weight.",
+                ]
+            ),
+            Entry(
+                question: "What if I keep missing my target on one lift?",
+                answer: [
+                    "PowerJack multiplies weight by reps for each working set and adds them up. If you finish below 90% of the original plan two weeks in a row, it checks the weight for that lift on that day. The weight can stay the same or go down.",
+                    "For example, if your target is 3,000 lb, 2,700 lb is enough. Warmups don’t count. Extra working sets count toward the same target. To add one, tap +/− beside Working Sets and choose Add Set.",
+                    .screenshot(.init(image: "FAQ/add-set", description: "Add Set in the Working Sets menu.")),
+                    "Missing the target twice on Day 2 doesn’t put a limit on Day 1. Skipping the day or taking a scheduled lighter week breaks the streak.",
                 ]
             ),
         ]),
@@ -813,6 +832,13 @@ extension FAQ {
                 answer: [
                     "Yes. Go to Settings > My Gym > Weight Unit and choose Kilograms. Enter new weights in kg. PowerJack also shows your old weights in kg without changing what you logged.",
                     .screenshot(.init(image: "FAQ/weight-unit", description: "Settings, My Gym, with Weight Unit circled.")),
+                ]
+            ),
+            Entry(
+                question: "How do I turn weight adjustments after breaks back on?",
+                answer: [
+                    "Go to Settings > Personalization and turn on Adjust After Breaks. This also brings back the question you see when you start a workout after 3 weeks away. PowerJack still checks for missed targets when this setting is off.",
+                    .screenshot(.init(image: "FAQ/adjust-after-breaks", description: "Adjust After Breaks in Personalization settings.")),
                 ]
             ),
             Entry(

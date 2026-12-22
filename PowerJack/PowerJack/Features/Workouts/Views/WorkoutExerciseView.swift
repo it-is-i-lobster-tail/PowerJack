@@ -69,8 +69,10 @@ struct WorkoutExerciseView: View {
                 }
 
                 groupHeader(.working, isDone: workoutExercise.allSetsDone())
-                if let nextSet = workoutExercise.liftNextSetText {
-                    Text(nextSet)
+                // One line for each: what comes next, and why it got lighter.
+                let hints = [workoutExercise.liftNextSetText, workoutExercise.easedText].compactMap { $0 }
+                if !hints.isEmpty {
+                    Text(hints.joined(separator: "\n"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.leading, LayoutMetrics.compactSpacing * 2)
@@ -201,8 +203,6 @@ struct WorkoutExerciseView: View {
                     repsOnly: workoutExercise.shownExercise?.repsOnly ?? false,
                     number: workoutExercise.number(of: workoutSet),
                     onWeightChange: { weight, previousWeight in
-                        // A top set's weight is heavier than the back sets that follow it.
-                        guard !workoutExercise.isTopSet(workoutSet) else { return }
                         workoutExercise.applyWeight(weight, after: workoutSet, replacing: previousWeight)
                     }
                 )
@@ -218,13 +218,6 @@ struct WorkoutExerciseView: View {
                     }
                 }
                 .id(workoutSet.id)
-
-                if workoutExercise.needsTopSetRating, workoutExercise.isLastTopSet(workoutSet) {
-                    TopSetRating(workoutExercise: workoutExercise)
-                        .frame(width: screenWidth * 0.84)
-                        .padding(.vertical, LayoutMetrics.compactSpacing)
-                        .transition(.opacity)
-                }
 
                 // No divider at the end of a group; the next group's heading separates them.
                 if workoutSet !== sets.last {

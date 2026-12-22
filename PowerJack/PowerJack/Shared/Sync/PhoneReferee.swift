@@ -98,7 +98,7 @@ extension WatchChange {
         case .startWorkout:
             guard let workout = program.workout(at: row) else { return false }
             if workout.status == .planned && workout.locked {
-                program.prepareToStart(workout, at: date)
+                program.prepareToStart(workout, at: date, adjustForBreak: adjustForBreak, defaults: defaults)
                 workout.startAndCascade(at: date, on: SyncDevice.watch)
             }
         case .logSet(let log):
