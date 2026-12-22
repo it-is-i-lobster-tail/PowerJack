@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Explain only by default.** Do not write, edit, create, delete, move, or patch any file unless the current user message explicitly authorizes that file change.
 - Requests for guidance, discussion, examples, or phrases like "let's rework this" are **not** permission to edit. Answer with explanation and illustrative code instead.
 - **Required simulator check.** Before handing off any UI, layout, navigation or text-input change, run the bottom bar and number pad check in AGENTS.md on the simulator (light and dark) and run `KeyboardLayoutTests`.
+- **Timestamps in UTC.** Any timestamp written outside the lifter's own screen is UTC with a `Z` suffix: commit dates, logs, traces, exported debug files, generated files, docs, test fixtures and CI output. Commit with `TZ=UTC` set (for example `TZ=UTC git commit …`), since git otherwise records the machine's time zone. Dates the app shows lifters stay in their local time.
 - `.agents/skills/coach/SKILL.md` defines a "coach" mode (teach, don't implement; prefer official Apple docs) for learning/understanding questions.
 
 ## Project

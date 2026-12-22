@@ -38,7 +38,7 @@
         "lines": "addMenu|Button\\("
       }
     ],
-    "fingerprint": "81e0fa85747e9b12"
+    "fingerprint": "6849fa4ea73c0e67"
   },
   "Which kind of program should I choose?": {
     "code": [
@@ -76,7 +76,7 @@
         "file": "PowerJack/PowerJack/Features/Templates/Views/Components/SupersetBuilder.swift"
       }
     ],
-    "fingerprint": "6569b95afbbb3daf"
+    "fingerprint": "4c53737635a3f1c5"
   },
   "What happens during a workout?": {
     "code": [
@@ -320,7 +320,7 @@
         "lines": "cleanWeekRepsInReserve"
       }
     ],
-    "fingerprint": "e0439bf4e8490362"
+    "fingerprint": "e4c26d95abfbb7d7"
   },
   "Why do some weeks feel harder than others?": {
     "code": [
@@ -603,7 +603,7 @@
         "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/Feedback.swift"
       }
     ],
-    "fingerprint": "0a8b943c54a03725"
+    "fingerprint": "d9aaccf8594f1926"
   },
   "How do I get my ratings right?": {
     "code": [
@@ -611,7 +611,7 @@
         "file": "PowerJack/PowerJack/Features/Workouts/Views/Components/Feedback.swift"
       }
     ],
-    "fingerprint": "0d650e77620d80cd"
+    "fingerprint": "e383c73f93d3146c"
   },
   "Should I skip the lighter weeks?": {
     "code": [
