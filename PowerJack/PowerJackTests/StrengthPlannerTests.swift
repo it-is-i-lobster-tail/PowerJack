@@ -43,52 +43,6 @@ struct StrengthPlannerTests {
         #expect(curl.topSets == 0)
     }
 
-    @Test("Rating a by-feel top set fills in its back-offs from the weight lifted (5.10)")
-    func topSetRatingSetsBackOffs() throws {
-        let program = try makeProgram()
-        let workout = try #require(program.nextWorkout)
-        program.prepareToStart(workout)
-        workout.startAndCascade()
-        let squat = try slot("barbell-back-squat", day: 0, in: program)
-        let top = try #require(squat.workingSets.first)
-        top.weightTenthsPounds = 3000
-        top.reps = 3
-        squat.completeSet(top)
-        #expect(squat.needsTopSetRating)
-
-        // On target (2 left): 92% of 300 lb is 276, so 275.
-        squat.rateTopSets(.two)
-        #expect(squat.workingSets.dropFirst().map { $0.weightTenthsPounds?.pounds } == [275, 275, 275])
-        #expect(!squat.needsTopSetRating)
-    }
-
-    @Test("An easy top set raises the planned back-offs and a hard one lowers them, but not ones already changed (5.10)")
-    func topSetRatingMovesPlannedBackOffs() throws {
-        var record = StrengthLiftRecord(e1rmKg: 400 * WeightUnit.kilogramsPerPound, calibrationWeeksLeft: 0)
-        record.ratedDates = [.now, .now, .now]
-        record.lastTrained = .now.addingTimeInterval(-2 * 86_400)
-        var state = StrengthState()
-        state["barbell-back-squat"] = record
-        context.insert(StrengthLog(date: .now, state: state))
-
-        let program = try makeProgram()
-        let workout = try #require(program.nextWorkout)
-        program.prepareToStart(workout)
-        workout.startAndCascade()
-        let squat = try slot("barbell-back-squat", day: 0, in: program)
-        // A 360 lb triple with back-offs at 330.
-        #expect(squat.workingSets.map { $0.weightTenthsPlannedPounds?.pounds } == [360, 330, 330, 330])
-        let top = try #require(squat.workingSets.first)
-        top.weightTenthsPounds = 3600
-        top.reps = 3
-        squat.completeSet(top)
-        squat.workingSets.last?.weightTenthsPounds = 3200
-
-        // 4 left against an aim of 2: 330 × 1.05 = 346.5, so 345; the back-off set to 320 keeps it.
-        squat.rateTopSets(.four)
-        #expect(squat.workingSets.dropFirst().map { $0.weightTenthsPounds?.pounds } == [345, 345, 320])
-    }
-
     @Test("Finishing a week logs the lift records and plans the next on the lb grid")
     func weekTwoFromWeekOne() throws {
         let program = try makeProgram()

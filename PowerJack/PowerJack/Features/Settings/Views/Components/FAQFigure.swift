@@ -289,7 +289,7 @@ private struct BreaksChart: View {
             FlowOutcome(tone: .stepUp, when: "Time off between workouts", title: "Same place in the program", detail: "PowerJack keeps your next workout on the schedule.")
             FlowOutcome(tone: .hold, when: "Skipped workout", title: "Next workout in order", detail: "Skipping the last workout of a week ends that week.")
             FlowOutcome(tone: .easeOff, when: "No working sets logged", title: "Hypertrophy", detail: "The plan carries the previous sets forward.")
-            FlowOutcome(tone: .easeOff, when: "Returning to a strength lift", title: "Latest max", detail: "PowerJack checks your max again when the workout starts. Time off alone doesn’t cut it by a fixed percentage.", isLast: true)
+            FlowOutcome(tone: .easeOff, when: "14 days away from a lift", title: "Weight check", detail: "PowerJack checks your recent lifts when you start. After a full break, you choose whether to adjust your weights.", isLast: true)
         }
     }
 }

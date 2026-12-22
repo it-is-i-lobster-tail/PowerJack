@@ -130,7 +130,7 @@ enum OwnedLoads {
     }
 }
 
-struct LoadGrid: Equatable {
+struct LoadGrid: Equatable, Codable {
     /// The empty bar, which barbell loads never go under (rule 1.1).
     static let barKilograms = 20.0
     static let barPounds = 45.0

@@ -66,6 +66,8 @@ struct WatchChange: Codable, Equatable, Identifiable {
 
     /// Optional so older companions can still decode mixed batches containing ordinary set logs.
     var skippedWorkout: Bool? = nil
+    /// Reapply the choice at the original Start time, even after an offline workout.
+    var adjustForBreak: Bool? = nil
     /// The band dialed in with an `enterSet`. Optional, so older iPhones read the rest and leave the band.
     var enteredBand: UUID? = nil
     var exerciseEdit: ExerciseEdit? = nil

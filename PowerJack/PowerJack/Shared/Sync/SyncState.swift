@@ -106,6 +106,8 @@ struct WorkoutExerciseState: Codable, Equatable {
     var powerJackLoadTarget: Double?
     var powerJackTopLoadTarget: Double?
     var powerJackCalibrating: Bool
+    var originalWorkingVolume: Int? = nil
+    var adaptivePlan: Data? = nil
     var sets: [SetState]
 }
 

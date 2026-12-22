@@ -102,6 +102,15 @@ extension WorkoutSet {
             }
         }
     }
+    /// The initial max can be confirmed after Start, before logging the first set.
+    func confirmWeight(_ weight: Int?) {
+        if status == .planned {
+            weightTenthsPlannedPounds = weight
+        } else if status == .active {
+            weightTenthsPounds = weight
+            weightTenthsPoundsPlannedValue = weightTenthsPounds
+        }
+    }
     // Weight Planned
     var weightTenthsPlannedPounds: Int? {
         get { self.weightTenthsPoundsPlannedValue }

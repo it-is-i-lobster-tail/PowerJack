@@ -137,26 +137,32 @@ struct SharedHelperTests {
         let loose = WorkoutExercise(exercise: makeExercise(), order: 0)
         container.mainContext.insert(loose)
         #expect(!FeedbackDraft(for: loose).ratesRepsInReserve)
-        #expect(!FeedbackDraft(for: loose).asksTopSet)
 
         let program = try makeProgram()
         let inProgram = try #require(program.programWeeks.first?.workouts.first?.workoutExercises.first)
         #expect(FeedbackDraft(for: inProgram).ratesRepsInReserve)
     }
 
-    @Test("Feedback asks for the top set once back sets were logged before it was rated")
-    func feedbackAsksTopSet() throws {
+    @Test("A resumed top-set workout on either device saves just last-set reps left and pain")
+    func legacyFeedback() throws {
         let program = try makeProgram()
         program.start()
         let workout = try #require(program.nextWorkout)
         workout.startAndCascade()
         let workoutExercise = try #require(workout.workoutExercises.first)
         workoutExercise.powerJackTopSetsValue = 1
-        #expect(!FeedbackDraft(for: workoutExercise).asksTopSet)
+        #expect(WorkoutReturnPrompt(for: workout, in: program) == nil)
 
         let backSet = try #require(workoutExercise.workingSets.last)
         workoutExercise.completeSet(backSet)
-        #expect(FeedbackDraft(for: workoutExercise).asksTopSet)
+        var draft = FeedbackDraft(for: workoutExercise)
+        draft.levelOfPain = LevelOfPain.none
+        #expect(!draft.canSave)
+        draft.repsInReserve = .two
+        #expect(draft.canSave)
+        #expect(draft.makeFeedback()?.repsInReserve == .two)
+        #expect(workoutExercise.topSets == 1)
+        #expect(workoutExercise.topSetRepsInReserve == nil)
     }
 
     // MARK: Helpers

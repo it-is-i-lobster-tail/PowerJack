@@ -47,9 +47,7 @@ enum WorkoutReminderCopy {
             daysPerWeek = program.workoutsPerWeek
             let observed = history ?? WorkoutPreviewHistory(rows: HistoryExport.rows(for: program), now: date)
             exercises = preview.lifts.map { lift in
-                let planned = lift.sets.map {
-                    [$0.role.title, $0.text(unit: unit)].compactMap { $0 }.joined(separator: " ")
-                }
+                let planned = lift.sets.map { $0.text(unit: unit) }
                 let rows = observed.previousSets(for: lift, before: date)
                 let pastPlan = rows.isEmpty ? nil : rows.map {
                     Self.setText(reps: $0.targetReps, weight: $0.targetWeightTenthsPounds, unit: unit)

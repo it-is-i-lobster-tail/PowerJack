@@ -20,6 +20,7 @@ enum ProgressionPlanner {
         copyDays(of: sourceWeek, into: week) { workoutExercise, sourceExercise, sourceWorkout in
             plan(workoutExercise, from: sourceExercise, in: sourceWorkout, weeks: weeks, focusMuscles: focus, credits: credits, program: program)
         }
+        AdaptiveReview.reviewMisses(in: week.workouts, program: program)
         Logger.program.info("Built ProgramWeek \(weekIndex + 1) from week \(weekIndex)")
     }
 
@@ -60,6 +61,7 @@ enum ProgressionPlanner {
                 plan(workoutExercise, from: sourceExercise, in: sourceWorkout, weeks: earlierWeeks, focusMuscles: focus, credits: credits, program: program)
             }
         }
+        AdaptiveReview.reviewMisses(in: workouts, program: program)
         Logger.program.info("Replanned \(workouts.count) workouts of ProgramWeek \(weekIndex + 1)")
     }
 

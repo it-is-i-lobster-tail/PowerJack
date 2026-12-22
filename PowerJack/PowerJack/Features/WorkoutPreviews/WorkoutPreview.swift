@@ -2,20 +2,7 @@ import Foundation
 import SwiftData
 
 struct WorkoutPreview: Equatable {
-    enum SetRole: Equatable {
-        case top, backOff, working
-
-        var title: String? {
-            switch self {
-            case .top: "Top set"
-            case .backOff: "Back-off"
-            case .working: nil
-            }
-        }
-    }
-
     struct SetGroup: Equatable {
-        let role: SetRole
         let reps: Int?
         let weight: Int?
         let byFeel: Bool
@@ -63,14 +50,13 @@ struct WorkoutPreview: Equatable {
             var groups: [SetGroup] = []
             // Sets still to do: planned, or active once the workout has started.
             for set in entry.workingSets where set.status == .planned || set.status == .active {
-                let role: SetRole = entry.isTopSet(set) ? .top : (entry.topSets > 0 ? .backOff : .working)
                 let group = SetGroup(
-                    role: role, reps: set.repsPlanned, weight: set.weightTenthsPlannedPounds,
+                    reps: set.repsPlanned, weight: set.weightTenthsPlannedPounds,
                     byFeel: !exercise.repsOnly && !exercise.addsToBodyweight && set.weightTenthsPlannedPounds == nil,
                     timed: exercise.isTimed
                 )
                 guard let previous = groups.last,
-                      previous.role == group.role, previous.reps == group.reps,
+                      previous.reps == group.reps,
                       previous.weight == group.weight, previous.byFeel == group.byFeel else {
                     groups.append(group)
                     continue
@@ -108,13 +94,6 @@ struct WorkoutPreview: Equatable {
     var teaser: String {
         guard let first = lifts.first else { return "Your next workout is ready to preview." }
         if weekKind == .deload { return "A lighter session starts with \(first.name)." }
-        if let top = first.sets.first(where: { $0.role == .top }),
-           first.sets.contains(where: { $0.role == .backOff }) {
-            if let reps = top.reps, !top.timed {
-                return "\(first.name) opens with a \(reps)-rep top set, then back-offs."
-            }
-            return "\(first.name) leads with a top set and back-offs."
-        }
         if let second = lifts.dropFirst().first {
             return "\(first.name) first, then \(second.name)."
         }

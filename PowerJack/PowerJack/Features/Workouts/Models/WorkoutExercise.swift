@@ -69,6 +69,9 @@ final class WorkoutExercise {
     var powerJackLoadTargetValue: Double?
     var powerJackTopLoadTargetValue: Double?
     var powerJackCalibratingValue: Bool = false
+    // Frozen at Start. Older rows have neither a target snapshot nor a forecast.
+    var originalWorkingVolumeValue: Int?
+    var adaptivePlanValue: Data?
     var workoutValue: Workout?
     // The same on the iPhone and the watch (see `SyncState`). Nil on rows saved before it existed.
     var syncIDValue: UUID?
@@ -296,6 +299,7 @@ extension WorkoutExercise {
             Logger.workoutExercise.warning("Can only start a WorkoutExercise that is in the planned state.")
             return
         }
+        originalWorkingVolumeValue = prescribedVolume
         statusValue = Status.active
         Logger.workoutExercise.debug("WorkoutExercise started")
     }
@@ -493,7 +497,6 @@ extension WorkoutExercise {
         if workoutSet.status == .complete {
             modelContext?.insert(SetReceipt(for: workoutSet, device: device))
         }
-        StrengthPlanner.didComplete(workoutSet, in: self)
         guard
             !workoutSet.isWarmup,
             workoutSet.status == .complete,
@@ -644,6 +647,8 @@ extension WorkoutExercise {
     var keepsHandChanges: Bool { changedByHandValue && Self.keepingHandChanges }
     /// Forgets what a planner wrote for this slot: its effort target, reason line, and Strengthen and PowerJack targets.
     private func clearPlan() {
+        originalWorkingVolumeValue = nil
+        adaptivePlanValue = nil
         rirTargetValue = nil
         progressionCodeValue = nil
         progressionNoteValue = nil
@@ -674,6 +679,7 @@ extension WorkoutExercise {
             TraceLog.record(.workout, "Refused new sets for \(traceDescription): not planned")
             return
         }
+        adaptivePlanValue = nil
         let before = workingSets.map { TraceLog.load(tenthsPounds: $0.weightTenthsPlannedPounds, reps: $0.repsPlanned) }
         let after = sets.map { TraceLog.load(tenthsPounds: $0.weightTenthsPounds, reps: $0.reps) }
         TraceLog.record(.workout, "Replanned \(traceDescription): \(before.joined(separator: ", ")) → \(after.joined(separator: ", "))")
@@ -823,7 +829,8 @@ extension WorkoutExercise {
             return false
         }
         if let topSet, topSets > 0 {
-            rateTopSets(topSet)
+            // Keep the rating from an older companion, without replanning any sets.
+            powerJackTopRIRValue = topSet.rawValue
         }
         addFeedback(feedback: feedback)
         TraceLog.record(.workout, "Answered feedback for \(traceDescription)")
@@ -876,6 +883,8 @@ extension WorkoutExercise {
             powerJackLoadTarget: powerJackLoadTargetValue,
             powerJackTopLoadTarget: powerJackTopLoadTargetValue,
             powerJackCalibrating: powerJackCalibratingValue,
+            originalWorkingVolume: originalWorkingVolumeValue,
+            adaptivePlan: adaptivePlanValue,
             sets: workoutSets.compactMap(\.syncState)
         )
     }
@@ -923,6 +932,8 @@ extension WorkoutExercise {
         set(\.powerJackLoadTargetValue, state.powerJackLoadTarget)
         set(\.powerJackTopLoadTargetValue, state.powerJackTopLoadTarget)
         set(\.powerJackCalibratingValue, state.powerJackCalibrating)
+        set(\.originalWorkingVolumeValue, state.originalWorkingVolume)
+        set(\.adaptivePlanValue, state.adaptivePlan)
     }
 
     func attach(_ workoutSet: WorkoutSet) {
@@ -947,6 +958,8 @@ extension WorkoutExercise {
         if checkInValue == .pending, other.checkInValue == .resolved {
             checkInValue = .resolved
         }
+        if originalWorkingVolumeValue == nil { originalWorkingVolumeValue = other.originalWorkingVolumeValue }
+        if adaptivePlanValue == nil { adaptivePlanValue = other.adaptivePlanValue }
         if powerJackTopRIRValue == nil {
             powerJackTopRIRValue = other.powerJackTopRIRValue
         }

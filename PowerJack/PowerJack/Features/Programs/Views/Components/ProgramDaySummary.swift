@@ -34,6 +34,7 @@ struct ProgramDaySummary: View {
     @AppStorage(AppSettings.Key.weightUnit) private var unit = WeightUnit.deviceDefault
     @State private var pace = SetPace.defaults
     @State private var isAskingToDoNow = false
+    @State private var returnPrompt: WorkoutReturnPrompt?
 
     private struct Row: Identifiable {
         let id: Int
@@ -126,15 +127,21 @@ struct ProgramDaySummary: View {
         .presentationDetents([.medium, .large])
         // A swipe scrolls the list at the medium height too, so its last row can clear the button bar.
         .presentationContentInteraction(.scrolls)
+        .workoutReturnAlert($returnPrompt, in: program, start: startWorkout)
         .task { pace = SetPace(learningFrom: modelContext) }
     }
 
-    /// Closes the sheet and starts `workout` the way Start Workout does.
+    /// Ask about the swapped-in day's lifts before starting it.
     private func open(_ workout: Workout?) {
         guard let workout else { return }
+        returnPrompt = WorkoutReturnPrompt(for: workout, in: program)
+        if returnPrompt == nil { startWorkout(workout, adjustForBreak: true) }
+    }
+
+    private func startWorkout(_ workout: Workout, adjustForBreak: Bool) {
         dismiss()
         Task {
-            await ProgramStartWorkout.open(workout, in: program, context: modelContext, router: router)
+            await ProgramStartWorkout.open(workout, in: program, context: modelContext, router: router, adjustForBreak: adjustForBreak)
         }
     }
 

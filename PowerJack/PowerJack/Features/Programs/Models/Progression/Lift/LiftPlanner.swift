@@ -37,6 +37,7 @@ enum LiftPlanner: WeekPlanner {
             guard let kind = kinds[ObjectIdentifier(sourceExercise)] else { return }
             plan(workoutExercise, as: kind, like: sourceExercise, in: sourceWorkout, weekIndex: index, program: program)
         }
+        AdaptiveReview.reviewMisses(in: week.workouts, program: program)
         Logger.program.info("Built lift week \(index + 1)")
     }
 
@@ -68,6 +69,7 @@ enum LiftPlanner: WeekPlanner {
                 plan(workoutExercise, as: kind, like: sourceExercise, in: sourceWorkout, weekIndex: index, program: program)
             }
         }
+        AdaptiveReview.reviewMisses(in: workouts, program: program)
         Logger.program.info("Replanned \(workouts.count) lift workouts of week \(index + 1)")
     }
 
@@ -313,6 +315,16 @@ enum LiftMax {
     static func current(for exercise: Exercise, excluding slot: WorkoutExercise? = nil, now: Date = .now) -> Double? {
         let sessions = sessions(of: exercise, excluding: slot)
         if let entered = entered(for: exercise, sessions: sessions) { return entered }
+
+        // A companion without iCloud has only the active program. Keep the phone's
+        // estimate until local strength work supersedes it, including offline starts.
+        if let history = slot?.programWeek?.programValue?.watchHistory,
+           let prior = history.maxes[exercise.adaptiveKey] {
+            let enteredAt = history.entered[exercise.adaptiveKey] ?? .distantPast
+            if !sessions.contains(where: { $0.row.liftKind == .strength && $0.started > enteredAt }) {
+                return prior
+            }
+        }
 
         if let last = sessions.last(where: { $0.row.liftKind == .strength }) {
             let planned = last.row.liftMaxPounds
