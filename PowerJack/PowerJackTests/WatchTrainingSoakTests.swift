@@ -340,9 +340,8 @@ final class TrainingSoak {
         let feedback = exercise.templateType?.ratesRepsInReserve == true
             ? ExerciseFeedback(repsInReserve: rng.pick(RepsInReserve.allCases) ?? .two, levelOfPain: pain)
             : ExerciseFeedback(levelOfEffort: rng.pick(LevelOfEffort.allCases.filter { $0 != .none }) ?? .challenge, levelOfPain: pain)
-        let topSet = exercise.topSetsNeedRating ? rng.pick(RepsInReserve.allCases) : nil
         trail("watch rate \(exercise.shownExercise?.exerciseName ?? "?") pain \(pain.rawValue)")
-        actions.rate(exercise, feedback: feedback, topSet: topSet)
+        actions.rate(exercise, feedback: feedback, topSet: nil)
     }
 
     /// The exercise menu: add or remove a set, skip the exercise, or join or leave a superset.
@@ -399,7 +398,7 @@ final class TrainingSoak {
                 trail("phone finish workout day \(workout.order)")
                 workout.skipRemainingSets()
                 for exercise in workout.workoutExercises where exercise.needsFeedback {
-                    exercise.answerFeedback(ExerciseFeedback(levelOfEffort: .challenge, levelOfPain: .none), topSet: exercise.topSetsNeedRating ? .two : nil)
+                    exercise.answerFeedback(ExerciseFeedback(levelOfEffort: .challenge, levelOfPain: .none), topSet: nil)
                 }
                 program.finishWorkout(workout)
             } else if let exercise = workout.workoutExercises.first(where: { $0.nextSet != nil && !$0.checkInPending }),

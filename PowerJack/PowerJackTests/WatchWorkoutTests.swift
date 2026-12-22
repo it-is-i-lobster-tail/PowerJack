@@ -77,11 +77,13 @@ struct WatchWorkoutTests {
         #expect(workoutExercise.nextSet === workoutExercise.workingSets[1])
     }
 
-    @Test("A TOP set's weight stays off the BACK sets after it")
-    func topSetWeightStaysPut() throws {
+    @Test("A legacy top-set marker uses ordinary carry and leaves a distinct later weight alone", arguments: [true, false])
+    func legacyWeightCarry(distinct: Bool) throws {
         let workoutExercise = try makeStartedExercise(equipment: .barbell)
         workoutExercise.powerJackTopSetsValue = 1
         let top = try #require(workoutExercise.workingSets.first)
+        let second = workoutExercise.workingSets[1]
+        if distinct { second.weightTenthsPounds = 1850 }
         var entry = SetEntry(for: top, unit: .pounds)
         entry.reps = 6
         entry.weight = 225
@@ -89,7 +91,8 @@ struct WatchWorkoutTests {
         workoutExercise.log(entry, on: top)
 
         #expect(top.weightTenthsPounds == 2250)
-        #expect(workoutExercise.workingSets[1].weightTenthsPounds == nil)
+        #expect(second.weightTenthsPounds == (distinct ? 1850 : 2250))
+        #expect(workoutExercise.isTopSet(top))
     }
 
     @Test("A set needs a weight to be logged, unless it's bodyweight")
@@ -213,9 +216,6 @@ struct WatchWorkoutTests {
             logged += 1
         }
         if workoutExercise.needsFeedback {
-            if workoutExercise.topSetsNeedRating {
-                workoutExercise.rateTopSets(.two)
-            }
             workoutExercise.addFeedback(feedback: ExerciseFeedback(repsInReserve: .two, levelOfPain: .none))
         }
         #expect(workoutExercise.isDone)

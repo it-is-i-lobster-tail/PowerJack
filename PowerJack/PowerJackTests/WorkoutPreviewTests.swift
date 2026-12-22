@@ -162,6 +162,10 @@ struct WorkoutPreviewTests {
         let sets = bench.sets.map { $0.text(unit: .pounds) }
         // No style plans top sets any more, so equal sets group together.
         #expect(sets == ["2 × 5 at 225 lb", "1 × 8 at 185 lb"])
+        entry.powerJackTopSetsValue = 1
+        let legacy = WorkoutPreview(program: program, workout: workout)
+        #expect(legacy == preview)
+        #expect(entry.topSets == 1)
         #expect(WorkoutPreviewCopy.fallback(for: preview, variation: 0).focus.contains("Bench Press"))
         #expect(WorkoutPreviewCopy.fallback(for: preview, variation: 0).tagline !=
                 WorkoutPreviewCopy.fallback(for: preview, variation: 1).tagline)

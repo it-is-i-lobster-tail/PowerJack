@@ -75,8 +75,7 @@ struct PreviewWorkoutView: View {
                                 .font(.headline)
                                 .accessibilityAddTraits(.isHeader)
                             ForEach(Array(lift.sets.enumerated()), id: \.offset) { _, set in
-                                let prescription = set.text(unit: unit)
-                                Text(set.role.title.map { "\($0) · \(prescription)" } ?? prescription)
+                                Text(set.text(unit: unit))
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }

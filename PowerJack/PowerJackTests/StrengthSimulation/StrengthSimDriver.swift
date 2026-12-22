@@ -456,11 +456,6 @@ private extension StrengthSimDriver {
             let nextBefore = sets.dropFirst(index + 1).first?.weightTenthsPounds
             let at = clock
             act(at: at) { workoutExercise.completeSet(set, at: at) }
-            // The top set's rating sits under it while the lifter rests, and sets the back-offs (5.10).
-            if workoutExercise.needsTopSetRating, !lifter.decides(profile.noRating) {
-                let rating = lifter.rating(repsLeft: capacity - Double(reps))
-                act(at: at) { workoutExercise.rateTopSets(rating) }
-            }
             if isStrength, !workoutExercise.isTopSet(set), let planned = set.repsPlanned, reps < planned {
                 checker.checkMiss(StrengthSimSlot(workoutExercise: workoutExercise, exercise: exercise), short: set,
                                   nextWeightBefore: nextBefore, at: "\(checker.place) \(Self.dayText(at))")

@@ -50,8 +50,9 @@ extension WorkoutExercise {
             replacePlannedWarmups(plan.warmups)
             replacePlannedWorkingSets(plan.working)
         } else {
-            for (workoutSet, set) in zip(warmupSets, plan.warmups) { workoutSet.weightTenthsPounds = set.weightTenthsPounds }
-            for (workoutSet, set) in zip(workingSets, plan.working) { workoutSet.weightTenthsPounds = set.weightTenthsPounds }
+            for (workoutSet, set) in zip(warmupSets, plan.warmups) { workoutSet.confirmWeight(set.weightTenthsPounds) }
+            for (workoutSet, set) in zip(workingSets, plan.working) { workoutSet.confirmWeight(set.weightTenthsPounds) }
+            originalWorkingVolumeValue = prescribedVolume
         }
     }
 }

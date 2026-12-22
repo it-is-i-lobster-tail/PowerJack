@@ -26,3 +26,24 @@ final class ImportedSet {
 
     init() {}
 }
+
+extension ImportedSet {
+    /// The latest day with any imported training.
+    static func lastDay(in context: ModelContext) -> Date? {
+        lastDay(matching: nil, in: context)
+    }
+
+    /// The latest day with an imported weighted set of the exercise with this sync key.
+    static func lastDay(of exerciseKey: String, in context: ModelContext) -> Date? {
+        lastDay(matching: #Predicate {
+            $0.exerciseKey == exerciseKey && $0.weightTenthsPounds != nil && $0.reps != nil
+        }, in: context)
+    }
+
+    private static func lastDay(matching predicate: Predicate<ImportedSet>?, in context: ModelContext) -> Date? {
+        var descriptor = FetchDescriptor(predicate: predicate, sortBy: [SortDescriptor(\.trainingDay, order: .reverse)])
+        descriptor.fetchLimit = 1
+        guard let day = (try? context.fetch(descriptor))?.first?.trainingDay else { return nil }
+        return try? Date.ISO8601FormatStyle(timeZone: .current).year().month().day().parse(day)
+    }
+}

@@ -2,7 +2,7 @@
 //  WorkoutExercise+PowerJack.swift
 //  PowerJack
 //
-//  A PowerJack slot's plan and its TOP set tap (R4.1). Strengthen's top sets use the same tap.
+//  Legacy plan fields retained for workout history and sync.
 //
 
 import Foundation
@@ -19,33 +19,6 @@ extension WorkoutExercise {
     /// Whether `workoutSet` is one of the TOP sets.
     func isTopSet(_ workoutSet: WorkoutSet) -> Bool {
         topSets > 0 && !workoutSet.isWarmup && number(of: workoutSet) <= topSets
-    }
-
-    func isLastTopSet(_ workoutSet: WorkoutSet) -> Bool {
-        topSets > 0 && !workoutSet.isWarmup && number(of: workoutSet) == topSets
-    }
-
-    /// The TOP sets are done and BACK sets wait, so the lifter rates the TOP sets first (R4.1).
-    var needsTopSetRating: Bool {
-        guard topSets > 0, powerJackTopRIRValue == nil, status == .active else { return false }
-        let top = workingSets.prefix(topSets)
-        let back = workingSets.dropFirst(topSets)
-        return top.allSatisfy(\.isDone) && top.contains { $0.status == .complete } && back.contains { !$0.isDone }
-    }
-
-    /// BACK sets were logged before the TOP sets were rated, so the feedback asks for both.
-    var topSetsNeedRating: Bool {
-        topSets > 0 && powerJackTopRIRValue == nil && workingSets.dropFirst(topSets).contains { $0.status == .complete }
-    }
-
-    func rateTopSets(_ repsInReserve: RepsInReserve) {
-        guard topSets > 0 else {
-            Logger.workoutExercise.warning("Only an entry with TOP sets rates them apart.")
-            return
-        }
-        powerJackTopRIRValue = repsInReserve.rawValue
-        // Strengthen sets its back-offs from how the top set went.
-        StrengthPlanner.didRateTopSet(in: self)
     }
 
     /// A replaced exercise starts its own plan.

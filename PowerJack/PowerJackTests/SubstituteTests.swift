@@ -392,9 +392,6 @@ private struct SubstituteRun {
                 log(row, set)
                 row.completeSet(set)
             }
-            if row.topSets > 0 {
-                row.rateTopSets(.two)
-            }
             row.addFeedback(feedback: ExerciseFeedback(repsInReserve: .two, levelOfPain: .none))
         }
         program.finishWorkout(workout)

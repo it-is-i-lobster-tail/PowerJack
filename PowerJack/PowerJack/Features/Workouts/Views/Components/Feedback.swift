@@ -35,14 +35,6 @@ struct Feedback: View {
                         .foregroundStyle(.secondary)
                 }
 
-                if draft.asksTopSet {
-                    FeedbackScaleSection(
-                        title: "Top Set",
-                        subheading: "How many more good reps could you have done on your top set?",
-                        selection: $draft.topSetRepsInReserve
-                    )
-                }
-
                 if draft.ratesRepsInReserve, workoutExercise.isTimed {
                     // A hold's reps left are 5 seconds each, so it asks for time left.
                     FeedbackScaleSection(
@@ -86,7 +78,7 @@ struct Feedback: View {
         guard let newFeedback = draft.makeFeedback() else { return }
 
         // The exercise stays open, so the lifter can still add a set before finishing the workout.
-        workoutExercise.answerFeedback(newFeedback, topSet: draft.topSetRepsInReserve)
+        workoutExercise.answerFeedback(newFeedback, topSet: nil)
         modelContext.saveTraced("feedback answered")
         dismiss()
         onFinished()

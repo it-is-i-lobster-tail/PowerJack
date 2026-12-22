@@ -146,7 +146,6 @@ struct WorkoutReminderDemo {
                     set.weightTenthsPounds = set.weightTenthsPlannedPounds ?? 100
                 }
                 entry.completeSet(set, at: start.addingTimeInterval(300))
-                if entry.needsTopSetRating && entry.isLastTopSet(set) { entry.rateTopSets(.three) }
             }
         }
         program.finishWorkout(workout)

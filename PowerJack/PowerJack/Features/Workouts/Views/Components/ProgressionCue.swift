@@ -2,7 +2,7 @@
 //  ProgressionCue.swift
 //  PowerJack
 //
-//  The planner's aim for the last set (or a Strengthen top set) and why the plan changed, under an exercise's name.
+//  The planner's aim for the last set and why the plan changed, under an exercise's name.
 //
 
 import SwiftUI
@@ -41,16 +41,13 @@ struct ProgressionCue: View {
         if target == 0 {
             return "Last set: to failure (optional)"
         }
-        // A Strengthen top set carries the aim; its back-offs follow from how it went.
-        if workoutExercise.strengthRole != nil, workoutExercise.topSets > 0 {
-            return "Aim: \(reps) left on your top set"
-        }
         return "Aim: \(reps) left on your last set"
     }
 
-    /// The note explains the planned exercise's weights, so a one-time substitute leaves it out.
+    /// A substitute or a resumed top-set plan can have a note for a different prescription.
     private var note: String? {
-        guard workoutExercise.substitute == nil, let note = workoutExercise.progressionNote else { return nil }
+        guard workoutExercise.substitute == nil, workoutExercise.topSets == 0,
+              let note = workoutExercise.progressionNote else { return nil }
         return WeightUnit.current.showingWeights(in: note)
     }
 }

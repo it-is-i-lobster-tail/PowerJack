@@ -22,7 +22,7 @@ final class WatchReplica {
         static let appliedMadeAt = "sync.appliedProgramMadeAt"
     }
 
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
 
     /// The iPhone's program as last applied. The iPhone sends the same one several times for each
     /// change (as its answer, as a message, in the watch's context and over the workout session),
@@ -79,7 +79,7 @@ final class WatchReplica {
 
     /// Keeps a change made on the watch until the iPhone has it.
     @discardableResult
-    func record(_ action: WatchChange.Action, at row: RowPath?, together: Bool, date: Date = .now, exerciseEdit: WatchChange.ExerciseEdit? = nil, skippedWorkout: Bool? = nil, enteredBand: UUID? = nil, hold: WatchChange.HoldChange? = nil, liftingSince: Date? = nil, confirmedMax: WatchChange.ConfirmedMax? = nil, replacingLast: Bool = false) -> WatchChange? {
+    func record(_ action: WatchChange.Action, at row: RowPath?, together: Bool, date: Date = .now, exerciseEdit: WatchChange.ExerciseEdit? = nil, skippedWorkout: Bool? = nil, enteredBand: UUID? = nil, hold: WatchChange.HoldChange? = nil, liftingSince: Date? = nil, confirmedMax: WatchChange.ConfirmedMax? = nil, adjustForBreak: Bool? = nil, replacingLast: Bool = false) -> WatchChange? {
         guard let row else {
             Logger.sync.warning("A watch change has no row to name")
             return nil
@@ -87,7 +87,7 @@ final class WatchReplica {
         lastApplied = nil
         let id = defaults.integer(forKey: Key.lastChangeID) + 1
         defaults.set(id, forKey: Key.lastChangeID)
-        let change = WatchChange(skippedWorkout: skippedWorkout, enteredBand: enteredBand, exerciseEdit: exerciseEdit, hold: hold, liftingSince: liftingSince, confirmedMax: confirmedMax, id: id, install: install, date: date, together: together, row: row, action: action)
+        let change = WatchChange(skippedWorkout: skippedWorkout, adjustForBreak: adjustForBreak, enteredBand: enteredBand, exerciseEdit: exerciseEdit, hold: hold, liftingSince: liftingSince, confirmedMax: confirmedMax, id: id, install: install, date: date, together: together, row: row, action: action)
         // One write, even when the change takes the place of the last one.
         var pending = pending
         if replacingLast { pending.removeLast() }
@@ -122,6 +122,11 @@ final class WatchReplica {
         }
         lastApplied = nil
         try snapshot.apply(to: context)
+        if let history = snapshot.breakHistory, let programID = snapshot.travel?.syncID ?? snapshot.program?.syncID {
+            history.save(for: programID, defaults: defaults)
+        } else if snapshot.program == nil {
+            defaults.removeObject(forKey: BreakHistory.cacheKey)
+        }
         if let running = snapshot.program?.syncID, runningOnIPhone != running {
             runningOnIPhone = running
         }

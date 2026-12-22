@@ -22,7 +22,7 @@ struct FeedbackAnsweredOnceTests {
         #expect(watchExercise.needsFeedback)
         #expect(phoneExercise.needsFeedback)
 
-        devices.onWatch { $0.rate(watchExercise, feedback: feedback(pain: .mild, for: watchExercise), topSet: topSet(for: watchExercise)) }
+        devices.onWatch { $0.rate(watchExercise, feedback: feedback(pain: .mild, for: watchExercise), topSet: nil) }
         try devices.sendChanges()
 
         #expect(!phoneExercise.needsFeedback)
@@ -36,7 +36,7 @@ struct FeedbackAnsweredOnceTests {
     func phoneAnswerStopsWatchAsking() throws {
         let (devices, watchExercise, phoneExercise) = try lastSetLoggedOnWatch()
 
-        #expect(phoneExercise.answerFeedback(feedback(pain: .moderate, for: phoneExercise), topSet: topSet(for: phoneExercise)))
+        #expect(phoneExercise.answerFeedback(feedback(pain: .moderate, for: phoneExercise), topSet: nil))
         try devices.phoneContext.save()
         try devices.sendProgram()
 
@@ -47,9 +47,9 @@ struct FeedbackAnsweredOnceTests {
     @Test("Both answered before they heard from each other: the iPhone keeps the answer it had first")
     func firstAnswerStands() throws {
         let (devices, watchExercise, phoneExercise) = try lastSetLoggedOnWatch()
-        phoneExercise.answerFeedback(feedback(pain: .moderate, for: phoneExercise), topSet: topSet(for: phoneExercise))
+        phoneExercise.answerFeedback(feedback(pain: .moderate, for: phoneExercise), topSet: nil)
         try devices.phoneContext.save()
-        devices.onWatch { $0.rate(watchExercise, feedback: feedback(pain: .none, for: watchExercise), topSet: topSet(for: watchExercise)) }
+        devices.onWatch { $0.rate(watchExercise, feedback: feedback(pain: .none, for: watchExercise), topSet: nil) }
 
         try devices.sendChanges()
 
@@ -64,7 +64,7 @@ struct FeedbackAnsweredOnceTests {
         // Held for the whole test, so the stores and their rows stay alive.
         let (devices, _, phoneExercise) = try lastSetLoggedOnWatch()
         defer { withExtendedLifetime(devices) {} }
-        #expect(phoneExercise.answerFeedback(feedback(pain: .mild, for: phoneExercise), topSet: topSet(for: phoneExercise)))
+        #expect(phoneExercise.answerFeedback(feedback(pain: .mild, for: phoneExercise), topSet: nil))
         let topRating = phoneExercise.topSetRepsInReserve
 
         #expect(!phoneExercise.answerFeedback(feedback(pain: .severe, for: phoneExercise), topSet: phoneExercise.topSets > 0 ? .zero : nil))
@@ -76,11 +76,11 @@ struct FeedbackAnsweredOnceTests {
     @Test("Feedback the iPhone already has isn't sent again from the watch")
     func watchSendsNothingOnceAnswered() throws {
         let (devices, watchExercise, phoneExercise) = try lastSetLoggedOnWatch()
-        phoneExercise.answerFeedback(feedback(pain: .moderate, for: phoneExercise), topSet: topSet(for: phoneExercise))
+        phoneExercise.answerFeedback(feedback(pain: .moderate, for: phoneExercise), topSet: nil)
         try devices.phoneContext.save()
         try devices.sendProgram()
 
-        devices.onWatch { $0.rate(watchExercise, feedback: feedback(pain: .none, for: watchExercise), topSet: topSet(for: watchExercise)) }
+        devices.onWatch { $0.rate(watchExercise, feedback: feedback(pain: .none, for: watchExercise), topSet: nil) }
 
         #expect(devices.replica.pending.isEmpty)
         #expect(watchExercise.feedback?.levelOfPain == .moderate)
@@ -89,7 +89,7 @@ struct FeedbackAnsweredOnceTests {
     @Test("More sets logged on the iPhone after the watch's answer ask again there, and the watch hears the new answer")
     func moreSetsAskAgainAcrossDevices() throws {
         let (devices, watchExercise, phoneExercise) = try lastSetLoggedOnWatch()
-        devices.onWatch { $0.rate(watchExercise, feedback: feedback(pain: .mild, for: watchExercise), topSet: topSet(for: watchExercise)) }
+        devices.onWatch { $0.rate(watchExercise, feedback: feedback(pain: .mild, for: watchExercise), topSet: nil) }
         try devices.sendChanges()
         let logged = phoneExercise.completedWorkingSets
         #expect(phoneExercise.feedback?.completedSets == logged)
@@ -140,9 +140,5 @@ struct FeedbackAnsweredOnceTests {
         workoutExercise.templateType?.ratesRepsInReserve == true
             ? ExerciseFeedback(repsInReserve: .two, levelOfPain: pain)
             : ExerciseFeedback(levelOfEffort: .challenge, levelOfPain: pain)
-    }
-
-    private func topSet(for workoutExercise: WorkoutExercise) -> RepsInReserve? {
-        workoutExercise.topSetsNeedRating ? .two : nil
     }
 }

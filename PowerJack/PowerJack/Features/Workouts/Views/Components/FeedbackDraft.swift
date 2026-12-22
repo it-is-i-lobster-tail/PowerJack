@@ -11,28 +11,19 @@ struct FeedbackDraft {
     var levelOfEffort: LevelOfEffort?
     var repsInReserve: RepsInReserve?
     var levelOfPain: LevelOfPain?
-    /// A PowerJack top set left unrated while its back sets were logged, so it's asked here.
-    var asksTopSet = false
-    var topSetRepsInReserve: RepsInReserve?
 
     var canSave: Bool {
         levelOfPain != nil
             && (ratesRepsInReserve ? repsInReserve != nil : levelOfEffort != nil)
-            && (!asksTopSet || topSetRepsInReserve != nil)
     }
 
-    init(ratesRepsInReserve: Bool = false, asksTopSet: Bool = false) {
+    init(ratesRepsInReserve: Bool = false) {
         self.ratesRepsInReserve = ratesRepsInReserve
-        self.asksTopSet = asksTopSet
     }
 
-    /// The questions `workoutExercise` asks: reps left or effort by its program's type, and its top set
-    /// when that's still unrated.
+    /// A resumed legacy workout asks the same last-set question as a new one.
     init(for workoutExercise: WorkoutExercise) {
-        self.init(
-            ratesRepsInReserve: workoutExercise.templateType?.ratesRepsInReserve ?? false,
-            asksTopSet: workoutExercise.topSetsNeedRating
-        )
+        self.init(ratesRepsInReserve: workoutExercise.templateType?.ratesRepsInReserve ?? false)
     }
 
     init(exerciseFeedback: ExerciseFeedback) {

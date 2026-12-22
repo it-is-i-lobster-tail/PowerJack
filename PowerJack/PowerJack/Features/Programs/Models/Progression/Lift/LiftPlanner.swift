@@ -37,6 +37,7 @@ enum LiftPlanner: WeekPlanner {
             guard let kind = kinds[ObjectIdentifier(sourceExercise)] else { return }
             plan(workoutExercise, as: kind, like: sourceExercise, in: sourceWorkout, weekIndex: index, program: program)
         }
+        PlanReview.reviewMisses(in: week.workouts, program: program)
         Logger.program.info("Built lift week \(index + 1)")
     }
 
@@ -68,6 +69,7 @@ enum LiftPlanner: WeekPlanner {
                 plan(workoutExercise, as: kind, like: sourceExercise, in: sourceWorkout, weekIndex: index, program: program)
             }
         }
+        PlanReview.reviewMisses(in: workouts, program: program)
         Logger.program.info("Replanned \(workouts.count) lift workouts of week \(index + 1)")
     }
 
@@ -314,6 +316,8 @@ enum LiftMax {
         let sessions = sessions(of: exercise, excluding: slot)
         if let entered = entered(for: exercise, sessions: sessions) { return entered }
 
+        if let onPhone = sentToWatch(for: exercise, slot: slot, sessions: sessions)?.currentMax { return onPhone }
+
         if let last = sessions.last(where: { $0.row.liftKind == .strength }) {
             let planned = last.row.liftMaxPounds
             guard let estimate = LiftRules.nextMax(planned: planned, sets: last.sets, repsLeft: last.repsLeft, metPlan: last.metPlan, level: LiftingLevel.current(in: exercise.modelContext, now: now)) else { return nil }
@@ -338,6 +342,21 @@ enum LiftMax {
             best = max(best ?? 0, kilograms / WeightUnit.kilogramsPerPound)
         }
         return best
+    }
+
+    /// The max as it stood when the lift was last trained, however long ago that was.
+    static func beforeBreak(for exercise: Exercise, excluding slot: WorkoutExercise, lastTrained: Date) -> Double? {
+        sentToWatch(for: exercise, slot: slot, sessions: sessions(of: exercise, excluding: slot))?.maxBeforeBreak
+            ?? current(for: exercise, excluding: slot, now: lastTrained)
+    }
+
+    /// What the iPhone knew about the lift, for a Watch that holds only the running program. A strength session
+    /// on the Watch since then takes over.
+    private static func sentToWatch(for exercise: Exercise, slot: WorkoutExercise?, sessions: [Session]) -> BreakHistory.Lift? {
+        guard let key = exercise.syncKey, let lift = slot?.programWeek?.programValue?.watchHistory?.lifts[key],
+              !sessions.contains(where: { $0.row.liftKind == .strength && $0.started > lift.enteredMaxAt ?? .distantPast })
+        else { return nil }
+        return lift
     }
 
     /// The max the lifter entered, while it still holds: until a strength session started after it.

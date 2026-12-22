@@ -15,31 +15,37 @@ struct ProgramStartWorkout: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(ProgramsRouter.self) private var router
     @State private var isOpening = false
+    @State private var returnPrompt: WorkoutReturnPrompt?
 
     var body: some View {
-        Button(action: startWorkout) {
+        Button {
+            guard !isOpening else { return }
+            returnPrompt = WorkoutReturnPrompt(for: workout, in: program)
+            if returnPrompt == nil { startWorkout(workout, adjustForBreak: true) }
+        } label: {
             Text(workout.status == .active ? "Resume" : "Start Workout")
                 .font(.title3)
                 .frame(maxWidth: .infinity, minHeight: 40)
         }
         .buttonStyle(.glassProminent)
+        .workoutReturnAlert($returnPrompt, in: program, start: startWorkout)
     }
 
-    private func startWorkout() {
+    private func startWorkout(_ workout: Workout, adjustForBreak: Bool) {
         guard !isOpening else { return }
         isOpening = true
         Task {
-            await Self.open(workout, in: program, context: modelContext, router: router)
+            await Self.open(workout, in: program, context: modelContext, router: router, adjustForBreak: adjustForBreak)
             isOpening = false
         }
     }
 
     /// Starts `workout` if it hasn't started, then opens it, here and on the watch.
-    static func open(_ workout: Workout, in program: Program, context: ModelContext, router: ProgramsRouter) async {
+    static func open(_ workout: Workout, in program: Program, context: ModelContext, router: ProgramsRouter, adjustForBreak: Bool) async {
         let isStarting = workout.status == .planned && workout.locked
         if isStarting {
             HintOccasion.workoutStarted(weekNumber: program.weekNumber(containing: workout), workout: workout)
-            program.prepareToStart(workout)
+            program.prepareToStart(workout, adjustForBreak: adjustForBreak)
             workout.startAndCascade()
             context.saveTraced("workout started")
         }
