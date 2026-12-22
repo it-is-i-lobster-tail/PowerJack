@@ -4,6 +4,10 @@
 - When the user asks how code should be reworked, provide explanation and illustrative code only. Do not interpret discussion, examples, requests for guidance, or phrases like “let’s rework this” as permission to modify files.
 - Before making any file change, verify that the current user message explicitly authorizes implementation or editing. If it does not, do not change files.
 
+## Timestamps in UTC
+
+Any timestamp written outside the lifter's own screen is UTC with a `Z` suffix: commit dates, logs, traces, exported debug files, generated files, docs, test fixtures and CI output. Commit with `TZ=UTC` set (for example `TZ=UTC git commit …`), since git otherwise records the machine's time zone. Dates the app shows lifters stay in their local time.
+
 ## Required simulator check: bottom bar and number pad
 
 Every agent MUST run this check on the iOS Simulator before handing off any change that touches UI, layout, navigation, or text input. Do it in both light and dark mode, with the software keyboard showing (Simulator > I/O > Keyboard > uncheck "Connect Hardware Keyboard").
