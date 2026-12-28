@@ -187,6 +187,7 @@
 				Shared/Sync/WorkoutHeartRate.swift,
 				Shared/Sync/WorkoutMirroring.swift,
 				Shared/UI/FinishWorkoutDialog.swift,
+				Shared/UI/MissingEntryShake.swift,
 				Shared/UI/StuckSheet.swift,
 				Shared/UI/SupersetStyle.swift,
 			);

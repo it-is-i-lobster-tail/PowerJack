@@ -40,6 +40,9 @@ struct WorkoutSetView: View {
     @State private var weightSelection: TextSelection?
     /// Counts sets checked off here, so the success tap is felt for those and not for the watch's.
     @State private var checksHere = 0
+    /// Count taps on the circle while weight or reps are missing, to shake the empty box.
+    @State private var weightAlerts = 0
+    @State private var repsAlerts = 0
 
     init(
         focusedSetField: FocusState<FocusedSetField?>.Binding,
@@ -114,11 +117,9 @@ struct WorkoutSetView: View {
         return !WorkoutSet.isValidReps(reps)
     }
 
-    private var isFullyLogged: Bool {
-        workoutSet.reps != nil && (repsOnly || workoutSet.weightTenthsPounds != nil)
-    }
+    private var missesWeight: Bool { !repsOnly && workoutSet.weightTenthsPounds == nil }
+    private var missesReps: Bool { workoutSet.reps == nil || repsInvalid }
 
-    /// A set can only be checked off once its weight and reps are entered; a checked set can always be unchecked.
     /// A skipped warmup shows a check like a logged one: it's out of the way, and a tap opens it again.
     private var showsCheck: Bool {
         workoutSet.status == .complete || (workoutSet.isWarmup && workoutSet.status == .skipped)
@@ -129,13 +130,21 @@ struct WorkoutSetView: View {
         isTimed && workoutSet.status == .active && !workoutSet.locked && !isReadOnly
     }
 
-    private var canToggleCompletion: Bool {
+    /// A set can only be checked off once its weight and reps are entered; a checked set can always be unchecked.
+    private var canToggleCompletion: Bool { canTapCircle && !needsEntry }
+
+    /// Open and still missing its weight or reps: a tap on the circle points to the empty box.
+    private var needsEntry: Bool {
+        guard canTapCircle, workoutSet.holdClock == nil,
+              workoutSet.status != .skipped, workoutSet.status != .complete else { return false }
+        return missesWeight || missesReps
+    }
+
+    private var canTapCircle: Bool {
         guard !isReadOnly else { return false }
         if workoutSet.holdClock != nil { return true }
         if workoutSet.status == .skipped { return workoutSet.canReopenSkippedWarmup }
-        guard !workoutSet.locked else { return false }
-        if workoutSet.status == .complete { return true }
-        return isFullyLogged && !repsInvalid
+        return !workoutSet.locked
     }
 
     private var plannedRepsPrompt: Text {
@@ -219,6 +228,7 @@ struct WorkoutSetView: View {
                     .regular.tint(fieldTint(isFocused: weightIsFocused, isInvalid: false)),
                     in: .rect(cornerRadius: 26)
                 )
+                .missingEntryShake(trigger: weightAlerts)
                 .accessibilityLabel("\(accessibilityName) \(usesBands ? "band" : "weight")")
 
                 if showsFieldCaptions {
@@ -250,6 +260,7 @@ struct WorkoutSetView: View {
                     .regular.tint(fieldTint(isFocused: repsIsFocused, isInvalid: repsInvalid)),
                     in: .rect(cornerRadius: 26)
                 )
+                .missingEntryShake(trigger: repsAlerts)
                 .accessibilityLabel("\(accessibilityName) \(isTimed ? "time" : "reps")")
                 .toolbar {
                     if isTimed && repsIsFocused {
@@ -293,13 +304,14 @@ struct WorkoutSetView: View {
                 }
                 // A plain style stops the List from turning the whole row into this button.
                 .buttonStyle(.plain)
-                .disabled(!canToggleCompletion)
+                .disabled(!canTapCircle)
                 .opacity(canToggleCompletion || workoutSet.locked ? 1 : VisualOpacity.light)
                 .accessibilityLabel(accessibilityName)
                 .accessibilityValue(statusDescription)
                 .accessibilityHint(completionHint)
                 // Felt as well as seen, with the phone on the bench.
                 .sensoryFeedback(.success, trigger: checksHere)
+                .sensoryFeedback(.error, trigger: weightAlerts + repsAlerts)
             }
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.vertical, 5)
@@ -449,12 +461,30 @@ struct WorkoutSetView: View {
 
     private var completionHint: String {
         if showsCheck { return "Reopens the set" }
+        if needsEntry { return missingHint }
         guard showsHoldControl else { return "Logs the set at the weight and reps entered" }
         return workoutSet.holdClock == nil ? "Starts the hold after a 3 second count" : "Stops the hold and logs the time held"
     }
 
+    private var missingHint: String {
+        let weight = usesBands ? "band" : "weight"
+        let reps = isTimed ? "time" : "reps"
+        if missesWeight && missesReps { return "Enter \(weight) and \(reps)" }
+        return "Enter \(missesWeight ? weight : reps)"
+    }
+
+    private func showMissingEntry() {
+        if missesWeight { weightAlerts += 1 }
+        if missesReps { repsAlerts += 1 }
+        AccessibilityNotification.Announcement(missingHint).post()
+    }
+
     private func toggleCompletion() {
         idleControls?.noteSetTap()
+        if needsEntry {
+            showMissingEntry()
+            return
+        }
         if showsHoldControl {
             toggleHold()
             return

@@ -372,7 +372,9 @@ struct WatchWorkoutView: View {
             return
         }
         afterDismiss = nil
+        let loggedSets = !workout.completedSetsByMuscle.isEmpty
         sync.perform { $0.finish(workout, in: program) }
+        if loggedSets { WKInterfaceDevice.current().play(.success) }
         WorkoutMirroring.shared.end(finished: true)
         Task { await RestAlert.schedule(for: nil) }
         onFinished()

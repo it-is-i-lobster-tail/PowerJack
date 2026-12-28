@@ -16,9 +16,28 @@ struct ExerciseSummaryView: View {
     var records: WorkoutSummaryRecords?
     let onContinue: () -> Void
     @Environment(\.colorScheme) private var scheme
+    /// Coming back from a record's page shows the summary again, without the buzz.
+    @State private var hasBuzzed = false
 
     var body: some View {
-        content.traceScreen("Exercise Summary")
+        content
+            .traceScreen("Exercise Summary")
+            .task { await buzz() }
+    }
+
+    /// One success tap for a finished workout. A personal record builds up to it with three strong taps.
+    private func buzz() async {
+        guard !hasBuzzed else { return }
+        hasBuzzed = true
+        if let records, !records.entries.isEmpty {
+            let impact = UIImpactFeedbackGenerator(style: .heavy)
+            for _ in 0..<3 {
+                impact.impactOccurred()
+                try? await Task.sleep(for: .seconds(0.12))
+                guard !Task.isCancelled else { return }
+            }
+        }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
     @ViewBuilder

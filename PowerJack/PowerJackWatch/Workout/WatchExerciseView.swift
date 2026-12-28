@@ -295,24 +295,7 @@ struct WatchExerciseView: View {
                 .padding(.horizontal, 8)
                 .frame(minWidth: 44, minHeight: 32)
                 .glassEffect(.regular.interactive(), in: .capsule)
-                .keyframeAnimator(initialValue: FieldMotion(), trigger: field == .weight ? weightAlert : repsAlert) { capsule, motion in
-                    capsule
-                        .scaleEffect(reduceMotion ? 1 : motion.scale)
-                        .offset(x: reduceMotion ? 0 : motion.offset)
-                        .brightness(reduceMotion ? motion.scale - 1 : 0)
-                } keyframes: { _ in
-                    KeyframeTrack(\.scale) {
-                        LinearKeyframe(1.15, duration: 0.09, timingCurve: .easeInOut)
-                        LinearKeyframe(1.15, duration: 0.10)
-                        LinearKeyframe(1, duration: 0.13, timingCurve: .easeInOut)
-                    }
-                    KeyframeTrack(\.offset) {
-                        LinearKeyframe(-3, duration: 0.045)
-                        LinearKeyframe(3, duration: 0.075)
-                        LinearKeyframe(-2, duration: 0.065)
-                        SpringKeyframe(0, duration: 0.16, spring: .bouncy(duration: 0.16, extraBounce: 0.08))
-                    }
-                }
+                .missingEntryShake(trigger: field == .weight ? weightAlert : repsAlert)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -379,11 +362,6 @@ struct WatchExerciseView: View {
             sync.performSoon { $0.enter(newValue, on: set, of: workoutExercise) }
         }
     }
-}
-
-private struct FieldMotion {
-    var scale: CGFloat = 1
-    var offset: CGFloat = 0
 }
 
 private enum SetField: Hashable {
